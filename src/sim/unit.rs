@@ -132,6 +132,12 @@ pub struct Unit {
     pub haul: Option<usize>,
     /// Extracted Necromancer `role[i]`/`hopStart[i]` (`c3e6031.pretty.js:18361-18362`).
     pub necro: super::necromancer_state::Necro,
+    /// Extracted Slime `hopStart[i]`/`leaping[i]`/`timer[i]` (`c3e6031.pretty.js:13402`, `:13333`), plus the published arc.
+    pub slime: super::slime::Slime,
+    /// Extracted `skeleton[i] = 1` (`c3e6031.pretty.js:18439`): a body a
+    /// Necromancer raised from a corpse, which draws as a rib cage rather than
+    /// a whole brush. Only the raise sets it.
+    pub skeleton: bool,
     /// The render-facing animation channels stepped every tick: mood, sway, walk
     /// phase and the Giant's meal timer ([`super::anim`]).
     pub anim: super::anim::Anim,

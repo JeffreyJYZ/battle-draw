@@ -105,8 +105,12 @@ fn a_paint_only_part_carries_no_rim() {
     // must not gain one: a rim round a pupil would read as a second pupil, and a rim inside the body
     // as a second outline.
     for layer in desc(BrushId(0)).layers.iter() {
-        // The risen rot is a `paint()` over the body too (`:22213`).
-        let paint_only = matches!(layer.tag, "eye" | "pupil" | "body.shade" | "rot");
+        // The risen rot is a `paint()` over the body too (`:22213`), and so are the skeleton's cage
+        // and its ink band: the cage is the body's fill and the band is a fill, never a stroke.
+        let paint_only = matches!(
+            layer.tag,
+            "eye" | "pupil" | "body.shade" | "rot" | "skeleton" | "skeleton.rim"
+        );
         assert_eq!(
             layer.ink > 0.0,
             !paint_only,

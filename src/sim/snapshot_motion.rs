@@ -33,12 +33,20 @@ pub struct SnapMotion {
     /// The extracted `look.undead` (`:12468`): a risen body draws a milky eye
     /// (`:22213`, `undead ? vec3(0.95, 0.94, 0.77) : IVORY`).
     pub undead: bool,
+    /// The extracted `skeleton[i] = 1` (`:18439`): a body raised by a
+    /// Necromancer draws a rib cage (`:22213`, `v_shape & 262144`). The renderer
+    /// owns the drawing; this is only the published bit.
+    pub skeleton: bool,
     /// World time in seconds, the shader's `u_time`: the clock `eyeDart` reads
     /// (`:22213`, `EYE_DART_RATE` beats a second).
     pub time: f32,
     /// The eye-dart seed, `(0.618034 * index) % 1` (`:26375`): each Giant's pupil
     /// is on its own beat.
     pub dart_seed: f32,
+    /// The Slime's leap height in px, the renderer's `lift` (`:24300-24305`):
+    /// `4 * 0.9 * radius * n * (1 - n)` through the 0.32 s hop. 0 for every other
+    /// brush and while grounded.
+    pub hop_lift: f32,
 }
 
 /// How grown one hill is, parallel to `Snapshot::hills`.

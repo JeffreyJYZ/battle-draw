@@ -32,6 +32,11 @@ pub fn wade_pace(def: usize, radius: f32) -> f32 {
 
 /// Extracted `l` (`c3e6031.pretty.js:12118`): the depth a swimmer is clamped to.
 pub const SWIM_DEPTH: f32 = 0.5;
+/// A body moving through water drags the ripple above this speed
+/// (`c3e6031.pretty.js:28041`, `t < 12 ||`), and its dip is capped here
+/// (`-Math.min(0.12, …)`).
+const RIPPLE_WAKE_SPEED: f32 = 12.0;
+const RIPPLE_WAKE_DEPTH: f32 = 0.12;
 
 pub fn apply_solids(w: &mut World) {
     for i in 0..w.units.len() {
@@ -102,9 +107,9 @@ pub fn apply_fluids(w: &mut World) {
             for tr in &w.terrains {
                 match tr.kind {
                     TerrainKind::Water if tr.contains(p) => on_water = true,
-                    // A broken sheet no longer freezes: `frozenAt` requires
-                    // `hp > 0` (`c3e6031.pretty.js:12019-12026`).
-                    TerrainKind::Ice if tr.contains(p) && tr.hp > 0.0 => on_ice = true,
+                    // A broken cell no longer freezes: `frozenAt` is the ice
+                    // sheet's own per-cell hp (`c3e6031.pretty.js:12019-12026`).
+                    TerrainKind::Ice if w.ice.frozen_at(p) => on_ice = true,
                     TerrainKind::Banana if tr.contains_inflated(p, br) => on_banana = true,
                     _ => {}
                 }
@@ -117,6 +122,18 @@ pub fn apply_fluids(w: &mut World) {
             // `unit-stats.json` that the bundle gives a pace now carries one, so
             // the per-unit table replaces the old single global 0.6.
             w.units[i].water_pace = wade_pace(w.units[i].def, w.units[i].radius);
+            // A body moving through water drags the ripple surface
+            // (`makeRipples`, `c3e6031.pretty.js:28037-28048`): below the
+            // threshold nothing, else a dip of `-min(0.12, 0.0012 * speed)` over
+            // `max(3, 0.6 * radius)`.
+            let speed = w.units[i].vel.x.hypot(w.units[i].vel.y);
+            if speed >= RIPPLE_WAKE_SPEED {
+                w.water.splat(
+                    p,
+                    (0.6 * br).max(3.0),
+                    (-0.0012 * speed).max(-RIPPLE_WAKE_DEPTH),
+                );
+            }
         } else {
             w.units[i].water_pace = 1.0;
         }

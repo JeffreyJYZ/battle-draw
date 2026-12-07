@@ -64,8 +64,8 @@ pub(crate) fn layer_path(
         for &(px, py) in l.pts {
             let (mut x, mut y) = (px + shift.0, py + shift.1);
             if let Some((p, k)) = part.scale {
-                x = p[0] + (x - p[0]) * k;
-                y = p[1] + (y - p[1]) * k;
+                x = p[0] + (x - p[0]) * k[0];
+                y = p[1] + (y - p[1]) * k[1];
             }
             if let Some((p, a)) = part.turn {
                 // The shader's `rot(p, a) = (c*x + s*y, -s*x + c*y)` (`:22213`).

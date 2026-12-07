@@ -5,6 +5,15 @@
 
 /// Ice friction, the multiplier a sliding body keeps (`c3e6031:6479-6560`).
 pub const ICE_FRICTION: f32 = 0.3;
+/// The ripple height field's texel, its step rate and its per-step damping
+/// (`c3e6031.pretty.js:24783`, `:24831-24840`): 3 px, 40 Hz, 0.979.
+pub const RIPPLE_CELL: f32 = 3.0;
+pub const RIPPLE_RATE: f32 = 40.0;
+pub const RIPPLE_DAMP: f32 = 0.979;
+/// How far a step is smoothed toward its neighbours' mean (`:22236`), and the
+/// height clamp the shader writes with (`clamp(h, -4.0, 4.0)`).
+pub const RIPPLE_SMOOTH: f32 = 0.04;
+pub const RIPPLE_CLAMP: f32 = 4.0;
 /// Ice sheet hp per cell (`c3e6031.pretty.js:1276-1278`, module 1081 `c = 1`):
 /// a painted cell is full, a blast cracks it down toward 0.
 pub const ICE_HP: f32 = 1.0;

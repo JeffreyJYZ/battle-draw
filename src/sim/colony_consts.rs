@@ -60,6 +60,14 @@ pub const ALARM_POUR: f32 = 0.08;
 /// (`module527.txt:375`, `:449`, `:369`).
 pub const ALARM_HOLD: f32 = 5.0;
 
+/// Extracted `M = 110` (`module527.txt:63`): the base reach at which a colony
+/// arms against a foe, before the hill's own radius (`c3e6031.pretty.js:14818`).
+pub const ANT_ARM: f32 = 110.0;
+
+/// Extracted scouting reach `40` (`c3e6031.pretty.js:14819`): a colony with no
+/// hill yet arms on a fixed 40 px instead of the hill radius.
+pub const SCOUT_ARM: f32 = 40.0;
+
 /// Extracted corpse claim radius: the `nt` claim scan takes a body within 300 px
 /// of the hill, or 600 px for the colony that already owns it
 /// (`c3e6031.pretty.js:4723-4724`).

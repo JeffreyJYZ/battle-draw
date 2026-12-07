@@ -97,12 +97,20 @@ pub fn integrate(w: &mut World, i: usize, dt: f32) -> f32 {
             damage::apply_cause(w, i, dmg, -1, super::kill_log::CAUSE_THROWN);
         }
         // Extracted landing puff (`_t`, `c3e6031.pretty.js:11384-11391`): one entry,
-        // dust on dry ground, splash when the body comes down in water.
-        let wet = w
+        // dust on dry ground, splash when the body comes down in water. The wet
+        // test is `depthAt >= d && !frozenAt` (`:11361`; `d` is module 461's
+        // deep threshold, `:11955`): shallow water is dry, and a frozen surface
+        // is not a splash.
+        let deep = w
             .terrains
             .iter()
-            .any(|t| t.kind == super::terrain::TerrainKind::Water && t.contains(pos));
-        super::dust::landing(&mut w.dust, pos.x, pos.y, radius, wet);
+            .any(|t| t.kind == super::terrain::TerrainKind::Water)
+            && {
+                let water = super::terrain_mask::WaterField::over(&w.terrains, w.w, w.h);
+                water.depth_at(pos) >= super::terrain_mask::DEEP_LEVEL
+                    && !super::terrain_ice::IceField::over(&w.terrains, w.w, w.h).frozen_at(pos)
+            };
+        super::dust::landing(&mut w.dust, pos.x, pos.y, radius, deep);
         return impact;
     }
     0.0

@@ -30,9 +30,9 @@
 //!
 //! Our port models a corpse as the dead unit itself, so the bundle's ghost
 //! settling (`L`, `:18588-18595`) has no counterpart. The extracted teleport
-//! sound and puffs are dropped: the sim has no particle queue and no
-//! `Teleport` sound. The enemy-evade hop (`:18376-18395`) is ported beside the
-//! corpse hop, sharing its `hopStart` cooldown.
+//! sound and six-puff ring are emitted on both hops, and the raise wind-up
+//! queues its own `Raise` voice. The enemy-evade hop (`:18376-18395`) is ported
+//! beside the corpse hop, sharing its `hopStart` cooldown.
 
 use super::state;
 use super::world::{UnitKind, World};
@@ -91,6 +91,11 @@ fn start_raise(w: &mut World, i: usize, s: usize) {
         y: w.units[s].hit_at,
     };
     seek::face(w, i, w.units[s].pos);
+    // Extracted `Raise` voice (`c3:18557`): emitted at the corpse, size 1, as
+    // the wind-up starts.
+    let (at, who) = (w.units[s].pos, super::voices::who(&w.units[i]));
+    w.sounds
+        .emit_source(crate::audio::Sfx::Raise, 1.0, at.x, w.w, who);
 }
 
 /// Run one Necromancer's brain. Called from the step for every alive
@@ -175,6 +180,9 @@ pub fn brain(w: &mut World, i: usize, target: Option<usize>, goal: Option<Vec2>,
     seek::move_with(w, i, want, dt);
 }
 
+#[cfg(test)]
+#[path = "necromancer_fx_tests.rs"]
+mod fx_tests;
 #[cfg(test)]
 #[path = "necromancer_seek_tests.rs"]
 mod seek_tests;

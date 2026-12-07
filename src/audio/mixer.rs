@@ -22,6 +22,9 @@ struct Voice {
     right: f32,
     priority: u8,
     started: f32,
+    /// Frames left before this layer's own delay ends (`:8550`): the source is silent
+    /// until then, but the voice already holds its pool slot as `playing` does.
+    wait: f32,
     /// When the clip runs out, so the voice frees exactly as `onended` does (`:8546`).
     ends: f32,
     live: bool,
@@ -101,6 +104,13 @@ impl Mixer {
 /// with `l` the starts of that sound inside the last 0.1 s (`:7723-7729`).
 pub(super) fn attenuation(recent: u8) -> f32 {
     1.0 / (1.0 + 0.35 * recent as f32).sqrt()
+}
+
+/// Extracted thinning (`:8238-8239`): a sound that already started recently is dropped
+/// on a draw whose odds rise with `recent` and demand. `burst` is exempt (`:8219`,
+/// `:8239`); `always` is not, it only skips the frame cap (`:8221-8224`).
+pub(super) fn thins(recent: u8, demand: f32, random: f32, burst: bool) -> bool {
+    !burst && recent > 0 && random * (1.0 + 0.6 * recent as f32 * demand) >= 1.0
 }
 
 mod mix;

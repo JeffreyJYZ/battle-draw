@@ -14,6 +14,19 @@
 export const OL_BASE = 0.0873;
 
 /**
+ * `INKW`'s clamp's top (`:22213`, `clamp(u_inkRadius / v_radius, 0.2, 2.0)`): a unit drawn tiny
+ * gets at most twice the base outline.
+ */
+export const INKW_MAX = 2.0;
+
+/**
+ * The widest outline a unit can carry in body radii, `OL_BASE * INKW_MAX`. Anything the shader
+ * clips to `body + OL` (a risen body's rot) is baked inside this, so it stays inside the inked
+ * body at every radius: a narrower ink only ever adds room.
+ */
+export const OL_MAX = OL_BASE * INKW_MAX;
+
+/**
  * `u_inkRadius` (`:25649`): `Soldier.radius * outlineScale(1) * 0.8`. The web build's Soldier is
  * radius 8.63, so the radius at which a rim is `OL_BASE` body radii wide is 6.904. A unit drawn
  * smaller gets a wider rim in body radii (`INKW` rises), which is what keeps its parts' rims

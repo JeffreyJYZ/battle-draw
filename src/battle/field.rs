@@ -103,6 +103,9 @@ pub fn shape(snap: &Snapshot, order: &[usize], w: f32, h: f32) -> Shape {
                 // The hatless bit (`v_shape & 64`) is not published: a boar's burnt-off fur
                 // draws only once SnapUnit carries it.
                 naked: false,
+                // The skeleton bit (`v_shape & 262144`, `:22213`): a body raised by a
+                // Necromancer draws its rib cage instead of a solid body.
+                skeletal: m.skeleton,
                 time: m.time,
                 dart_seed: m.dart_seed,
             };

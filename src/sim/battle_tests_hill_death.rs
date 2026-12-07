@@ -5,7 +5,7 @@
 use crate::sim::battle;
 use crate::sim::defs::{self, HILL_HP};
 use crate::sim::dust::DustKind;
-use crate::sim::hill_death::{DEATH_PUFF_SIZE, DEATH_PUFFS, SPILL_SPEED};
+use crate::sim::hill_death::{DEATH_PUFF_SIZE, DEATH_PUFFS, SPILL_SPEED, spill_radius};
 use crate::sim::world::UnitKind;
 use crate::types::{Drawing, Stroke, Vec2};
 
@@ -78,6 +78,45 @@ fn a_killed_hill_spills_its_reserve_soldiers_first_and_puffs_dust() {
         assert_eq!(d.kind, DustKind::Dust);
         assert!((d.size - DEATH_PUFF_SIZE).abs() < 1e-6);
     }
+}
+
+/// The spill ring is `Yt.n(size) = (7 + 5 * size) * 1.1` (`module527.txt:402-404`,
+/// `c3e6031.pretty.js:4531`), not the hill body's raw radius.
+#[test]
+fn the_spill_ring_follows_the_mound_size() {
+    let mut b = battle_with_hill(13);
+    let hill = b.colonies[0].hill_unit.expect("hill body");
+    b.world.units[hill].aim.x = 3.0;
+    b.colonies[0].workers = 60;
+    let (hx, hy) = (b.world.units[hill].pos.x, b.world.units[hill].pos.y);
+    let first_new = b.world.units.len();
+    crate::sim::damage::apply(&mut b.world, hill, HILL_HP, -1);
+    b.tick(1.0 / 60.0);
+
+    let r = spill_radius(3.0);
+    assert!((r - 24.2).abs() < 1e-4, "(7 + 5 * 3) * 1.1, got {r}");
+    assert!(
+        spill_radius(3.0) > spill_radius(1.0),
+        "not growing with size"
+    );
+    let spilled: Vec<&crate::sim::world::Unit> = b.world.units[first_new..]
+        .iter()
+        .filter(|u| u.alive)
+        .collect();
+    assert_eq!(spilled.len(), 60);
+    let mut widest = 0.0f32;
+    for u in spilled {
+        let dx = (u.pos.x - hx).abs();
+        let dy = (u.pos.y - hy).abs();
+        assert!(dx <= r * 0.6 + 1e-3, "dx {dx} past {}", r * 0.6);
+        assert!(dy <= r * 0.4 + 1e-3, "dy {dy} past {}", r * 0.4);
+        widest = widest.max(dx);
+    }
+    // The raw hill radius (7) would cap x at 7 * 0.6 = 4.2.
+    assert!(
+        widest > 7.0 * 0.6,
+        "the spill used the raw radius: widest {widest}"
+    );
 }
 
 #[test]

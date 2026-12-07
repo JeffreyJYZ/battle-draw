@@ -6,6 +6,14 @@ use super::super::presets::{PRESETS, Preset};
 use super::super::synth::VARIANTS;
 use super::{Mixer, Voice};
 
+/// One live voice as a test can see it.
+#[derive(Clone, Copy, Debug)]
+pub(crate) struct VoiceView {
+    /// Frames left before the layer's delay ends.
+    pub(crate) wait: f32,
+    pub(crate) pos: f32,
+}
+
 impl Mixer {
     /// Take `take` of `preset` as synthesised at startup.
     pub(crate) fn clip(&self, preset: Preset, take: usize) -> &[f32] {
@@ -25,8 +33,27 @@ impl Mixer {
             .map(|v| (v.gain, v.left, v.right))
     }
 
+    /// Every live voice in slot order: with no eviction that is the order the
+    /// layers of one event started.
+    pub(crate) fn live_views(&self) -> Vec<VoiceView> {
+        self.voices
+            .iter()
+            .filter(|v| v.live)
+            .map(|v| VoiceView {
+                wait: v.wait,
+                pos: v.pos,
+            })
+            .collect()
+    }
+
     /// Fill the pool without the gates, so eviction policy is tested on its own.
     pub(crate) fn fill_for_test(&mut self) {
+        self.fill_for_test_at(PRESETS[Preset::Thud as usize].priority);
+    }
+
+    /// [`Self::fill_for_test`] with every slot at `priority`, so a refusal can be
+    /// tested against a pool nothing new outranks.
+    pub(crate) fn fill_for_test_at(&mut self, priority: u8) {
         let spec = &PRESETS[Preset::Thud as usize];
         for slot in 0..VOICES {
             let started = self.clock - slot as f32 * 0.001;
@@ -37,8 +64,9 @@ impl Mixer {
                 gain: spec.volume,
                 left: 1.0,
                 right: 1.0,
-                priority: spec.priority,
+                priority,
                 started,
+                wait: 0.0,
                 ends: started + 1.0,
                 live: true,
             };

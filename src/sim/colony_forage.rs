@@ -11,7 +11,8 @@
 
 use super::colony::Colony;
 use super::colony_consts::{
-    FORAGE_ARRIVED, FORAGE_BUDGET, FORAGE_MIN, FORAGE_NEAR, FORAGE_PAUSE, FORAGE_SPAN, HOME_EPS,
+    ANT_ARM, FORAGE_ARRIVED, FORAGE_BUDGET, FORAGE_MIN, FORAGE_NEAR, FORAGE_PAUSE, FORAGE_SPAN,
+    HOME_EPS, SCOUT_ARM,
 };
 use super::motion;
 use super::state;
@@ -154,16 +155,23 @@ pub(super) fn step_ants(w: &mut World, colony: &mut Colony) {
     }
 }
 
-/// True when an enemy is inside the alarm radius. The extracted alarm window is
-/// `col.alarmUntil` (`c3e6031.pretty.js:4652`); here a live foe within 400 px of
-/// the hill raises it.
+/// True when an enemy is inside the colony's arming reach. The extracted test
+/// (`c3e6031.pretty.js:14818-14819`) is
+/// `dist(foe, hill) - foe.radius < M + (settled ? hill.radius : 40)` with
+/// `M = 110` (`module527.txt:63`). A colony is settled as soon as its hill body
+/// exists (`:4504`), so the hill's radius is the reach here; a colony with no
+/// hill yet (the bundle's scouting phase) arms at `110 + 40`.
 pub(super) fn enemy_near(w: &World, colony: &Colony) -> bool {
     let enemy = if colony.team == 0 { 1 } else { 0 };
+    let arm = colony
+        .hill_unit
+        .and_then(|i| w.units.get(i))
+        .map_or(ANT_ARM + SCOUT_ARM, |h| ANT_ARM + h.radius);
     w.units.iter().any(|u| {
         u.alive && u.team == enemy && {
             let dx = u.pos.x - colony.hill.x;
             let dy = u.pos.y - colony.hill.y;
-            dx * dx + dy * dy < 400.0 * 400.0
+            (dx * dx + dy * dy).sqrt() - u.radius < arm
         }
     })
 }

@@ -5,14 +5,24 @@
 
 use super::rng::Rng;
 use super::terrain::Terrain;
+use super::terrain_ice::IceField;
+use super::terrain_mask::WaterField;
 use crate::types::Vec2;
 
 pub use super::projectile::Projectile;
 pub use super::unit::{Unit, UnitKind, kind_of, mk_unit};
 
+#[path = "world_lattices.rs"]
+mod lattices;
+
 pub struct World {
     pub units: Vec<Unit>,
     pub terrains: Vec<Terrain>,
+    /// The union water field over every water footprint, and the ice sheet's
+    /// per-cell hp over the same lattice. Both are rebuilt from `terrains` by
+    /// [`World::rebuild_water`], never edited in place.
+    pub water: WaterField,
+    pub ice: IceField,
     pub projectiles: Vec<Projectile>,
     pub grid: Vec<Vec<usize>>,
     pub grid_cell: f32,
@@ -62,6 +72,8 @@ impl World {
         Self {
             units: Vec::new(),
             terrains: Vec::new(),
+            water: WaterField::default(),
+            ice: IceField::default(),
             projectiles: Vec::new(),
             grid: Vec::new(),
             grid_cell: 64.0,
@@ -124,27 +136,6 @@ impl World {
             {
                 c.size += 1;
             }
-        }
-    }
-
-    pub fn rebuild_grid(&mut self) {
-        let cols = (self.w / self.grid_cell).ceil() as usize + 1;
-        let rows = (self.h / self.grid_cell).ceil() as usize + 1;
-        let n = cols * rows;
-        if self.grid.len() != n {
-            self.grid = vec![Vec::new(); n];
-        }
-        for b in &mut self.grid {
-            b.clear();
-        }
-        for (i, u) in self.units.iter().enumerate() {
-            if !u.alive {
-                continue;
-            }
-            let cx = (u.pos.x / self.grid_cell) as usize;
-            let cy = (u.pos.y / self.grid_cell) as usize;
-            let idx = cy.min(rows - 1) * cols + cx.min(cols - 1);
-            self.grid[idx].push(i);
         }
     }
 

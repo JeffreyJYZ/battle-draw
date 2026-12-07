@@ -28,10 +28,17 @@ export type Prim =
   | { k: "clip"; y: number; above: boolean; p: Prim }
   // The child shifted by `d`: evaluates the child at `p - d` (the shader's `g -= d`).
   | { k: "tr"; d: [number, number]; p: Prim }
+  // The child read through an affine map: evaluates it at `m * p + d`. A shear is not a turn
+  // (`rot`), and the rib cage is a box in a sheared frame (`side, y - CURVE * side`).
+  | { k: "aff"; m: [number, number, number, number]; d: [number, number]; p: Prim }
   // The intersection of its children: the shader's `max(a, b)` (`max(ribs, torso + 0.15)`).
   | { k: "max"; parts: Prim[] }
   // The child grown (negative `d`) or shrunk (positive `d`): the shader's `d + 0.15`.
-  | { k: "off"; by: number; p: Prim };
+  | { k: "off"; by: number; p: Prim }
+  // The child's complement: the shader's `-d` (`max(ribs, -hole)` is a ring, `max(body, -gaps)`
+  // a body with the gaps cut out). No distance field of a plain shape needs it; a region built
+  // as "this, except that" does.
+  | { k: "neg"; p: Prim };
 
 /** shader `rot(p, a)`: `vec2(c*x + s*y, -s*x + c*y)`. */
 export function rot(p: [number, number], a: number): [number, number] {
@@ -131,6 +138,12 @@ export function evalPrim(p: [number, number], prim: Prim): number {
     }
     case "tr":
       return evalPrim([p[0] - prim.d[0], p[1] - prim.d[1]], prim.p);
+    case "aff": {
+      // The child in a sheared frame: q = m * p + d.
+      const [a, b, c, d] = prim.m;
+      const q: [number, number] = [a * p[0] + b * p[1] + prim.d[0], c * p[0] + d * p[1] + prim.d[1]];
+      return evalPrim(q, prim.p);
+    }
     case "max": {
       let d = -1e9;
       for (const part of prim.parts) d = Math.max(d, evalPrim(p, part));
@@ -138,5 +151,7 @@ export function evalPrim(p: [number, number], prim: Prim): number {
     }
     case "off":
       return evalPrim(p, prim.p) + prim.by;
+    case "neg":
+      return -evalPrim(p, prim.p);
   }
 }

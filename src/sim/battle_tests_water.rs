@@ -1,8 +1,13 @@
 //! Per-unit terrain numbers: the extracted `waterPace` table and the single
 //! declared `waterArmor`.
 
+use crate::sim::battle;
 use crate::sim::defs::{UNIT_DEFS, index_of};
+use crate::sim::dust::DustKind;
+use crate::sim::terrain::TerrainKind;
 use crate::sim::terrain_hazards::wade_pace;
+use crate::sim::world::{mk_terrain, mk_unit};
+use crate::types::{Drawing, Vec2};
 
 /// The extracted `waterPace` table, keyed by unit name, with the bundle line it
 /// comes from. A unit absent here declares none in the bundle.
@@ -92,4 +97,98 @@ fn a_declared_pace_overrides_the_wade_formula() {
     assert_eq!(pace, 1.5, "the declared value wins over the size formula");
     // And a swimmer with no declaration still uses the formula.
     assert!(wade_pace(index_of("Soldier"), 8.63) < 1.0);
+}
+
+/// Drop one Soldier from `z = 10` onto water `radius` wide whose centre is `dx`
+/// from it, and return the kind of the landing puff.
+fn landing(radius: f32, dx: f32) -> DustKind {
+    let mut b = battle::Battle::new_normal(&Drawing::default(), &Drawing::default(), 5);
+    b.started = true;
+    let at = Vec2 { x: 400.0, y: 360.0 };
+    let mut u = mk_unit(0, 0, index_of("Soldier"), at);
+    u.z = 10.0;
+    // Stunned: it falls straight down instead of walking out of the pool.
+    u.stun = 10.0;
+    b.world.units.push(u);
+    b.world.terrains.push(mk_terrain(
+        TerrainKind::Water,
+        Vec2 {
+            x: at.x + dx,
+            y: at.y,
+        },
+        radius,
+    ));
+    let cursor = b.world.dust.written();
+    for _ in 0..30 {
+        b.tick(1.0 / 60.0);
+        if b.world.units[0].z <= 0.0 {
+            break;
+        }
+    }
+    (cursor..b.world.dust.written())
+        .filter_map(|s| b.world.dust.get(s))
+        .next()
+        .expect("the landing raised no puff")
+        .kind
+}
+
+/// The extracted wet test is `depthAt >= d && !frozenAt` (`c3e6031:11361`,
+/// `:11370-11391`), `d` being module 461's deep threshold: shallow water is dry.
+#[test]
+fn a_landing_is_dry_on_shallow_water_and_wet_in_the_deep() {
+    // The body is 120 px wide and the unit sits 10 px inside its shore: the
+    // depth there is the shallow ramp, under the deep threshold.
+    assert_eq!(landing(120.0, -110.0), DustKind::Dust, "shallow is dry");
+    // The same body centred under the unit is at full depth.
+    assert_eq!(landing(120.0, 0.0), DustKind::Splash, "deep is wet");
+}
+
+/// A body moving through water drags the ripple: the wake lands on the surface,
+/// the window the renderer samples changes between ticks, and a dry battle runs
+/// the same steps without a ripple.
+#[test]
+fn a_body_moving_through_water_ripples_between_ticks() {
+    let at = Vec2 { x: 400.0, y: 360.0 };
+    let mut b = battle::Battle::new_normal(&Drawing::default(), &Drawing::default(), 5);
+    b.started = true;
+    b.world
+        .terrains
+        .push(mk_terrain(TerrainKind::Water, at, 120.0));
+    // A rebuild after the paint keeps the ripple the battle started with.
+    b.world.rebuild_water();
+    assert!(
+        b.world.water.ripple().is_some(),
+        "the battle runs no ripple"
+    );
+    let mut u = mk_unit(0, 0, index_of("Soldier"), at);
+    u.vel = Vec2 { x: 100.0, y: 0.0 };
+    // Stunned, so it stays in the pool instead of walking out of it.
+    u.stun = 10.0;
+    b.world.units.push(u);
+    let before = b.world.water.window(&b.world.terrains[0]).ripple;
+    let before = before.expect("the published water row dropped the ripple");
+    for _ in 0..2 {
+        b.tick(1.0 / 60.0);
+        b.world.units[0].vel = Vec2 { x: 100.0, y: 0.0 };
+    }
+    let after = b.world.water.window(&b.world.terrains[0]).ripple;
+    let after = after.expect("the published water row dropped the ripple");
+    assert!(
+        after.height.iter().any(|&h| h != 0.0),
+        "no wake landed on the surface"
+    );
+    assert_ne!(before.height, after.height, "the ripple did not move");
+
+    // No water anywhere: the field still steps, and stays flat.
+    let mut dry = battle::Battle::new_normal(&Drawing::default(), &Drawing::default(), 5);
+    dry.started = true;
+    for _ in 0..2 {
+        dry.tick(1.0 / 60.0);
+    }
+    let flat = dry
+        .world
+        .water
+        .ripple()
+        .expect("a dry battle has no ripple");
+    assert_eq!(flat.peak(), 0.0, "a dry field rippled");
 }

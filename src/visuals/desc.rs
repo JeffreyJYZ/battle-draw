@@ -94,6 +94,9 @@ pub struct LayerDesc {
     pub pivot: [f32; 2],
     /// Drawn only for a risen unit: the shader's `if (undead)` blocks (`:22213`).
     pub undead: bool,
+    /// Drawn only when the skeleton bit is set (`:22213`): the cage that replaces the body's fill
+    /// (its rib gaps are its holes) and the ink band beside them.
+    pub skeletal: bool,
     pub loops: &'static [Loop],
 }
 

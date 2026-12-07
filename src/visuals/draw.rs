@@ -18,27 +18,11 @@ use super::frame::Frame;
 use super::giant;
 use super::giant_eye;
 use super::motion::{self, Motion, Part};
-use super::walk::Step;
-use super::{BrushId, LayerDesc, Pose, WalkDesc, foot_step, layers_pose, walk_of};
+use super::walk::{Step, limb_shift};
+use super::{BrushId, LayerDesc, Pose, layers_pose, walk_of};
 use crate::types::Vec2;
 use rune::Color;
 use rune::shape::{FillRule, LineCap};
-
-/// The offset a layer takes from the walk: its own limb's, at the unit's real phase.
-///
-/// The shader's `footStep` is continuous (`:22213`), so the offset is read from it rather than
-/// from the two tabulated extremes: `footStep(ph + parity*PI) * (reach, lift) * amp`, with `amp`
-/// the stride weight `clamp(walk.y, 0, 1)`. A unit standing still has `amp` 0 and draws its feet
-/// where the geometry put them.
-fn limb_shift(layer: &LayerDesc, walk: &WalkDesc, step: Step, m: &Motion) -> (f32, f32) {
-    if !walk.has || layer.limb < 0 {
-        return (0.0, 0.0);
-    }
-    let ph = step.phase() + layer.limb as f32 * std::f32::consts::PI;
-    let (sx, sy) = foot_step(ph);
-    let amp = m.stride.clamp(0.0, 1.0);
-    (sx * walk.reach * amp, -sy * walk.lift * amp)
-}
 
 /// The sway transform a layer takes: a weapon's lag and bob, a hat's rock, a Giant's eye.
 fn part_of(brush: BrushId, layer: &LayerDesc, m: &Motion) -> Part {
@@ -53,7 +37,7 @@ fn part_of(brush: BrushId, layer: &LayerDesc, m: &Motion) -> Part {
     // A risen boar's pupil is the shader's small undead one, `0.06075` against `0.10935`.
     if brush.0 == motion::BRUSH_BOAR && m.undead && layer.tag == "eye.pupil" {
         return Part {
-            scale: Some((motion::BOAR_PUPIL_AT, motion::BOAR_UNDEAD_PUPIL)),
+            scale: Some((motion::BOAR_PUPIL_AT, [motion::BOAR_UNDEAD_PUPIL; 2])),
             ..Part::STILL
         };
     }
@@ -108,28 +92,30 @@ pub fn draw_layers(
     // A part whose own extent is under half a pixel at this unit's size is not visible; the body
     // layer is always drawn, so a unit is never a hole.
     let min_extent = (MIN_PART_PX * 0.5) / f.body_radius();
+    // A skeleton's rib cage: read as the body's fill, so the paint under each gap is really gone.
+    let cage = m
+        .skeletal
+        .then(|| super::skeleton::cage_of(layers))
+        .flatten();
     for layer in layers {
+        // The shader draws these inside `if (skeletal)` (`:22213`).
+        if layer.skeletal && (!m.skeletal || layer.tag == super::skeleton::CAGE_TAG) {
+            continue;
+        }
         // A layer with no triangle to fill is a point, not a part: skip before building a path.
         if layer.loops.iter().all(|l| l.pts.len() < 3) {
             continue;
         }
-        if !layer.body && layer.extent < min_extent {
+        if !layer.body && layer.extent < min_extent && !layer.skeletal {
             continue;
         }
         // A risen unit's overlays: the shader paints them inside `if (undead)` (`:22213`).
         if layer.undead && !m.undead {
             continue;
         }
+        let part = part_of(brush, layer, &m);
         let shift = limb_shift(layer, &walk, step, &m);
-        let path = super::leg_path(
-            brush,
-            layer,
-            &f,
-            shift,
-            part_of(brush, layer, &m),
-            &m,
-            &walk,
-        );
+        let path = super::leg_path(brush, layer, &f, shift, part, &m, &walk);
         // `inked()`'s rim, under the fill: the shader paints it first, and the fill covers all but
         // the band outside the part's own loop.
         let rim = super::shade::rim_points(layer.ink, f.body_radius());
@@ -147,6 +133,8 @@ pub fn draw_layers(
                 },
             );
         }
+        // The body, and its lit-from-above wash, fill the cage when the bones show.
+        let fill = super::skeleton::body_fill(cage, layer, &f, shift, part).unwrap_or(path);
         // A risen unit's eye is the shader's milky white (`:22213`, `undead ? vec3(0.95,
         // 0.94, 0.77) : IVORY`); a charging boar's pupil is red, never while risen.
         let (r, g, b) = match m.undead_eye() {
@@ -160,10 +148,10 @@ pub fn draw_layers(
             // `beanBody`'s lit-from-above wash: white at `shade` alpha at the top edge, clear at the
             // bottom, composited over the part's own fill (which stays a flat fill of its colour).
             let grad = super::shade::shaded(layer.shade);
-            std::mem::take(shape).fill_path_gradient_with(&path, FillRule::EvenOdd, grad)
+            std::mem::take(shape).fill_path_gradient_with(&fill, FillRule::EvenOdd, grad)
         } else {
             std::mem::take(shape).fill_path_with(
-                &path,
+                &fill,
                 FillRule::EvenOdd,
                 Color { r, g, b, a: 1.0 },
             )

@@ -16,6 +16,9 @@ pub use legs::*;
 mod legs_joint;
 pub use legs_joint::*;
 
+use super::desc::{LayerDesc, WalkDesc};
+use super::motion::Motion;
+
 /// The shader's `footStep` (`c3e6031.pretty.js:22213`): where a foot is at phase `ph`, in its own
 /// reach units. `x` runs forward +1 to back -1 (planted, sliding back under the body for half the
 /// cycle), then the foot lifts (`y`, 0..1) and swings forward again.
@@ -27,6 +30,22 @@ pub fn foot_step(ph: f32) -> (f32, f32) {
     let w = (u - 0.5) * 2.0;
     let s = w * w * (3.0 - 2.0 * w); // smoothstep(0, 1, w)
     (-1.0 + 2.0 * s, (std::f32::consts::PI * w).sin())
+}
+
+/// The offset a layer takes from the walk: its own limb's, at the unit's real phase.
+///
+/// The shader's `footStep` is continuous (`c3e6031.pretty.js:22213`), so the offset is read from it
+/// rather than from the two tabulated extremes: `footStep(ph + parity*PI) * (reach, lift) * amp`,
+/// with `amp` the stride weight `clamp(walk.y, 0, 1)`. A unit standing still has `amp` 0 and draws
+/// its feet where the geometry put them.
+pub(crate) fn limb_shift(layer: &LayerDesc, walk: &WalkDesc, step: Step, m: &Motion) -> (f32, f32) {
+    if !walk.has || layer.limb < 0 {
+        return (0.0, 0.0);
+    }
+    let ph = step.phase() + layer.limb as f32 * std::f32::consts::PI;
+    let (sx, sy) = foot_step(ph);
+    let amp = m.stride.clamp(0.0, 1.0);
+    (sx * walk.reach * amp, -sy * walk.lift * amp)
 }
 
 /// A unit's stride phase, in radians: the shader's `v_walk.x`, wrapped to one cycle.

@@ -75,8 +75,10 @@ impl Snapshot {
                 eating: super::super::anim::eating(u),
                 eat: super::super::anim::eat_fraction(u),
                 undead: u.extracted_undead(),
+                skeleton: u.skeleton,
                 time: w.time,
                 dart_seed: (DART_SPREAD * i as f32) % 1.0,
+                hop_lift: u.slime.lift,
             });
         }
         for t in &w.terrains {
@@ -99,8 +101,14 @@ impl Snapshot {
                 hp: t.hp,
                 aspect,
                 canopy,
-                water: t.water_cells(),
-                ice: t.ice_sheet(&w.terrains),
+                water: match t.kind {
+                    TerrainKind::Water => Some(w.water.window(t)),
+                    _ => None,
+                },
+                ice: match t.kind {
+                    TerrainKind::Ice => Some(w.ice.sheet(t, &w.water)),
+                    _ => None,
+                },
             });
         }
         for p in &w.projectiles {

@@ -98,6 +98,7 @@ impl Battle {
                 continue;
             }
             let g = goal[(w.units[i].team as usize) % 2];
+            super::slime::tick(w, i, targets[i]);
             step::step(w, i, targets[i], g, dt);
         }
         // Stance after the brain: `prone`/`climb` are written by the unit's own brain in the
@@ -120,6 +121,9 @@ impl Battle {
         super::fire::tick(w, dt);
         super::plague::tick(w, dt);
         super::terrain_hazards::apply(w);
+        // The water surface's height field steps on the battle clock, after the
+        // fluid pass has queued this tick's splats.
+        w.water.step_ripple(dt);
         super::projectile_step::projectile_hits(w, dt);
         self.lifecycle(dt);
         self.sample(dt);

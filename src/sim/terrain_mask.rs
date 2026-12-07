@@ -1,16 +1,30 @@
 //! Per-cell water depth: the ramp `water.frag` samples, generated the way the
 //! bundle generates its mask.
 //!
-//! `WaterField.shelve` (`c3e6031.pretty.js:12101-12130`): a painted cell starts
-//! at depth 1; two chamfer passes give every cell its 8-connected distance to
-//! the nearest dry cell (capped at 12); that shore distance becomes the `level`
-//! ramp (`:12129`). The renderer uploads `level >= 0.05` as the mask's red and
-//! `level >= 0.75` as its green, each softened by two 3x3 box blurs
-//! (`:24551-24559`; the thresholds are module 461's `f`, `l`, `d` at
-//! `:11952-11956`).
+//! `WaterField` (`c3e6031.pretty.js:11965-12209`) is one grid over the whole
+//! battle: painted cells start at depth 1, two chamfer passes give every cell its
+//! 8-connected distance to the nearest dry cell (capped at 12), and that shore
+//! distance becomes the `level` ramp (`:12129`). Two overlapping water dabs share
+//! one shore distance because they share one grid. The renderer uploads
+//! `level >= 0.05` as the mask's red and `level >= 0.75` as its green, each
+//! softened by two 3x3 box blurs (`:24551-24559`; the thresholds are module 461's
+//! `f`, `l`, `d` at `:11952-11956`).
+//!
+//! [`WaterCells`] is one footprint's window onto that field, so a snapshot row
+//! stays a small self-contained view.
 
 use super::terrain::{Terrain, TerrainKind};
-use super::terrain_cells::{Grid, TILE, shelve, soften, threshold};
+use super::terrain_cells::{shelve, soften, threshold};
+
+pub use super::grid::FieldGrid;
+
+#[path = "terrain_mask_field.rs"]
+mod field;
+pub use field::{LOCAL_MARGIN, WaterField};
+
+#[path = "terrain_mask_ripple.rs"]
+mod ripple;
+pub use ripple::{RippleField, RippleView};
 
 /// The level at which a cell counts as wet (module 461 `f`, `:11956`).
 pub const WET_LEVEL: f32 = 0.05;
@@ -19,10 +33,10 @@ pub const SHALLOW_LEVEL: f32 = 0.45;
 /// The level past which a cell is deep (module 461 `d`, `:11955`), `u_deep`.
 pub const DEEP_LEVEL: f32 = 0.75;
 /// The shore distance's own cap (`o[t] = 12`, `:12103`).
-const SHORE_CAP: u8 = 12;
+pub(crate) const SHORE_CAP: u8 = 12;
 
-/// Per-cell water depth: the bundle's `level` ramp and the two channels
-/// `water.frag` samples.
+/// Per-cell water depth: one footprint's window onto the field's `level` ramp
+/// and the two channels `water.frag` samples.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct WaterCells {
     pub cols: u16,
@@ -34,6 +48,9 @@ pub struct WaterCells {
     pub wet: Vec<f32>,
     /// The shader's green: past the shallow band (`level >= 0.75`), softened twice.
     pub deep: Vec<f32>,
+    /// The ripple height window over the same footprint, when the field carries
+    /// one; the surface samples it instead of drawing fixed crest arcs.
+    pub ripple: Option<RippleView>,
 }
 
 impl WaterCells {
@@ -51,37 +68,27 @@ impl WaterCells {
     pub fn deep_at(&self, i: usize) -> f32 {
         self.deep.get(i).copied().unwrap_or(0.0)
     }
+
+    /// True when no cell carries a level, e.g. a defaulted row.
+    pub fn is_empty(&self) -> bool {
+        self.level.is_empty()
+    }
 }
 
-/// A water footprint's depth field; `None` for every other kind.
+/// A water footprint's depth field, as a window onto a field built over just
+/// that footprint; `None` for every other kind. A caller holding the whole
+/// terrain list builds [`WaterField::over`] once instead, so overlapping bodies
+/// share depth.
 pub fn water_cells(t: &Terrain) -> Option<WaterCells> {
     if t.kind != TerrainKind::Water {
         return None;
     }
-    let g = Grid::over(t.pos, t.radius);
-    let mut shore = vec![0u8; g.cells()];
-    for (i, s) in shore.iter_mut().enumerate() {
-        if t.contains(g.at(i)) {
-            *s = SHORE_CAP;
-        }
-    }
-    shelve(&mut shore, g.cols, g.rows);
-    let level: Vec<f32> = shore.iter().map(|&s| level_of(s)).collect();
-    let wet = soften(&threshold(&level, WET_LEVEL), g.cols, g.rows);
-    let deep = soften(&threshold(&level, DEEP_LEVEL), g.cols, g.rows);
-    Some(WaterCells {
-        cols: g.cols as u16,
-        rows: g.rows as u16,
-        cell: TILE,
-        level,
-        wet,
-        deep,
-    })
+    Some(WaterField::local(t, std::slice::from_ref(t)).window(t))
 }
 
 /// `level` from a shore distance (`:12129`): dry at 0, the shallow ramp over
 /// the first two cells, deep from the third.
-fn level_of(shore: u8) -> f32 {
+pub(crate) fn level_of(shore: u8) -> f32 {
     if shore == 0 {
         0.0
     } else if shore > 2 {
@@ -89,6 +96,26 @@ fn level_of(shore: u8) -> f32 {
     } else {
         SHALLOW_LEVEL * (0.5 + 0.5 * f32::from(shore) / 2.0)
     }
+}
+
+/// The bundle's shore pass over a painted lattice, in place: distance to the
+/// nearest dry cell, then the level ramp.
+pub(crate) fn shelve_level(depth: &[f32], cols: usize, rows: usize) -> (Vec<u8>, Vec<f32>) {
+    let mut shore: Vec<u8> = depth
+        .iter()
+        .map(|&d| if d >= WET_LEVEL { SHORE_CAP } else { 0 })
+        .collect();
+    shelve(&mut shore, cols, rows);
+    let level = shore.iter().map(|&s| level_of(s)).collect();
+    (shore, level)
+}
+
+/// The two uploaded colour channels: wet and deep, each cut then softened twice.
+pub(crate) fn channels(level: &[f32], cols: usize, rows: usize) -> (Vec<f32>, Vec<f32>) {
+    (
+        soften(&threshold(level, WET_LEVEL), cols, rows),
+        soften(&threshold(level, DEEP_LEVEL), cols, rows),
+    )
 }
 
 #[cfg(test)]

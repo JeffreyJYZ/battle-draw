@@ -16,6 +16,15 @@ use crate::types::Vec2;
 /// `u.vx[i] = 80 * cos(a)` (`c3e6031.pretty.js:4548-4549`).
 pub const SPILL_SPEED: f32 = 80.0;
 
+/// The extracted `Yt.n(size)` (`module527.txt:402-404`): `(G + B * size) * l.o`
+/// with `G = 7`, `B = 5` and `l.o` module 380's `k = 1.1`
+/// (`c3e6031.pretty.js:10870`), the mound's radius for a colony of `size`
+/// (`:4531`, `:4574`). The audit's `7 + 5 * size` is the inner sum; the 1.1
+/// scale is the bundle's own.
+pub fn spill_radius(size: f32) -> f32 {
+    (7.0 + 5.0 * size) * 1.1
+}
+
 /// Dust puffs the hill's `onDeath` adds (`module527.txt:457-465`).
 pub const DEATH_PUFFS: usize = 4;
 /// Size of each death puff, the extracted `0.9` (`module527.txt:462`).
@@ -64,7 +73,11 @@ fn spill(w: &mut World, colony: &Colony, hill: usize) {
         return;
     }
     let h = &w.units[hill];
-    let (hx, hy, r, team) = (h.pos.x, h.pos.y, h.radius, h.team);
+    // `r = Yt.n(col.size[e])` (`:4531`): the spill ring is the mound's size
+    // radius, not the hill body's raw radius. `aim.x` carries the size
+    // (`module527.txt:4577`, grown at `c3e6031.pretty.js:4566-4578`).
+    let r = spill_radius(h.aim.x);
+    let (hx, hy, team) = (h.pos.x, h.pos.y, h.team);
     let mut soldiers = colony.soldiers;
     for _ in 0..indoors {
         let a = w.rng.next_f32() * std::f32::consts::TAU;

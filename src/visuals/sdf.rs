@@ -46,6 +46,9 @@ struct Prim {
     /// A child shifted by `d`: a pose's offset (`g -= d`).
     #[serde(default)]
     d: [f32; 2],
+    /// The matrix of an `aff` child: it is read at `m * p + d` (a sheared frame).
+    #[serde(default)]
+    m: [f32; 4],
     /// How far an `off` child is grown (negative) or shrunk (positive): the shader's `d + 0.15`.
     #[serde(default)]
     by: f32,
@@ -154,12 +157,23 @@ impl Prim {
                 let child = self.p.as_deref().expect("tr has a child");
                 child.d([p[0] - self.d[0], p[1] - self.d[1]])
             }
+            // The child read through an affine map: a rib cage's box in its sheared frame.
+            "aff" => {
+                let child = self.p.as_deref().expect("aff has a child");
+                let [a, b, c, d] = self.m;
+                child.d([
+                    a * p[0] + b * p[1] + self.d[0],
+                    c * p[0] + d * p[1] + self.d[1],
+                ])
+            }
             "max" => self
                 .parts
                 .iter()
                 .map(|q| q.d(p))
                 .fold(f32::NEG_INFINITY, f32::max),
             "off" => self.p.as_deref().expect("off has a child").d(p) + self.by,
+            // The child's complement: a region built as "this, except that" (`max(body, -gaps)`).
+            "neg" => -self.p.as_deref().expect("neg has a child").d(p),
             _ => smin(self.parts[0].d(p), self.parts[1].d(p), self.kk),
         }
     }

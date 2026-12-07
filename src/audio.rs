@@ -170,3 +170,15 @@ mod filter;
 #[cfg(test)]
 #[path = "audio/tests/attenuation.rs"]
 mod attenuation;
+
+#[cfg(test)]
+#[path = "audio/tests/gates.rs"]
+mod gate_tests;
+
+#[cfg(test)]
+#[path = "audio/tests/params.rs"]
+mod params;
+
+#[cfg(test)]
+#[path = "audio/tests/shock.rs"]
+mod shock;

@@ -8,7 +8,11 @@ use super::source::{Brush, Who};
 use super::*;
 
 fn presets(e: Event, who: Who, size: f32, random: f32) -> Vec<Preset> {
-    e.route(who, size, random, 0.0).voices().to_vec()
+    e.route(who, size, random, 0.0)
+        .voices()
+        .iter()
+        .map(|l| l.preset)
+        .collect()
 }
 
 /// A strike starts every named voice that has samples, in order.
@@ -88,7 +92,7 @@ fn the_ignite_scream_waits_for_the_one_third_gate() {
     let low = Event::Ignite.route(soldier, 1.0, 0.0, 0.0);
     let high = Event::Ignite.route(soldier, 1.0, 0.9, 0.0);
     assert!(low.audible);
-    assert_eq!(low.voices(), &[Preset::Voice]);
+    assert_eq!(low.voices()[0].preset, Preset::Voice);
     assert!(!high.audible, "ignite played without its scream layer");
 }
 

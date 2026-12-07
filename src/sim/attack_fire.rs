@@ -100,8 +100,10 @@ pub fn fire(w: &mut World, i: usize, t: usize, p: &ProjectileDef, cd: f32) {
     w.sounds
         .emit_source(crate::audio::Sfx::Launch, 1.0, from.x, w.w, who);
     if flame {
+        // Extracted `Flame` magnitude is 3 at both its emits (`c3:1639`,
+        // `c3:1855`); the ring keeps it raw and the mixer clamps the gain.
         w.sounds
-            .emit_source(crate::audio::Sfx::Flame, 1.0, from.x, w.w, who);
+            .emit_source(crate::audio::Sfx::Flame, 3.0, from.x, w.w, who);
     }
     w.units[i].ammo -= 1.0;
     w.units[i].cooldown = cd + w.rng.next_f32() * def.attack_cooldown_jitter.unwrap_or(0.0);
