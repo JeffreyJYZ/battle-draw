@@ -2,9 +2,13 @@
 //!
 //! Straight port of the reference's `f` class (`c3e6031.pretty.js:11650-11677`): capacity
 //! `1024`, `written` a monotonic counter, no allocation on `emit`, and a reader that skips
-//! whatever fell out of the ring. That is what makes 5000 hits in one tick a write to a
-//! bounded array instead of 5000 voices.
+//! whatever fell out of the ring. The reference slot also carries `x`, `y`, `size` and
+//! `who`; this port keeps `x` (it feeds panning, `:8155`), `who` (it selects the
+//! brush-conditional voices, `:7499-7640`) and the battlefield width that `panAt`
+//! divides by (`:8499`), and drops `y` because nothing reads it yet.
 
+use super::catalog::Event;
+use super::source::Who;
 use super::{Mixer, Sfx};
 
 /// Extracted: `d = 1024` ring slots (`:11649`).
@@ -13,8 +17,13 @@ pub const CAPACITY: usize = 1024;
 /// Bounded event queue. Only the newest [`CAPACITY`] events survive a burst; older ones
 /// are overwritten exactly as the reference's `written % capacity` does.
 pub struct Events {
-    kind: [u8; CAPACITY],
+    kind: [Event; CAPACITY],
     size: [f32; CAPACITY],
+    /// Source x and the battlefield width it was measured against (`:11653`, `:8499`).
+    x: [f32; CAPACITY],
+    width: [f32; CAPACITY],
+    /// The source's unit type and kind, the reference's `who` slot (`:11656`).
+    who: [Who; CAPACITY],
     /// Monotonic count of every event ever emitted, as the reference's `written`.
     written: u64,
     /// How far the mixer has consumed, as the reference's `read`.
@@ -30,19 +39,43 @@ impl Default for Events {
 impl Events {
     pub fn new() -> Self {
         Self {
-            kind: [0; CAPACITY],
+            kind: [Event::Shot; CAPACITY],
             size: [1.0; CAPACITY],
+            x: [0.5; CAPACITY],
+            width: [1.0; CAPACITY],
+            who: [Who::NONE; CAPACITY],
             written: 0,
             read: 0,
         }
     }
 
-    /// Queue one event. `size` is the reference's event magnitude (`0..~1.5`): it scales
-    /// gain, so a heavy hit is louder than a scrape.
+    /// Queue one event centred, as a caller with no position (battle effects, tests).
+    /// `size` is the reference's event magnitude (`0..~1.5`): it scales gain, so a
+    /// heavy hit is louder than a scrape.
     pub fn emit(&mut self, sfx: Sfx, size: f32) {
+        self.emit_at(sfx, size, 0.5, 1.0);
+    }
+
+    /// Queue one event at a source position: `x` on a battlefield `width` wide. The
+    /// width is the reference's `sim.width` (`:8499`), captured here because the mixer
+    /// has no world to ask.
+    pub fn emit_at(&mut self, sfx: Sfx, size: f32, x: f32, width: f32) {
+        self.emit_source(sfx, size, x, width, Who::NONE);
+    }
+
+    /// [`Self::emit_at`] with the source identity the reference carries in `who`
+    /// (`:11656`): the brush and the branches read off it.
+    pub fn emit_source(&mut self, sfx: Sfx, size: f32, x: f32, width: f32, who: Who) {
+        self.emit_event(sfx.event(), who, size, x, width);
+    }
+
+    pub(super) fn emit_event(&mut self, event: Event, who: Who, size: f32, x: f32, width: f32) {
         let slot = (self.written % CAPACITY as u64) as usize;
-        self.kind[slot] = sfx as u8;
+        self.kind[slot] = event;
         self.size[slot] = size.clamp(0.0, VOICE_SIZE_MAX);
+        self.x[slot] = x;
+        self.width[slot] = width;
+        self.who[slot] = who;
         self.written += 1;
     }
 
@@ -60,8 +93,13 @@ impl Events {
         }
         while self.read < self.written {
             let slot = (self.read % CAPACITY as u64) as usize;
-            let sfx = SFX[self.kind[slot] as usize];
-            mixer.play_scaled(sfx, self.size[slot]);
+            mixer.play_event_from(
+                self.kind[slot],
+                self.who[slot],
+                self.size[slot],
+                self.x[slot],
+                self.width[slot],
+            );
             self.read += 1;
         }
     }
@@ -83,6 +121,16 @@ impl Events {
         self.written.saturating_sub(cursor).min(CAPACITY as u64)
     }
 
+    /// The source position stored for sequence `seq`, while the ring still holds it.
+    #[cfg(test)]
+    pub(super) fn position(&self, seq: u64) -> Option<(f32, f32)> {
+        if seq >= self.written || self.written - seq > CAPACITY as u64 {
+            return None;
+        }
+        let slot = (seq % CAPACITY as u64) as usize;
+        Some((self.x[slot], self.width[slot]))
+    }
+
     /// The loudest event written since `cursor`, `0` when none. Flash and shake read this
     /// so a light hit and a killing blow are told apart without re-deriving damage.
     pub fn peak_size_since(&self, cursor: u64) -> f32 {
@@ -102,14 +150,3 @@ impl Events {
 /// Extracted: `Math.min(1.5, ...)` on a voice's gain (`c3e6031.pretty.js:8535`), which is
 /// also the ceiling an event's `size` may push it to.
 const VOICE_SIZE_MAX: f32 = 1.5;
-
-/// Index by discriminant; order must match [`Sfx`].
-const SFX: [Sfx; 7] = [
-    Sfx::MeleeHit,
-    Sfx::Death,
-    Sfx::Launch,
-    Sfx::Impact,
-    Sfx::Spawn,
-    Sfx::UiClick,
-    Sfx::Victory,
-];

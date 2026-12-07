@@ -22,12 +22,23 @@ pub fn open(mixer: Arc<Mutex<Mixer>>) -> Option<cpal::Stream> {
                     out.fill(0.0);
                     return;
                 };
-                if s.len() != frames {
-                    s.resize(frames, 0.0);
+                if s.len() != frames * 2 {
+                    s.resize(frames * 2, 0.0);
                 }
                 m.render(&mut s);
+                // Interleaved stereo out: first two lanes get L/R, a mono device gets
+                // their average, any further lanes stay silent.
                 for (i, frame) in out.chunks_mut(lanes).enumerate() {
-                    frame.fill(s[i]);
+                    let (l, r) = (s[i * 2], s[i * 2 + 1]);
+                    if lanes >= 2 {
+                        frame[0] = l;
+                        frame[1] = r;
+                        for c in frame.iter_mut().skip(2) {
+                            *c = 0.0;
+                        }
+                    } else {
+                        frame[0] = (l + r) * 0.5;
+                    }
                 }
             },
             |err| eprintln!("audio: {err}"),

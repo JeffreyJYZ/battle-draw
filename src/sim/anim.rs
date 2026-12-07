@@ -48,6 +48,8 @@ pub struct Anim {
     pub last_vx: f32,
     /// The walk cycle phase in radians, `v_walk.x`.
     pub walk_phase: f32,
+    /// This tick crossed a footfall (`:23962-23968`): the step-sound pass reads it.
+    pub footfall: bool,
     /// Seconds of Giant meal left; 0 for every other body.
     pub eat: f32,
 }
@@ -98,14 +100,21 @@ pub fn angry(u: &Unit) -> f32 {
     (-u.anim.mood).max(0.0)
 }
 
-/// How far into its meal a Giant is, 0..1, shaped like the shader's
-/// `eating = smoothstep(0, 0.2, eat)` (`:22213`): 0 when not eating.
-pub fn eating(u: &Unit) -> f32 {
+/// How far into its meal a Giant is, the raw fraction 0..1: the bundle's `eat = lift - 2.0`
+/// (`c3e6031.pretty.js:22213`), which its chomp oscillates on. 0 when not eating.
+pub fn eat_fraction(u: &Unit) -> f32 {
     if u.anim.eat <= 0.0 {
         return 0.0;
     }
-    let done = 1.0 - u.anim.eat / EAT_TIME;
-    let t = (done / 0.2).clamp(0.0, 1.0);
+    (1.0 - u.anim.eat / EAT_TIME).clamp(0.0, 1.0)
+}
+
+/// How far into its meal a Giant is, 0..1, shaped like the shader's
+/// `eating = smoothstep(0, 0.2, eat)` (`:22213`): 0 when not eating. The 0.2 ramp
+/// flattens at 1 for the rest of the meal, which is why the chomp reads
+/// [`eat_fraction`] instead.
+pub fn eating(u: &Unit) -> f32 {
+    let t = (eat_fraction(u) / 0.2).clamp(0.0, 1.0);
     t * t * (3.0 - 2.0 * t)
 }
 

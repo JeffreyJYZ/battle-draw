@@ -100,7 +100,8 @@ pub struct Snapshot {
     pub hills: Vec<SnapHill>,
     /// The animation channels beside each unit, index-parallel to `units`: the
     /// mood that reddens an eye, the sway spring, the walk phase, the Giant's
-    /// meal and the clock its darting pupil reads.
+    /// meal (smoothstepped and raw) and the clock its darting pupil reads, plus
+    /// the undead bit that milks a risen unit's eye.
     pub motion: Vec<SnapMotion>,
     /// How grown each hill in `hills` is, index-parallel to it.
     pub hill_growth: Vec<SnapHillGrowth>,

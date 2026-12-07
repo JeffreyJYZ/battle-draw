@@ -5,6 +5,8 @@
 //! was the body colour, every part met with no edge, and nothing moved. Each test file here holds
 //! one half of the fix, reading the built `Shape` back rather than the data that fed it.
 
+#[path = "face.rs"]
+mod face;
 #[path = "layers_beast.rs"]
 mod layers_beast;
 #[path = "layers_budget.rs"]
@@ -23,3 +25,5 @@ mod layers_shade;
 mod layers_walk;
 #[path = "motion.rs"]
 mod motion;
+#[path = "parts.rs"]
+mod parts;

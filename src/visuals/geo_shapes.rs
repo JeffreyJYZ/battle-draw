@@ -75,10 +75,16 @@ pub(super) struct GeoLayer {
     /// How far the top of the part lifts towards white (`beanBody`'s shading); 0 for none.
     #[serde(default)]
     pub(super) shade: f32,
+    /// The point the part bends about (an ear's base, a gut's middle), body radii.
+    #[serde(default)]
+    pub(super) pivot: [f32; 2],
+    /// Drawn only for a risen unit: the shader's `if (undead)` blocks (`:22213`).
+    #[serde(default)]
+    pub(super) undead: bool,
     pub(super) loops: Vec<GeoLoop>,
 }
 
-/// A walk table: a foot's offset (body radii) at each phase, for each limb of its pair.
+/// A walk table: a foot's reach and lift (body radii), which `footStep` is scaled by.
 #[derive(Deserialize)]
 pub(super) struct GeoWalk {
     pub(super) name: String,
@@ -86,7 +92,6 @@ pub(super) struct GeoWalk {
     pub(super) reach: f32,
     #[serde(default)]
     pub(super) lift: f32,
-    pub(super) offsets: Vec<Vec<[f32; 2]>>,
 }
 
 impl GeoLayer {

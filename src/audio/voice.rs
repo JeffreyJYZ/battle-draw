@@ -1,0 +1,102 @@
+//! The named sounds the brush-conditional arms of the reference switch select.
+//!
+//! One variant per reference sound name those arms use (`c3e6031.pretty.js:7499-7640`).
+//! [`Voice::preset`] groups it like every other sound in this port, and
+//! [`Voice::empty`] records whether the reference's bank index lists it with zero
+//! samples: `AUDIO.md` §2 from the live `sounds/index.json`, and `play` refuses a
+//! zero-length bank (`:8511`), so a branch naming only empty voices is silent.
+
+use super::presets::Preset;
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Voice {
+    // Strike family (`:7560-7619`).
+    ZombieBite,
+    Zombie,
+    Spear,
+    Blade,
+    CheetahBite,
+    ApeSmash,
+    Club,
+    Giant,
+    Gorilla,
+    Punch,
+    Boar,
+    RatBite,
+    Rat,
+    BiteSmall,
+    GatorBite,
+    Gator,
+    PiranhaBite,
+    SnakeBite,
+    SnakeSnap,
+    Slime,
+    BiteBig,
+    Smash,
+    // Hurt family (`:7499-7515`).
+    Grunt,
+    SlimeHit,
+    BoarHit,
+    CheetahHit,
+    GiantHit,
+    // Charge family (`:7516-7524`).
+    GatorHiss,
+    RomanCharge,
+    RomanChargeCrowd,
+    // Flame and Ignite (`:7536-7549`).
+    DragonBreath,
+    Flame,
+    Ignite,
+    Scream,
+    // Trample (`:7622-7632`).
+    DragonTail,
+    Trample,
+    Horse,
+    // Death (`:7634-7661`).
+    Death,
+    // Hop and Cough (`:7489-7494`).
+    SlimeHop,
+    Cough,
+}
+
+impl Voice {
+    /// The preset this named sound collapses into, the same grouping the
+    /// non-branching events use.
+    pub fn preset(self) -> Preset {
+        use Voice::*;
+        match self {
+            ZombieBite | CheetahBite | GatorBite | PiranhaBite | SnakeBite | SnakeSnap
+            | RatBite | BiteBig | BiteSmall => Preset::Bite,
+            ApeSmash | Smash | Trample | DragonTail => Preset::Heavy,
+            Spear | Club | Blade | Punch => Preset::Hit,
+            Boar | Horse | Gorilla | Gator | Zombie | Rat | Giant | BoarHit | CheetahHit
+            | GiantHit | GatorHiss => Preset::Roar,
+            Slime | SlimeHit | SlimeHop => Preset::Slime,
+            Grunt | Cough | Scream => Preset::Voice,
+            DragonBreath | Flame | Ignite => Preset::Fire,
+            RomanCharge | RomanChargeCrowd => Preset::Charge,
+            Death => Preset::Thud,
+        }
+    }
+
+    /// The reference bank lists this name with zero samples (`AUDIO.md` §2):
+    /// `ricochet, flame, ignite, thunder, curse, blade, block, punch, smash,
+    /// bite-big, bite-small, slime, giant, drum, tree-fall, amb-water,
+    /// amb-gallop, dragon-tail, wings, flame-start`.
+    pub fn empty(self) -> bool {
+        use Voice::*;
+        matches!(
+            self,
+            Punch
+                | Blade
+                | Smash
+                | BiteBig
+                | BiteSmall
+                | Slime
+                | Giant
+                | Flame
+                | Ignite
+                | DragonTail
+        )
+    }
+}

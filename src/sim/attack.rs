@@ -77,6 +77,24 @@ pub fn attack(w: &mut World, i: usize, target: Option<usize>) {
             }
             w.units[t].vel.x *= slow;
             w.units[t].vel.y *= slow;
+            // Extracted Trample (`c3e6031.pretty.js:333`, `1695`, `17500`): the
+            // trampler's own brush picks `trample`, `boar` or `horse` (`:7622-7632`).
+            let (x, y, heading, radius) = (
+                w.units[i].pos.x,
+                w.units[i].pos.y,
+                w.units[i].facing,
+                w.units[i].radius,
+            );
+            w.sounds.emit_source(
+                crate::audio::Sfx::Trample,
+                1.0,
+                x,
+                w.w,
+                super::voices::who(&w.units[i]),
+            );
+            // Extracted trample dust (`:21502`): one entry at the point ahead of the
+            // trampler (`et`, `:21975-21982`), angle 0, size 1.6.
+            super::dust::trample(&mut w.dust, x, y, heading, radius);
             w.units[i].cooldown = cd;
             return;
         }

@@ -32,6 +32,8 @@ pub mod theme;
 pub mod topbar;
 
 #[cfg(test)]
+mod fonts_tests;
+#[cfg(test)]
 #[path = "result_copy_tests.rs"]
 mod result_copy_tests;
 #[cfg(test)]

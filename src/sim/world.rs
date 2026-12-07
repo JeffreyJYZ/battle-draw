@@ -26,6 +26,11 @@ pub struct World {
     pub left_strength: f32,
     pub right_strength: f32,
     pub sounds: crate::audio::Events,
+    /// Puff requests the sim raises for the effects layer: landing dust and splash,
+    /// trample dust (`c3e6031.pretty.js:11384-11391`, `:21502`).
+    pub dust: super::dust::Dust,
+    /// Smoothed footfall rate, the reference's `stepsDue` (`c3e6031.pretty.js:8398`).
+    pub steps_due: f32,
     /// Per-cohort casualty bookkeeping (`c3e6031:2839`): `joined` is the running
     /// total ever enrolled, `alive` the current size. A `casualtyRatio` is
     /// `1 - alive/joined`.
@@ -70,6 +75,8 @@ impl World {
             left_strength: 0.0,
             right_strength: 0.0,
             sounds: crate::audio::Events::new(),
+            dust: super::dust::Dust::new(),
+            steps_due: 0.0,
             cohorts: Vec::new(),
             records: super::records::Records::new(w, h),
         }

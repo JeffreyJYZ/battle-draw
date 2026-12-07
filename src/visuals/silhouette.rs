@@ -6,9 +6,10 @@
 //! build their polylines through `Frame` and `layer_path`, so the two cannot drift.
 
 use super::frame::{Frame, layer_path};
-use super::motion::Part;
+use super::motion::{Motion, Part};
 use super::resolved_for;
-use super::{BrushId, Pose};
+use super::walk::Step;
+use super::{BrushId, Pose, draw_unit_pose};
 use crate::types::Vec2;
 use rune::Color;
 use rune::shape::{FillRule, Path};
@@ -48,6 +49,29 @@ pub fn draw_silhouette_pose(
     let mut path = Path::new();
     layer_path(&mut path, d.loops, &f, (0.0, 0.0), Part::STILL);
     *shape = std::mem::take(shape).fill_path_with(&path, FillRule::EvenOdd, color);
+}
+
+/// Draw a unit at rest: `draw_unit_pose` with `Pose::Rest`, its feet planted and no sway.
+#[cfg_attr(not(test), allow(dead_code))]
+pub fn draw_unit(
+    shape: &mut rune::Shape,
+    brush: BrushId,
+    pos: Vec2,
+    facing: f32,
+    scale: f32,
+    tint: (f32, f32, f32),
+) {
+    draw_unit_pose(
+        shape,
+        brush,
+        Pose::Rest,
+        pos,
+        facing,
+        scale,
+        tint,
+        Step::Left,
+        Motion::REST,
+    );
 }
 
 /// The frame a terrain prop's mask is drawn in: centred on `pos` (a footprint's centre, not a

@@ -60,9 +60,9 @@ pub fn erase_ring() -> Color {
     rune::color::hex(palette::hex::ERASE_RING).unwrap_or(palette().chip_selected_border)
 }
 
-/// Body faces, tried in order. Switzer carries a Black cut; General Sans and the built-in
-/// sans are the fallbacks.
-pub const DISPLAY: Family = Family::Named("Switzer Variable, General Sans Variable, Inter");
+/// Body faces, tried in order: the reference self-hosts **Roboto** and names it first
+/// (`25fb375.js`), and Switzer, General Sans and the built-in sans are the fallbacks.
+pub const DISPLAY: Family = Family::Named("Roboto, Switzer Variable, General Sans Variable, Inter");
 
 /// The display face: the reference's headings are **Luckiest Guy** (`.big-button`,
 /// `#result-text`, `.report-title`), bundled under `assets/fonts/`. The body stays on the
@@ -70,8 +70,22 @@ pub const DISPLAY: Family = Family::Named("Switzer Variable, General Sans Variab
 pub const TITLE_FACE: Family =
     Family::Named("Luckiest Guy, Switzer Variable, General Sans Variable, Inter");
 
-/// The bundled face's bytes, registered at startup (`main.rs` `AppSpec::fonts`).
+/// The bundled faces' bytes, registered at startup (`main.rs` `AppSpec::fonts`).
 pub const TITLE_FONT: &[u8] = include_bytes!("../../assets/fonts/LuckiestGuy-Regular.ttf");
+
+/// Roboto's Regular, Medium and Bold cuts, Apache-2.0 (`assets/fonts/Roboto-LICENSE.txt`).
+/// The classic family has no 600 cut, so a SemiBold request resolves to the nearest face.
+pub const BODY_FONT_REGULAR: &[u8] = include_bytes!("../../assets/fonts/Roboto-Regular.ttf");
+pub const BODY_FONT_MEDIUM: &[u8] = include_bytes!("../../assets/fonts/Roboto-Medium.ttf");
+pub const BODY_FONT_BOLD: &[u8] = include_bytes!("../../assets/fonts/Roboto-Bold.ttf");
+
+/// Every bundled face, in registration order.
+pub const FONTS: &[&[u8]] = &[
+    TITLE_FONT,
+    BODY_FONT_REGULAR,
+    BODY_FONT_MEDIUM,
+    BODY_FONT_BOLD,
+];
 
 // Top bar
 pub const TOPBAR_H: f32 = 56.0;

@@ -4,12 +4,12 @@
 ///
 /// The bundle's kind table has ten entries - `Smoke Dust Spray Goo RotGoo Spark Splash Steam
 /// Trail Leaf` (`c3e6031.pretty.js:11753-11762`) - and one 1024-slot ring holds them all
-/// (`:11764-11785`). Four of those ten are reachable from this app's simulation: spawn and
-/// landing dust, water and blast splash, steam, and a projectile's smoke trail. The rest need
-/// systems this sim does not model, so they are absent rather than dead variants.
+/// (`:11764-11785`). Four of those ten are drawn by this app: landing dust, water and blast
+/// splash, steam, and a projectile's smoke trail. The rest need systems this sim does not
+/// model, so they are absent rather than dead variants.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Default)]
 pub enum Puff {
-    /// Spawn and landing dust.
+    /// Landing dust.
     #[default]
     Dust,
     /// Water splash and the blast ring's splash.

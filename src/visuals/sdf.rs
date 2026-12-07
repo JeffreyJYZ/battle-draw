@@ -46,6 +46,9 @@ struct Prim {
     /// A child shifted by `d`: a pose's offset (`g -= d`).
     #[serde(default)]
     d: [f32; 2],
+    /// How far an `off` child is grown (negative) or shrunk (positive): the shader's `d + 0.15`.
+    #[serde(default)]
+    by: f32,
     #[serde(default)]
     p: Option<Box<Prim>>,
     cut: Option<Cut>,
@@ -151,6 +154,12 @@ impl Prim {
                 let child = self.p.as_deref().expect("tr has a child");
                 child.d([p[0] - self.d[0], p[1] - self.d[1]])
             }
+            "max" => self
+                .parts
+                .iter()
+                .map(|q| q.d(p))
+                .fold(f32::NEG_INFINITY, f32::max),
+            "off" => self.p.as_deref().expect("off has a child").d(p) + self.by,
             _ => smin(self.parts[0].d(p), self.parts[1].d(p), self.kk),
         }
     }

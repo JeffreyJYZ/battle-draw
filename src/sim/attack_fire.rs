@@ -93,7 +93,13 @@ pub fn fire(w: &mut World, i: usize, t: usize, p: &ProjectileDef, cd: f32) {
     });
     // Extracted shot noise (`c3:11493`): 0.4 into the noise layer at the shooter.
     w.records.fear.splat_noise(from.x, from.y, 0.4, p.noise());
-    w.sounds.emit(crate::audio::Sfx::Launch, 1.0);
+    w.sounds.emit_source(
+        crate::audio::Sfx::Launch,
+        1.0,
+        from.x,
+        w.w,
+        super::voices::who(&w.units[i]),
+    );
     w.units[i].ammo -= 1.0;
     w.units[i].cooldown = cd + w.rng.next_f32() * def.attack_cooldown_jitter.unwrap_or(0.0);
 }

@@ -140,6 +140,17 @@ const PEEL_RIGHT: [number, number][] = [
   [0.132, -0.137], [-0.924, -0.7], [-1.72, -1.4],
 ].map(([x, y]) => [x * 0.055, (y + 4.2) * 0.055] as [number, number]);
 
+/** `boarBean`'s torso: shoulders and rump smin'd, the clip the undead ribs paint inside. */
+export const BOAR_TORSO = S(0.3, E([0.12, -1.12], [0.74, 0.76]), E([-0.55, -0.98], [0.82, 0.58]));
+/** `ratBean`'s torso, shared by its body and its undead ribs. */
+export const RAT_TORSO = E([-0.15, -0.78], [1.0, 0.62]);
+/** `alligatorBean`'s torso. */
+export const GATOR_TORSO = S(
+  0.2,
+  S(0.25, E([-0.1, -0.68], [1.15, 0.5]), T([-1.1, -0.6], [-2.4, -0.3], 0.48, 0.06)),
+  T([-0.1, -0.16], [1.28, -0.05], 0.4, 0.17),
+);
+
 export const SHAPES: Shape[] = [
   {
     ...bean(
@@ -252,7 +263,7 @@ export const SHAPES: Shape[] = [
     comp: "boar",
     note: "SHAPE_1 is boarBean: its own rump/shoulder/head SDF and a 12-tuft mane, NOT a bean with a grenadier helmet. That verdict row merged shape 8 (grenadier) with shape 1 (boar).",
     ops: [
-      add(S(0.3, E([0.12, -1.12], [0.74, 0.76]), E([-0.55, -0.98], [0.82, 0.58])), "torso"),
+      add(BOAR_TORSO, "torso"),
       add(T([0.7, -1.08], [1.48, -0.92], 0.5, 0.28), "head"),
       add(
         U(
@@ -263,7 +274,7 @@ export const SHAPES: Shape[] = [
       ),
       add(T([-1.02, -1.05], [-1.16, -1.34], 0.14, 0.035), "mane"),
       add(T([0.6, -0.8], [0.82, -1.16], 0.085, 0.025), "tusk"),
-      add(T([-0.16, -1.9], [-0.3, -2.32], 0.15, 0.03), "ear"),
+      add(T([-0.16, -1.9], [-0.3, -2.32], 0.15, 0.03), "ear.flop"),
       add(T([-1.3, -1.2], [-1.48, -0.78], 0.04, 0.04), "tail"),
     ],
   },
@@ -274,8 +285,8 @@ export const SHAPES: Shape[] = [
     comp: "rat",
     note: "SHAPE_26 is ratBean, drawn at RAT_SCALE 1.35. Body-only in the verdict; wrong, it has its own torso/head taper and a six-segment tail.",
     ops: [
-      add(S(0.3, E([-0.15, -0.78], [1.0, 0.62]), T([0.55, -0.92], [1.45, -0.66], 0.5, 0.11)), "torso"),
-      add(C([0.42, -1.72], 0.3), "ear"),
+      add(S(0.3, RAT_TORSO, T([0.55, -0.92], [1.45, -0.66], 0.5, 0.11)), "torso"),
+      add(C([0.42, -1.72], 0.3), "ear.flop"),
       add(
         U(
           T([-0.55, -0.5], [-0.55, -0.1], 0.13, 0.1),
@@ -336,7 +347,7 @@ export const SHAPES: Shape[] = [
     comp: "gator",
     note: "SHAPE_33 is alligatorBean: a low torso, a long banded tail, a skull taper and a lower jaw, a brow bump with the eye on it. Not a bean.",
     ops: [
-      add(S(0.2, S(0.25, E([-0.1, -0.68], [1.15, 0.5]), T([-1.1, -0.6], [-2.4, -0.3], 0.48, 0.06)), T([-0.1, -0.16], [1.28, -0.05], 0.4, 0.17)), "torso"),
+      add(GATOR_TORSO, "torso"),
       add(T([-0.1, 0.0], [1.2, 0.03], 0.26, 0.11), "jaw"),
       add(C([0.55, -1.05], 0.25), "brow"),
       add(
@@ -421,7 +432,8 @@ export const SHAPES: Shape[] = [
     comp: "giant",
     note: "SHAPE_25 is giantBean: a bean (1.12,1.16) at (0.02,-1.62) smin'd with a gut ellipse, so it is NOT the shared bean. Its arms are sdTaper'd clubs and its legs two tapers.",
     ops: [
-      add(S(0.3, E([0.02, -1.62], [1.12, 1.16]), E([0.18, -1.0], [0.92, 0.56])), "gut"),
+      add(S(0.3, E([0.02, -1.62], [1.12, 1.16]), E([0.18, -1.0], [0.92, 0.56])), "body"),
+      add(E([0.18, -1.0], [0.92, 0.56]), "gut"),
       add(T([-0.5, -1.55], [-0.55, -0.3], 0.3, 0.24), "arm.far"),
       add(T([0.55, -1.5], [0.62, -0.3], 0.28, 0.22), "arm.near"),
       add(

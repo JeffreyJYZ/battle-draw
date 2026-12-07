@@ -2,7 +2,7 @@
 //!
 //! Every one of these is a `'static` view into `assets/data/unit-geometry.json`, parsed once by
 //! `store.rs`. Nothing here allocates, and nothing is computed at draw time: the layer list is
-//! already in the shader's paint order and the walk offsets are already tabulated.
+//! already in the shader's paint order and the walk's reach and lift are already tabulated.
 //!
 //! The reference is one fragment shader painting a unit part by part (`bean()`,
 //! `c3e6031.pretty.js:22213`); these types are that painting, written down.
@@ -34,6 +34,10 @@ pub enum PartKind {
     HatCone,
     /// A ninja's headband tails: plus `0.35` of their own.
     Tails,
+    /// A boar's or rat's ear: it flops back and up with the sway (`EAR_FLOP`, `:22213`).
+    Ear,
+    /// A Giant's gut: it wobbles with each step and swings with the sway (`GUT_JIGGLE`, `:22213`).
+    Gut,
 }
 
 impl PartKind {
@@ -46,6 +50,8 @@ impl PartKind {
             "crest" => PartKind::Plume,
             "hat" => PartKind::HatCone,
             "headband.tails" => PartKind::Tails,
+            "ear.flop" => PartKind::Ear,
+            "gut" => PartKind::Gut,
             "helmet" | "helmet.brim" | "hat.brim" | "hat.crown" | "hood" | "headband.knot" => {
                 PartKind::Hat
             }
@@ -84,6 +90,10 @@ pub struct LayerDesc {
     /// How far the top of this part lifts towards white: `beanBody`'s `0.16 * (1 - down)`, 0 for a
     /// part painted flat.
     pub shade: f32,
+    /// The point a movable part bends about, in body radii: an ear's base, a gut's middle.
+    pub pivot: [f32; 2],
+    /// Drawn only for a risen unit: the shader's `if (undead)` blocks (`:22213`).
+    pub undead: bool,
     pub loops: &'static [Loop],
 }
 
@@ -101,30 +111,25 @@ impl LayerDesc {
     }
 }
 
-/// One brush's walk cycle: the foot offset at each of the two phases a static silhouette can carry.
+/// One brush's walk cycle: the shader's `footStep` scaled by this brush's reach and lift.
 ///
-/// The shader's `footStep` (`c3e6031.pretty.js:22213`) is continuous; a frozen silhouette can hold
-/// two of its states, and choosing between them by the unit's own phase is what makes a moving unit
-/// step. `offsets[phase][limb]` is that limb's offset in body radii, feet frame (-y up).
+/// The curve is continuous (`c3e6031.pretty.js:22213`), so only its two amplitudes are tabulated;
+/// the renderer reads the phase from the unit itself (`draw.rs`, `legs.rs`).
 #[derive(Clone, Copy)]
 pub struct WalkDesc {
     /// How far a foot reaches forward and back of its hip, body radii (`BEAN_REACH` and friends).
-    #[cfg_attr(not(test), allow(dead_code))]
     pub reach: f32,
     /// How high it lifts, body radii.
-    #[cfg_attr(not(test), allow(dead_code))]
     pub lift: f32,
-    pub offsets: [[(f32, f32); 2]; 2],
     /// False for a brush the shader gives no legs to (a slime, a prop): it draws its rest body.
     pub has: bool,
 }
 
 impl WalkDesc {
-    /// A brush with no walk: both phases and limbs at zero, so a caller never needs a branch.
+    /// A brush with no walk: both amplitudes zero, so a caller never needs a branch.
     pub const REST: WalkDesc = WalkDesc {
         reach: 0.0,
         lift: 0.0,
-        offsets: [[(0.0, 0.0); 2]; 2],
         has: false,
     };
 }

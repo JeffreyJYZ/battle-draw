@@ -116,11 +116,11 @@ pub fn apply_cause(w: &mut World, target: usize, base: f32, attacker: i32, cause
     dmg *= m;
     let hit_shock = UNIT_DEFS[w.units[target].def].hit_shock.unwrap_or(0.0);
 
-    // The sim's sound queue gets one event per hit: a killing blow is Death, anything
-    // else a MeleeHit. Bounded ring (1024) and gated by the mixer, so a burst is cheap.
+    // The sim's sound queue gets one reaction per hit: Death when it killed, Hurt
+    // otherwise, both from the victim's brush (`c3e6031.pretty.js:11019-11021`).
     let lethal = w.units[target].hp <= dmg;
+    super::voices::hit(w, target, lethal);
     if lethal {
-        w.sounds.emit(crate::audio::Sfx::Death, 1.0);
         // Extracted lifecycle splat on death (`c3e6031.pretty.js:6613`): the
         // victim's own faction layer gains its `deathFear` over 90 px.
         let (team, pos, def) = {
@@ -144,8 +144,6 @@ pub fn apply_cause(w: &mut World, target: usize, base: f32, attacker: i32, cause
         }
         // The optional kill list (`c3:6621`, `kills.record`): a no-op unless on.
         super::records::record_death(w, target, cause, attacker);
-    } else {
-        w.sounds.emit(crate::audio::Sfx::MeleeHit, 1.0);
     }
 
     // Extracted `o >= 0 && M > 0 && (t.lastBlow = t.time)` (`c3:11013`): only a

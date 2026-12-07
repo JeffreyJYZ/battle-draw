@@ -41,6 +41,7 @@ pub fn shape(snap: &Snapshot, order: &[usize], w: f32, h: f32) -> Shape {
             visuals::HillLook {
                 size: growth.map_or(h.hp_ratio.clamp(0.0, 1.0), |g| g.size.clamp(0.0, 1.0)),
                 entrances: growth.map_or(1, |g| g.entrances),
+                wander: growth.map_or(0.0, |g| g.wander),
                 burning: h.burning,
             },
         );
@@ -96,6 +97,8 @@ pub fn shape(snap: &Snapshot, order: &[usize], w: f32, h: f32) -> Shape {
                 },
                 angry: m.angry,
                 eating: m.eating,
+                eat: m.eat,
+                undead: m.undead,
                 time: m.time,
                 dart_seed: m.dart_seed,
             };

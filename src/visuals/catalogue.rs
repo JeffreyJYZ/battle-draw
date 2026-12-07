@@ -13,14 +13,15 @@ pub const VERTEX_BUDGET: usize = 256;
 /// The most fills one unit may add to the frame. The reference paints a bean in at most twelve
 /// parts: two feet, the body, `beanBody`'s shading wash, the eye whites, the pupils, and up to five
 /// kit parts — the Roman carries a crest, a helmet, a shield, the shield's painted face and two
-/// spear pieces. So a brush over this is a generator bug, not a budget question.
-pub const MAX_LAYERS: usize = 12;
+/// spear pieces. A risen bean adds one more: the rot `bean()` paints inside `if (undead)`, which the
+/// Roman carries at thirteen. So a brush over this is a generator bug, not a budget question.
+pub const MAX_LAYERS: usize = 13;
 
 /// The most draw ops one unit may add: its fills, plus one ink stroke per loop of every part the
-/// shader inks (`inked()`, `c3e6031.pretty.js:22213`). The Roman is the worst at 20 — 12 fills and
-/// 8 inked loops — so this is its own exact cost with no headroom left. The bench in
-/// `tests/layers_ink.rs` reports what that costs at 5000 units.
-pub const MAX_OPS: usize = 20;
+/// shader inks (`inked()`, `c3e6031.pretty.js:22213`). The Roman is the worst at 21: 13 fills
+/// (twelve parts and the risen rot, which has no rim) and 8 inked loops. The bench in
+/// `tests/layers_budget.rs` reports what that costs at 5000 units.
+pub const MAX_OPS: usize = 21;
 
 /// The brushes the reference draws on the shared bean body. Every one carries kit, because the
 /// shader gives every bean-drawn shape a hat or a body overlay.

@@ -1,7 +1,8 @@
 //! The ant hill's mound: the shader's own SDF, and its outline.
 //!
 //! Split from `hill.rs` so the formula and the painting stay two readable files. Everything here
-//! is in body radii from the hill's feet, -y up, exactly the shader's `g` frame.
+//! is in body radii from the hill's feet, -y up, exactly the shader's `g` frame. The shading marks
+//! the shader paints over the mound are rebuilt in `hill_shade.rs`.
 
 /// `smin(a, b, k)`: the shader's polynomial smooth minimum.
 pub(super) fn smin(a: f32, b: f32, k: f32) -> f32 {

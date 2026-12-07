@@ -11,9 +11,10 @@
 // body. The `s:eye` ops in `shapes.ts` approximated that with a hole, which is why the eyes read as
 // gaps. The eye ops are `u` now, and they leave the body layer for two layers of their own.
 
-import { ACCENTS, type Accent, EYE_WHITE, PUPIL } from "./accents.ts";
+import { ACCENTS, type Accent } from "./accents.ts";
 import { EYE_ACCENTS } from "./eye_accents.ts";
 import { inkOf } from "./ink.ts";
+import { eyeLayers, merge } from "./layer_parts.ts";
 import { BODY_SHADE, SHADE_TAG } from "./paints.ts";
 import type { Paint } from "./paints.ts";
 import type { Op, Prim } from "./shapes.ts";
@@ -34,6 +35,13 @@ export type Layer = {
 	 * stays a real fill of that colour.
 	 */
 	shade: number;
+	/**
+	 * The point a part bends about, body radii: an ear's base, a gut's middle. Only the movable
+	 * parts read it; everything else carries (0, 0).
+	 */
+	pivot: [number, number];
+	/** Drawn only for a risen unit: the shader's `if (undead)` blocks (`:22213`). */
+	undead: boolean;
 };
 
 /** The tags whose `min()` parts are limbs the shader steps one at a time. */
@@ -42,41 +50,18 @@ const LIMB_TAGS = new Set(["feet", "legs"]);
 /** The unit's own colour: the body layer is the tint the renderer is handed. */
 export const BODY: Accent = { color: [1, 1, 1], blend: 1, mul: 1, stage: 3 };
 
-/**
- * The eye white and its pupil, from the eye ellipses the brush carries as `eye` ops.
- *
- * `beanFace` paints `e` (the eye) in `INK`, then `white = e + 0.09 * s * INKW` in `IVORY`, then the
- * pupil at `c + (rr * 0.35, sin(look) * h * 0.35)`, `rr * 0.5` across. The white is therefore the
- * ink eye taken in by its ring width, which leaves the ink showing as the rim.
- */
-function eyeLayers(eyes: Op[]): Layer[] {
-	if (eyes.length === 0) return [];
-	const whites: Op[] = [];
-	const pupils: Op[] = [];
-	for (const e of eyes) {
-		const p = e.p as { c: [number, number]; r: [number, number] };
-		const ring = 0.09;
-		const r: [number, number] = [
-			Math.max(p.r[0] - ring, 0.02),
-			Math.max(p.r[1] - ring, 0.02),
-		];
-		whites.push({ op: "u", tag: "eye", p: { k: "e", c: p.c, r } });
-		const pr = p.r[0] * 0.5;
-		const c: [number, number] = [p.c[0] + p.r[0] * 0.35, p.c[1]];
-		pupils.push({
-			op: "u",
-			tag: "pupil",
-			p: { k: "e", c, r: [pr, Math.min(pr, r[1] * 0.72)] },
-		});
-	}
-	return [
-		{ tag: "eye", ops: whites, accent: EYE_WHITE, limb: -1, ink: 0, shade: 0 },
-		{ tag: "pupil", ops: pupils, accent: PUPIL, limb: -1, ink: 0, shade: 0 },
-	];
-}
-
 /** One part of a `min()`, retagged, so a leg pair becomes one layer per leg. */
 const partOp = (part: Prim, tag: string): Op => ({ op: "u", tag, p: part });
+
+/** The point a tag bends about: an ear's wide base, a round ear's or a gut's centre. */
+function pivotOf(tag: string, p: Prim): [number, number] {
+	if (tag === "ear.flop") {
+		if (p.k === "t") return p.a;
+		if (p.k === "c" || p.k === "e") return p.c;
+	}
+	if (tag === "gut" && p.k === "e") return p.c;
+	return [0, 0];
+}
 
 /**
  * The layers of one brush's shape, in the shader's paint order.
@@ -108,6 +93,8 @@ export function layersOf(name: string, ops: Op[], paints: Paint[] = []): Layer[]
 					limb: i,
 					ink: inkOf(tag),
 					shade: 0,
+					pivot: [0, 0],
+					undead: false,
 				});
 			});
 			continue;
@@ -122,11 +109,22 @@ export function layersOf(name: string, ops: Op[], paints: Paint[] = []): Layer[]
 				// the op; every other part takes its tag's.
 				ink: o.ink ?? inkOf(o.tag),
 				shade: 0,
+				pivot: pivotOf(o.tag, prim),
+				undead: false,
 			});
 		else body.push(o);
 	}
 	if (body.length > 0)
-		out.push({ tag: "body", ops: body, accent: BODY, limb: -1, ink: inkOf("body"), shade: 0 });
+		out.push({
+			tag: "body",
+			ops: body,
+			accent: BODY,
+			limb: -1,
+			ink: inkOf("body"),
+			shade: 0,
+			pivot: [0, 0],
+			undead: false,
+		});
 	out.push(...eyeLayers(eyes));
 	// The `paint()` calls over an existing part, which the silhouette never contains.
 	out.push(
@@ -137,6 +135,8 @@ export function layersOf(name: string, ops: Op[], paints: Paint[] = []): Layer[]
 			limb: -1,
 			ink: inkOf(p.tag),
 			shade: p.tag === SHADE_TAG ? BODY_SHADE : 0,
+			pivot: p.ops[0] ? pivotOf(p.tag, p.ops[0].p as Prim) : [0, 0],
+			undead: p.undead ?? false,
 		})),
 	);
 	// The shader's own order, so the renderer never sorts at draw time.
@@ -144,27 +144,4 @@ export function layersOf(name: string, ops: Op[], paints: Paint[] = []): Layer[]
 		(a, b) => a.accent.stage - b.accent.stage || a.tag.localeCompare(b.tag),
 	);
 	return merge(out);
-}
-
-/**
- * Fold layers that share a tag and a colour into one fill: a brush's two goggles, two quiver arrows
- * and two bubbles are one part of the drawing, and two fills for them would cost more per unit for
- * no different a picture. Limbs are kept apart whatever their tag, because the walk moves them.
- */
-function merge(layers: Layer[]): Layer[] {
-	const out: Layer[] = [];
-	for (const l of layers) {
-		const twin = out.find(
-			(o) =>
-				o.tag === l.tag &&
-				o.limb === -1 &&
-				l.limb === -1 &&
-				o.accent.color.join() === l.accent.color.join() &&
-				o.accent.mul === l.accent.mul &&
-				o.accent.blend === l.accent.blend,
-		);
-		if (twin) twin.ops.push(...l.ops);
-		else out.push(l);
-	}
-	return out;
 }

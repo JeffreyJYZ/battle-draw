@@ -7,20 +7,22 @@
 //! two drifting bands, the crests along the mask's crest lobes, and the step lines as the deep's
 //! outline.
 
-use super::terrain_detail::{bbox, line, mask, spans_x};
+use super::terrain_detail::{bbox, line, mask, mix, spans_x};
 use crate::sim::snapshot::SnapTerrain;
-use crate::types::{BrushId, Vec2};
+use crate::types::BrushId;
 use crate::visuals;
 use rune::Shape;
 
 /// `water.frag` (`:22220`): the shallow band at the shore, and the deep it steps to.
 pub const WATER_BAND: (f32, f32, f32) = (0.56, 0.85, 0.88);
 pub const WATER_DEEP: (f32, f32, f32) = (0.34, 0.68, 0.87);
-/// How much smaller the deep reads than the whole band, and how far it sits below the middle: the
-/// shader ramps from one to the other across the mask's green channel, which this port has no
-/// texture for, so the two steps are drawn as nested footprints instead.
-const DEEP_SCALE: f32 = 0.82;
-const DEEP_DROP: f32 = 0.14;
+/// How many steps of the shader's depth ramp are drawn: `c = mix(band, deep, m.g)` (`water.frag`),
+/// with `m.g` the deep mask. Two colours is a stamp; the ramp is continuous.
+pub const DEPTH_STEPS: usize = 5;
+/// How far in the deepest step sits, as a fraction of the mask's own size. The deep mask is a
+/// per-cell texture the sim does not carry and this port has no source for, so the steps sample
+/// the shader's ramp by inset instead: the shore at the outline, the deep at 64% in.
+const DEEPEST_INSET: f32 = 0.64;
 /// The thin darker line along each step, `vec3(0.16, 0.42, 0.55)` at 0.8.
 const RIM: (f32, f32, f32) = (0.16, 0.42, 0.55);
 /// The ripple crest's colour, `vec3(0.95, 0.99, 1.0)`.
@@ -51,12 +53,14 @@ fn rgb(c: (f32, f32, f32), k: f32) -> rune::Color {
 /// and both step lines.
 pub fn draw(sh: &mut Shape, brush: BrushId, t: &SnapTerrain, quad: f32) {
     let loops = mask(brush, t.pos, quad);
-    visuals::draw_terrain(sh, brush, t.pos, quad, rgb(WATER_BAND, 1.0));
-    let deep_pos = Vec2 {
-        x: t.pos.x,
-        y: t.pos.y + quad * DEEP_DROP,
-    };
-    visuals::draw_terrain(sh, brush, deep_pos, quad * DEEP_SCALE, rgb(WATER_DEEP, 1.0));
+    // The depth ramp, `mix(band, deep, m.g)`, sampled at DEPTH_STEPS insets: the first covers the
+    // whole mask (the shore), each later one is smaller and deeper, the last the deep centre.
+    for k in 0..DEPTH_STEPS {
+        let d = k as f32 / (DEPTH_STEPS - 1) as f32;
+        let scale = 1.0 - DEEPEST_INSET * d;
+        let c = mix(WATER_BAND, WATER_DEEP, d);
+        visuals::draw_terrain(sh, brush, t.pos, quad * scale, rgb(c, 1.0));
+    }
     // The shore's wobble: the rim, inset by the shader's noise. No time term: this is the still,
     // gentle wobble, and a static frame draws it at t = 0.
     shore(sh, loops.first().map_or(&[][..], |l| l.as_slice()));
@@ -103,9 +107,10 @@ pub fn draw(sh: &mut Shape, brush: BrushId, t: &SnapTerrain, quad: f32) {
         }
         line(sh, &arc, 1.5, rgb(CREST, 1.0));
     }
-    // A thin darker line along each depth step: the shore is the wobbled rim above, and this is
-    // where the water drops off deep.
-    let deep = visuals::terrain_outline(brush, deep_pos, quad * DEEP_SCALE);
+    // A thin darker line where the water drops off: the shader draws it at `t.g` half way, the
+    // middle of the ramp, and the shore's own line is the wobbled rim above.
+    let mid = quad * (1.0 - DEEPEST_INSET * 0.5);
+    let deep = visuals::terrain_outline(brush, t.pos, mid);
     if let Some(l) = deep.first() {
         line(sh, l, 1.0, rgb(WATER_DEEP, 0.8));
     }

@@ -3,7 +3,7 @@
 use super::*;
 use crate::battle::field;
 use crate::battle::terrain_ice::{ICE_LAKE, ICE_LAND};
-use crate::battle::terrain_water::WATER_DEEP;
+use crate::battle::terrain_water::{DEPTH_STEPS, WATER_DEEP};
 use crate::sim::snapshot::Snapshot;
 use crate::types::Vec2;
 use rune::Color;
@@ -56,14 +56,16 @@ fn a_wall_draws_a_shadow_a_face_and_a_top() {
 }
 
 #[test]
-fn water_draws_a_band_and_a_deeper_one() {
+fn water_draws_the_depth_ramp_from_band_to_deep() {
     let f = fills(&rendered(vec![terrain(KIND_WATER, 100.0, 20.0)]));
-    assert_eq!(f.len(), 2, "water drew {} fills", f.len());
-    // The deep is bluer and darker than the shore band, as the shader's two stops are.
-    let deep = f[1].0;
-    let band = f[0].0;
-    assert!(deep.b >= band.b * 0.9, "the deep lost its blue");
-    assert!(deep.r < band.r, "the deep is not darker than the band");
+    assert_eq!(f.len(), DEPTH_STEPS, "water drew {} fills", f.len());
+    // The shader's `mix(band, deep, m.g)`, sampled once per step: each later fill is deeper, and
+    // the last is exactly the shader's deep colour.
+    for w in f.windows(2) {
+        assert!(w[1].0.r < w[0].0.r, "the ramp did not deepen: {w:?}");
+    }
+    let deep = f[DEPTH_STEPS - 1].0;
+    assert!(deep.b >= f[0].0.b * 0.9, "the deep lost its blue");
     assert!(
         (deep.g - WATER_DEEP.1).abs() < 1e-3,
         "the deep is not the shader's own deep colour"

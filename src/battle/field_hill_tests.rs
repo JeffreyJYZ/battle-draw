@@ -75,11 +75,66 @@ fn dark_holes(sh: &rune::Shape) -> usize {
     fills(sh).iter().filter(|(c, _)| dark(c)).count()
 }
 
+/// The centres of a shape's dark fills, in paint order: the top eye, then one per entrance.
+fn dark_centres(sh: &rune::Shape) -> Vec<[f32; 2]> {
+    fills(sh)
+        .into_iter()
+        .filter(|(c, _)| {
+            (c.r - HOLE_DARK.0).abs() < 1e-4
+                && (c.g - HOLE_DARK.1).abs() < 1e-4
+                && (c.b - HOLE_DARK.2).abs() < 1e-4
+        })
+        .map(|(_, p)| {
+            let n = p.len().max(1) as f32;
+            let (x, y) = p.iter().fold((0.0, 0.0), |a, q| (a.0 + q[0], a.1 + q[1]));
+            [x / n, y / n]
+        })
+        .collect()
+}
+
+#[test]
+fn the_growth_rows_wander_turns_the_entrances() {
+    // `SnapHillGrowth::wander` is the hill unit's own `more.z`: changing it must turn the holes
+    // the field draws, and leave the one on top where it is.
+    let holes = |wander: f32| {
+        let s = Snapshot {
+            hills: vec![hill(true, false)],
+            hill_growth: vec![SnapHillGrowth {
+                size: 0.5,
+                entrances: 3,
+                wander,
+            }],
+            ..Snapshot::default()
+        };
+        dark_centres(&render(&s))
+    };
+    let still = holes(0.0);
+    let turned = holes(0.6);
+    assert_eq!(still.len(), 4, "not the top eye and three entrances");
+    assert_eq!(still.len(), turned.len());
+    assert!(
+        (still[0][0] - turned[0][0]).abs() < 1e-3 && (still[0][1] - turned[0][1]).abs() < 1e-3,
+        "the top hole moved with the wander"
+    );
+    assert!(
+        still
+            .iter()
+            .zip(&turned)
+            .skip(1)
+            .any(|(a, b)| (a[0] - b[0]).hypot(a[1] - b[1]) > 1.0),
+        "the wander never reached the entrances"
+    );
+}
+
 #[test]
 fn the_hills_growth_row_sets_its_entrances_and_size() {
     let with = |size: f32, entrances: u8| Snapshot {
         hills: vec![hill(true, false)],
-        hill_growth: vec![SnapHillGrowth { size, entrances }],
+        hill_growth: vec![SnapHillGrowth {
+            size,
+            entrances,
+            wander: 0.0,
+        }],
         ..Snapshot::default()
     };
     for n in 1..=4u8 {

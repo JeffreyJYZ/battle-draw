@@ -1,4 +1,4 @@
-//! Terrain-driven puffs: water splash, steam and the dirt under a spawn.
+//! Terrain-driven puffs: water splash and steam.
 //!
 //! Only terrains the sim actually models produce a puff, so a terrain the sim never creates
 //! makes no effect either. Ice has **no puff**: the bundle's ice feedback is a sound
@@ -41,14 +41,6 @@ fn under(w: &crate::sim::world::World, p: Vec2, br: f32) -> Option<u8> {
             _ => None,
         }
     })
-}
-
-/// Spawn dust: the bundle's placement `Dust` (`:15091-15098`), one entry of size `0.9` and a
-/// random angle (unused by the dust formula). The size is `radius / 8.63` for a skeleton
-/// (`:6642-6649`, `Et = 8.63` at `:4070`).
-pub(crate) fn dust(e: &mut Effects, p: Vec2, radius: f32) {
-    e.particles
-        .spawn(p.x, p.y, 0.0, (radius / 8.63).max(0.35), Puff::Dust);
 }
 
 /// A water splash: the bundle's `Splash` at the point, angle `-PI/2`, size `0.8`

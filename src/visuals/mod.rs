@@ -9,9 +9,8 @@
 //! The same file carries the **layers** the shader paints separately (the body, the feet, the eye
 //! whites, the pupils and the kit, each with its own colour and in the shader's own order), each
 //! brush's pose extremes (a zombie's jaw, a sniper prone, an ape hanging, a snake striking, a
-//! Roman's `romanV` looks), the **walk** tables, and the three ground layers as the masks their own
-//! fragment shaders sample. `layers_pose` resolves a pose to what the renderer draws; `desc` is the
-//! brush's own description and `walk_of` its foot offsets.
+//! Roman's `romanV` looks), the **walk** tables (reach and lift), and the three ground layers as
+//! the masks their own fragment shaders sample. `layers_pose` resolves a pose to what is drawn.
 //!
 //! Coordinates in the file are body radii from the unit's feet, -y up. The unit's quad spans
 //! ±3 body radii across, as the reference's does, so one body radius is `quad / 6` points and the
@@ -39,6 +38,8 @@ pub use motion::*;
 mod frame;
 mod giant;
 pub use giant::*;
+mod giant_eye;
+pub use giant_eye::*;
 
 mod draw;
 pub use draw::*;
@@ -172,8 +173,8 @@ pub fn layers_pose(brush: BrushId, pose: Pose) -> &'static [LayerDesc] {
     resolved_for(brush, pose).map_or(&[], |d| d.layers)
 }
 
-/// The walk table for a brush: a brush the shader gives no legs to reports `has == false` and its
-/// rest offsets.
+/// The walk table for a brush: a brush the shader gives no legs to reports `has == false` and zero
+/// reach, so its feet stay where the geometry put them.
 pub fn walk_of(brush: BrushId) -> WalkDesc {
     store::walks()
         .get(brush.0 as usize)

@@ -12,7 +12,13 @@ import { STAGE } from "./accents.ts";
 import { B, E, type Op, type Op as ShapeOp, add, sub } from "./shapes.ts";
 
 /** One paint: the layer it draws as, and the ops that make its shape. */
-export type Paint = { tag: string; accent: Accent; ops: ShapeOp[] };
+export type Paint = {
+	tag: string;
+	accent: Accent;
+	ops: ShapeOp[];
+	/** Drawn only for a risen unit: the shader's `if (undead)` blocks (`:22213`). */
+	undead?: boolean;
+};
 
 /** A flat accent: no body tint mixed in, no darkening, at `stage`. */
 const flat = (color: [number, number, number], stage: number): Accent => ({

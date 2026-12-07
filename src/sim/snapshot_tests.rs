@@ -85,3 +85,35 @@ fn the_animation_rows_are_index_parallel() {
     assert_eq!(s.units[0].phase, 1.5);
     assert_eq!(s.units[1].phase, b.anim.walk_phase);
 }
+
+/// The motion row publishes the undead bit and the raw meal fraction beside the
+/// smoothstepped one: a renderer milks a risen unit's eye and chomps on the
+/// meal's own progress (`c3e6031.pretty.js:22213`).
+#[test]
+fn the_motion_row_carries_undead_and_the_raw_meal() {
+    let mut w = World::new(200.0, 200.0, 1);
+    let mut giant = super::super::world::mk_unit(
+        0,
+        0,
+        super::super::defs::index_of("Giant"),
+        crate::types::Vec2 { x: 10.0, y: 10.0 },
+    );
+    giant.anim.eat = super::super::anim::EAT_TIME * 0.5;
+    let zombie = super::super::world::mk_unit(
+        1,
+        1,
+        super::super::defs::index_of("Zombie"),
+        crate::types::Vec2 { x: 30.0, y: 10.0 },
+    );
+    w.units.push(giant);
+    w.units.push(zombie);
+    let mut s = Snapshot::default();
+    s.rebuild(&w);
+    assert!(!s.motion[0].undead, "a living Giant read as undead");
+    assert!(s.motion[1].undead, "a risen Zombie did not report undead");
+    assert_eq!(s.motion[0].eat, 0.5, "the raw meal fraction was lost");
+    assert_eq!(
+        s.motion[0].eating, 1.0,
+        "past the 0.2 ramp the smoothstep is flat"
+    );
+}
