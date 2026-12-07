@@ -1,4 +1,4 @@
-//! Effects behaviour: pool caps, lifetimes, the puff-kind set, and the flash maths.
+//! Effects behaviour: pool caps, lifetimes, the puff-kind set, spawns, and the flash maths.
 //! The bundle-formula tests live in `puff_tests`, the ghost's in `ghost_tests`, and the
 //! no-allocation gate in `alloc`.
 
@@ -109,4 +109,41 @@ fn a_vanishing_projectile_leaves_no_mark_ring() {
     e.update(&w, &sounds);
     assert_eq!(e.particles.len(), 0, "a stopped projectile drew debris");
     assert_eq!(e.pops.len(), 0);
+}
+
+/// A new unit raises no puff: the reference's `spawnUnit` emits nothing
+/// (`c3e6031.pretty.js:6895-6942`); its dust comes from landing (`:11384`) and death
+/// (`:15091`). Those paths stay: landing dust still draws its six quads
+/// (`writeLandingDust`, `:27818-27837`) and a death still leaves its body.
+#[test]
+fn a_new_unit_raises_no_dust_while_landing_and_death_still_draw() {
+    let mut e = Effects::new();
+    let mut w = crate::sim::world::World::new(1280.0, 720.0, 4);
+    let sounds = crate::audio::Events::new();
+    e.update(&w, &sounds); // prime with an empty field
+
+    w.units.push(crate::sim::world::mk_unit(
+        0,
+        0,
+        0,
+        crate::types::Vec2 { x: 300.0, y: 300.0 },
+    ));
+    w.time += 1.0 / 60.0;
+    e.update(&w, &sounds);
+    assert_eq!(e.particles.len(), 0, "a spawned unit raised dust");
+
+    // A death still draws its body.
+    w.units[0].alive = false;
+    w.units[0].hp = 0.0;
+    w.time += 1.0 / 60.0;
+    e.update(&w, &sounds);
+    assert_eq!(e.pops.len(), 1, "a death drew no body");
+
+    // Landing dust still renders its quads.
+    let mut q = [super::puffs::Quad::default(); super::puffs::DUST_QUADS];
+    assert_eq!(
+        super::puffs::dust(100.0, 200.0, 2.0, 0.2, 1, &mut q),
+        super::puffs::DUST_QUADS,
+        "landing dust stopped drawing"
+    );
 }

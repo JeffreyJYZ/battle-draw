@@ -88,6 +88,8 @@ fn leak_layers(raw: Vec<GeoLayer>) -> &'static [LayerDesc] {
             body,
             ink: l.ink,
             shade: l.shade,
+            pivot: l.pivot,
+            undead: l.undead,
             loops,
         });
     }
@@ -139,16 +141,9 @@ fn parse() -> ([SilDesc; BRUSHES], [WalkDesc; BRUSHES]) {
 
 /// One walk table as the description the renderer reads.
 fn walk_of_table(w: GeoWalk) -> WalkDesc {
-    let mut offsets = [[(0.0, 0.0); 2]; 2];
-    for (ph, row) in w.offsets.iter().enumerate().take(2) {
-        for (limb, o) in row.iter().enumerate().take(2) {
-            offsets[ph][limb] = (o[0], o[1]);
-        }
-    }
     WalkDesc {
         reach: w.reach,
         lift: w.lift,
-        offsets,
         has: true,
     }
 }

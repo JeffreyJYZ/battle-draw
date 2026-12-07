@@ -64,6 +64,8 @@ fn motion(i: usize) -> SnapMotion {
         sway: ((i % 7) as f32 - 3.0) * 0.1,
         walk_phase: i as f32 * 0.37,
         eating: if i.is_multiple_of(13) { 0.5 } else { 0.0 },
+        eat: if i.is_multiple_of(13) { 0.35 } else { 0.0 },
+        undead: i.is_multiple_of(11),
         time: i as f32 * 0.01,
         dart_seed: (0.618034 * i as f32) % 1.0,
     }

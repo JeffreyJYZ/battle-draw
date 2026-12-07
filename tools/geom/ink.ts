@@ -58,6 +58,11 @@ export const PAINT_ONLY = new Set([
 	"robe.band",
 	"shield.face",
 	"body.shade",
+	// The risen overlays are `paint()`s over the body (`:22213`): the ribs, the rot, and the gut,
+	// which the shader inks only as part of the body's own union.
+	"ribs",
+	"rot",
+	"gut",
 ]);
 
 /** The rim width (body radii, before `INKW`) a layer is drawn with; 0 means no rim. */

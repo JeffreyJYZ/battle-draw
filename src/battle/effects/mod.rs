@@ -28,6 +28,7 @@
 mod accents;
 mod body;
 pub mod draw;
+mod dust;
 mod ghost;
 mod headgear;
 mod headgear_fancy;
@@ -95,7 +96,7 @@ pub const HEM_RATE: f32 = 10.0;
 
 /// Terrain slots tracked, so a blast that removes a barrel or mine is seen.
 pub(crate) const TERRAIN_SLOTS: usize = 256;
-/// Unit slots tracked for flashes and spawn dust.
+/// Unit slots tracked for flashes and death bodies.
 pub(crate) const UNIT_SLOTS: usize = 8192;
 
 #[cfg(test)]
@@ -110,6 +111,9 @@ mod body_tests;
 #[cfg(test)]
 #[path = "colour_tests.rs"]
 mod colour_tests;
+#[cfg(test)]
+#[path = "dust_tests.rs"]
+mod dust_tests;
 #[cfg(test)]
 #[path = "emitters.rs"]
 mod emitters;

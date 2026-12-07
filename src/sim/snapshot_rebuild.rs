@@ -43,6 +43,7 @@ impl Snapshot {
                     self.hill_growth.push(SnapHillGrowth {
                         size: (u.aim.x / super::super::hill::MAX_SIZE).clamp(0.0, 1.0),
                         entrances: u.aim.y.clamp(1.0, super::super::hill::MAX_ENTRANCES) as u8,
+                        wander: u.forage_timer,
                     });
                 }
                 continue;
@@ -72,6 +73,8 @@ impl Snapshot {
                 sway: u.anim.sway,
                 walk_phase: u.anim.walk_phase,
                 eating: super::super::anim::eating(u),
+                eat: super::super::anim::eat_fraction(u),
+                undead: u.extracted_undead(),
                 time: w.time,
                 dart_seed: (DART_SPREAD * i as f32) % 1.0,
             });

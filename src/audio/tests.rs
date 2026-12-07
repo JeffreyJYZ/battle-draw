@@ -1,11 +1,14 @@
 //! Tests for this module: synthesis, bounds, the voice/rate caps, mute and allocation.
 
+use super::catalog::ALL;
 use super::mixer::Mixer;
-use super::synth::{CLIPS, SPECS, synth};
+use super::presets::{COUNT, Preset};
+use super::synth::{VARIANTS, variant};
 use super::*;
 use crate::test_alloc;
 
-pub(super) fn all_sfx() -> [Sfx; CLIPS] {
+/// The seven legacy sounds, in discriminant order.
+pub(super) fn all_sfx() -> [Sfx; 7] {
     [
         Sfx::MeleeHit,
         Sfx::Death,
@@ -18,37 +21,49 @@ pub(super) fn all_sfx() -> [Sfx; CLIPS] {
 }
 
 /// Same parameters, same samples: the synth has no clock and no unseeded randomness.
+/// Every take of every preset differs from its siblings, in pitch, envelope or noise.
 #[test]
-fn synthesis_is_deterministic() {
-    for (i, spec) in SPECS.iter().enumerate() {
-        let a = synth(spec, 0x5EED_0000 + i as u32);
-        let b = synth(spec, 0x5EED_0000 + i as u32);
-        assert_eq!(a, b, "clip {i} differs between runs");
+fn synthesis_is_deterministic_and_takes_differ() {
+    let m = Mixer::new();
+    for p in Preset::ALL {
+        for take in 0..VARIANTS {
+            assert_eq!(
+                m.clip(p, take),
+                m.clip(p, take),
+                "{p:?} take {take} differs between runs"
+            );
+        }
+        for take in 1..VARIANTS {
+            assert_ne!(
+                m.clip(p, 0),
+                m.clip(p, take),
+                "{p:?} take {take} repeats take 0"
+            );
+        }
     }
-    // A noise-free clip is seed-independent by construction; a noisy one must not be.
-    let noisy = SPECS.iter().find(|s| s.noise > 0.0).unwrap();
-    assert_ne!(
-        synth(noisy, 1),
-        synth(noisy, 2),
-        "noise burst ignores its seed"
-    );
-
-    let (x, y) = (Mixer::new(), Mixer::new());
-    for sfx in all_sfx() {
-        assert_eq!(x.clip(sfx), y.clip(sfx), "{sfx:?} not reproducible");
+    // The derivation is pure: same preset and take, same parameters.
+    for p in 0..COUNT {
+        for t in 0..VARIANTS {
+            let (a, b) = (variant(p, t), variant(p, t));
+            assert_eq!((a.rate, a.decay, a.seed), (b.rate, b.decay, b.seed));
+        }
     }
 }
 
 /// Every clip, and the full pre-master sum, stays inside `-1..1`.
 #[test]
 fn envelope_inside_bounds() {
-    for sfx in all_sfx() {
-        let clip = Mixer::new().clip(sfx).to_vec();
-        assert!(!clip.is_empty(), "{sfx:?} is empty");
-        let ok = clip
-            .iter()
-            .all(|s| s.is_finite() && *s >= -1.0 && *s <= 1.0);
-        assert!(ok, "{sfx:?} leaves -1..1");
+    let m = Mixer::new();
+    for p in Preset::ALL {
+        for take in 0..VARIANTS {
+            let clip = m.clip(p, take);
+            assert!(!clip.is_empty(), "{p:?} take {take} is empty");
+            assert!(
+                clip.iter()
+                    .all(|s| s.is_finite() && *s >= -1.0 && *s <= 1.0),
+                "{p:?} take {take} leaves -1..1"
+            );
+        }
     }
 
     // Every sound from every slot, over several buffers of decay.
@@ -99,13 +114,12 @@ fn no_allocation_after_startup() {
     let mut m = Mixer::new();
     let mut buf = vec![0.0f32; 512];
     m.render(&mut buf);
-    let sfx = all_sfx();
 
     let before = test_alloc::count();
     test_alloc::arm(true);
     for _ in 0..5000 {
-        for s in sfx {
-            m.play(s);
+        for e in ALL {
+            m.play_event(e, 1.0, 25.0, 100.0);
         }
         m.render(&mut buf);
         m.set_muted(true);

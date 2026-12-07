@@ -108,6 +108,9 @@ impl Battle {
                 super::stance::tick(w, i, targets[i], dt);
             }
         }
+        // Footsteps: the footfalls the walk phase set this tick, at the
+        // reference's smoothed cadence (`c3e6031.pretty.js:8375-8497`).
+        super::step_sound::tick(w, dt);
 
         for c in &mut self.colonies {
             colony::tick(w, c);

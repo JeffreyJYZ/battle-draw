@@ -27,13 +27,14 @@ pub struct Effects {
     pub particles: Particles,
     pub pops: Pops,
     pub(crate) prev_terrain: [Spot; TERRAIN_SLOTS],
-    pub(crate) seen_units: usize,
     /// Per-unit alive flag, for the death ghost.
     pub(crate) was_alive: [bool; UNIT_SLOTS],
     /// Per-unit last health ratio, so a drop is the hit and the ring's magnitude its size.
     pub(crate) was_hp: [f32; UNIT_SLOTS],
     /// Ring cursor: how many events this module has already seen.
     pub(crate) seen_written: u64,
+    /// The sim's dust ring cursor, kept the same way.
+    pub(crate) seen_dust: u64,
     /// Per-unit flash, `0..1`, decaying over [`super::FLASH_TTL`].
     pub(crate) flash: [f32; UNIT_SLOTS],
     /// Last world time, so `dt` is real seconds rather than a frame count.
@@ -56,10 +57,10 @@ impl Effects {
             particles: Particles::new(),
             pops: Pops::new(),
             prev_terrain: [Spot::DEAD; TERRAIN_SLOTS],
-            seen_units: 0,
             was_alive: [false; UNIT_SLOTS],
             was_hp: [1.0; UNIT_SLOTS],
             seen_written: 0,
+            seen_dust: 0,
             flash: [0.0; UNIT_SLOTS],
             last_time: None,
             now: 0.0,
@@ -97,7 +98,7 @@ impl Effects {
         spawn::terrain_puffs(self, world, emit);
         spawn::deaths(self, world, emit);
         spawn::hits(self, world, sounds, emit);
-        spawn::spawn_dust(self, world, emit);
+        super::dust::from_sim(self, world, emit);
         self.seen_written = sounds.written();
         self.primed = true;
     }

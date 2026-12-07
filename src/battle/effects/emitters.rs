@@ -137,7 +137,6 @@ fn terrain_puffs_follow_the_sims_own_terrains() {
     let sounds = crate::audio::Events::new();
     let mut e = Effects::new();
     e.update(&w, &sounds);
-    e.particles.step(0.6); // let any spawn dust expire
     // On no terrain, a cadence frame emits nothing.
     w.tick = 12;
     e.update(&w, &sounds);

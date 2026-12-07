@@ -27,7 +27,11 @@ export type Prim =
   // `max(sdEllipse(...), p.y - v)`), the flag flipped keeps `p.y >= y` (`max(d, v - p.y)`).
   | { k: "clip"; y: number; above: boolean; p: Prim }
   // The child shifted by `d`: evaluates the child at `p - d` (the shader's `g -= d`).
-  | { k: "tr"; d: [number, number]; p: Prim };
+  | { k: "tr"; d: [number, number]; p: Prim }
+  // The intersection of its children: the shader's `max(a, b)` (`max(ribs, torso + 0.15)`).
+  | { k: "max"; parts: Prim[] }
+  // The child grown (negative `d`) or shrunk (positive `d`): the shader's `d + 0.15`.
+  | { k: "off"; by: number; p: Prim };
 
 /** shader `rot(p, a)`: `vec2(c*x + s*y, -s*x + c*y)`. */
 export function rot(p: [number, number], a: number): [number, number] {
@@ -127,5 +131,12 @@ export function evalPrim(p: [number, number], prim: Prim): number {
     }
     case "tr":
       return evalPrim([p[0] - prim.d[0], p[1] - prim.d[1]], prim.p);
+    case "max": {
+      let d = -1e9;
+      for (const part of prim.parts) d = Math.max(d, evalPrim(p, part));
+      return d;
+    }
+    case "off":
+      return evalPrim(p, prim.p) + prim.by;
   }
 }

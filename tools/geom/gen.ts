@@ -20,12 +20,10 @@ import { bodyShade, PAINTS, POSE_PAINTS, type Paint } from "./paints.ts";
 import { POSES } from "./poses.ts";
 import { evalPrim } from "./prims.ts";
 import { SHAPES, type Shape } from "./shapes.ts";
+import { UNDEAD_PAINTS, beanRot } from "./undead.ts";
 import {
 	footStep,
-	limbOffset,
 	REACH,
-	WALK_NAMES,
-	WALK_PHASES,
 } from "./walk.ts";
 
 function dist(shape: Shape, p: [number, number]): number {
@@ -69,6 +67,10 @@ function layerEntry(layer: ReturnType<typeof layersOf>[number]) {
 		ink: round(layer.ink),
 		/* How far the top of this layer lifts towards white, as an overlay; 0 for a flat fill. */
 		shade: round(layer.shade),
+		/* The point the part bends about: an ear's base, a gut's middle. */
+		pivot: layer.pivot.map(round),
+		/* Drawn only for a risen unit: the shader's `if (undead)` blocks. */
+		undead: layer.undead,
 		sdf: ops.map((o) => ({ op: o.op, tag: o.tag, prim: o.p })),
 		loops,
 		area: round(areaOf(loops)),
@@ -87,6 +89,11 @@ const out = SHAPES.map((shape) => {
 		drawn.body === "bean" && SHAPES.some((s) => s.name === name && s.body === "bean")
 			? [bodyShade(ops.filter((o) => o.tag === "body"))]
 			: [];
+	// What a risen unit paints over its living self: the beans' rot, then the beast's own ribs.
+	const undead = (): Paint[] => [
+		...(drawn.body === "bean" ? [beanRot()] : []),
+		...(UNDEAD_PAINTS[drawn.name] ?? []),
+	];
 	const poses = (POSES[shape.name] ?? []).map((p) => {
 		const posed = { ...drawn, ops: withEyes(p.ops) };
 		return {
@@ -95,6 +102,7 @@ const out = SHAPES.map((shape) => {
 			layers: layersOf(drawn.name, posed.ops, [
 				...shade(drawn.name, p.ops),
 				...(POSE_PAINTS[`${drawn.name}/${p.name}`] ?? []),
+				...undead(),
 			]).map(layerEntry),
 		};
 	});
@@ -102,6 +110,7 @@ const out = SHAPES.map((shape) => {
 	const layers = layersOf(drawn.name, rest.ops, [
 		...shade(drawn.name, drawn.ops),
 		...(PAINTS[drawn.name] ?? []),
+		...undead(),
 	]).map(layerEntry);
 	return {
 		name: drawn.name,
@@ -130,33 +139,13 @@ for (const b of out) {
 	}
 }
 
-// The walk: one offset per phase per limb, so the renderer only looks one up.
+// The walk: the per-brush reach and lift the shader's continuous `footStep` is scaled by. The
+// renderer reads the curve at the unit's own phase, so no phase table is baked.
 const walk = Object.entries(REACH).map(([name, r]) => ({
 	name,
 	reach: r.reach,
 	lift: r.lift,
-	// Two limbs, the shader's `footStep(ph + PI)` pairing.
-	offsets: WALK_PHASES.map((ph) =>
-		[0, 1].map((limb) => {
-			const o = limbOffset(r, ph, limb);
-			return [round(o.x), round(o.y)];
-		}),
-	),
-}));
-// (A brush with no reach draws its rest body: it has no legs to step.)
-for (const b of out) {
-	if (!REACH[b.name]) continue;
-	for (const [i, o] of walk
-		.find((w) => w.name === b.name)!
-		.offsets.entries()) {
-		if (o[0][0] === o[1][0] && o[0][1] === o[1][1]) {
-			throw new Error(
-				`${b.name} phase ${WALK_NAMES[i]}: both limbs in the same place`,
-			);
-		}
-	}
-}
-// The shader's own curve, checked here so a transcription slip fails the generator rather than a
+}));// The shader's own curve, checked here so a transcription slip fails the generator rather than a
 // test: planted at phase 0 with the foot fully forward, planted at PI fully back.
 const at0 = footStep(0);
 const atPi = footStep(Math.PI);

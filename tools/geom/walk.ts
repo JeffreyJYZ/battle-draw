@@ -32,10 +32,6 @@ export function footStep(ph: number): Step {
 	return { x: -1 + 2 * s, y: Math.sin(Math.PI * w) };
 }
 
-/** The two phases a static silhouette carries: one foot forward, then the other. */
-export const WALK_PHASES = [0, Math.PI] as const;
-export const WALK_NAMES = ["left", "right"] as const;
-
 /** How far a foot reaches forward and back, and how high it lifts, per brush (`:22213`). */
 export type Reach = { reach: number; lift: number; parity: number };
 
@@ -78,11 +74,4 @@ export const REACH: Record<string, Reach> = {
  */
 export const LEG_APPROX =
 	"a beast's leg is a taper re-drawn between a fixed hip and a moving ankle; " +
-	"this port translates the whole leg instead, so the hip travels with the foot";
-
-/** The offset a limb of `k`th parity takes at walk phase `ph`, in body radii, feet frame (-y up). */
-export function limbOffset(r: Reach, ph: number, limb: number): Step {
-	const s = footStep(ph + (limb % 2 === 0 ? r.parity : r.parity + Math.PI));
-	// The shader's `-a.y` on the foot's y: a lifted foot moves up the screen, which is -y here.
-	return { x: s.x * r.reach, y: -s.y * r.lift };
-}
+	"src/visuals/legs.rs redraws the tapered beasts from their hip at runtime";

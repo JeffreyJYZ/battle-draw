@@ -115,6 +115,10 @@ fn the_hill_grows_with_its_colony() {
     // The shader reads `more.x = aimX / 3` and `more.y = aimY` (`:26339`, `:26369`).
     assert!((s.hill_growth[0].size - 2.0 / 3.0).abs() < 1e-6);
     assert_eq!(s.hill_growth[0].entrances, 3);
+    // `more.z` is the hill unit's own wander (`module527.txt:437`), published beside its size
+    // and never changed after birth.
+    assert_eq!(s.hill_growth[0].wander, w.units[i].forage_timer);
+    assert!(s.hill_growth[0].wander.abs() <= 0.3);
     // More ants grow it to the cap and never shrink it back.
     c.workers = 40;
     tick(&mut w, &mut c);

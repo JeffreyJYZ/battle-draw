@@ -1,59 +1,11 @@
-//! The hill prop, drawn: the mound grows with its colony's size, chars when it burns, and keeps
-//! its hole on top of it.
+//! The hill prop's mound: it grows with its colony's size, and its ink and scale are the shader's.
 //!
 //! Each test reads the built `Shape` back, so it holds what is drawn rather than the formula that
-//! fed it (`antHillBean`, `c3e6031.pretty.js:22213`).
+//! fed it (`antHillBean`, `c3e6031.pretty.js:22213`). The parts painted over the mound are in
+//! `tests/hill_parts.rs`, its grains and near side in `tests/hill_shade.rs`.
 
+use super::hill_fixture::*;
 use super::*;
-use crate::types::Vec2;
-
-/// A hill's built shape, drawn at a fixed spot.
-fn hill(size: f32, burning: bool) -> rune::Shape {
-    hill_at(size, 0, burning)
-}
-
-/// A hill with a chosen entrance count, drawn at a fixed spot.
-fn hill_at(size: f32, entrances: u8, burning: bool) -> rune::Shape {
-    let mut sh = rune::Shape::new();
-    draw_hill(
-        &mut sh,
-        Vec2 { x: 400.0, y: 400.0 },
-        7.0,
-        HillLook {
-            size,
-            entrances,
-            burning,
-        },
-    );
-    sh
-}
-
-/// Every fill in a built shape, in paint order, as `(colour, points)`.
-fn fills(sh: &rune::Shape) -> Vec<(rune::Color, Vec<[f32; 2]>)> {
-    let mut out = Vec::new();
-    for op in &sh.ops {
-        if let rune::shape::Op::FillCompound {
-            contours, color, ..
-        } = op
-        {
-            out.push((*color, contours.iter().flatten().copied().collect()));
-        }
-    }
-    out
-}
-
-/// A bounding box as `(x0, y0, x1, y1)`.
-fn bbox(pts: &[[f32; 2]]) -> (f32, f32, f32, f32) {
-    let (mut x0, mut x1) = (f32::MAX, f32::MIN);
-    let (mut y0, mut y1) = (f32::MAX, f32::MIN);
-    for p in pts {
-        x0 = x0.min(p[0]);
-        x1 = x1.max(p[0]);
-        y0 = y0.min(p[1]);
-        y1 = y1.max(p[1]);
-    }
-    (x0, y0, x1, y1)
-}
 
 #[test]
 fn the_mound_grows_with_its_colony() {
@@ -86,64 +38,6 @@ fn the_mound_grows_with_its_colony() {
         assert!(
             (w - 7.0).abs() < 0.7,
             "the mound's foot is {w} points across, not the 7 of a 2-radii ellipse"
-        );
-    }
-}
-
-#[test]
-fn a_burning_hill_is_charred() {
-    let (plain, burnt) = (fills(&hill(1.0, false)), fills(&hill(1.0, true)));
-    // The same parts are drawn either way, in the same order: mound, hole ring, dark eye, cap.
-    assert_eq!(plain.len(), 4, "the hill's parts changed");
-    assert_eq!(plain.len(), burnt.len(), "burning changed the parts drawn");
-    let sum = |c: &rune::Color| c.r + c.g + c.b;
-    // The dirt-derived parts char (`dirt = mix(base, (0.2,0.15,0.12), 0.5)`): the mound, its cap
-    // and the hole's ring. The dark inside the hole is a constant in the shader, not a dirt mix.
-    for i in [0usize, 1, 2] {
-        assert!(
-            sum(&burnt[i].0) < sum(&plain[i].0) - 0.1,
-            "part {i} did not char: {:?} against {:?}",
-            burnt[i].0,
-            plain[i].0
-        );
-    }
-    assert_eq!(
-        (burnt[3].0.r, burnt[3].0.g, burnt[3].0.b),
-        (plain[3].0.r, plain[3].0.g, plain[3].0.b),
-        "the hole's dark inside changed with burning"
-    );
-    // And it is the shader's own mix: half-way to `vec3(0.2, 0.15, 0.12)`, not a guessed shade.
-    let c = burnt[0].0;
-    let want = |a: f32, ch: f32| a + (ch - a) * 0.5;
-    assert!(
-        (c.r - want(DIRT.0, CHAR.0)).abs() < 1e-4 && (c.b - want(DIRT.2, CHAR.2)).abs() < 1e-4,
-        "burnt dirt {:?} is not mix(base, char, 0.5)",
-        (c.r, c.g, c.b)
-    );
-}
-
-#[test]
-fn the_hole_sits_on_top_of_the_mound() {
-    for size in [0.0, 0.5, 1.0] {
-        // In the shader's paint order: the mound, its crown's cap, the hole's ring, its dark eye.
-        let f = fills(&hill(size, false));
-        assert!(f.len() >= 4, "the hill drew {} parts", f.len());
-        let (_, my0, _, my1) = bbox(&f[0].1);
-        let (_, ry0, _, ry1) = bbox(&f[2].1);
-        // The hole's ring is inside the mound's box and above its middle.
-        assert!(
-            ry0 >= my0 - 0.1 && ry1 <= my1 + 0.1,
-            "the hole left the mound"
-        );
-        assert!(
-            (ry0 + ry1) * 0.5 < (my0 + my1) * 0.5,
-            "at size {size} the hole is not on the upper half of the mound"
-        );
-        // The dark eye is inside the hole's ring.
-        let (_, ey0, _, ey1) = bbox(&f[3].1);
-        assert!(
-            ey0 >= ry0 - 0.1 && ey1 <= ry1 + 0.1,
-            "the eye left the hole"
         );
     }
 }

@@ -1,10 +1,11 @@
 //! Cap behaviour: the per-frame budget, the per-sound window and pool eviction.
 
+use super::events::{CAPACITY, Events};
 use super::mixer::Mixer;
-use super::synth::CLIPS;
 use super::*;
 
-fn all_sfx() -> [Sfx; CLIPS] {
+/// The seven legacy sounds, in discriminant order.
+fn all_sfx() -> [Sfx; 7] {
     [
         Sfx::MeleeHit,
         Sfx::Death,
@@ -21,7 +22,7 @@ fn all_sfx() -> [Sfx; CLIPS] {
 fn burst_is_capped() {
     let mut m = Mixer::new();
     for i in 0..5000 {
-        m.play(all_sfx()[i % CLIPS]);
+        m.play(all_sfx()[i % 7]);
     }
     assert!(
         m.played() <= FRAME_STARTS as u64,
@@ -31,14 +32,13 @@ fn burst_is_capped() {
     assert!(m.live_voices() <= VOICES);
 }
 
-/// 5000 events through the sim's queue: the ring holds the newest
-/// [`super::events::CAPACITY`], and draining it can still only start 8 voices.
+/// 5000 events through the sim's queue: the ring holds the newest [`CAPACITY`], and
+/// draining it can still only start 8 voices.
 #[test]
 fn burst_through_the_queue_is_capped() {
-    use super::events::{CAPACITY, Events};
     let mut q = Events::new();
     for i in 0..5000 {
-        q.emit(all_sfx()[i % CLIPS], 1.0);
+        q.emit(all_sfx()[i % 7], 1.0);
     }
     assert_eq!(
         q.pending(),
@@ -57,18 +57,20 @@ fn burst_through_the_queue_is_capped() {
     assert!(m.live_voices() <= VOICES);
 }
 
-/// The per-sound window holds: two melee hits per 0.1 s, then silence until it reopens.
+/// The per-sound window holds at the reference's `max * (2 - r)` starts per 0.1 s, then
+/// reopens. At rest `r = 0`, so the Hit preset's extracted `max` 2 becomes 4.
 #[test]
 fn rate_window_closes_and_reopens() {
     let mut m = Mixer::new();
-    let mut buf = vec![0.0f32; (WINDOW * SAMPLE_RATE as f32) as usize + 1];
+    let mut buf = vec![0.0f32; ((WINDOW * SAMPLE_RATE as f32) as usize + 1) * 2];
+    for _ in 0..4 {
+        m.play(Sfx::MeleeHit);
+    }
     m.play(Sfx::MeleeHit);
-    m.play(Sfx::MeleeHit);
-    m.play(Sfx::MeleeHit);
-    assert_eq!(m.played(), 2, "window gate did not hold");
+    assert_eq!(m.played(), 4, "window gate did not hold");
     m.mix_into(&mut buf);
     m.play(Sfx::MeleeHit);
-    assert_eq!(m.played(), 3, "window did not reopen after 0.1 s");
+    assert_eq!(m.played(), 5, "window did not reopen after 0.1 s");
 }
 
 /// A full pool refuses a quieter sound and replaces an equal one.
@@ -98,15 +100,16 @@ fn eviction_respects_priority() {
     );
 }
 
-/// With no device there is no callback, so the caller's `advance` is what frees a voice/// and reopens the window. Miss it and a `--no-audio` run would go permanently silent.
+/// With no device there is no callback, so the caller's `advance` is what frees a voice
+/// and reopens the window. Miss it and a `--no-audio` run would go permanently silent.
 #[test]
 fn advance_frees_voices_without_a_device() {
     let mut m = Mixer::new();
-    m.play(Sfx::Victory); // 0.704 s, priority 10, one per window
+    m.play(Sfx::Victory); // ~0.55-0.88 s after the take's rate/decay, priority 10
     assert_eq!(m.live_voices(), 1);
     m.advance(0.5);
     assert_eq!(m.live_voices(), 1, "voice freed before its clip ended");
-    m.advance(0.3);
+    m.advance(0.6);
     assert_eq!(m.live_voices(), 0, "voice not freed after its clip ended");
     m.play(Sfx::Victory);
     assert_eq!(m.played(), 2, "window did not reopen on the caller's clock");
@@ -142,12 +145,12 @@ fn an_effects_cursor_reads_the_same_ring_without_disturbing_the_mixer() {
 fn a_burst_past_capacity_reports_only_the_newest() {
     let mut e = Events::new();
     let cursor = e.written();
-    for _ in 0..(crate::audio::events::CAPACITY + 50) {
+    for _ in 0..(CAPACITY + 50) {
         e.emit(Sfx::MeleeHit, 1.0);
     }
     assert_eq!(
         e.unseen(cursor),
-        crate::audio::events::CAPACITY as u64,
+        CAPACITY as u64,
         "unseen exceeded the ring"
     );
 }

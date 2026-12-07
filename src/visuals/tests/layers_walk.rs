@@ -1,68 +1,82 @@
-//! The walk: two phases of the shader's `footStep` cycle, chosen by the unit's own phase.
+//! The walk: the shader's continuous `footStep` cycle, read at the unit's own phase.
 //!
-//! The shader animates a continuous cycle (`c3e6031.pretty.js:22213`); a frozen silhouette carries
-//! two of its states. These tests hold that the two states are reachable, that they differ for a
-//! brush with legs, that they do not for a brush without, and that the pass stays in budget.
+//! The shader animates a continuous cycle (`c3e6031.pretty.js:22213`); these tests hold that the
+//! curve is read continuously (three consecutive phases, three geometries), that a brush with no
+//! legs never steps, and that a still unit keeps its feet where the geometry put them.
 
-use super::layers_fixture::{fills, same};
+use super::layers_fixture::{draw, draw_moved, fills, same};
 use crate::test_alloc;
 use crate::types::Vec2;
 use crate::visuals::*;
 
-#[test]
-fn two_walk_phases_draw_different_geometry_for_the_same_brush() {
-    let feet = Vec2 { x: 400.0, y: 400.0 };
-    let left = super::layers_fixture::draw(0, feet, Step::Left);
-    let right = super::layers_fixture::draw(0, feet, Step::Right);
-    let (lf, rf) = (fills(&left), fills(&right));
-    assert_eq!(lf.len(), rf.len(), "the phases drew different part counts");
-    assert!(
-        lf.iter().zip(&rf).any(|(a, b)| a.1 != b.1),
-        "the two walk phases drew identical geometry"
-    );
-
-    // The step is the feet, not the body: the body fill is the same in both.
-    let body_of = |f: &[(rune::Color, Vec<[f32; 2]>)]| -> Vec<[f32; 2]> {
-        f.iter()
-            .find(|(c, _)| same((c.r, c.g, c.b), (0.5, 0.5, 0.5)))
-            .map(|x| x.1.clone())
-            .expect("a body")
-    };
-    assert_eq!(
-        body_of(&lf),
-        body_of(&rf),
-        "the walk moved the body, not the feet"
-    );
-
-    // Each foot is its own layer with its own limb index: that is what lets it step on its own.
-    let desc = self::desc(BrushId(0));
-    let limbs: Vec<i8> = desc
-        .layers
-        .iter()
-        .filter(|l| l.limb >= 0)
-        .map(|l| l.limb)
-        .collect();
-    assert_eq!(
-        limbs,
-        vec![0, 1],
-        "the soldier's two feet are not two limbs"
-    );
-
-    // Both phases move, and each limb moves between them: neither phase is the rest pose.
-    let w = walk_of(BrushId(0));
-    assert!(w.has, "the soldier has no walk");
-    assert_ne!(w.offsets[0], w.offsets[1], "both phases are the same step");
-    for limb in 0..2 {
-        assert_ne!(
-            w.offsets[0][limb], w.offsets[1][limb],
-            "limb {limb} does not move between the phases"
-        );
+/// A walking motion at `phase`: full stride, so the foot curve is the only thing that moves.
+fn walking(phase: f32) -> Motion {
+    Motion {
+        walk_phase: phase,
+        stride: 1.0,
+        ..Motion::REST
     }
+}
 
-    // A brush the shader gives no legs to draws the same body in both: a slime does not step.
-    let spot = Vec2 { x: 400.0, y: 400.0 };
-    let sl = fills(&super::layers_fixture::draw(17, spot, Step::Left));
-    let sr = fills(&super::layers_fixture::draw(17, spot, Step::Right));
+/// The boot-coloured fills: a bean's two feet.
+fn feet(sh: &rune::Shape) -> Vec<Vec<[f32; 2]>> {
+    fills(sh)
+        .into_iter()
+        .filter(|(c, _)| same((c.r, c.g, c.b), (0.165, 0.153, 0.188)))
+        .map(|(_, p)| p)
+        .collect()
+}
+
+/// The mean of a point list, one coordinate.
+fn mean(pts: &[[f32; 2]], axis: usize) -> f32 {
+    pts.iter().map(|p| p[axis]).sum::<f32>() / pts.len() as f32
+}
+
+#[test]
+fn three_consecutive_phases_draw_three_different_walks() {
+    let feet_at = Vec2 { x: 400.0, y: 400.0 };
+    let draw_at = |p: f32| draw_moved(0, feet_at, 26.0, Step::of_phase(p), walking(p));
+    // The planted half of the cycle: the foot slides back under the body, monotonically.
+    let phases = [0.2f32, 0.4, 0.6];
+    let draws: Vec<_> = phases.iter().map(|p| feet(&draw_at(*p))).collect();
+    for (i, d) in draws.iter().enumerate() {
+        assert_eq!(d.len(), 2, "phase {} drew {} feet", phases[i], d.len());
+    }
+    for w in draws.windows(2) {
+        assert_ne!(w[0], w[1], "two consecutive phases drew the same feet");
+    }
+    // The ankle (a foot's centre) moves one way each phase, not back and forth.
+    let xs: Vec<f32> = draws.iter().map(|d| mean(&d[0], 0)).collect();
+    assert!(
+        (xs[0] - xs[1]) * (xs[1] - xs[2]) > 0.0 && xs[0] != xs[1] && xs[1] != xs[2],
+        "the ankle is not moving monotonically: {xs:?}"
+    );
+    // And it moves by the curve itself, not by a table's two states: the drawn travel is
+    // `footStep`'s, in points (the fixture's quad is 26 across, so one body radius is 26/6).
+    let walk = walk_of(BrushId(0));
+    let want = |p: f32| {
+        let (x, _) = foot_step(p);
+        x * walk.reach
+    };
+    let scale = 26.0 / 6.0;
+    assert!(
+        ((xs[0] - xs[1]) - (want(phases[0]) - want(phases[1])) * scale).abs() < 1e-2,
+        "the ankle moved {} but the curve says {}",
+        xs[0] - xs[1],
+        (want(phases[0]) - want(phases[1])) * scale
+    );
+}
+
+#[test]
+fn a_still_unit_keeps_its_feet() {
+    let feet_at = Vec2 { x: 400.0, y: 400.0 };
+    // `amp = clamp(walk.y, 0, 1)`: with no stride the phase draws nothing.
+    let left = fills(&draw(0, feet_at, Step::Left));
+    let right = fills(&draw(0, feet_at, Step::Right));
+    assert_eq!(left, right, "a still unit stepped");
+    // A brush the shader gives no legs to draws the same body at every phase: a slime does not step.
+    let sl = fills(&draw(17, feet_at, Step::Left));
+    let sr = fills(&draw(17, feet_at, Step::Right));
     assert_eq!(sl, sr, "a slime stepped");
 }
 

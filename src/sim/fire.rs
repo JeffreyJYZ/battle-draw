@@ -108,8 +108,18 @@ pub fn kindle(w: &mut World, i: usize) -> bool {
         return false;
     }
     let timer = seconds * w.rng.range(KINDLE_MIN, 1.0);
+    let was = w.units[i].burning;
     if w.units[i].burning < timer {
         w.units[i].burning = timer;
+    }
+    // Extracted Ignite (`c3e6031.pretty.js:11071-11079`): only a body that was
+    // not already burning emits, with its own brush so the switch can pick
+    // `scream` or `boar-hit` (`:7542-7549`).
+    if was <= 0.0 {
+        let who = super::voices::who(&w.units[i]);
+        let (x, width) = (w.units[i].pos.x, w.w);
+        w.sounds
+            .emit_source(crate::audio::Sfx::Ignite, 1.0, x, width, who);
     }
     true
 }

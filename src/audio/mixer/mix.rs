@@ -1,0 +1,55 @@
+//! The rendering half of the mixer: summing the voice pool into interleaved stereo,
+//! then running the master bus.
+
+use super::super::SAMPLE_RATE;
+use super::Mixer;
+
+impl Mixer {
+    /// Sum live voices into interleaved stereo `out` and soft-limit: the pre-master
+    /// signal. Every sample lands inside `-1..1` even with all 20 voices at full gain,
+    /// so nothing downstream can be pushed into hard clipping.
+    pub fn mix_into(&mut self, out: &mut [f32]) {
+        out.fill(0.0);
+        let frames = out.len() / 2;
+        let clips = &self.clips;
+        for v in self.voices.iter_mut().filter(|v| v.live) {
+            let clip = &clips[v.clip as usize];
+            for f in 0..frames {
+                if v.pos as usize >= clip.len() {
+                    v.live = false;
+                    break;
+                }
+                // Linear interpolation, as a resampled `AudioBufferSource` does.
+                let i = v.pos as usize;
+                let next = clip.get(i + 1).copied().unwrap_or(0.0);
+                let s = (clip[i] + (next - clip[i]) * v.pos.fract()) * v.gain;
+                out[f * 2] += s * v.left;
+                out[f * 2 + 1] += s * v.right;
+                v.pos += v.step;
+            }
+            if v.pos as usize >= clip.len() {
+                v.live = false;
+            }
+        }
+        for s in out.iter_mut() {
+            *s /= 1.0 + s.abs(); // monotone and smooth: never reaches 1
+        }
+        self.clock += frames as f32 / SAMPLE_RATE as f32;
+    }
+
+    /// Fill a device buffer: the pre-master mix, then the sfx lowpass, master gain and
+    /// the reference's peak compressor (`:7905-7919`), then a final clamp.
+    pub fn render(&mut self, out: &mut [f32]) {
+        self.mix_into(out);
+        if self.muted {
+            out.fill(0.0);
+            self.bus.reset();
+            return;
+        }
+        for frame in out.as_chunks_mut::<2>().0 {
+            let (l, r) = self.bus.process(frame[0], frame[1], self.master);
+            frame[0] = l;
+            frame[1] = r;
+        }
+    }
+}

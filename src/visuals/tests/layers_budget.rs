@@ -129,4 +129,39 @@ fn drawing_5000_units_stays_cheap() {
         ms < budget,
         "5000 units took {ms:.1} ms to build, over the {budget:.1} ms budget"
     );
+
+    // The worst unit the file carries: a risen Roman, every layer live (its kit, its rim, the
+    // risen rot) at a full stride. This is the frame cost, not a typical one.
+    let worst = || -> f64 {
+        let mut sh = rune::Shape::new();
+        let t = Instant::now();
+        for i in 0..5000u32 {
+            crate::visuals::draw_unit_pose(
+                &mut sh,
+                BrushId(3),
+                Pose::Rest,
+                Vec2 {
+                    x: (i % 100) as f32 * 12.0,
+                    y: (i / 100) as f32 * 12.0,
+                },
+                0.0,
+                26.0,
+                (0.5, 0.5, 0.5),
+                Step::of_phase(0.4),
+                Motion {
+                    stride: 1.0,
+                    undead: true,
+                    ..Motion::REST
+                },
+            );
+        }
+        t.elapsed().as_secs_f64() * 1000.0
+    };
+    let _ = worst();
+    let worst_ms = (0..3).map(|_| worst()).fold(f64::MAX, f64::min);
+    println!("5000 risen Romans: {worst_ms:.1} ms");
+    assert!(
+        worst_ms < budget,
+        "5000 risen Romans took {worst_ms:.1} ms, over the {budget:.1} ms budget"
+    );
 }

@@ -7,39 +7,57 @@
 //! `Path` per layer. Nothing is allocated per unit beyond the `Shape`'s own buffers, and nothing is
 //! sorted: the file's layers are already in the shader's order.
 //!
-//! The walk is the shader's `footStep` at one of two phases, picked from the unit's real stride
-//! phase (`v_walk.x`). A limb layer is translated by its own offset (body radii, feet frame), which
-//! is exact for a bean's foot and an approximation for a beast's leg: the shader re-draws a beast's
-//! leg as a taper between a fixed hip and a moving ankle, while this port translates the whole leg,
-//! so the hip travels with the foot (`tools/geom/walk.ts`, `LEG_APPROX`). What a beast's leg cannot
-//! show is documented there; the two bean feet are exact.
+//! The walk is the shader's `footStep`, read at the unit's real stride phase (`v_walk.x`). A bean's
+//! foot is a rigid offset of its own limb, which is exact; a beast's leg is redrawn as a taper
+//! from its fixed hip to the moving ankle (`legs.rs`), not translated whole.
 //!
 //! The sway adds what the bundle adds on top: a held weapon lags and bobs, and the headgear rocks
 //! (`super::motion`).
 
-use super::frame::{Frame, layer_path};
+use super::frame::Frame;
 use super::giant;
+use super::giant_eye;
 use super::motion::{self, Motion, Part};
 use super::walk::Step;
-use super::{BrushId, LayerDesc, Pose, WalkDesc, layers_pose, walk_of};
+use super::{BrushId, LayerDesc, Pose, WalkDesc, foot_step, layers_pose, walk_of};
 use crate::types::Vec2;
 use rune::Color;
-use rune::shape::{FillRule, LineCap, Path};
+use rune::shape::{FillRule, LineCap};
 
-/// The offset a layer takes from the walk: its own limb's, and nothing for a part that stays put.
-fn limb_shift(layer: &LayerDesc, walk: &WalkDesc, step: Step) -> (f32, f32) {
+/// The offset a layer takes from the walk: its own limb's, at the unit's real phase.
+///
+/// The shader's `footStep` is continuous (`:22213`), so the offset is read from it rather than
+/// from the two tabulated extremes: `footStep(ph + parity*PI) * (reach, lift) * amp`, with `amp`
+/// the stride weight `clamp(walk.y, 0, 1)`. A unit standing still has `amp` 0 and draws its feet
+/// where the geometry put them.
+fn limb_shift(layer: &LayerDesc, walk: &WalkDesc, step: Step, m: &Motion) -> (f32, f32) {
     if !walk.has || layer.limb < 0 {
         return (0.0, 0.0);
     }
-    walk.offsets[step.index()][layer.limb as usize % 2]
+    let ph = step.phase() + layer.limb as f32 * std::f32::consts::PI;
+    let (sx, sy) = foot_step(ph);
+    let amp = m.stride.clamp(0.0, 1.0);
+    (sx * walk.reach * amp, -sy * walk.lift * amp)
 }
 
 /// The sway transform a layer takes: a weapon's lag and bob, a hat's rock, a Giant's eye.
 fn part_of(brush: BrushId, layer: &LayerDesc, m: &Motion) -> Part {
-    if brush.0 == giant::BRUSH_GIANT && layer.tag == "eye.pupil" {
-        return giant::pupil_part(m);
+    if brush.0 == giant::BRUSH_GIANT {
+        if layer.tag == "eye.pupil" {
+            return giant_eye::pupil_part(m);
+        }
+        if layer.tag == "eye.disc" {
+            return giant_eye::disc_part(m);
+        }
     }
-    m.part(layer.part)
+    // A risen boar's pupil is the shader's small undead one, `0.06075` against `0.10935`.
+    if brush.0 == motion::BRUSH_BOAR && m.undead && layer.tag == "eye.pupil" {
+        return Part {
+            scale: Some((motion::BOAR_PUPIL_AT, motion::BOAR_UNDEAD_PUPIL)),
+            ..Part::STILL
+        };
+    }
+    m.part(layer.part, layer.pivot)
 }
 
 /// The smallest a part may be drawn before it is left out, in points: about half a pixel. A pupil
@@ -91,9 +109,20 @@ pub fn draw_layers(
         if !layer.body && layer.extent < min_extent {
             continue;
         }
-        let shift = limb_shift(layer, &walk, step);
-        let mut path = Path::new();
-        layer_path(&mut path, layer.loops, &f, shift, part_of(brush, layer, &m));
+        // A risen unit's overlays: the shader paints them inside `if (undead)` (`:22213`).
+        if layer.undead && !m.undead {
+            continue;
+        }
+        let shift = limb_shift(layer, &walk, step, &m);
+        let path = super::leg_path(
+            brush,
+            layer,
+            &f,
+            shift,
+            part_of(brush, layer, &m),
+            &m,
+            &walk,
+        );
         // `inked()`'s rim, under the fill: the shader paints it first, and the fill covers all but
         // the band outside the part's own loop.
         let rim = super::shade::rim_points(layer.ink, f.body_radius());
@@ -111,11 +140,14 @@ pub fn draw_layers(
                 },
             );
         }
-        // A charging boar's pupil is red, not ink (`:22213`); the snapshot carries no undead bit,
-        // so the risen boar's milky eye cannot be told here.
-        let (r, g, b) = match m.angry_eye() {
-            Some(c) if brush.0 == motion::BRUSH_BOAR && layer.tag == "eye.pupil" => c,
-            _ => layer.shade(body),
+        // A risen unit's eye is the shader's milky white (`:22213`, `undead ? vec3(0.95,
+        // 0.94, 0.77) : IVORY`); a charging boar's pupil is red, never while risen.
+        let (r, g, b) = match m.undead_eye() {
+            Some(c) if layer.tag == "eye" || layer.tag == "eye.disc" => c,
+            _ => match m.angry_eye() {
+                Some(c) if brush.0 == motion::BRUSH_BOAR && layer.tag == "eye.pupil" => c,
+                _ => layer.shade(body),
+            },
         };
         *shape = if layer.shade > 0.0 {
             // `beanBody`'s lit-from-above wash: white at `shade` alpha at the top edge, clear at the
@@ -155,27 +187,4 @@ pub fn draw_unit_pose(
     m: Motion,
 ) {
     draw_layers(shape, brush, pose, pos, facing, scale, tint, step, m);
-}
-
-/// Draw a unit at rest: `draw_unit_pose` with `Pose::Rest`, its feet planted and no sway.
-#[cfg_attr(not(test), allow(dead_code))]
-pub fn draw_unit(
-    shape: &mut rune::Shape,
-    brush: BrushId,
-    pos: Vec2,
-    facing: f32,
-    scale: f32,
-    tint: (f32, f32, f32),
-) {
-    draw_unit_pose(
-        shape,
-        brush,
-        Pose::Rest,
-        pos,
-        facing,
-        scale,
-        tint,
-        Step::Left,
-        Motion::REST,
-    );
 }

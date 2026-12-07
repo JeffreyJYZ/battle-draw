@@ -10,8 +10,9 @@
 ///
 /// Each is the bundle's own per-unit draw value, already integrated by the sim:
 /// the mood channel (`v_walk.w`), the sway spring (`v_spring.x`), the stride
-/// phase (`v_walk.x`) and the Giant's meal. `time` is the world clock, so a
-/// renderer with no clock of its own can still animate a darting pupil.
+/// phase (`v_walk.x`), the Giant's meal both raw and shaped, and whether the
+/// body is risen. `time` is the world clock, so a renderer with no clock of its
+/// own can still animate a darting pupil.
 #[derive(Clone, Copy, Debug, Default)]
 pub struct SnapMotion {
     /// The extracted mood channel (`c3e6031.pretty.js:26296`): > 0 frightened,
@@ -26,6 +27,12 @@ pub struct SnapMotion {
     pub walk_phase: f32,
     /// A Giant's meal, 0..1: the shader's `eating` (`:22213`) drives its face.
     pub eating: f32,
+    /// The same meal before the smoothstep, 0..1: the bundle's `eat` (`:22213`),
+    /// which its chomp oscillates on.
+    pub eat: f32,
+    /// The extracted `look.undead` (`:12468`): a risen body draws a milky eye
+    /// (`:22213`, `undead ? vec3(0.95, 0.94, 0.77) : IVORY`).
+    pub undead: bool,
     /// World time in seconds, the shader's `u_time`: the clock `eyeDart` reads
     /// (`:22213`, `EYE_DART_RATE` beats a second).
     pub time: f32,
@@ -43,4 +50,8 @@ pub struct SnapHillGrowth {
     /// Its entrance holes, the shader's `more.y`: the hill's `aim.y`
     /// (`module527.txt:470`), `1 + floor(size)` capped at 4 (`:4578`).
     pub entrances: u8,
+    /// Where its entrances sit round it, the shader's `more.z`: the hill unit's own
+    /// `wander` (`module527.txt:437`, `0.3 * rng.signed()`), which the sim keeps on
+    /// the hill body's `forage_timer` (`src/sim/hill.rs`).
+    pub wander: f32,
 }

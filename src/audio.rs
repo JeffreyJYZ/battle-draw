@@ -8,19 +8,29 @@
 //! `createOscillator` or `setPeriodicWave` at all. So no oscillator type, frequency or
 //! envelope value exists to port: every mixer number here is extracted and cited, and
 //! each waveform is reconstructed to fit the extracted volume, priority and rate budget.
-//! Those reconstructed numbers live in one table, [`synth::SPECS`], so they are retuned
-//! in one place.
+//! The reference's 109 sounds collapse into `presets::PRESETS` (one row per audible
+//! kind, four takes each), the 42 event cases map onto those rows in `catalog`, and a
+//! voice is panned by source x, attenuated by its recent starts and filtered at 8.5 kHz
+//! exactly where the bundle does it.
 
+mod catalog;
 #[cfg(all(not(test), not(feature = "null-audio")))]
 mod device;
 pub mod events;
 mod gates;
 mod master;
 mod mixer;
+mod presets;
+mod route;
+mod sfx;
+mod source;
 mod synth;
+mod voice;
 
 pub use events::Events;
 pub use mixer::Mixer;
+pub use sfx::Sfx;
+pub use source::{Brush, Who};
 
 use std::sync::{Arc, Mutex};
 
@@ -39,31 +49,12 @@ pub const FRAME_STARTS: usize = 8;
 /// (`:8244` for the first, `:7718` for the second).
 pub const WINDOW: f32 = 0.1;
 /// Extracted compressor: threshold `-20` dB, ratio `3`, attack `0.01` s, release `0.25` s
-/// (`:7906-7911`).
+/// (`:7906-7911`), knee `20` dB (`AUDIO.md` §1, the node's own default is 30).
 const THRESHOLD: f32 = 0.1;
 const ATTACK: f32 = 0.01;
 const RELEASE: f32 = 0.25;
 const RATIO: f32 = 3.0;
-
-/// The sounds the sim's event stream can ask for. One variant per sound the reference
-/// maps (`c3e6031.pretty.js:7452-7698`), not one per unit type.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Sfx {
-    /// Melee strike: `Strike` -> `blade` / `spear` / `punch` (`:7560-7618`).
-    MeleeHit,
-    /// `Death` -> `death` (`:7634-7661`).
-    Death,
-    /// `Shot` -> `shot-rifle` (`:7453-7454`), `Bow` -> `bow` (`:7463-7464`).
-    Launch,
-    /// `BulletHit` -> `bullet-hit` (`:7455-7458`), `ArrowHit` -> `arrow-hit` (`:7525-7528`).
-    Impact,
-    /// Placement: `place-soldier` and its siblings (`:7306-7312`), rate `0.92 + 0.16r` (`:8111`).
-    Spawn,
-    /// `ui`, rate `1 + 0.12 * (2r - 1)` (`:8121-8136`).
-    UiClick,
-    /// `win`, gain 1, rate 1 (`:8118-8120`).
-    Victory,
-}
+const KNEE: f32 = 20.0;
 
 /// The mixer plus an optional output stream. Under `--no-audio`, or in any test, no
 /// device is touched and the mixer still runs, so the sim's events stay harmless.
@@ -159,3 +150,19 @@ mod tests;
 #[cfg(test)]
 #[path = "audio/tests/caps.rs"]
 mod caps;
+
+#[cfg(test)]
+#[path = "audio/tests/coverage.rs"]
+mod coverage;
+
+#[cfg(test)]
+#[path = "audio/tests/pan.rs"]
+mod pan;
+
+#[cfg(test)]
+#[path = "audio/tests/filter.rs"]
+mod filter;
+
+#[cfg(test)]
+#[path = "audio/tests/attenuation.rs"]
+mod attenuation;

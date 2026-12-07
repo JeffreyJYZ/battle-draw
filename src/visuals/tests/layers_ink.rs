@@ -105,7 +105,8 @@ fn a_paint_only_part_carries_no_rim() {
     // must not gain one: a rim round a pupil would read as a second pupil, and a rim inside the body
     // as a second outline.
     for layer in desc(BrushId(0)).layers.iter() {
-        let paint_only = matches!(layer.tag, "eye" | "pupil" | "body.shade");
+        // The risen rot is a `paint()` over the body too (`:22213`).
+        let paint_only = matches!(layer.tag, "eye" | "pupil" | "body.shade" | "rot");
         assert_eq!(
             layer.ink > 0.0,
             !paint_only,

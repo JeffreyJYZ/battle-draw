@@ -89,11 +89,20 @@ pub fn integrate(w: &mut World, i: usize, dt: f32) -> f32 {
         u.vz = 0.0;
         u.stun = u.stun.max(LAND_STUN);
         let dmg = FALL_DAMAGE * impact / FALL_REF_SPEED;
+        let pos = u.pos;
+        let radius = u.radius;
         if dmg > 0.0 {
             // The bundle applies the fall through `T` and then stamps Thrown
             // (`c3e6031.pretty.js:11434-11435`), so the death is a throw.
             damage::apply_cause(w, i, dmg, -1, super::kill_log::CAUSE_THROWN);
         }
+        // Extracted landing puff (`_t`, `c3e6031.pretty.js:11384-11391`): one entry,
+        // dust on dry ground, splash when the body comes down in water.
+        let wet = w
+            .terrains
+            .iter()
+            .any(|t| t.kind == super::terrain::TerrainKind::Water && t.contains(pos));
+        super::dust::landing(&mut w.dust, pos.x, pos.y, radius, wet);
         return impact;
     }
     0.0

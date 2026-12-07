@@ -41,6 +41,8 @@ pub const TURN_KICK: f32 = 0.045;
 pub const HIT_KICK: f32 = 13.5;
 /// The gait target's amplitude, `0.12` (`:26193`).
 pub const GAIT: f32 = 0.12;
+/// The footfall amplitude gate, `st >= 0.35` (`:23963`).
+pub const FOOTFALL_AMP: f32 = 0.35;
 /// Body radii travelled per full walk cycle. The bundle divides by each
 /// brush's own `look.gait.stride`; this port carries no gait block, so one
 /// figure stands in and the phase stays a consistent 2PI cycle.
@@ -60,12 +62,20 @@ pub fn step(u: &mut Unit, dt: f32) {
     // (`:23944-23948`); speed * dt is that distance for a body moving at `vel`.
     let speed = u.vel.x.hypot(u.vel.y);
     let stride = STRIDE_RADII * u.radius.max(1.0);
-    u.anim.walk_phase = (u.anim.walk_phase + speed * dt / stride * TAU) % TAU;
+    let before = u.anim.walk_phase;
+    u.anim.walk_phase = (before + speed * dt / stride * TAU) % TAU;
 
     // The gait target, `sin(2 * stridePhase) * strideSize * 0.12`: strideSize
     // tracks how fast the body is walking, so a still unit settles to zero.
     let walk = UNIT_DEFS[u.def].walk_speed.unwrap_or(60.0).max(1.0);
     let amp = (speed / walk).min(1.0);
+    // Extracted footfall gate (`:23962-23968`): the phase wrapped past a full
+    // cycle, the gait has real amplitude, the body is fast enough, and it is not
+    // stunned. The step-sound pass consumes this, once per unit per frame.
+    u.anim.footfall = u.anim.walk_phase < before
+        && amp >= FOOTFALL_AMP
+        && speed - 8.0 >= FOOTFALL_AMP * walk * 0.6
+        && u.stun <= 0.0;
     let target = (2.0 * u.anim.walk_phase).sin() * GAIT * amp;
 
     integrate(&mut u.anim.sway, &mut u.anim.sway_v, target, dt);

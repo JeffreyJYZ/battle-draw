@@ -142,7 +142,15 @@ export const ACCENTS: Record<string, Record<string, Accent>> = {
 		"headband.knot": A(NINJA_BAND, STAGE.head), // HAT_46
 		"headband.tails": A(NINJA_BAND, STAGE.head),
 	},
-	Boar: { tusk: A(IVORY, STAGE.overlay) },
+	Boar: {
+		tusk: A(IVORY, STAGE.overlay),
+		// `inked(acc, ear, base * 0.85, 0.07, aa)`: the ear is the body's own tone, darkened.
+		"ear.flop": A(WHITE, STAGE.overlay, 1, 0.85),
+	},
+	// `inked(acc, sdCircle(h - earAt, 0.3), base, OL_BASE, aa)`: the round ear is the body colour.
+	Rat: { "ear.flop": A(WHITE, STAGE.overlay, 1, 1) },
+	// `smin(bean, gut)`: the gut is painted as the body's own fill (`giantBean`, `:22213`), after it.
+	Giant: { gut: A(WHITE, STAGE.overlay, 1, 1) },
 	Mage: {
 		foot: BOOT,
 		hat: A(MAGE_HAT, STAGE.head),

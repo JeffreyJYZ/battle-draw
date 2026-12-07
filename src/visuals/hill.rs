@@ -19,17 +19,20 @@
 //! ellipse, so its outline is found by walking a ray out to the zero of the shader's own SDF
 //! expression, which samples that boundary at any size.
 //!
-//! Not drawn, and why: the scattered grains are a per-cell hash of the position (no polygon) and
-//! the darker near side is `max(mound + OL, -ellipse)` (a fill cannot express that clip). The
-//! entrances are drawn from [`HillLook::entrances`] at the shader's own angle formula; what the
-//! shader calls `more.z`, the wander that turns them round the hill, is not carried by the
-//! snapshot, so they sit evenly about the front.
+//! The darker near side and the scattered grains are rebuilt as geometry from the same SDF
+//! (`hill_mound.rs`): the band between the mound and the shader's shading ellipse, and one dot per
+//! hash-qualified cell, both bounded by a point budget. The entrances are drawn from
+//! [`HillLook::entrances`] at the shader's own angle formula, turned by `more.z`
+//! ([`HillLook::wander`], the hill unit's own wander).
+
+#[path = "hill_shade.rs"]
+mod hill_shade;
 
 use super::frame::Frame;
 use super::hill_mound::mound_loop;
 use super::shade::{INK, OL_BASE, rim_points};
 use crate::types::Vec2;
-use rune::Color;
+use hill_shade::{GRAIN_BUDGET, grains, mix, near_side, rgba};
 use rune::shape::{FillRule, LineCap, Path};
 
 /// The hill's palette colour, `rgb(168, 124, 84)` (`module527.txt:427`, the AntHill's `look.color`).
@@ -52,25 +55,11 @@ pub struct HillLook {
     pub size: f32,
     /// Its entrance holes, the shader's `more.y`: `1 + floor(size)` capped at 4 in the sim.
     pub entrances: u8,
+    /// Where they sit round it, the shader's `more.z`: the hill unit's wander, `0.3 * rng.signed()`
+    /// at birth (`module527.txt:437`). Zero for a snapshot that does not carry it.
+    pub wander: f32,
     /// `more.w > 0.5`: a burning hill's dirt is charred.
     pub burning: bool,
-}
-
-fn rgba(c: (f32, f32, f32)) -> Color {
-    Color {
-        r: c.0,
-        g: c.1,
-        b: c.2,
-        a: 1.0,
-    }
-}
-
-fn mix(a: (f32, f32, f32), b: (f32, f32, f32), t: f32) -> (f32, f32, f32) {
-    (
-        a.0 + (b.0 - a.0) * t,
-        a.1 + (b.1 - a.1) * t,
-        a.2 + (b.2 - a.2) * t,
-    )
 }
 
 /// `n` points round an axis-aligned ellipse, in body radii.
@@ -114,12 +103,21 @@ pub fn draw_hill(sh: &mut rune::Shape, pos: Vec2, radius: f32, look: HillLook) {
     };
 
     // The mound, inked and filled in its dirt.
-    let mound = at(mound_loop(hgt));
+    let mound_r = mound_loop(hgt);
+    let mound = at(mound_r.clone());
     inked(sh, &mound, dirt, OL_BASE, r);
 
-    // A lighter cap on its crown, which sits inside the mound so it needs no clipping. (The
-    // shader paints it before the hole, as here; the darker near side, the grains and the
-    // entrances are the parts left out, see the module note.)
+    // Shaded: darker down its near side and round its foot, in the band the shader's ellipse
+    // leaves (`max(mound + OL, -ellipse)`), rebuilt as polygons.
+    for band in near_side(hgt, &mound_r) {
+        *sh = std::mem::take(sh).fill_path_with(
+            &Path::new().polygon(at(band)),
+            FillRule::EvenOdd,
+            rgba(mix(dirt, (0.0, 0.0, 0.0), 0.15)),
+        );
+    }
+
+    // A lighter cap on its crown, which sits inside the mound so it needs no clipping.
     let cap = at(ellipse_pts(
         [-0.22, -hgt * 0.72 - 0.05],
         [0.26, 0.08 + 0.05 * s],
@@ -130,6 +128,23 @@ pub fn draw_hill(sh: &mut rune::Shape, pos: Vec2, radius: f32, look: HillLook) {
         FillRule::EvenOdd,
         rgba(mix(dirt, (1.0, 1.0, 1.0), 0.22)),
     );
+
+    // Grains of dirt over it: one hash-chosen dot per cell, dark or pale, at the shader's grid
+    // spacing and within a point budget.
+    for gr in grains(hgt, GRAIN_BUDGET) {
+        let (x, y, d) = (gr.at[0], gr.at[1], gr.r);
+        let dot = at(vec![[x, y - d], [x + d, y], [x, y + d], [x - d, y]]);
+        let tone = if gr.light {
+            mix(dirt, (1.0, 1.0, 1.0), 0.25)
+        } else {
+            mix(dirt, (0.0, 0.0, 0.0), 0.28)
+        };
+        *sh = std::mem::take(sh).fill_path_with(
+            &Path::new().polygon(dot),
+            FillRule::EvenOdd,
+            rgba(tone),
+        );
+    }
 
     // The hole in its top: a ring of paler dirt, with a dark eye inside it.
     let top = [0.0, -hgt - 0.02 + 0.06 * (1.0 - s)];
@@ -148,12 +163,14 @@ pub fn draw_hill(sh: &mut rune::Shape, pos: Vec2, radius: f32, look: HillLook) {
     );
 
     // Its entrances: holes on its slopes round the front, each with a lip of dirt
-    // (`antHillBean`, `:1716-1726`). `more.z`, the wander that turns them, is not carried.
+    // (`antHillBean`, `:1716-1726`), turned by the hill's own wander `more.z`.
     let n = (look.entrances as usize).min(ENTRANCE_MAX);
     for i in 0..n {
         // The shader writes `1.5708` (a quarter turn, the front of the hill); the constant is the
         // same angle written exactly.
-        let a = std::f32::consts::FRAC_PI_2 + (i as f32 - (n as f32 - 1.0) * 0.5) * ENTRANCE_SPREAD;
+        let a = std::f32::consts::FRAC_PI_2
+            + look.wander
+            + (i as f32 - (n as f32 - 1.0) * 0.5) * ENTRANCE_SPREAD;
         let p = [a.cos() * 0.66, 0.08 + a.sin() * 0.32 - hgt * 0.2];
         let lip = at(ellipse_pts([p[0], p[1] - 0.03], [0.16, 0.1], 16));
         inked(sh, &lip, mix(dirt, (1.0, 1.0, 1.0), 0.12), OL_BASE * 0.6, r);
@@ -169,6 +186,12 @@ pub fn draw_hill(sh: &mut rune::Shape, pos: Vec2, radius: f32, look: HillLook) {
 #[cfg(test)]
 #[path = "tests/hill_entrances.rs"]
 mod entrances;
+#[cfg(test)]
+#[path = "tests/hill_fixture.rs"]
+mod hill_fixture;
+#[cfg(test)]
+#[path = "tests/hill_parts.rs"]
+mod hill_parts;
 #[cfg(test)]
 #[path = "tests/hill.rs"]
 mod tests;

@@ -47,6 +47,15 @@ pub fn strike(w: &mut World, att: usize, target: usize, weak: bool) -> bool {
     w.units[att].cooldown = 0.3;
     w.units[att].state = CHARGE;
     w.units[att].timer = w.time + state::CHARGE_HOLD;
+    // Extracted Charge (`c3e6031.pretty.js:23305`): the charging unit's brush
+    // decides `gator-hiss`, a Roman charge, or nothing (`:7516-7524`).
+    w.sounds.emit_source(
+        crate::audio::Sfx::Charge,
+        1.0,
+        w.units[att].pos.x,
+        w.w,
+        super::voices::who(&w.units[att]),
+    );
     if weak {
         push(&mut w.units[target], ax, ay, PUSH_CARRY);
     } else {

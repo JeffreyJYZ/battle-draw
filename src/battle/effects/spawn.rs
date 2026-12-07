@@ -2,15 +2,15 @@
 //!
 //! Each emitter is bounded per frame, so one frame's burst cannot fill the pools and starve
 //! the next frame's debris. Nothing here allocates: the world is read in place. Terrain
-//! puffs live in `terrain`, and dust/splash/steam are re-exported from there.
+//! puffs live in `terrain`, and splash/steam are re-exported from there.
 
 use super::{Effects, Puff, UNIT_SLOTS};
 use crate::types::Vec2;
 
-pub(super) use super::terrain::{dust, puffs as terrain_puffs};
+pub(super) use super::terrain::puffs as terrain_puffs;
 
 /// Puffs any one frame may add beyond terrain puffs.
-const BUDGET: usize = 24;
+pub(super) const BUDGET: usize = 24;
 /// A terrain is "the same one" when it moved less than this between frames.
 const MATCH_PX: f32 = 48.0;
 /// Units flagged with a hit flash per frame, so one huge frame can't scan forever.
@@ -148,20 +148,6 @@ pub(super) fn hits(
         }
         e.was_hp[i] = ratio;
     }
-}
-
-/// New units (a colony's ants) kick up dust where they appear. The count is recorded every
-/// frame; `emit` gates the dust, so a reset does not dust the whole field on its first frame.
-pub(super) fn spawn_dust(e: &mut Effects, w: &crate::sim::world::World, emit: bool) {
-    let n = w.units.len().min(UNIT_SLOTS);
-    if emit && n > e.seen_units {
-        for u in w.units.iter().take(n).skip(e.seen_units) {
-            if u.alive {
-                dust(e, u.pos, u.radius);
-            }
-        }
-    }
-    e.seen_units = n;
 }
 
 pub(super) fn dist(a: Vec2, b: Vec2) -> f32 {

@@ -1,0 +1,47 @@
+//! The ring's public entry vocabulary: one variant per reference event this
+//! port can queue.
+//!
+//! It is a bridge into the bundle's full event table (`catalog::Event`), not one
+//! per unit type. Each maps onto the preset group `catalog` and `route` choose
+//! for its reference case (`c3e6031.pretty.js:7452-7698`).
+
+/// The sounds this port's ring can carry.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Sfx {
+    /// Melee strike: `Strike` (`:7560-7619`), brush-specific.
+    #[allow(dead_code)] // the sim now queues Hurt/Death; kept for effects and tests
+    MeleeHit,
+    /// `Death` (`:7634-7661`), brush-specific.
+    Death,
+    /// `Shot` -> `shot-rifle` (`:7453-7454`), `Bow` -> `bow` (`:7463-7464`).
+    Launch,
+    /// `BulletHit` -> `bullet-hit` (`:7455-7458`), `ArrowHit` -> `arrow-hit` (`:7525-7528`).
+    #[allow(dead_code)] // no sim path emits it yet; kept for the reference's event set
+    Impact,
+    /// Placement: `place-soldier` and its siblings (`:7306-7312`), rate `0.92 + 0.16r` (`:8111`).
+    #[allow(dead_code)] // no sim path emits it yet; kept for the reference's event set
+    Spawn,
+    /// `ui`, rate `1 + 0.12 * (2r - 1)` (`:8121-8136`).
+    UiClick,
+    /// `win`, gain 1, rate 1 (`:8118-8120`).
+    Victory,
+    /// Footstep, outside the switch (`:8375-8497`), brush-specific.
+    Step,
+    /// `Charge` (`:7516-7524`): `gator-hiss`, or a Roman charge at `n >= 3`.
+    Charge,
+    /// `Ignite` (`:7542-7549`): the empty `ignite` plus `scream` or `boar-hit`.
+    Ignite,
+    /// `Trample` (`:7622-7632`), brush-specific.
+    Trample,
+    /// `Hurt` (`:7499-7515`), brush-specific.
+    Hurt,
+    /// `Flame` (`:7536-7541`): audible only for a Dragon.
+    #[allow(dead_code)] // no sim path emits it yet
+    Flame,
+    /// `Hop` (`:7491-7494`): a Slime only.
+    #[allow(dead_code)] // no sim path emits it yet
+    Hop,
+    /// `Cough` (`:7489-7490`): the people set only.
+    #[allow(dead_code)] // no sim path emits it yet
+    Cough,
+}

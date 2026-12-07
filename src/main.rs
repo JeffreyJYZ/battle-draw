@@ -36,10 +36,10 @@ fn main() {
     rune::run(AppSpec::<app::AppState> {
         poll: Some(run::poll),
         on_key: Some(run::on_key),
-        // Luckiest Guy for the wordmark, title and result banner; body text stays on the
-        // built-in sans (`ui::theme::DISPLAY`).
-        fonts: &[ui::theme::TITLE_FONT],
-        families: ("Inter", "ui-monospace"),
+        // Luckiest Guy for the wordmark, title and result banner; Roboto for body text
+        // (`ui::theme::DISPLAY`).
+        fonts: ui::theme::FONTS,
+        families: ("Roboto", "ui-monospace"),
         ..AppSpec::new("Battle Draw", (W, H), app::AppState::new, view)
     });
 }
