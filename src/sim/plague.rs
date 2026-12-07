@@ -112,6 +112,8 @@ pub fn tick(w: &mut World, dt: f32) {
         if onset && !carrier {
             w.units[i].hp = (w.units[i].hp - HP_DRAIN * dt).max(0.0);
             w.units[i].morale = (w.units[i].morale - MORALE_DRAIN * dt).max(0.0);
+            // `e - coughAt > O && rng < E*dt && P(t, i)` (`:12510`).
+            super::plague_cough::maybe(w, i, dt);
             if w.units[i].hp <= 0.0 {
                 w.units[i].alive = false;
                 w.units[i].hp = 0.0;

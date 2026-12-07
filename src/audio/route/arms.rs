@@ -1,10 +1,14 @@
-//! The nine brush-conditional arms of the reference sound switch
-//! (`c3e6031.pretty.js:7489-7661`), each with its citations.
+//! The sound switch's brush-conditional arms that are not combat
+//! (`c3e6031.pretty.js:7489-7559`), each with its citations. Strike, Trample
+//! and Death live in `arms_combat`.
 
 use super::super::presets::Preset;
 use super::super::source::{Brush, Who};
 use super::super::voice::Voice;
-use super::{Route, pick};
+use super::{Named, Route};
+
+/// Extracted `x` (`:7369`): the chance an igniting person also screams.
+pub(super) const SCREAM_CHANCE: f32 = 1.0 / 3.0;
 
 /// `:8425-8447`: `wade` in water; `rat-step`, `heavy-step`, `gallop` and
 /// `ape-step` by brush; plain `footstep` otherwise.
@@ -25,7 +29,7 @@ pub(super) fn step(who: Who) -> Route {
 /// `:7489-7490`: `cough` only for the people set.
 pub(super) fn cough(who: Who) -> Route {
     if who.people() || !who.known() {
-        pick(&[Voice::Cough], who)
+        Named::new(Voice::Cough).route(who)
     } else {
         Route::silent(Preset::Voice)
     }
@@ -34,16 +38,16 @@ pub(super) fn cough(who: Who) -> Route {
 /// `:7491-7494`: `slime-hop` for a Slime, nothing else.
 pub(super) fn hop(who: Who) -> Route {
     if who.slime() || !who.known() {
-        pick(&[Voice::SlimeHop], who)
+        Named::new(Voice::SlimeHop).route(who)
     } else {
         Route::silent(Preset::Slime)
     }
 }
 
 /// `:7499-7515`: `grunt` for people, `slime-hit`, then Boar/Cheetah/Giant `-hit`
-/// unless undead; every other brush names no voice. The size/random gate is not
-/// reproduced: the ring carries size but not the reference's random draw.
-pub(super) fn hurt(who: Who) -> Route {
+/// unless undead; every other brush names no voice. A hit under `n = 0.4` is
+/// dropped on a random draw (`:7512`): `o >= 0.2 + 0.8 * (1 - r)`.
+pub(super) fn hurt(who: Who, size: f32, random: f32, demand: f32) -> Route {
     let voice = if who.people() || !who.known() {
         Voice::Grunt
     } else if who.slime() {
@@ -57,20 +61,24 @@ pub(super) fn hurt(who: Who) -> Route {
     } else {
         return Route::silent(Preset::Voice);
     };
-    pick(&[voice], who)
+    if size < 0.4 && random >= 0.2 + 0.8 * (1.0 - demand) {
+        return Route::silent(voice.preset());
+    }
+    Named::new(voice).route(who)
 }
 
 /// `:7516-7524`: `gator-hiss` for an Alligator; `roman-charge` only for a Roman
 /// with `n >= 3`, plus the crowd layer at `n >= 11`; otherwise nothing.
 pub(super) fn charge(who: Who, size: f32) -> Route {
     if who.brush == Brush::Alligator || !who.known() {
-        return pick(&[Voice::GatorHiss], who);
+        return Named::new(Voice::GatorHiss).route(who);
     }
     if who.brush == Brush::Roman && size >= 3.0 {
+        let mut n = Named::new(Voice::RomanCharge);
         if size >= 11.0 {
-            return pick(&[Voice::RomanCharge, Voice::RomanChargeCrowd], who);
+            n.push(&[Voice::RomanChargeCrowd]);
         }
-        return pick(&[Voice::RomanCharge], who);
+        return n.route(who);
     }
     Route::silent(Preset::Charge)
 }
@@ -79,82 +87,25 @@ pub(super) fn charge(who: Who, size: f32) -> Route {
 /// loop is a bed), and `flame` for anyone else, which is empty upstream.
 pub(super) fn flame(who: Who) -> Route {
     match who.brush {
-        Brush::Dragon => pick(&[Voice::DragonBreath], who),
+        Brush::Dragon => Named::new(Voice::DragonBreath).route(who),
         Brush::Flamethrower => Route::silent(Preset::Fire),
-        _ if !who.known() => pick(&[Voice::DragonBreath], who),
-        _ => pick(&[Voice::Flame], who),
+        _ if !who.known() => Named::new(Voice::DragonBreath).route(who),
+        _ => Named::new(Voice::Flame).route(who),
     }
 }
 
-/// `:7542-7549`: `ignite`, plus `boar-hit` for a Boar or `scream` for a person.
-/// The base `ignite` is empty, so only the added voice is audible. The
-/// `o < 1/3` random gate is not reproduced.
-pub(super) fn ignite(who: Who) -> Route {
+/// `:7542-7549`: `ignite`, plus `boar-hit` for a Boar or `scream` for a person
+/// on `o < 1/3`. `ignite` is empty upstream, so a person's ignite is audible
+/// only when the scream passes its gate.
+pub(super) fn ignite(who: Who, random: f32) -> Route {
     if who.brush == Brush::Boar && !who.is_undead() {
-        pick(&[Voice::Ignite, Voice::BoarHit], who)
-    } else if who.people() || !who.known() {
-        pick(&[Voice::Ignite, Voice::Scream], who)
-    } else {
-        pick(&[Voice::Ignite], who)
+        let mut n = Named::new(Voice::Ignite);
+        n.push(&[Voice::BoarHit]);
+        return n.route(who);
     }
-}
-
-/// `:7560-7619`: one arm per brush. A list is silent when every named voice is
-/// empty: Knight (`blade`), Ant/SoldierAnt/Frog (`bite-small`), Slime (`slime`),
-/// Dragon (`bite-big` + `smash`) and the default (`punch`). The `zombie` extra
-/// and every other layered voice are dropped: one preset per event.
-pub(super) fn strike(who: Who) -> Route {
-    let b = who.brush;
-    if who.is_undead() && (b == Brush::Zombie || who.people()) {
-        return pick(&[Voice::ZombieBite], who);
+    let mut n = Named::new(Voice::Ignite);
+    if who.people() && random < SCREAM_CHANCE {
+        n.push(&[Voice::Scream]);
     }
-    match b {
-        Brush::Roman | Brush::Cavalry => pick(&[Voice::Spear], who),
-        Brush::Knight => pick(&[Voice::Blade], who),
-        Brush::Ninja => pick(&[Voice::Spear], who),
-        Brush::Cheetah => pick(&[Voice::CheetahBite], who),
-        Brush::Giant => pick(&[Voice::ApeSmash, Voice::Club, Voice::Giant], who),
-        Brush::Ape => pick(&[Voice::ApeSmash, Voice::Gorilla], who),
-        Brush::Boar => pick(&[Voice::Punch, Voice::Boar], who),
-        Brush::Rat => pick(&[Voice::RatBite, Voice::Rat], who),
-        Brush::Ant | Brush::SoldierAnt => pick(&[Voice::BiteSmall], who),
-        Brush::Alligator => pick(&[Voice::GatorBite, Voice::Gator], who),
-        Brush::Piranha => pick(&[Voice::PiranhaBite], who),
-        Brush::Snake => pick(&[Voice::SnakeBite, Voice::SnakeSnap], who),
-        Brush::Frog => pick(&[Voice::BiteSmall], who),
-        Brush::Slime => pick(&[Voice::Slime], who),
-        Brush::Dragon => pick(&[Voice::BiteBig, Voice::Smash], who),
-        _ => pick(&[Voice::Punch], who),
-    }
-}
-
-/// `:7622-7632`: a Dragon's trample is `dragon-tail` + `smash` (both empty);
-/// everyone else gets `trample`, plus `boar` or `horse` by brush.
-pub(super) fn trample(who: Who) -> Route {
-    if who.brush == Brush::Dragon {
-        pick(&[Voice::DragonTail, Voice::Smash], who)
-    } else {
-        pick(&[Voice::Trample, Voice::Boar, Voice::Horse], who)
-    }
-}
-
-/// `:7634-7661`: props name nothing; Giant (`smash` + `giant`) and Slime
-/// (`slime`) name only empty voices, so both are silent; everyone else gets
-/// `death`, with an optional animal call. The second voice is dropped.
-pub(super) fn death(who: Who) -> Route {
-    if who.prop {
-        return Route::silent(Preset::Thud);
-    }
-    match who.brush {
-        Brush::Giant => pick(&[Voice::Smash, Voice::Giant], who),
-        Brush::Slime => pick(&[Voice::Slime], who),
-        Brush::Boar => pick(&[Voice::Death, Voice::Boar], who),
-        Brush::Ape => pick(&[Voice::Death, Voice::Gorilla], who),
-        Brush::Cavalry | Brush::Horse | Brush::ApeCavalry => {
-            pick(&[Voice::Death, Voice::Horse], who)
-        }
-        Brush::Alligator => pick(&[Voice::Death, Voice::Gator], who),
-        Brush::Rat | Brush::Piranha | Brush::Ant => pick(&[Voice::Death], who),
-        _ => pick(&[Voice::Death, Voice::Zombie], who),
-    }
+    n.route(who)
 }

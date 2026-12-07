@@ -42,6 +42,9 @@ pub fn fire(w: &mut World, i: usize, t: usize, p: &ProjectileDef, cd: f32) {
     let moving = (w.units[i].vel.x * w.units[i].vel.x + w.units[i].vel.y * w.units[i].vel.y).sqrt();
     let def = &UNIT_DEFS[w.units[i].def];
     let walk = def.walk_speed.unwrap_or(0.0);
+    // Extracted `Flame` (`c3:4868`, `:1855`): the flame weapon's own breath
+    // event rides beside the shot every projectile also emits (`:11496`).
+    let flame = matches!(def.name.as_str(), "Flamethrower" | "Dragon");
     let scale = p.spread_scale(morale, moving, walk);
     let angle = aim + w.rng.tri() * p.spread() * scale;
     let dir = Vec2 {
@@ -93,13 +96,13 @@ pub fn fire(w: &mut World, i: usize, t: usize, p: &ProjectileDef, cd: f32) {
     });
     // Extracted shot noise (`c3:11493`): 0.4 into the noise layer at the shooter.
     w.records.fear.splat_noise(from.x, from.y, 0.4, p.noise());
-    w.sounds.emit_source(
-        crate::audio::Sfx::Launch,
-        1.0,
-        from.x,
-        w.w,
-        super::voices::who(&w.units[i]),
-    );
+    let who = super::voices::who(&w.units[i]);
+    w.sounds
+        .emit_source(crate::audio::Sfx::Launch, 1.0, from.x, w.w, who);
+    if flame {
+        w.sounds
+            .emit_source(crate::audio::Sfx::Flame, 1.0, from.x, w.w, who);
+    }
     w.units[i].ammo -= 1.0;
     w.units[i].cooldown = cd + w.rng.next_f32() * def.attack_cooldown_jitter.unwrap_or(0.0);
 }
@@ -108,3 +111,7 @@ pub fn fire(w: &mut World, i: usize, t: usize, p: &ProjectileDef, cd: f32) {
 fn angle_diff(a: f32, b: f32) -> f32 {
     (a - b + std::f32::consts::PI).rem_euclid(std::f32::consts::TAU) - std::f32::consts::PI
 }
+
+#[cfg(test)]
+#[path = "attack_fire_tests.rs"]
+mod tests;

@@ -38,6 +38,7 @@ pub mod necromancer;
 pub mod necromancer_consts;
 pub mod necromancer_state;
 pub mod plague;
+mod plague_cough;
 pub mod pose;
 pub mod projectile;
 pub mod projectile_def;

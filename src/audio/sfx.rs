@@ -36,12 +36,9 @@ pub enum Sfx {
     /// `Hurt` (`:7499-7515`), brush-specific.
     Hurt,
     /// `Flame` (`:7536-7541`): audible only for a Dragon.
-    #[allow(dead_code)] // no sim path emits it yet
     Flame,
     /// `Hop` (`:7491-7494`): a Slime only.
-    #[allow(dead_code)] // no sim path emits it yet
     Hop,
     /// `Cough` (`:7489-7490`): the people set only.
-    #[allow(dead_code)] // no sim path emits it yet
     Cough,
 }

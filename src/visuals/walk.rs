@@ -12,6 +12,10 @@
 mod legs;
 pub use legs::*;
 
+#[path = "legs_joint.rs"]
+mod legs_joint;
+pub use legs_joint::*;
+
 /// The shader's `footStep` (`c3e6031.pretty.js:22213`): where a foot is at phase `ph`, in its own
 /// reach units. `x` runs forward +1 to back -1 (planted, sliding back under the body for half the
 /// cycle), then the foot lifts (`y`, 0..1) and swings forward again.

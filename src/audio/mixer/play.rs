@@ -3,6 +3,7 @@
 //! Split from the pool itself so both files stay under the repo's per-file cap.
 
 use super::super::catalog::Event;
+use super::super::presets::Preset;
 use super::super::source::Who;
 use super::super::synth::lcg;
 use super::super::{Sfx, VOICE_PEAK};
@@ -19,7 +20,10 @@ impl Mixer {
     /// Ask for a sound with the event's own magnitude (`size` in
     /// [`super::super::events::Events::emit`]), panned to the battlefield centre.
     pub fn play_scaled(&mut self, sfx: Sfx, size: f32) {
-        self.play_event_from(sfx.event(), Who::NONE, size, 0.5, 1.0);
+        // A direct caller has no ring slot, so the event's random draw comes
+        // from the mixer's own seeded stream.
+        let random = lcg(&mut self.state);
+        self.play_event_from(sfx.event(), Who::NONE, size, 0.5, 1.0, random);
     }
 
     /// One reference event at `x` on a battlefield `width` wide, with no source
@@ -27,13 +31,15 @@ impl Mixer {
     /// [`Self::play_event_from`].
     #[cfg(test)]
     pub(crate) fn play_event(&mut self, event: Event, size: f32, x: f32, width: f32) {
-        self.play_event_from(event, Who::NONE, size, x, width);
+        let random = lcg(&mut self.state);
+        self.play_event_from(event, Who::NONE, size, x, width, random);
     }
 
-    /// One reference event from `who`. Mirrors the reference's order: the brush
-    /// switch (`:7452-7698`), demand thinning (`:8238-8239`), the per-sound rate
-    /// window scaled by demand (`:8240`), then the 20-voice cap with
-    /// lowest-priority eviction (`:8515-8527`).
+    /// One reference event from `who`, with the ring's stored `random` draw.
+    /// Mirrors the reference's order: the brush switch (`:7452-7698`), demand
+    /// thinning (`:8238-8239`), the per-sound rate window scaled by demand
+    /// (`:8240`), then the 20-voice cap with lowest-priority eviction
+    /// (`:8515-8527`) for every voice the arm named.
     pub(crate) fn play_event_from(
         &mut self,
         event: Event,
@@ -41,18 +47,24 @@ impl Mixer {
         size: f32,
         x: f32,
         width: f32,
+        random: f32,
     ) {
-        let route = event.route(who, size);
-        if !route.audible {
-            return;
+        // Extracted demand `r` (`:8150`): `clamp((demand - 8) / 22)`. The
+        // reference smooths the count of voices requested per frame; the live
+        // pool is that same count after the gates, which is what there is to
+        // measure here. One value per event, shared by all its voices.
+        let r = ((self.live() as f32 - 8.0) / 22.0).clamp(0.0, 1.0);
+        let route = event.route(who, size, random, r);
+        for &preset in route.voices() {
+            self.start_voice(preset, size, x, width, r);
         }
-        let idx = route.preset as usize;
+    }
+
+    /// One named voice of an event through the gates, the window and the cap.
+    fn start_voice(&mut self, preset: Preset, size: f32, x: f32, width: f32, r: f32) {
+        let idx = preset as usize;
         let now = self.clock;
         let recent = self.gates.recent(idx, now);
-        // Extracted demand `r` (`:8150`): `clamp((demand - 8) / 22)`. The reference
-        // smooths the count of voices requested per frame; the live pool is that same
-        // count after the gates, which is what there is to measure here.
-        let r = ((self.live() as f32 - 8.0) / 22.0).clamp(0.0, 1.0);
         // Extracted thinning (`:8238-8239`): a recently-started sound is randomly
         // dropped, the chance rising with `l` and demand.
         if recent > 0 && lcg(&mut self.state) * (1.0 + 0.6 * recent as f32 * r) >= 1.0 {

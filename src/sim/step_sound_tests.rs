@@ -44,3 +44,46 @@ fn a_zombie_walks_without_footsteps() {
     let mut w = world_with("Zombie");
     assert_eq!(run(&mut w, 120.0, 600), 0);
 }
+
+/// The ring events a run queued since `start`, by name.
+fn names(w: &World, start: u64) -> Vec<String> {
+    (start..w.sounds.written())
+        .filter_map(|s| w.sounds.kind_name(s))
+        .collect()
+}
+
+fn run_named(w: &mut World, speed: f32, ticks: usize) -> Vec<String> {
+    let start = w.sounds.written();
+    for _ in 0..ticks {
+        w.units[0].vel.x = speed;
+        sway::step(&mut w.units[0], 1.0 / 60.0);
+        step_sound::tick(w, 1.0 / 60.0);
+    }
+    names(w, start)
+}
+
+/// A slime's locomotion cycle queues Hop; a still slime never reaches it.
+#[test]
+fn a_hopping_slime_emits_hop_and_a_still_one_does_not() {
+    let mut w = world_with("Slime");
+    let moving = run_named(&mut w, 120.0, 600);
+    assert!(!moving.is_empty(), "a moving slime never hopped");
+    assert!(
+        moving.iter().all(|n| n == "Hop"),
+        "a slime emitted {moving:?}"
+    );
+    let mut still = world_with("Slime");
+    assert!(
+        run_named(&mut still, 0.0, 600).is_empty(),
+        "a still slime hopped"
+    );
+}
+
+/// Only the Slime names `slime-hop` (`:7491-7494`); a Soldier still steps.
+#[test]
+fn non_slime_never_emits_hop() {
+    let mut w = world_with("Soldier");
+    let all = run_named(&mut w, 120.0, 600);
+    assert!(all.iter().any(|n| n == "Step"), "soldier should still step");
+    assert!(all.iter().all(|n| n != "Hop"), "a soldier hopped");
+}

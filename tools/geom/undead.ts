@@ -7,17 +7,19 @@
 // - Boar: ribs through the flank, `base * 0.55`, clipped to its torso shrunk 0.15.
 // - Rat: ribs, `base * 0.6`, torso shrunk 0.12.
 // - Alligator: ribs, `base * 0.55`, torso shrunk 0.12.
-// - Every bean: a blotch of rot, `base * 0.72`, two ellipses low on the body.
+// - Every bean: a blotch of rot, `base * 0.72`, two ellipses low on the body, inside its inked
+//   edge (`max(rot1, body + OL)`, `bean()`).
 //
 // The shader's rib distance is a triangular wave; a stripe of half-width `w` is the same zero set as
-// `|x - centre| - w`, so each stripe is one box and the wave is their `min`. Its lens cut
-// (`abs(rq.y) - reach + taper * abs(rq.x)`) is a box whose half-height is read at the stripe's own
-// centre, where the stripe is 0.07 wide, so the error across one rib is `0.007 * taper`.
+// `|x - centre| - w`, so each stripe is the band that meets the lens `|y| < reach - taper * |x|`.
+// That intersection is transcribed exactly below: a box with the lens read at the stripe's centre
+// would be `2 * w * taper` wrong at the stripe's own corners.
 
 import { STAGE } from "./accents.ts";
+import { OL_BASE } from "./ink.ts";
 import type { Paint } from "./paints.ts";
 import type { Prim } from "./prims.ts";
-import { B, BOAR_TORSO, E, GATOR_TORSO, RAT_TORSO } from "./shapes.ts";
+import { BOAR_TORSO, E, GATOR_TORSO, RAT_TORSO } from "./shapes.ts";
 
 const WHITE: [number, number, number] = [1, 1, 1];
 
@@ -30,8 +32,36 @@ const tone = (mul: number) => ({
 });
 
 /**
- * The shader's rib mask: three stripes either side of `c`, `half` wide and a period apart, cut by
- * the lens `|y| < reach - taper * |x|` and by the brush's torso shrunk by `shrink`.
+ * One rib stripe: the band `|x - s| <= half` cut by the lens `|y| <= reach - taper * |x|`, as its
+ * exact polygon. The lens is two slants meeting at `x` 0, so a band spanning it keeps that vertex;
+ * away from it the stripe is a trapezoid. `null` when the band is past the lens's tip: nothing
+ * there.
+ */
+function lens(
+	s: number,
+	half: number,
+	reach: number,
+	taper: number,
+): Prim | null {
+	const x0 = s - half;
+	const x1 = s + half;
+	const tip = reach / taper;
+	const lo = Math.max(x0, -tip);
+	const hi = Math.min(x1, tip);
+	if (hi - lo < 1e-4) return null;
+	const y = (x: number) => reach - taper * Math.abs(x);
+	const pts: [number, number][] = [[lo, y(lo)]];
+	if (lo < 0 && hi > 0) pts.push([0, reach]);
+	pts.push([hi, y(hi)], [hi, -y(hi)]);
+	if (lo < 0 && hi > 0) pts.push([0, -reach]);
+	pts.push([lo, -y(lo)]);
+	return { k: "p", pts };
+}
+
+/**
+ * The shader's rib mask: three stripes either side of `c`, `half` wide and a period apart, each cut
+ * by the lens `|y| < reach - taper * |x|` as the real intersection (see `lens`), then the brush's
+ * torso shrunk by `shrink`.
  */
 function ribs(
 	c: [number, number],
@@ -44,8 +74,8 @@ function ribs(
 ): Prim {
 	const parts: Prim[] = [];
 	for (let k = -1; k <= 1; k++) {
-		const x = k / period;
-		parts.push(B([c[0] + x, c[1]], [half, reach - taper * Math.abs(x)]));
+		const stripe = lens(k / period, half, reach, taper);
+		if (stripe) parts.push({ k: "tr", d: c, p: stripe });
 	}
 	return {
 		k: "max",
@@ -56,10 +86,18 @@ function ribs(
 	};
 }
 
-/** `bean()`'s risen blotch: `min(sdEllipse(...), sdEllipse(...))` painted over the body. */
+/**
+ * `bean()`'s risen blotch: `min(sdEllipse(...), sdEllipse(...))` over the body, inside its inked
+ * edge: `paint(acc, max(rot1, sdEllipse(g - bodyC, bodyR) + OL), ...)`. The lobes are `bodyC`'s
+ * offsets (`-0.45, 0.45`) and (`0.2, 0.75`), and `OL` is baked at its base width `OL_BASE` (the
+ * unit's `INKW` scaling is a runtime value).
+ */
 const ROT: Prim = {
-	k: "min",
-	parts: [E([-0.45, -0.895], [0.28, 0.2]), E([-0.2, -0.595], [0.2, 0.13])],
+	k: "max",
+	parts: [
+		{ k: "min", parts: [E([-0.45, -0.895], [0.28, 0.2]), E([0.2, -0.595], [0.2, 0.13])] },
+		{ k: "off", by: OL_BASE, p: E([0, -1.345], [1.02, 1.125]) },
+	],
 };
 
 /** The paint each brush adds when risen, in the shader's paint order. */

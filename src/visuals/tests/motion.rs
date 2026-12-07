@@ -156,3 +156,38 @@ fn the_eating_face_appears_only_while_eating() {
     assert!(has(&fed, MAW), "an eating giant draws no maw");
     assert!(has(&fed, TEETH), "the maw is drawn with no teeth");
 }
+
+#[test]
+fn a_false_naked_flag_leaves_the_boars_tone_unchanged() {
+    // `if (naked) base = mix(NAKED_SKIN, base, undead ? 0.45 : 0.0)`: a false flag is the identity.
+    let plain = moved(BRUSH_BOAR, Motion::REST);
+    let off = moved(
+        BRUSH_BOAR,
+        Motion {
+            naked: false,
+            ..Motion::REST
+        },
+    );
+    assert_eq!(plain, off, "a false naked flag changed the boar");
+    let on = moved(
+        BRUSH_BOAR,
+        Motion {
+            naked: true,
+            ..Motion::REST
+        },
+    );
+    assert_ne!(plain, on, "a naked boar drew as a furred one");
+    assert!(has(&on, NAKED_SKIN), "a naked boar drew no skin");
+    // Risen, it keeps 45% of its own colour, the fixture's 0.5 grey.
+    let tone = |c: f32| c * 0.55 + 0.5 * 0.45;
+    let risen = moved(
+        BRUSH_BOAR,
+        Motion {
+            naked: true,
+            undead: true,
+            ..Motion::REST
+        },
+    );
+    let want = (tone(NAKED_SKIN.0), tone(NAKED_SKIN.1), tone(NAKED_SKIN.2));
+    assert!(has(&risen, want), "a risen naked boar is not {want:?}");
+}

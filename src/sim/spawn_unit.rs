@@ -57,6 +57,7 @@ pub fn push_unit(
         plague: 0.0,
         plague_at: 0.0,
         plague_free: false,
+        cough_at: 0.0,
         react: 0.0,
         burning: 0.0,
         react_target: None,
