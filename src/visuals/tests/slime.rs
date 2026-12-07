@@ -1,0 +1,57 @@
+//! The Slime's leap and its jelly, drawn: the body leaves the ground by the published lift,
+//! and a landing wobble squashes it before it settles back to rest.
+//!
+//! `c3e6031.pretty.js:24300-24305` is the arc and `:22213` the jelly (`SLIME_WOBBLE`). These
+//! tests read the built `Shape` back, so they hold what was drawn rather than the channels.
+
+use super::layers_fixture::{bbox, draw_moved, fills};
+use crate::types::Vec2;
+use crate::visuals::*;
+
+const AT: Vec2 = Vec2 { x: 400.0, y: 400.0 };
+const QUAD: f32 = 26.0;
+const SLIME: u32 = 17;
+
+/// The drawn bounding box of a Slime in one motion state.
+fn box_of(m: Motion) -> (f32, f32, f32, f32) {
+    let pts: Vec<[f32; 2]> = fills(&draw_moved(SLIME, AT, QUAD, Step::Left, m))
+        .into_iter()
+        .flat_map(|(_, p)| p)
+        .collect();
+    bbox(&pts)
+}
+
+#[test]
+fn a_slime_at_peak_lift_draws_higher_than_at_rest() {
+    let r = QUAD / 6.0;
+    let rest = box_of(Motion::REST);
+    let peak = box_of(Motion {
+        hop_lift: 0.9 * r,
+        ..Motion::REST
+    });
+    // The whole body is drawn by the arc height, so even its lowest ink is that much higher.
+    assert!(
+        (rest.3 - peak.3 - 0.9 * r).abs() < 1e-3,
+        "lift moved the bottom by {}, not {}",
+        rest.3 - peak.3,
+        0.9 * r
+    );
+    assert!(peak.1 < rest.1, "the peak is not above the rest");
+}
+
+#[test]
+fn a_landing_wobble_squashes_the_slime_and_settles_back_to_rest() {
+    let rest = box_of(Motion::REST);
+    let landed = box_of(Motion {
+        sway: 0.9,
+        ..Motion::REST
+    });
+    // The jelly stretches its body up and shears its top over: `g.y / (1 - 0.5*|wob|)`.
+    assert!(landed.1 < rest.1, "the landing did not stretch the slime");
+    assert!(
+        (landed.2 - rest.2).abs() > 0.1,
+        "the landing did not shear the slime"
+    );
+    // The spring decays to nothing: at rest the draw is exactly the plain one again.
+    assert_eq!(box_of(Motion::REST), rest);
+}

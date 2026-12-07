@@ -118,6 +118,8 @@ fn landing(radius: f32, dx: f32) -> DustKind {
         },
         radius,
     ));
+    // The world's live fluid field, which the landing test reads.
+    b.world.rebuild_water();
     let cursor = b.world.dust.written();
     for _ in 0..30 {
         b.tick(1.0 / 60.0);

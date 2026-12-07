@@ -70,6 +70,9 @@ mod hill_tests;
 #[path = "battle_tests_kills.rs"]
 mod kills_tests;
 #[cfg(test)]
+#[path = "battle_tests_landing.rs"]
+mod landing_tests;
+#[cfg(test)]
 #[path = "battle_tests_morale.rs"]
 mod morale_tests;
 #[cfg(test)]
@@ -82,17 +85,26 @@ mod plague_corpse_tests;
 #[path = "battle_tests_sim.rs"]
 mod sim_tests;
 #[cfg(test)]
+#[path = "battle_tests_splash.rs"]
+mod splash_tests;
+#[cfg(test)]
 #[path = "battle_tests_stance_bench.rs"]
 mod stance_bench_tests;
 #[cfg(test)]
 #[path = "battle_tests_state.rs"]
 mod state_tests;
 #[cfg(test)]
+#[path = "battle_tests_stomp.rs"]
+mod stomp_tests;
+#[cfg(test)]
 #[path = "battle_tests_terrain_kinds.rs"]
 mod terrain_kinds_tests;
 #[cfg(test)]
 #[path = "battle_tests_terrain.rs"]
 mod terrain_tests;
+#[cfg(test)]
+#[path = "battle_tests_trample.rs"]
+mod trample_tests;
 #[cfg(test)]
 #[path = "battle_tests_water_pace.rs"]
 mod water_pace_tests;

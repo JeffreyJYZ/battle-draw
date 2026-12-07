@@ -42,9 +42,15 @@ pub fn fire(w: &mut World, i: usize, t: usize, p: &ProjectileDef, cd: f32) {
     let moving = (w.units[i].vel.x * w.units[i].vel.x + w.units[i].vel.y * w.units[i].vel.y).sqrt();
     let def = &UNIT_DEFS[w.units[i].def];
     let walk = def.walk_speed.unwrap_or(0.0);
-    // Extracted `Flame` (`c3:4868`, `:1855`): the flame weapon's own breath
-    // event rides beside the shot every projectile also emits (`:11496`).
-    let flame = matches!(def.name.as_str(), "Flamethrower" | "Dragon");
+    // Extracted `Flame` (`c3:4868`, `:1639`, `:1855`): the flame weapon's own
+    // breath event rides beside the shot every projectile also emits
+    // (`:11496`). The magnitude is per brush: the Flamethrower's nozzle is 1,
+    // the Dragon's breath 3.
+    let flame = match def.name.as_str() {
+        "Flamethrower" => Some(1.0),
+        "Dragon" => Some(3.0),
+        _ => None,
+    };
     let scale = p.spread_scale(morale, moving, walk);
     let angle = aim + w.rng.tri() * p.spread() * scale;
     let dir = Vec2 {
@@ -99,11 +105,12 @@ pub fn fire(w: &mut World, i: usize, t: usize, p: &ProjectileDef, cd: f32) {
     let who = super::voices::who(&w.units[i]);
     w.sounds
         .emit_source(crate::audio::Sfx::Launch, 1.0, from.x, w.w, who);
-    if flame {
-        // Extracted `Flame` magnitude is 3 at both its emits (`c3:1639`,
-        // `c3:1855`); the ring keeps it raw and the mixer clamps the gain.
+    if let Some(size) = flame {
+        // Extracted `Flame` magnitude is per brush (`c3:4868` Flamethrower 1,
+        // `c3:1639`/`:1855` Dragon 3); the ring keeps it raw and the mixer
+        // clamps the gain.
         w.sounds
-            .emit_source(crate::audio::Sfx::Flame, 3.0, from.x, w.w, who);
+            .emit_source(crate::audio::Sfx::Flame, size, from.x, w.w, who);
     }
     w.units[i].ammo -= 1.0;
     w.units[i].cooldown = cd + w.rng.next_f32() * def.attack_cooldown_jitter.unwrap_or(0.0);

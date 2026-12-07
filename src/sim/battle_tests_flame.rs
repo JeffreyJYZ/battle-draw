@@ -51,7 +51,7 @@ fn a_dragon_breath_is_size_three() {
 }
 
 #[test]
-fn a_trample_is_size_one_point_six() {
+fn a_boar_trample_is_a_speed_fraction() {
     let mut b = battle();
     add(&mut b, 0, "Boar", 300.0, 300.0);
     add(&mut b, 1, "Giant", 350.0, 300.0);
@@ -63,8 +63,11 @@ fn a_trample_is_size_one_point_six() {
         }
     }
     let got = sizes(&b, cursor, "Trample");
+    // The Boar's charge asks for `min(1, speed / fullSpeed)` (255,
+    // `c3e6031:22449`): a fraction of full speed, never the Giant's 1.6.
+    assert!(!got.is_empty(), "the Boar never trampled");
     assert!(
-        got.iter().any(|s| (s - 1.6).abs() < 1e-6),
-        "the trample sent {got:?}, not the extracted 1.6"
+        got.iter().all(|s| *s > 0.0 && *s <= 1.0),
+        "the trample sent {got:?}, not a speed fraction"
     );
 }

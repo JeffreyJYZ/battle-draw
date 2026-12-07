@@ -12,14 +12,6 @@ pub(super) struct Spec {
     pub(super) max_window: u8,
     /// Extracted `jitter` on playback rate (`:7194-7204`, `:8531`).
     pub(super) jitter: f32,
-    /// Extracted `perSecond` (`:7205-7356`, tested at `:8227-8237`): the budget of a
-    /// continuous source, `None` for a one-shot.
-    pub(super) per_second: Option<f32>,
-    /// Extracted `burst` (`:7242`): exempt from the 8-per-frame cap (`:8221`) and from
-    /// recent-start thinning (`:8239`).
-    pub(super) burst: bool,
-    /// Extracted `always` (`:7250-7251`): exempt from the 8-per-frame cap only.
-    pub(super) always: bool,
     /// Reconstructed: sweep start and end, attack and decay seconds, noise mix 0..1.
     pub(super) hz0: f32,
     pub(super) hz1: f32,

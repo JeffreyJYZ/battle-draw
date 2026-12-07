@@ -123,6 +123,54 @@ fn a_lake_sheet_tints_from_the_deep_mask() {
 }
 
 #[test]
+fn an_ice_rows_lake_tint_reads_the_water_row_under_it() {
+    use crate::sim::terrain_mask::WaterCells;
+    // The sheet's own row carries no water window: only the water footprint under it does.
+    let n = 31u16;
+    let flat = vec![1.0f32; usize::from(n) * usize::from(n)];
+    let mut deep = Vec::new();
+    for _r in 0..n {
+        for c in 0..n {
+            deep.push(if c < n / 2 { 1.0 } else { 0.0 });
+        }
+    }
+    let water = SnapTerrain {
+        kind: 1,
+        pos: crate::types::Vec2 { x: 400.0, y: 400.0 },
+        radius: 120.0,
+        water: Some(WaterCells {
+            cols: n,
+            rows: n,
+            cell: 8.0,
+            level: flat.clone(),
+            wet: flat,
+            deep,
+            ripple: None,
+        }),
+        ..SnapTerrain::default()
+    };
+    let snap = Snapshot {
+        terrains: vec![water, sheet(0.0, true)],
+        ..Snapshot::default()
+    };
+    let sh = crate::battle::field::shape(&snap, &[], 1280.0, 720.0);
+    let mut tinted = 0;
+    for op in &sh.ops {
+        if let Op::FillCompound {
+            contours, color, ..
+        } = op
+            && near(*color, ICE_LAKE)
+        {
+            tinted += 1;
+            let xs: Vec<f32> = contours.iter().flatten().map(|p| p[0]).collect();
+            let mid = xs.iter().sum::<f32>() / xs.len() as f32;
+            assert!(mid < 401.0, "a lake tint at x={mid} is off the deep mask");
+        }
+    }
+    assert!(tinted > 0, "the water row under the ice drew no lake tint");
+}
+
+#[test]
 fn ice_draws_cracks_and_a_sheen() {
     let sh = rendered(sheet(0.6, false));
     assert!(cracks(0.6) >= 1, "ice drew no crack lines");

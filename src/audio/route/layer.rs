@@ -10,6 +10,10 @@ use super::super::voice::Voice;
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub(crate) struct Layer {
     pub(crate) preset: Preset,
+    /// The reference name this layer stands for, when the arm names one. The
+    /// mixer reads its gate and row (`:7205-7356`); a case routed straight to a
+    /// preset has none.
+    pub(crate) voice: Option<Voice>,
     /// The reference bank lists this voice with zero samples (`AUDIO.md` §2), so `play`
     /// refuses it (`:8511`).
     pub(crate) empty: bool,
@@ -23,6 +27,7 @@ impl Layer {
     pub(super) fn new(voice: Voice) -> Self {
         Self {
             preset: voice.preset(),
+            voice: Some(voice),
             empty: voice.empty(),
             gain: 1.0,
             rate: 1.0,
@@ -34,6 +39,7 @@ impl Layer {
     pub(super) fn of_preset(preset: Preset) -> Self {
         Self {
             preset,
+            voice: None,
             empty: false,
             gain: 1.0,
             rate: 1.0,

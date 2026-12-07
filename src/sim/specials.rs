@@ -46,6 +46,11 @@ pub const CAVALRY_TOSS_UP: f32 = 470.0;
 /// Extracted `tossSpeed` px/s (`22458`, `15578`): the horizontal launch speed.
 pub const BOAR_TOSS_SPEED: f32 = 170.0;
 pub const CAVALRY_TOSS_SPEED: f32 = 190.0;
+/// The speed at which each trample's magnitude saturates, the profile's
+/// `fullSpeed` (`c3e6031.pretty.js:22449` Boar `k = 255`, `:15575` Cavalry
+/// `N = 290`): the Trample size is `min(1, speed / fullSpeed)` (`:331`).
+pub const BOAR_FULL_SPEED: f32 = 255.0;
+pub const CAVALRY_FULL_SPEED: f32 = 290.0;
 pub const SLIME_MAX_SPLIT: u8 = 3;
 pub const BOAR_HEAL_RATE: f32 = 6.0;
 pub const BOAR_HEAL_BELOW: f32 = 0.85;

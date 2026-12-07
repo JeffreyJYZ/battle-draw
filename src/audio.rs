@@ -20,6 +20,7 @@ pub mod events;
 mod gates;
 mod master;
 mod mixer;
+mod names;
 mod presets;
 mod route;
 mod sfx;
@@ -174,6 +175,10 @@ mod attenuation;
 #[cfg(test)]
 #[path = "audio/tests/gates.rs"]
 mod gate_tests;
+
+#[cfg(test)]
+#[path = "audio/tests/names.rs"]
+mod name_tests;
 
 #[cfg(test)]
 #[path = "audio/tests/params.rs"]

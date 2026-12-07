@@ -75,6 +75,7 @@ fn a_landing_in_water_emits_one_splash() {
         hp: 1.0,
         shape: Shape::Circle,
     });
+    w.rebuild_water();
     let radius = w.units[0].radius;
     toss(&mut w, 0, 1.0, 0.0, 170.0, 450.0);
     for _ in 0..2000 {
@@ -91,11 +92,10 @@ fn a_landing_in_water_emits_one_splash() {
     );
 }
 
-/// Trample exists here (`Special::Toss`), so a boar's trample raises one `Dust`
-/// of size `1.6` at the point ahead of it (`c3e6031.pretty.js:21502`,
-/// `:21975-21982`), independent of the toss draw.
+/// The trample puff is the Giant stomp's (`c3e6031.pretty.js:21502`), so a
+/// charging Boar raises none: its charge has no puff (`:333`).
 #[test]
-fn a_trample_emits_one_dust_puff() {
+fn a_boar_trample_raises_no_dust() {
     let mut w = World::new(600.0, 600.0, 1);
     w.units
         .push(mk_unit(0, 0, index_of("Boar"), Vec2 { x: 300.0, y: 300.0 }));
@@ -108,15 +108,20 @@ fn a_trample_emits_one_dust_puff() {
     w.units[1].hp = 1e6;
     w.units[1].max_hp = 1e6;
     w.units[0].facing = 0.0;
-    let (x, y, r) = (w.units[0].pos.x, w.units[0].pos.y, w.units[0].radius);
     crate::sim::attack::attack(&mut w, 0, Some(1));
-    assert_eq!(w.dust.written(), 1, "a trample raised no dust");
-    let d = w.dust.get(0).expect("the trample entry was lost");
-    assert_eq!(d.kind, DustKind::Dust);
-    assert_eq!(d.angle, 0.0);
-    assert_eq!(d.size, 1.6);
-    assert!((d.x - (x + r * 0.7)).abs() < 1e-5, "x {}", d.x);
-    assert!((d.y - y).abs() < 1e-5, "y {}", d.y);
+    assert_eq!(w.dust.written(), 0, "a Boar charge raised dust");
+}
+
+/// The trample request itself: one `Dust`, angle 0, size 1.6, at the point.
+#[test]
+fn the_trample_request_is_one_dust_at_the_point() {
+    let mut d = Dust::new();
+    trample(&mut d, 12.0, 34.0);
+    let e = d.get(0).expect("no entry");
+    assert_eq!(e.kind, DustKind::Dust);
+    assert_eq!(e.angle, 0.0);
+    assert_eq!(e.size, TRAMPLE_SIZE);
+    assert_eq!((e.x, e.y), (12.0, 34.0));
 }
 
 /// The toss itself is not the landing: while the body is still up, nothing is

@@ -42,6 +42,7 @@ pub const UNDEAD_EYE: (f32, f32, f32) = (0.95, 0.94, 0.77);
 pub const NAKED_SKIN: (f32, f32, f32) = (0.93, 0.68, 0.64);
 /// The Boar's catalogue index (`src/data.rs` order), the one brush whose pupil reddens.
 pub const BRUSH_BOAR: u32 = 8;
+
 /// The Cheetah's catalogue index: with the Boar, the two brushes the shader passes `naked` to.
 pub const BRUSH_CHEETAH: u32 = 15;
 /// The Boar's pupil centre as drawn, in body radii (`assets/data/unit-geometry.json`).
@@ -81,6 +82,9 @@ pub struct Motion {
     pub time: f32,
     /// The eye-dart seed, so each Giant's pupil is on its own beat.
     pub dart_seed: f32,
+    /// The Slime's leap height in px (`SnapMotion::hop_lift`, `:24300-24305`): the whole body
+    /// is drawn this much above its feet while airborne.
+    pub hop_lift: f32,
 }
 
 impl Motion {
@@ -97,6 +101,7 @@ impl Motion {
         skeletal: false,
         time: 0.0,
         dart_seed: 0.0,
+        hop_lift: 0.0,
     };
 
     /// The raw meal fraction, clamped: the bundle's `eat = lift - 2.0` (`:22213`), which the

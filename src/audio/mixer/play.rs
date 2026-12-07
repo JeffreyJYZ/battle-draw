@@ -3,13 +3,15 @@
 //! Split from the pool itself so both files stay under the repo's per-file cap.
 
 use super::super::catalog::Event;
+use super::super::names::GATES;
 use super::super::route::Layer;
 use super::super::source::Who;
 use super::super::synth::lcg;
+use super::super::voice::Voice as Name;
 use super::super::{Sfx, VOICE_PEAK};
 use super::pan::gains;
 use super::pan_at;
-use super::{Mixer, SPECS, VARIANTS, VOICES, Voice, attenuation, thins};
+use super::{Mixer, VARIANTS, VOICES, Voice, attenuation, thins};
 
 impl Mixer {
     /// Ask for a sound at the reference's default gain and centre.
@@ -35,11 +37,9 @@ impl Mixer {
         self.play_event_from(event, Who::NONE, size, x, width, random);
     }
 
-    /// One reference event from `who`, with the ring's stored `random` draw.
-    /// Mirrors the reference's order: the brush switch (`:7452-7698`), the `asked`
-    /// count (`:8201-8213`), the 8-per-frame cap, the per-second budget, recent-start
-    /// thinning and the per-sound window (`:8221-8242`), then the 20-voice cap with
-    /// lowest-priority eviction (`:8515-8527`) for every layer the arm named.
+    /// One reference event from `who`, with the ring's stored `random` draw, as a
+    /// frame of its own. The ring drains many events in one frame instead
+    /// (`begin_frame` / `queue_event_from` / `finish_frame`).
     pub(crate) fn play_event_from(
         &mut self,
         event: Event,
@@ -49,42 +49,40 @@ impl Mixer {
         width: f32,
         random: f32,
     ) {
-        // Extracted demand `r` (`:8150`): `clamp((demand - 8) / 22)`. The
-        // reference smooths the count of voices requested per frame; the live
-        // pool is that same count after the gates, which is what there is to
-        // measure here. One value per event, shared by all its voices.
-        let r = ((self.live() as f32 - 8.0) / 22.0).clamp(0.0, 1.0);
-        let route = event.route(who, size, random, r);
-        // `asked` counts every requested voice before any gate sees it (`:8201-8213`).
-        for layer in route.voices() {
-            if SPECS[layer.preset as usize].per_second.is_some() {
-                self.gates.asked_add(layer.preset as usize, self.clock);
-            }
-        }
-        for &layer in route.voices() {
-            self.start_voice(layer, size, x, width, r);
-        }
+        self.begin_frame();
+        self.queue_event_from(event, who, size, x, width, random);
+        self.finish_frame();
     }
 
-    /// One named layer of an event through the gates and the cap.
-    fn start_voice(&mut self, layer: Layer, size: f32, x: f32, width: f32, r: f32) {
+    /// One settled voice through the gates and the cap. `r` is the frame's demand
+    /// factor, read before this frame counted its own demand (`:8150`).
+    pub(super) fn start_voice(&mut self, layer: Layer, size: f32, x: f32, width: f32, r: f32) {
         let idx = layer.preset as usize;
-        let spec = &SPECS[idx];
+        let spec = self.row(layer);
+        let gate = layer.voice.and_then(Name::gate);
+        let burst = gate.is_some_and(|g| GATES[g as usize].burst);
+        let exempt = gate.is_some_and(|g| {
+            let g = &GATES[g as usize];
+            g.always || g.burst
+        });
         let now = self.clock;
         // The 8-per-frame cap, exempt for `always` and `burst` (`:8221-8224`).
-        if !self.gates.frame_open(now, spec.always || spec.burst) {
+        if !self.gates.frame_open(now, exempt) {
             return;
         }
         // The per-second budget (`:8227-8237`); no flag exempts it.
-        if let Some(per_second) = spec.per_second {
+        if let Some(per_second) = gate.and_then(|g| GATES[g as usize].per_second) {
             let draw = lcg(&mut self.state);
-            if !self.gates.per_second_allows(idx, per_second, draw) {
+            if !self
+                .gates
+                .per_second_allows(gate.expect("a budgeted gate"), per_second, draw)
+            {
                 return;
             }
         }
         let recent = self.gates.recent(idx, now);
         // Recent-start thinning (`:8238-8239`).
-        if thins(recent, r, lcg(&mut self.state), spec.burst) {
+        if thins(recent, r, lcg(&mut self.state), burst) {
             return;
         }
         // The per-sound window, `max * (2 - r)` starts per 0.1 s (`:8240`, `:7704-7722`).
@@ -141,9 +139,5 @@ impl Mixer {
             live: true,
         };
         self.played += 1;
-    }
-
-    fn live(&self) -> usize {
-        self.voices.iter().filter(|v| v.live).count()
     }
 }

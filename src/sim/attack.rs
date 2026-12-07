@@ -77,28 +77,38 @@ pub fn attack(w: &mut World, i: usize, target: Option<usize>) {
             }
             w.units[t].vel.x *= slow;
             w.units[t].vel.y *= slow;
-            // Extracted Trample (`c3e6031.pretty.js:333`, `1695`, `17500`): the
-            // trampler's own brush picks `trample`, `boar` or `horse` (`:7622-7632`).
-            let (x, y, heading, radius) = (
-                w.units[i].pos.x,
-                w.units[i].pos.y,
-                w.units[i].facing,
-                w.units[i].radius,
-            );
+            // Extracted Trample (`c3e6031.pretty.js:331-333`): the magnitude is
+            // `min(1, speed / fullSpeed)`, the profile's own full speed - 255
+            // for the Boar (`:22449`) and 290 for the Cavalry (`:15575`) - so
+            // the two brushes ask for different sizes at the same speed.
+            let speed = w.units[i].vel.x.hypot(w.units[i].vel.y);
+            let full = if flag == 0 {
+                super::specials::BOAR_FULL_SPEED
+            } else {
+                super::specials::CAVALRY_FULL_SPEED
+            };
+            let trample = (speed / full).min(1.0);
+            let x = w.units[i].pos.x;
             w.sounds.emit_source(
                 crate::audio::Sfx::Trample,
-                1.6,
+                trample,
                 x,
                 w.w,
                 super::voices::who(&w.units[i]),
             );
-            // Extracted trample dust (`:21502`): one entry at the point ahead of the
-            // trampler (`et`, `:21975-21982`), angle 0, size 1.6.
-            super::dust::trample(&mut w.dust, x, y, heading, radius);
             w.units[i].cooldown = cd;
             return;
         }
         _ => {}
+    }
+
+    // Extracted Giant stomp (`c3e6031.pretty.js:21474-21506`): its blow is an
+    // AoE around the point ahead of it, not one body, so it replaces the melee
+    // hit below rather than landing beside it.
+    if w.units[i].kind == UnitKind::Giant {
+        super::stomp::stomp(w, i);
+        w.units[i].cooldown = cd;
+        return;
     }
 
     // A brush whose JSON carries a projectile block fights at range with it:

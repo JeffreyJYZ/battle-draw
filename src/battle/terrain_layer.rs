@@ -33,12 +33,20 @@ pub fn brush_of(t: &SnapTerrain) -> crate::types::BrushId {
 /// later stamp covers an earlier one as it does in the reference's layer pass). `time` is the
 /// battle clock, for the shaders whose surface moves.
 pub fn draw(sh: &mut Shape, snap: &Snapshot, time: f32) {
+    // One merge of the water field per frame, read by every ice sheet over it (and skipped on a
+    // field with no ice, so a water-heavy map pays nothing for it).
+    let deep = snap
+        .terrains
+        .iter()
+        .any(|t| t.kind == KIND_ICE)
+        .then(|| terrain_ice::deep_grid(snap))
+        .flatten();
     for t in &snap.terrains {
-        draw_one(sh, t, time);
+        draw_one(sh, t, time, deep.as_ref());
     }
 }
 
-fn draw_one(sh: &mut Shape, t: &SnapTerrain, time: f32) {
+fn draw_one(sh: &mut Shape, t: &SnapTerrain, time: f32, deep: Option<&terrain_ice::DeepGrid>) {
     let brush = brush_of(t);
     // A prop's own quad: the reference draws each of these on a fixed-size quad from its radius
     // (`MINE_HALF` for a mine, `PEEL_HALF` for a peel), so the layer scale is its footprint's
@@ -47,7 +55,10 @@ fn draw_one(sh: &mut Shape, t: &SnapTerrain, time: f32) {
     match t.kind {
         KIND_WALL => terrain_wall::draw(sh, brush, t, quad),
         KIND_WATER => terrain_water::draw(sh, brush, t, quad, time),
-        KIND_ICE => terrain_ice::draw(sh, brush, t, quad),
+        KIND_ICE => {
+            let under = terrain_ice::underlay(deep, t);
+            terrain_ice::draw(sh, brush, t, quad, under.as_ref());
+        }
         _ => prop(sh, brush, t, quad),
     }
 }

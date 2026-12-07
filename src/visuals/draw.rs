@@ -14,7 +14,7 @@
 //! The sway adds what the bundle adds on top: a held weapon lags and bobs, and the headgear rocks
 //! (`super::motion`).
 
-use super::frame::Frame;
+use super::frame::{BRUSH_SLIME, Frame};
 use super::giant;
 use super::giant_eye;
 use super::motion::{self, Motion, Part};
@@ -88,7 +88,16 @@ pub fn draw_layers(
     } else {
         body
     };
-    let f = Frame::new(feet, facing, quad);
+    // A leaping unit is drawn above its feet by the published arc height (`:24300-24305`), and a
+    // Slime's body is jelly: its top lags its base by `SLIME_WOBBLE * sway` (`:22213`).
+    let feet = Vec2 {
+        x: feet.x,
+        y: feet.y - m.hop_lift,
+    };
+    let mut f = Frame::new(feet, facing, quad);
+    if brush.0 == BRUSH_SLIME {
+        f = f.jelly(m.sway);
+    }
     // A part whose own extent is under half a pixel at this unit's size is not visible; the body
     // layer is always drawn, so a unit is never a hole.
     let min_extent = (MIN_PART_PX * 0.5) / f.body_radius();
@@ -135,14 +144,19 @@ pub fn draw_layers(
         }
         // The body, and its lit-from-above wash, fill the cage when the bones show.
         let fill = super::skeleton::body_fill(cage, layer, &f, shift, part).unwrap_or(path);
-        // A risen unit's eye is the shader's milky white (`:22213`, `undead ? vec3(0.95,
-        // 0.94, 0.77) : IVORY`); a charging boar's pupil is red, never while risen.
-        let (r, g, b) = match m.undead_eye() {
-            Some(c) if layer.tag == "eye" || layer.tag == "eye.disc" => c,
-            _ => match m.angry_eye() {
-                Some(c) if brush.0 == motion::BRUSH_BOAR && layer.tag == "eye.pupil" => c,
-                _ => layer.shade(body),
-            },
+        // A skeleton's eye is a dark socket with a pinprick of light; otherwise a risen unit's
+        // eye is the shader's milky white (`:22213`, `undead ? vec3(0.95, 0.94, 0.77) : IVORY`)
+        // and a charging boar's pupil is red, never while risen.
+        let (r, g, b) = if let Some(c) = super::skeleton::eye_colour(&m, layer.tag) {
+            c
+        } else {
+            match m.undead_eye() {
+                Some(c) if layer.tag == "eye" || layer.tag == "eye.disc" => c,
+                _ => match m.angry_eye() {
+                    Some(c) if brush.0 == motion::BRUSH_BOAR && layer.tag == "eye.pupil" => c,
+                    _ => layer.shade(body),
+                },
+            }
         };
         *shape = if layer.shade > 0.0 {
             // `beanBody`'s lit-from-above wash: white at `shade` alpha at the top edge, clear at the

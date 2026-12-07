@@ -33,6 +33,16 @@ impl Mixer {
             .map(|v| (v.gain, v.left, v.right))
     }
 
+    /// Priorities of the live voices in slot order: with no eviction that is the
+    /// order the frame's starts were accepted, so a test can pin rank order.
+    pub(crate) fn live_priorities(&self) -> Vec<u8> {
+        self.voices
+            .iter()
+            .filter(|v| v.live)
+            .map(|v| v.priority)
+            .collect()
+    }
+
     /// Every live voice in slot order: with no eviction that is the order the
     /// layers of one event started.
     pub(crate) fn live_views(&self) -> Vec<VoiceView> {
