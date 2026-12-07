@@ -82,8 +82,13 @@ Bundle paths are relative to `research/assets/`; `c3` = `c3e6031.pretty.js`, `1b
 | 53 | Tree as sniper perch (climb, hang, query) | match | `src/sim/stance_perch.rs`, `sim/pose.rs:90` | `c3:17806-17811` | a sniper or ape takes a live tree, climbs and hangs (pose 5) |
 | 54 | Perch canopy cutaway | match | `src/battle/canopy_front.rs:27-94`, `src/battle/perch.rs:20-146` | `c3:22213` (`PERCH_HEIGHT`, `PERCH_LEAF_*`, `APE_HANG_LEAF`) | a front canopy pass fills even-odd with the climber's rows cut out and inks the scalloped edge; approximation: the pass runs after all units rather than y-sorted with them, and rows are sampled a px apart |
 | 55 | Wall shading (face, top, courses, flagstones, cracks, chips) | match | `src/battle/terrain_wall.rs:60-194` | `c3:22228` `walls.frag` | face/top offsets, blocks 13, flags 18, cracks 11 and chips are drawn; approximations: one flat face colour instead of the foot-darkening ramp, Voronoi joints clipped by sampling |
+<<<<<<< HEAD
 | 56 | Water shading (depth ramp, shore, waves, crests) | differs | `src/battle/terrain_water.rs:52-117` | `c3:22220` `water.frag` | the depth ramp is five inset steps of the mask even though the snapshot now publishes the per-cell depth, and the wave bands are drawn at `u_time` 0 so they never drift |
 | 57 | Ice shading (frost, lake tint, sheen, cracks) | differs | `src/battle/terrain_ice.rs:43-90` | `c3:22224` `ice.frag` | the crack level is a fixed 0.6 even though the sheet publishes its crack level, and the lake tint is a smaller sheet rather than the published water underlay |
+=======
+| 56 | Water shading (depth ramp, shore, waves, crests) | differs | `src/battle/terrain_water.rs:52-117` | `c3:22220` `water.frag` | the depth ramp is five inset steps of the mask because the sim carries no per-cell depth channel, and the wave bands are drawn at `u_time` 0 so they never drift |
+| 57 | Ice shading (frost, lake tint, sheen, cracks) | differs | `src/battle/terrain_ice.rs:43-90` | `c3:22224` `ice.frag` | the crack level is a fixed 0.6 (no damage channel) and the lake tint is a smaller sheet (no water underlay) |
+>>>>>>> origin/main
 | 58 | Grenadier death-drop grenade (25 %, fuse, blast 125) | match | `src/sim/specials_apply.rs:133-163`, `battle.rs:147-149` | `c3:5092-5100`, `c3:4881-4892` | lob, fuse jitter and falloff agree |
 | 59 | Zombie bite infects and raises | match | `src/sim/specials_apply.rs:31-70`, `attack.rs:28-34` | `c3:15320`, `c3:11049` | infection timers and raise agree |
 | 60 | Slime split below half, 3 generations | match | `src/sim/specials_apply.rs` `split_slime`, `battle.rs:129` | `c3:18998-19030` | halving and generation cap |
@@ -148,11 +153,18 @@ dust comes from landing, `onDeath`, trample and peel.
 - **Continuous walk cycle** (row 36): `footStep` (`c3:22213`) evaluated at the live phase; the
   phase already exists on every unit, so the curve can replace the two pregenerated states.
 - **Water drift** (row 56): `water.frag` (`c3:22220`) takes `u_time`; the draw call has no clock
+<<<<<<< HEAD
   yet. The per-cell depth now reaches the snapshot (`SnapTerrain.water`, `src/sim/terrain_mask.rs`,
   from `WaterField.shelve` at `c3:12101-12130`), so consuming it is a render change.
 - **Ice crack level and lake tint** (row 57): `ice.frag` (`c3:22224`) reads the mask's damage
   channel and the water under it; both now reach the snapshot (`SnapTerrain.ice`,
   `src/sim/terrain_ice.rs`), so drawing them is a render change.
+=======
+  yet. The depth ramp needs a per-cell depth channel the sim does not produce, which is a sim
+  change, not a render one.
+- **Ice crack level and lake tint** (row 57): `ice.frag` (`c3:22224`) reads the mask's damage
+  channel and the water under it; neither field reaches the snapshot today.
+>>>>>>> origin/main
 - **Roboto body face** (row 77): the page's CSS names it (`1b`), and Roboto is Apache-2.0 like
   the Luckiest Guy already bundled, so it can be shipped.
 
