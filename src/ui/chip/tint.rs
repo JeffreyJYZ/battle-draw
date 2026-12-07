@@ -13,9 +13,6 @@ pub const TINT_SATURATION_HSL: f32 = 0.1097;
 pub const TINT_SATURATION_PAINTED: f32 = 0.126;
 /// Lightness of the reference tile: a pale tint on white, not a saturated swatch.
 pub const TINT_VALUE: f32 = 0.62;
-/// How much the silhouette's own stroke widths are multiplied, so the drawn ink covers about
-/// the reference's 16% of the tile rather than a hairline's 6%.
-pub const STROKE_WEIGHT: f32 = 2.0;
 
 /// sRGB byte triple to linear, the way the renderer will encode it back.
 pub fn srgb_to_linear(c: f32) -> f32 {

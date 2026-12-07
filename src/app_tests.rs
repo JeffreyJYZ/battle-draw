@@ -3,6 +3,7 @@
 use super::*;
 use crate::run::run_to_result;
 use crate::sim::battle::Mode;
+use crate::types::Drawing;
 use crate::ui::result::TeamId;
 
 fn both_sides() -> AppState {
@@ -61,7 +62,10 @@ fn rematch_uses_a_new_seed() {
 fn the_battle_runs_to_a_result_with_a_chart_series() {
     let mut s = both_sides();
     s.start_battle();
-    assert!(run_to_result(&mut s, 60 * 60 * 5), "battle never finished");
+    assert!(
+        run_to_result(&mut s, 60 * 60 * 5, true),
+        "battle never finished"
+    );
     assert_eq!(s.screen, Screen::Result);
     let outcome = s.outcome.as_ref().expect("outcome built");
     assert!(!outcome.series.is_empty(), "alive series is empty");
@@ -81,7 +85,7 @@ fn every_screen_renders_headless() {
 
     let mut s = both_sides();
     s.start_battle();
-    assert!(run_to_result(&mut s, 60 * 60 * 5));
+    assert!(run_to_result(&mut s, 60 * 60 * 5, true));
     let result_rows = crate::ui::dump::dump(s, size);
     let result = crate::ui::dump::row_with_key(&result_rows, "result")
         .expect("result screen is not the active view");
@@ -114,7 +118,7 @@ fn split_puts_each_stroke_on_its_side() {
 fn a_won_battle_reports_the_losing_side_at_zero() {
     let mut s = both_sides();
     s.start_battle();
-    assert!(run_to_result(&mut s, 60 * 60 * 5));
+    assert!(run_to_result(&mut s, 60 * 60 * 5, true));
     let (red, blue) = s.battle.as_ref().unwrap().result_metric();
     match s.outcome.as_ref().unwrap().winner {
         Some(TeamId::Red) => assert_eq!(blue, 0),

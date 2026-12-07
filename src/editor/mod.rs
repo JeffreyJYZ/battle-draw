@@ -1,4 +1,4 @@
-//! Drawing editor: white canvas, freehand draw, erase, brush size, undo, saved drawings.
+//! Drawing editor: white canvas, freehand draw, radius erase, brush size, undo.
 
 use crate::data::BRUSHES;
 use crate::types::{Drawing, Screen, Stroke};
@@ -9,17 +9,16 @@ mod canvas;
 mod chrome;
 mod count;
 mod cursor;
+mod erase;
+mod hint;
 mod history;
 mod keys;
-mod library;
-mod library_view;
 mod pointer;
 
 pub use count::drawing_unit_count;
 pub use cursor::BrushCursor;
 pub use history::History;
 pub use keys::on_key;
-pub use library::Library;
 
 /// Everything the editor screen holds.
 pub struct EditorState {
@@ -27,15 +26,17 @@ pub struct EditorState {
     pub selected_brush: usize,
     pub brush_size: f32,
     pub current_stroke: Option<Stroke>,
+    /// A drag is erasing right now: the secondary button, or erase mode with any button.
     pub erasing: bool,
+    /// The `E` erser toggle: while on, a primary drag erases instead of drawing, and the brush
+    /// ring shows the reference's red dashed state (`1ba73cf.js` `#brush.erasing`).
+    pub erase_mode: bool,
     pub screen: Screen,
     pub tab_index: usize,
     /// `Team battle` toggle.
     pub team_battle: bool,
     /// Stroke-level undo/redo. App-side only: the reference has none.
     pub history: History,
-    /// Saved drawings on disk and the picker's state.
-    pub library: Library,
     /// The ring drawn at the pointer.
     pub cursor: BrushCursor,
 }
@@ -54,13 +55,25 @@ impl EditorState {
             brush_size: theme::DEFAULT_BRUSH_SIZE,
             current_stroke: None,
             erasing: false,
+            erase_mode: false,
             screen: Screen::Editor,
             tab_index: 0,
             team_battle: false,
             history: History::new(),
-            library: Library::new(),
             cursor: BrushCursor::hidden(),
         }
+    }
+
+    /// Flips erase mode, clearing any in-progress stroke so the toggle never desyncs a drag.
+    pub fn toggle_erase_mode(&mut self) {
+        self.erase_mode = !self.erase_mode;
+        self.erasing = self.erase_mode;
+        self.current_stroke = None;
+    }
+
+    /// Whether the brush ring draws the erase state: erase mode on, or a right-drag erasing.
+    pub fn shows_erase_ring(&self) -> bool {
+        self.erase_mode || self.erasing
     }
 
     /// The tab the selected brush lives on, so selecting a brush elsewhere reveals its row.
@@ -82,20 +95,6 @@ impl EditorState {
 
     pub fn cycle_category(&mut self) {
         self.tab_index = (self.tab_index + 1) % crate::ui::palette::TAB_LABELS.len();
-    }
-
-    /// Selects the next brush on the active tab, wrapping to the first.
-    pub fn cycle_brush(&mut self) {
-        let brushes = crate::ui::palette::brushes_for_tab(self.tab_index);
-        if brushes.is_empty() {
-            return;
-        }
-        let next = brushes
-            .iter()
-            .position(|b| b.id.0 as usize == self.selected_brush)
-            .map(|i| (i + 1) % brushes.len())
-            .unwrap_or(0);
-        self.selected_brush = brushes[next].id.0 as usize;
     }
 
     /// Empties the canvas as one undoable step.
@@ -129,44 +128,6 @@ impl EditorState {
         changed
     }
 
-    /// Saves the drawing into a new slot, or over the selected one when `overwrite` is set.
-    pub fn save(&mut self, overwrite: bool) -> Option<String> {
-        self.library.save(&self.drawing, overwrite)
-    }
-
-    /// Shows or hides the saved-drawings panel, reading the disk once on open.
-    pub fn toggle_library(&mut self) {
-        self.library.open = !self.library.open;
-        if self.library.open {
-            self.library.refresh();
-            if self.library.sel.is_none() && !self.library.names.is_empty() {
-                self.library.sel = Some(0);
-            }
-        }
-    }
-
-    /// Loads the selected slot, replacing the drawing and resetting history.
-    pub fn load_selected(&mut self) -> bool {
-        let Some(name) = self.library.selected_name().map(str::to_string) else {
-            return false;
-        };
-        if !self.library.load(&mut self.drawing, &name) {
-            return false;
-        }
-        self.history.reset();
-        true
-    }
-
-    /// Deletes the selected slot from disk.
-    pub fn delete_selected(&mut self) {
-        if let Some(name) = self.library.selected_name().map(str::to_string) {
-            self.library.delete(&name);
-            if self.library.names.is_empty() {
-                self.library.open = false;
-            }
-        }
-    }
-
     /// Units this drawing would spawn, counted the way the sim stamps them.
     pub fn unit_count(&self) -> u32 {
         crate::editor::drawing_unit_count(&self.drawing)
@@ -192,9 +153,9 @@ pub fn view(s: &EditorState, cx: &mut Cx<EditorState>) -> El {
     let w = viewport.0.max(1.0);
     let h = viewport.1.max(1.0);
     let shape = canvas::canvas_shape(&s.drawing.strokes, s.current_stroke.as_ref(), w, h);
-    let ring = cursor::cursor_shape(s.cursor, s.brush_size, s.erasing);
+    let ring = cursor::cursor_shape(s.cursor, s.brush_size, s.shows_erase_ring());
 
-    let mut root = col()
+    col()
         .key("root")
         .w_full()
         .h_full()
@@ -220,11 +181,7 @@ pub fn view(s: &EditorState, cx: &mut Cx<EditorState>) -> El {
                 .h_full()
                 .absolute(0.0, 0.0),
         )
-        .child(chrome::layer(s, viewport));
-    if let Some(panel) = library_view::panel(viewport, s) {
-        root = root.child(panel);
-    }
-    root
+        .child(chrome::layer(s, viewport))
 }
 
 #[cfg(test)]

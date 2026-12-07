@@ -15,5 +15,3 @@ pub mod topbar;
 mod tests;
 #[cfg(test)]
 mod tests_content;
-#[cfg(test)]
-mod tests_library;

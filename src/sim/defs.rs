@@ -6,11 +6,56 @@
 use serde::Deserialize;
 use std::sync::LazyLock;
 
+pub use super::defs_table::UNIT_DEFS;
+
 #[derive(Clone, Debug, Deserialize)]
 pub struct Shield {
     pub arc: f32,
     pub block: f32,
 }
+
+/// Extracted per-unit flock block (`c3e6031.pretty.js:12376-12390`, and the same
+/// shape in every unit's definition). The two six-element arrays are indexed by
+/// the state enum (`Idle, Advance, Engage, Alert, Charge, Flee`), exactly as
+/// `flockByState`/`formationByState` are in the bundle.
+#[derive(Clone, Debug, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Flock {
+    pub personal_space: f32,
+    pub separation: f32,
+    pub alignment: f32,
+    pub cohesion: f32,
+    pub formation: f32,
+    pub herd: f32,
+    pub herd_spacing: f32,
+    pub flock_by_state: [f32; 6],
+    pub formation_by_state: [f32; 6],
+}
+
+impl Flock {
+    /// Steer weight for a state, the extracted `flockByState[state]`.
+    pub fn weight(&self, state: u8) -> f32 {
+        self.flock_by_state[(state as usize).min(5)]
+    }
+
+    /// Formation weight for a state, the extracted `formationByState[state]`.
+    pub fn formation_weight(&self, state: u8) -> f32 {
+        self.formation_by_state[(state as usize).min(5)]
+    }
+}
+
+/// A unit with no flock block steers alone.
+pub const NO_FLOCK: Flock = Flock {
+    personal_space: 1.25,
+    separation: 0.0,
+    alignment: 0.0,
+    cohesion: 0.0,
+    formation: 0.0,
+    herd: 0.0,
+    herd_spacing: 0.0,
+    flock_by_state: [0.0; 6],
+    formation_by_state: [0.0; 6],
+};
 
 #[derive(Clone, Debug, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -34,68 +79,75 @@ pub struct UnitDef {
     pub water_armor: Option<f32>,
     #[serde(default)]
     pub hit_shock: Option<f32>,
+    /// Extracted `sightRange` (`c3e6031:46`, per unit): the radius a unit notices
+    /// an enemy at when it is idle. `alertSightRange` is the wider one it uses
+    /// once its cohort is already alert.
+    #[serde(default = "zero")]
+    pub sight_range: f32,
+    #[serde(default = "zero")]
+    pub alert_sight_range: f32,
+    /// Extracted `reactionTime`: seconds a unit stands before it commits to a
+    /// newly seen target (`c3e6031:49`, `420` in the brain's `react` gate).
+    #[serde(default)]
+    pub reaction_time: f32,
+    /// Extracted `huntRange`: how far a unit will chase past its sight range.
+    /// The bundle spells an unlimited chase `1/0`, which JSON holds as a large
+    /// finite number ([`UNLIMITED`]).
+    #[serde(default)]
+    pub hunt_range: f32,
+    /// Extracted `minDistance`: a ranged unit holds this gap from its target and
+    /// never closes inside it (`c3e6031:51`).
+    #[serde(default)]
+    pub min_distance: f32,
+    /// Extracted `drilled`: a drilled unit keeps its formation slot exactly and
+    /// does not weave while advancing (`c3e6031:52`, `12375`).
+    #[serde(default)]
+    pub drilled: bool,
+    /// Extracted per-unit `waterPace` (`c3e6031:12135` reads it before falling
+    /// back to a size-based wade). `None` means the bundle leaves it undefined
+    /// for that unit, so the wade default applies.
+    #[serde(default)]
+    pub water_pace: Option<f32>,
+    /// Extracted `plagueCarrier` (`c3e6031:13861` for the Rat): this unit spreads
+    /// plague without ever being damaged by it.
+    #[serde(default)]
+    pub plague_carrier: bool,
+    #[serde(default)]
+    pub flock: Option<Flock>,
     #[serde(skip)]
     pub strength: Option<f32>,
     #[serde(skip)]
     pub brush_spacing: f32,
 }
 
-fn spacing_for(name: &str) -> f32 {
-    match name {
-        "Alligator" => 50.0,
-        "Ant" => 14.0,
-        "Ape" => 28.0,
-        "Archer" => 21.12,
-        "Boar" => 38.4,
-        "Cavalry" => 34.0,
-        "Cheetah" => 38.6,
-        "Dragon" => 85.0,
-        "Flamethrower" => 21.12,
-        "Giant" => 52.0,
-        "Grenadier" => 21.12,
-        "Mage" => 22.0,
-        "Necromancer" => 22.0,
-        "Ninja" => 21.0,
-        "Piranha" => 9.0,
-        "Rat" => 11.0,
-        "Roman" => 18.98,
-        "Slime" => 32.0,
-        "Snake" => 38.0,
-        "Sniper" => 21.12,
-        "Soldier" => 21.12,
-        "Zombie" => 21.12,
-        _ => 20.0,
-    }
+fn zero() -> f32 {
+    0.0
 }
 
-static RAW: &str = include_str!("../../assets/data/unit-stats.json");
+/// The bundle's `1 / 0` hunt range, held as a finite number so the field can
+/// live in JSON. Anything at or above this is an unlimited chase.
+pub const UNLIMITED: f32 = 1.0e9;
 
-pub static UNIT_DEFS: LazyLock<Vec<UnitDef>> = LazyLock::new(|| {
-    let mut v: Vec<UnitDef> = serde_json::from_str(RAW).unwrap();
-    for d in &mut v {
-        d.brush_spacing = spacing_for(&d.name);
-        d.strength = d.mass.or(Some(1.0));
-        if d.name == "Ant" {
-            d.hit_shock = Some(0.25);
+impl UnitDef {
+    /// The flock block, or the no-flock default.
+    pub fn flock(&self) -> &Flock {
+        self.flock.as_ref().unwrap_or(&NO_FLOCK)
+    }
+
+    /// Extracted sight radius: the wider alert radius once the cohort is alert.
+    pub fn sight(&self, alert: bool) -> f32 {
+        if alert {
+            self.alert_sight_range.max(self.sight_range)
+        } else {
+            self.sight_range
         }
     }
-    // The bundle has a distinct `SoldierAnt` type (`Y.e.SoldierAnt`). The JSON
-    // does not, so append one beside `Ant` with the same spacing.
-    if !v.iter().any(|d| d.name == "SoldierAnt") {
-        let mut s = v
-            .iter()
-            .find(|d| d.name == "Ant")
-            .cloned()
-            .unwrap_or_else(|| v[0].clone());
-        s.name = "SoldierAnt".to_string();
-        s.hp = 140.0;
-        s.radius = 7.5;
-        s.strength = Some(1.0);
-        s.brush_spacing = 14.0;
-        v.push(s);
+
+    /// The extracted `waterPace` for this unit, if the bundle names one.
+    pub fn water_pace(&self) -> Option<f32> {
+        self.water_pace
     }
-    v
-});
+}
 
 pub fn unit_def_for_brush(brush: u32) -> Option<&'static UnitDef> {
     UNIT_DEFS.get(brush as usize)

@@ -132,6 +132,7 @@ pub fn spawn_terrain(drawing: &Drawing) -> Vec<Terrain> {
                 pos: pt,
                 radius,
                 hp: terrain::max_hp(kind),
+                shape: terrain::shape_for(kind, radius),
             });
         }
     }
@@ -146,6 +147,8 @@ fn push_unit(out: &mut Vec<Unit>, id: &mut u32, team: u8, brush: usize, pos: Vec
         def: brush,
         pos,
         vel: Vec2 { x: 0.0, y: 0.0 },
+        z: 0.0,
+        vz: 0.0,
         facing,
         hp: def.hp,
         max_hp: def.hp,
@@ -159,6 +162,7 @@ fn push_unit(out: &mut Vec<Unit>, id: &mut u32, team: u8, brush: usize, pos: Vec
         timer: 0.0,
         state_time: 0.0,
         morale: super::morale::for_unit(&def.name).baseline,
+        fear: 0.0,
         flash: 1.0,
         hit_at: -1.0,
         stun: 0.0,
@@ -167,6 +171,19 @@ fn push_unit(out: &mut Vec<Unit>, id: &mut u32, team: u8, brush: usize, pos: Vec
         split: 0,
         colony: -1,
         colony_state: 0,
+        cohort: -1,
+        kind: super::world::kind_of(&def.name),
+        death_dropped: false,
+        bravery: 1.0,
+        plague: 0.0,
+        plague_at: 0.0,
+        plague_free: false,
+        react: 0.0,
+        burning: 0.0,
+        react_target: None,
+        next_think: 0,
+        last_think: 0,
+        target: None,
     });
     *id += 1;
 }

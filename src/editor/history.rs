@@ -15,10 +15,13 @@ pub const UNDO_LIMIT: usize = 128;
 pub enum Change {
     /// A stroke was appended at the end.
     Push(Stroke),
-    /// A stroke was removed from `index`.
-    Remove { index: usize, stroke: Stroke },
     /// Every stroke was removed (clear).
     Clear(Vec<Stroke>),
+    /// One stroke was cut into its surviving pieces (erase): the whole list before and after.
+    Replace {
+        before: Vec<Stroke>,
+        after: Vec<Stroke>,
+    },
 }
 
 /// An undo/redo stack of [`Change`]s.
@@ -75,16 +78,6 @@ impl History {
         self.record(Change::Push(stroke));
     }
 
-    /// Removes the stroke at `index` from `d` and records it.
-    pub fn remove_at(&mut self, d: &mut Drawing, index: usize) -> bool {
-        if index >= d.strokes.len() {
-            return false;
-        }
-        let stroke = d.strokes.remove(index);
-        self.record(Change::Remove { index, stroke });
-        true
-    }
-
     /// Empties `d` and records the whole list, so one undo brings it back.
     pub fn clear(&mut self, d: &mut Drawing) {
         if d.strokes.is_empty() {
@@ -92,6 +85,27 @@ impl History {
         }
         let strokes = std::mem::take(&mut d.strokes);
         self.record(Change::Clear(strokes));
+    }
+
+    /// Replaces the whole stroke list with `after`, recording the previous list so one undo
+    /// restores it. Used by the radius eraser, which rewrites one stroke as its surviving pieces.
+    /// A no-op (records nothing) when the two lists are identical.
+    pub fn replace(&mut self, d: &mut Drawing, after: Vec<Stroke>) {
+        let before = std::mem::replace(&mut d.strokes, after);
+        if before.len() == d.strokes.len()
+            && before.iter().zip(&d.strokes).all(|(a, b)| {
+                a.brush == b.brush
+                    && a.width == b.width
+                    && a.points.len() == b.points.len()
+                    && a.points.iter().zip(&b.points).all(|(p, q)| p == q)
+            })
+        {
+            return;
+        }
+        self.record(Change::Replace {
+            before,
+            after: d.strokes.clone(),
+        });
     }
 
     /// Reverses the last change; false when there is none.
@@ -103,12 +117,11 @@ impl History {
             Change::Push(_) => {
                 d.strokes.pop();
             }
-            Change::Remove { index, stroke } => {
-                let at = (*index).min(d.strokes.len());
-                d.strokes.insert(at, stroke.clone());
-            }
             Change::Clear(strokes) => {
                 d.strokes.clone_from(strokes);
+            }
+            Change::Replace { before, .. } => {
+                d.strokes.clone_from(before);
             }
         }
         self.redo.push(change);
@@ -122,21 +135,11 @@ impl History {
         };
         match &change {
             Change::Push(stroke) => d.strokes.push(stroke.clone()),
-            Change::Remove { index, .. } => {
-                if *index < d.strokes.len() {
-                    d.strokes.remove(*index);
-                }
-            }
             Change::Clear(_) => d.strokes.clear(),
+            Change::Replace { after, .. } => d.strokes.clone_from(after),
         }
         self.undo.push(change);
         true
-    }
-
-    /// Drops all history, for a load that replaces the drawing wholesale.
-    pub fn reset(&mut self) {
-        self.undo.clear();
-        self.redo.clear();
     }
 }
 

@@ -39,6 +39,8 @@ pub mod hex {
     pub const CHIP: &str = "#f2f2f2";
     pub const CHIP_SELECTED: &str = "#e6f0ff";
     pub const CHIP_SELECTED_BORDER: &str = "#3378f5";
+    /// The erase ring's red, `#brush.erasing{border-color:#d04a3a}` (`1ba73cf.js`).
+    pub const ERASE_RING: &str = "#d04a3a";
     pub const TRACK_OFF: &str = "#d1d3d5";
     pub const TRACK_ON: &str = "#3378f5";
     pub const KNOB: &str = "#ffffff";

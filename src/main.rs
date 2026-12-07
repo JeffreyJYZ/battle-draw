@@ -3,14 +3,13 @@
 use rune::{AppSpec, Cx, El};
 
 mod app;
+mod app_geometry;
 mod audio;
 mod battle;
-mod budget;
 mod data;
 mod demo;
 mod dev;
 mod editor;
-mod persist;
 mod run;
 mod sim;
 mod types;
@@ -35,6 +34,10 @@ fn main() {
     rune::run(AppSpec::<app::AppState> {
         poll: Some(run::poll),
         on_key: Some(run::on_key),
+        // Luckiest Guy for the wordmark, title and result banner; body text stays on the
+        // built-in sans (`ui::theme::DISPLAY`).
+        fonts: &[ui::theme::TITLE_FONT],
+        families: ("Inter", "ui-monospace"),
         ..AppSpec::new("Battle Draw", (W, H), app::AppState::new, view)
     });
 }

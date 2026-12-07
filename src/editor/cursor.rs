@@ -40,10 +40,11 @@ impl BrushCursor {
     }
 }
 
-/// The ring's colour: the brush's own tint, or the erase red the report describes.
+/// The ring's colour: the brush's own tint, or the erase red the reference uses.
 pub fn ring_color(erasing: bool) -> Color {
     if erasing {
-        theme::palette().chip_selected_border.alpha(0.9)
+        // `#brush.erasing{border-color:#d04a3a}` (`1ba73cf.js`), sampled from the reference.
+        theme::erase_ring().alpha(0.9)
     } else {
         theme::color_a((0.12, 0.12, 0.14), 0.7)
     }

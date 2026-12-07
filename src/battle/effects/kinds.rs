@@ -1,62 +1,91 @@
-//! The effect entry types: what one particle, trail sample, mark or pop is.
+//! The effect entry types: what one particle or ghost is.
 
-/// The puffs the sim's terrain models, plus the explosion puff.
+/// A puff kind, restricted to the kinds this sim can actually emit.
+///
+/// The bundle's kind table has ten entries - `Smoke Dust Spray Goo RotGoo Spark Splash Steam
+/// Trail Leaf` (`c3e6031.pretty.js:11753-11762`) - and one 1024-slot ring holds them all
+/// (`:11764-11785`). Four of those ten are reachable from this app's simulation: spawn and
+/// landing dust, water and blast splash, steam, and a projectile's smoke trail. The rest need
+/// systems this sim does not model, so they are absent rather than dead variants.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Default)]
 pub enum Puff {
-    /// Unit spawn dust.
+    /// Spawn and landing dust.
     #[default]
     Dust,
-    /// Water splash.
+    /// Water splash and the blast ring's splash.
     Splash,
-    /// Ice frost puff (approximated).
-    Frost,
-    /// Barrel/mine blast.
-    Smoke,
+    /// Steam off something hot, thawing or burning.
+    Steam,
+    /// A projectile's smoke trail, drawn along its angle.
+    Trail,
 }
 
-/// One particle. `age`/`ttl` in seconds; position and velocity in canvas px.
+impl Puff {
+    /// Every kind this app models, for the set test.
+    #[cfg(test)]
+    pub const ALL: [Puff; 4] = [Puff::Dust, Puff::Splash, Puff::Steam, Puff::Trail];
+
+    /// How long one of this kind is drawn for, in seconds.
+    ///
+    /// Extracted from the draw pass's own divisors: dust divides by `0.55` (`:27010`), splash
+    /// and steam by `0.35` and `0.7` (`:27041`), and a trail by `1.4` (`:27019`).
+    pub fn life(self) -> f32 {
+        match self {
+            Puff::Dust => 0.55,
+            Puff::Splash => 0.35,
+            Puff::Steam => 0.7,
+            Puff::Trail => 1.4,
+        }
+    }
+
+    /// The kind's colour, from the bundle's palette (`:25198-25207`): `pn` dust, `cn` splash,
+    /// `ln` steam, `on` trail. Alpha is the base the per-kind factor multiplies.
+    pub fn rgba(self) -> (f32, f32, f32, f32) {
+        let (r, g, b, a) = match self {
+            Puff::Dust => (206u8, 194u8, 172u8, 220u8),
+            Puff::Splash => (214u8, 236u8, 252u8, 235u8),
+            Puff::Steam => (246u8, 247u8, 250u8, 210u8),
+            Puff::Trail => (208u8, 209u8, 215u8, 60u8),
+        };
+        (
+            f32::from(r) / 255.0,
+            f32::from(g) / 255.0,
+            f32::from(b) / 255.0,
+            f32::from(a) / 255.0,
+        )
+    }
+}
+
+/// One puff entry. `x`/`y` is the *anchor* the sub-puffs are computed from, `angle` the flight
+/// direction the bundle stores (`:11787-11800`), `size` its size in px (`:27224`, `:27108`),
+/// and `seed` the ring slot the draw pass hashes for its jitter (`:27847`). No velocity is
+/// stored: the bundle recomputes every position from `age` (`:27010-27026`).
 #[derive(Clone, Copy, Debug, Default)]
 pub struct Particle {
     pub x: f32,
     pub y: f32,
-    pub vx: f32,
-    pub vy: f32,
-    pub age: f32,
-    pub ttl: f32,
+    pub angle: f32,
     pub size: f32,
+    pub age: f32,
+    pub ttl: f32,
     pub kind: Puff,
+    pub seed: u32,
 }
 
-/// A trail sample: where a projectile was, and how old the sample is.
-#[derive(Clone, Copy, Debug, Default)]
-pub struct TrailSample {
-    pub x: f32,
-    pub y: f32,
-    pub age: f32,
-    pub ttl: f32,
-    /// 0 for an arrow-like shot, 1 for a bullet-like one: picks the streak colour.
-    pub kind: u8,
-}
-
-/// A mark where a projectile stopped being in flight.
-#[derive(Clone, Copy, Debug, Default)]
-pub struct Mark {
-    pub x: f32,
-    pub y: f32,
-    pub age: f32,
-    pub ttl: f32,
-    pub kind: u8,
-}
-
-/// A dying unit's short scale/fade.
+/// A dying unit's ghost, drawn where it fell.
+///
+/// The bundle's corpse is a ghost sprite (`v_shape == 16`, `:22209`); its body draws while
+/// `h < 1.1` with the `0.75`/`0.35` fade (`:27206`, `:27634-27636`), and the ghost rises from
+/// `0.35 s` for `1.2 s` (`:27198-27246`). `scale` is the dead unit's diameter in px; `phase`
+/// is the ghost slot the bundle's sway phase uses (`:27225`).
 #[derive(Clone, Copy, Debug, Default)]
 pub struct Pop {
     pub x: f32,
     pub y: f32,
     pub facing: f32,
     pub scale: f32,
-    pub brush: u32,
     pub team: u8,
+    pub phase: f32,
     pub age: f32,
     pub ttl: f32,
 }

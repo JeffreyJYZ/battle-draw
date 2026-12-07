@@ -13,6 +13,11 @@ pub fn attack(w: &mut World, i: usize, target: Option<usize>) {
         return;
     }
     let Some(t) = target else { return };
+    // Extracted guard: a melee/contact attack skips an airborne target
+    // (`Et(units, e)`, `c3e6031:11322`, guards at `1679`, `1894`, `6217`).
+    if w.units[t].airborne() {
+        return;
+    }
     let def_idx = w.units[i].def;
     let def = &UNIT_DEFS[def_idx];
     let name = def.name.clone();
@@ -45,15 +50,23 @@ pub fn attack(w: &mut World, i: usize, target: Option<usize>) {
                 )
             };
             if w.rng.next_f32() < chance {
-                // The extraction's `tossUp` (450/470) has no z axis in the
-                // port; its effect here is the longer toss stun, labelled
-                // approximated in `SIM.md`.
-                let toss_stun = if flag == 0 {
-                    super::specials::BOAR_TOSS_STUN
+                // Extracted `tossUp` (450 / 470) with `tossSpeed` (170 / 190)
+                // (`c3e6031:22459`, `15577`): the body rises, travels and lands.
+                let (toss_up, toss_speed) = if flag == 0 {
+                    (
+                        super::specials::BOAR_TOSS_UP,
+                        super::specials::BOAR_TOSS_SPEED,
+                    )
                 } else {
-                    super::specials::CAVALRY_TOSS_STUN
+                    (
+                        super::specials::CAVALRY_TOSS_UP,
+                        super::specials::CAVALRY_TOSS_SPEED,
+                    )
                 };
-                w.units[t].stun = w.units[t].stun.max(toss_stun);
+                let dx = w.units[t].pos.x - w.units[i].pos.x;
+                let dy = w.units[t].pos.y - w.units[i].pos.y;
+                let len = (dx * dx + dy * dy).sqrt().max(1e-6);
+                super::toss::toss(w, t, dx / len, dy / len, toss_speed, toss_up);
             } else {
                 w.units[t].stun = w.units[t].stun.max(stun);
             }
@@ -108,6 +121,9 @@ fn spawn_arrow(w: &mut World, i: usize, t: usize) {
         team: w.units[i].team,
         alive: true,
         life: 1.0,
+        blast: 0.0,
+        min_falloff: 0.0,
+        bounces: 0,
     });
     w.sounds.emit(crate::audio::Sfx::Launch, 1.0);
 }

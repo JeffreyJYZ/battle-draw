@@ -20,6 +20,16 @@ impl Rng {
     pub fn next_i32_range(&mut self, lo: i32, hi: i32) -> i32 {
         lo + (self.next_u64() % (hi - lo + 1) as u64) as i32
     }
+    /// Extracted `rng.range(t, e)` (`c3e6031.pretty.js:3250`, `t + (e-t) * next()`):
+    /// a uniform draw in `[lo, hi)`.
+    pub fn range(&mut self, lo: f32, hi: f32) -> f32 {
+        lo + (hi - lo) * self.next_f32()
+    }
+    /// Extracted `rng.signed()` (`c3e6031.pretty.js:3253`, `2 * next() - 1`):
+    /// a uniform draw in `[-1, 1)`.
+    pub fn signed(&mut self) -> f32 {
+        2.0 * self.next_f32() - 1.0
+    }
 }
 #[cfg(test)]
 mod tests {
@@ -30,6 +40,16 @@ mod tests {
         let mut b = Rng::new(42);
         for _ in 0..100 {
             assert_eq!(a.next_u64(), b.next_u64());
+        }
+    }
+    #[test]
+    fn range_and_signed_match_the_extracted_shapes() {
+        let mut r = Rng::new(7);
+        for _ in 0..200 {
+            let v = r.range(0.85, 1.15);
+            assert!((0.85..1.15).contains(&v), "{v}");
+            let s = r.signed();
+            assert!((-1.0..1.0).contains(&s), "{s}");
         }
     }
 }

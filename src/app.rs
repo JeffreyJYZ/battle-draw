@@ -5,7 +5,7 @@ use crate::battle::view as battle_view;
 use crate::editor;
 use crate::sim::battle::Battle;
 use crate::sim::clock::Clock;
-use crate::types::{Drawing, Screen, Stroke, Vec2};
+use crate::types::Screen;
 use crate::ui::result::{self, Outcome, TeamId};
 use rune::{Cx, El, text};
 
@@ -24,6 +24,9 @@ pub struct AppState {
     pub seed: u64,
     pub ticks: u64,
     pub audio: crate::audio::Engine,
+    /// The team-mode value the field was last built for. The switch lives in the
+    /// editor, so the app watches the edge here and applies the bundle's rule once.
+    pub team_applied: bool,
 }
 
 impl Default for AppState {
@@ -56,10 +59,46 @@ impl AppState {
             seed: 1,
             ticks: 0,
             audio,
+            team_applied: false,
+        }
+    }
+
+    /// The extracted `startRound()` (`c3e6031.pretty.js:10427-10432`): release the
+    /// holding gate so the sim begins ticking, clearing pause and playing the click.
+    /// The Start button, and `Enter` on the battle screen, both call this.
+    pub fn start_round(&mut self) {
+        let Some(b) = self.battle.as_mut() else {
+            return;
+        };
+        if b.started {
+            return;
+        }
+        b.started = true;
+        self.paused = false;
+        self.audio.play(Sfx::UiClick);
+    }
+
+    /// The extracted `setTeams(t)` (`c3e6031.pretty.js:10410-10414`): entering team
+    /// mode clears the field (`t && this.sim.clear()`) and re-holds the round
+    /// (`setHolding(t)`), so the drawing taken after the switch is the one that
+    /// fights. Here the drawing *is* the field, so the switch clears it; the battle
+    /// it builds is held like any other until Start.
+    pub fn sync_team_mode(&mut self) {
+        if self.screen != Screen::Editor || self.editor.team_battle == self.team_applied {
+            return;
+        }
+        self.team_applied = self.editor.team_battle;
+        if self.editor.team_battle {
+            self.editor.clear();
         }
     }
 
     /// Splits the drawing at the midline, then builds the battle the toggle selects.
+    ///
+    /// The new battle is **held** (`Battle::started == false`), so the units are
+    /// spawned and drawn but the sim does not tick until the Start button, or
+    /// [`Self::start_round`], is pressed. That is the reference's `holding`
+    /// state (`c3e6031.pretty.js:10419`, `10435`).
     pub fn start_battle(&mut self) {
         let (left, right) = split_at_midline(&self.editor.drawing);
         self.battle = Some(if self.editor.team_battle {
@@ -79,6 +118,9 @@ impl AppState {
         self.ticks = 0;
         self.screen = Screen::Battle;
         self.seed = self.seed.wrapping_add(1);
+        // Whatever mode this round was built for is now the applied one, so returning
+        // to the editor does not re-clear a drawing that was never switched.
+        self.team_applied = self.editor.team_battle;
     }
 
     /// Routes to the result screen once the sim reports a winner, keeping its alive series.
@@ -96,6 +138,7 @@ impl AppState {
             winner,
             series: b.world.samples.clone(),
             duration: b.duration,
+            band: b.band(),
         });
         self.audio.play(Sfx::Victory);
         self.screen = Screen::Result;
@@ -119,33 +162,7 @@ impl AppState {
 }
 
 /// Splits strokes by their centroid against the midline: left is Red, right is Blue.
-pub fn split_at_midline(d: &Drawing) -> (Drawing, Drawing) {
-    let mut left = Drawing {
-        strokes: Vec::new(),
-    };
-    let mut right = Drawing {
-        strokes: Vec::new(),
-    };
-    for st in &d.strokes {
-        let cx = st.points.iter().map(|p| p.x).sum::<f32>() / st.points.len().max(1) as f32;
-        let side = if cx < MIDLINE_X {
-            &mut left
-        } else {
-            &mut right
-        };
-        side.strokes.push(st.clone());
-    }
-    (left, right)
-}
-
-/// A horizontal stroke on `y`, for tests and the demo.
-pub fn stroke(brush: u32, x0: f32, x1: f32, y: f32) -> Stroke {
-    Stroke {
-        points: vec![Vec2 { x: x0, y }, Vec2 { x: x1, y }],
-        width: 12.0,
-        brush,
-    }
-}
+pub use crate::app_geometry::{split_at_midline, stroke};
 
 pub fn view(s: &AppState, cx: &mut Cx<AppState>) -> El {
     let viewport = cx.window_size();

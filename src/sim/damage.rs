@@ -41,14 +41,11 @@ pub const PUSH_STRIKE: f32 = 120.0;
 pub const PUSH_STRIKE_WEAK: f32 = 0.2;
 pub const PUSH_STRIKE_STRONG: f32 = 1.25;
 
-/// Reconstructed: `d.c` attacker buff. The extract names the branch
-/// (`base *= d.c`) but not the constant, so this is a documented stand-in.
-pub const ATTACKER_BUFF: f32 = 1.2;
-
-/// Reconstructed: `h.waterArmor` default. The extract names the branch but
-/// not per-unit values; this is applied only when `unit-stats.json` carries
-/// `waterArmor`, which it currently does not, so the term is inert by default.
-pub const WATER_ARMOR_DEFAULT: f32 = 0.8;
+/// `h.waterArmor` fallback. The bundle applies armour **only** when a unit
+/// declares `waterArmor` (`void 0 !== h.waterArmor && ...`, `c3e6031:11000`),
+/// and the only unit that does is the Alligator at 0.5 (`:2101`). So the
+/// fallback for a unit that declares none is no armour at all, not a guess.
+pub const WATER_ARMOR_DEFAULT: f32 = 1.0;
 
 /// Extracted shield arc test (§1 `R`): dot >= arc => `block`, else 0.
 pub fn shield_block(u: &Unit, px: f32, py: f32) -> f32 {
@@ -72,10 +69,9 @@ pub fn shield_block(u: &Unit, px: f32, py: f32) -> f32 {
 /// Extracted water test: `t.water.wetAt(units, e)`.
 pub fn wet(w: &World, i: usize) -> bool {
     let p = w.units[i].pos;
-    w.terrains.iter().any(|tr| {
-        tr.kind == TerrainKind::Water
-            && (p.x - tr.pos.x).powi(2) + (p.y - tr.pos.y).powi(2) <= tr.radius * tr.radius
-    })
+    w.terrains
+        .iter()
+        .any(|tr| tr.kind == TerrainKind::Water && tr.contains(p))
 }
 
 /// Generic damage applier `T`. Returns the shield multiplier `m` (1 = unblocked).
@@ -88,24 +84,26 @@ pub fn apply(w: &mut World, target: usize, base: f32, attacker: i32) -> f32 {
         let a = &w.units[attacker as usize];
         m = 1.0 - shield_block(&w.units[target], a.pos.x, a.pos.y);
     }
-    let water_armor = UNIT_DEFS[w.units[target].def]
-        .water_armor
-        .unwrap_or(WATER_ARMOR_DEFAULT);
-    let hit_shock = UNIT_DEFS[w.units[target].def].hit_shock.unwrap_or(0.0);
-
+    // Extracted `void 0 !== h.waterArmor && t.water.wetAt(u, e) && (n *= h.waterArmor)`
+    // (`c3e6031:11000`): the term exists only for a unit that declares it, which
+    // in the bundle is the Alligator alone (`:2101`, 0.5).
     let mut dmg = base;
-    if attacker >= 0 {
-        dmg *= ATTACKER_BUFF;
-        // Strength ratio: not in the extraction (it says strength drives
-        // threat/odds), but the port's brief requires relative damage by
-        // strength. Target strength is floored so a zero can't explode.
-        let ts = w.units[target].strength.max(0.1);
-        dmg *= (w.units[attacker as usize].strength / ts).clamp(0.25, 4.0);
+    // Extracted plague branch (`c3e6031:10990`): `o >= 0 && d.e(u, o, time) &&
+    // (n *= d.c)`. `d.e` is the carrier's 4 s-onset predicate and `d.c` is 0.7,
+    // so a unit attacking while plagued past onset lands 30% less. Note the
+    // predicate is read on the **attacker** (`u`, index `o`), which is why the
+    // branch sits in the attacker block and not near the water armour.
+    if attacker >= 0 && super::plague::past_onset(w, attacker as usize) {
+        dmg *= super::plague::DAMAGE_MULT;
     }
     if wet(w, target) {
-        dmg *= water_armor;
+        // Only a declared `waterArmor` applies; there is no global default.
+        dmg *= UNIT_DEFS[w.units[target].def]
+            .water_armor
+            .unwrap_or(WATER_ARMOR_DEFAULT);
     }
     dmg *= m;
+    let hit_shock = UNIT_DEFS[w.units[target].def].hit_shock.unwrap_or(0.0);
 
     // The sim's sound queue gets one event per hit: a killing blow is Death, anything
     // else a MeleeHit. Bounded ring (1024) and gated by the mixer, so a burst is cheap.
@@ -125,6 +123,14 @@ pub fn apply(w: &mut World, target: usize, base: f32, attacker: i32) -> f32 {
     u.flash = if m < 1.0 { 0.4 } else { 1.0 };
     u.hit_at = w.time;
     u.morale = (u.morale - hit_shock * m).max(0.0);
+    // Extracted `onDamaged` ant retreat (`c3e6031.pretty.js:23353-23356`): an ant
+    // carrying a hit past 30% of maxHp retreats. Only ants carry the hook.
+    if matches!(
+        w.units[target].kind,
+        super::world::UnitKind::Ant | super::world::UnitKind::SoldierAnt
+    ) {
+        super::colony::retreat_on_damage(w, target, base * m);
+    }
     m
 }
 

@@ -1,4 +1,4 @@
-//! Presentation effects: hit flashes, death pops, projectile trails and marks, shake, puffs.
+//! Presentation effects: hit flashes, death ghosts and puffs.
 //!
 //! Nothing here is sim state. Every effect is read back out of the world snapshot or the
 //! sim's own event ring, so a frame's visuals cannot change the fight. All storage is
@@ -8,10 +8,15 @@
 //! - Hit flash decay is extracted: `flash -= dt / 0.12` (`c3e6031.pretty.js:6158`), set to
 //!   `1` on a clean hit and `0.4` on a blocked one (`:11004`); the shader only brightens
 //!   fills whose luminance clears `0.28` (`:22213`).
-//! - Puffs are a 1024-slot ring (`:11764-11808`) with kinds Dust/Splash/Steam/Trail
-//!   (`:11753-11762`).
-//! - There is **no camera shake in the bundle** (`rg -i shake` hits only the archer's
-//!   bowstring, `:22213`), so every shake amplitude is `approximated` in one table.
+//! - A death draws a **ghost sprite** (`v_shape == 16`), not a fading silhouette: a sheet
+//!   with a wavy hem, hollow eyes and the hat it died in (`:22209`, the `v_shape == 16`
+//!   branch). Its body is drawn for `1.1 s` with the `0.75 s`/`0.35 s` fade (`:27206`,
+//!   `:27634-27636`), and the ghost rises from `0.35 s` after death for `1.2 s`
+//!   (`:27198-27246`).
+//! - Puffs store no velocity: position is recomputed from age with trigonometry, per kind
+//!   (`:27010-27026`, `:27106-27134`, `:27818-27862`).
+//! - There is **no camera shake and no impact-mark ring in the bundle**. The old mark pool
+//!   here was invented and has been removed.
 //!
 //! Damage is never re-derived. The sim's event ring is the damage stream: this module keeps
 //! its own read cursor on [`Events::written`], so a frame with nothing new raises no flash,
@@ -19,9 +24,11 @@
 //! the snapshot, because a ring entry carries no unit.
 
 pub mod draw;
+mod ghost;
 mod kinds;
 mod particles;
 mod pool;
+mod puffs;
 mod spawn;
 mod state;
 mod terrain;
@@ -31,30 +38,54 @@ pub use state::Effects;
 
 /// Extracted: flash lives `0.12 s` (`c3e6031.pretty.js:6158`).
 pub const FLASH_TTL: f32 = 0.12;
-/// Presentation choice for the death pop. The reference's ghost body lasts `1.1 s` with a
-/// `0.35 s` fade (`:25037-25038`); this is a shorter pop drawn over an already-dead unit.
-pub const POP_TTL: f32 = 0.28;
-/// Trail sample lifetime, short enough to read as a streak.
-pub const TRAIL_TTL: f32 = 0.16;
-/// Impact mark lifetime.
-pub const MARK_TTL: f32 = 0.55;
+/// Extracted: a death's body is drawn for `1.1 s` (`:27206`) and its fade runs `0.35 s`
+/// (`:25038`, `:27635`).
+pub const POP_TTL: f32 = 1.1;
+/// Timing within a pop at which the fade begins: full `0.75 s`, then `0.35 s` of fade
+/// (`:27635`).
+pub const POP_FADE_FROM: f32 = 0.75;
+/// Extracted: the fade length after [`POP_FADE_FROM`] (`:25038`).
+pub const POP_FADE: f32 = 0.35;
 
-/// Approximated: px of shake a heavy death adds. The reference has no camera shake.
-pub const SHAKE_HEAVY: f32 = 6.0;
-/// Approximated: peak shake at an explosion.
-pub const SHAKE_BLAST: f32 = 9.0;
-/// Approximated: shake oscillation, rad/s.
-pub const SHAKE_RATE: f32 = 42.0;
-/// Approximated: shake decay, e-foldings per second.
-pub const SHAKE_DECAY: f32 = 9.0;
-/// Shake below this snaps to zero, so the offset is exactly `(0, 0)` at rest.
-pub const SHAKE_EPSILON: f32 = 0.05;
+/// Extracted: the ghost sprite starts `0.35 s` after death (`:27220`) and spans `1.2 s`
+/// (`:27221-27222`).
+pub const GHOST_DELAY: f32 = 0.35;
+/// Extracted: the ghost's rise window (`:27222`).
+pub const GHOST_SPAN: f32 = 1.2;
+/// Extracted: rise height is `10 * size * w^1.6` px (`:27224`).
+pub const GHOST_RISE: f32 = 10.0;
+/// Extracted: the rise exponent (`:27224`).
+pub const GHOST_RISE_POW: f32 = 1.6;
+/// Extracted: horizontal sway `size * 0.4 * min(1, 3w)` (`:27226`).
+pub const GHOST_SWAY: f32 = 0.4;
+/// Extracted: the ghost fades in over `y / 0.18` (`:27227`).
+pub const GHOST_FADE_IN: f32 = 0.18;
+/// Extracted: the ghost starts fading at `w = 0.55` (`:27228`).
+pub const GHOST_FADE_FROM: f32 = 0.55;
+/// Extracted: the ghost rocks by `0.12 * cos(A)` (`:27234`).
+pub const GHOST_TILT: f32 = 0.12;
+/// Extracted: the ghost's centre sits `1.3 * size` above the death point (`:27233`).
+pub const GHOST_LIFT: f32 = 1.3;
+/// Extracted: the ghost's overall alpha is `* 0.85` (`:22209`, `v_shape == 16`).
+pub const GHOST_ALPHA: f32 = 0.85;
+/// Extracted: quad scale `0.75 + 0.25 * M` (`:27230`).
+pub const GHOST_GROW_BASE: f32 = 0.75;
+/// Extracted: the quad's grow term (`:27230`).
+pub const GHOST_GROW: f32 = 0.25;
+/// Extracted: ghost quads span `+-2` body radii (`:22209`).
+pub const GHOST_EXTENT: f32 = 2.0;
+/// Extracted: hem line `0.78` (`:22209`, `v_shape == 16`).
+pub const HEM_BASE: f32 = 0.78;
+/// Extracted: hem amplitude `0.1` (`:22209`).
+pub const HEM_AMP: f32 = 0.1;
+/// Extracted: hem spatial frequency `9.0` (`:22209`).
+pub const HEM_FREQ: f32 = 9.0;
+/// Extracted: hem temporal phase rate `10.0` (`:22209`).
+pub const HEM_RATE: f32 = 10.0;
 
-/// Projectile slots tracked for trails and impact marks.
-pub(crate) const PROJ_SLOTS: usize = 256;
 /// Terrain slots tracked, so a blast that removes a barrel or mine is seen.
 pub(crate) const TERRAIN_SLOTS: usize = 256;
-/// Unit slots tracked for flashes, pops and spawn dust.
+/// Unit slots tracked for flashes and spawn dust.
 pub(crate) const UNIT_SLOTS: usize = 8192;
 
 #[cfg(test)]
@@ -66,6 +97,12 @@ mod bench;
 #[cfg(test)]
 #[path = "emitters.rs"]
 mod emitters;
+#[cfg(test)]
+#[path = "ghost_tests.rs"]
+mod ghost_tests;
+#[cfg(test)]
+#[path = "puff_tests.rs"]
+mod puff_tests;
 #[cfg(test)]
 #[path = "tests.rs"]
 mod tests;

@@ -1,24 +1,26 @@
-//! Damage applier tests: strength ratio, shield arc, water armour, buff.
+//! Damage applier tests: strength does not scale damage, shield arc, water
+//! armour, and the plague penalty.
 
 use super::*;
 
 #[test]
-fn damage_relative_by_strength_ratio() {
-    // A equal-strength hit sets the baseline.
+fn strength_does_not_scale_damage() {
+    // PARITY #47: the strength-ratio clamp `0.25..4` was invented. The
+    // extraction says strength drives threat and odds (`SIM-EVIDENCE.md:12`);
+    // a stronger attacker lands the same base damage.
     let (mut w1, a1, t1) = two_unit_world(1.0, 1.0);
     let hp0 = w1.units[t1].hp;
     damage::apply(&mut w1, t1, 10.0, a1 as i32);
     let baseline = hp0 - w1.units[t1].hp;
 
-    // A twice as strong deals double the ratio, capped by clamp(0.25, 4).
     let (mut w2, a2, t2) = two_unit_world(2.0, 1.0);
     let hp0 = w2.units[t2].hp;
     damage::apply(&mut w2, t2, 10.0, a2 as i32);
     let strong = hp0 - w2.units[t2].hp;
 
     assert!(
-        (strong / baseline - 2.0).abs() < 0.01,
-        "ratio {strong} vs {baseline}"
+        (strong - baseline).abs() < 0.01,
+        "a stronger attacker must not hit harder: {strong} vs {baseline}"
     );
 }
 
@@ -48,28 +50,58 @@ fn shield_blocks_from_front_only() {
 }
 
 #[test]
-fn water_armour_softens_damage() {
-    let (mut w, a, t) = two_unit_world(1.0, 1.0);
-    let hp0 = w.units[t].hp;
-    damage::apply(&mut w, t, 10.0, a as i32);
-    let dry = hp0 - w.units[t].hp;
+fn water_armour_softens_damage_only_where_declared() {
+    // Extracted `void 0 !== h.waterArmor && wetAt && (n *= h.waterArmor)`
+    // (`c3e6031:11000`), with `waterArmor: 0.5` declared by the Alligator alone
+    // (`:2101`). A Soldier declares none, so water must not soften it.
+    let wet_target = |name: &str| {
+        let mut w = world::World::new(400.0, 400.0, 1);
+        let t = world::mk_unit(0, 1, defs::index_of(name), Vec2 { x: 120.0, y: 100.0 });
+        w.units.push(t);
+        let dry_hp = w.units[0].hp;
+        damage::apply(&mut w, 0, 10.0, -1);
+        let dry = dry_hp - w.units[0].hp;
 
-    let (mut w2, a2, t2) = two_unit_world(1.0, 1.0);
-    w2.terrains.push(terrain::Terrain {
-        kind: terrain::TerrainKind::Water,
-        pos: Vec2 { x: 120.0, y: 100.0 },
-        radius: 30.0,
-        hp: 0.0,
-    });
-    let hp0 = w2.units[t2].hp;
-    damage::apply(&mut w2, t2, 10.0, a2 as i32);
-    let wet = hp0 - w2.units[t2].hp;
+        let mut w2 = world::World::new(400.0, 400.0, 1);
+        let t2 = world::mk_unit(0, 1, defs::index_of(name), Vec2 { x: 120.0, y: 100.0 });
+        w2.units.push(t2);
+        w2.terrains.push(terrain::Terrain {
+            kind: terrain::TerrainKind::Water,
+            pos: Vec2 { x: 120.0, y: 100.0 },
+            radius: 30.0,
+            hp: 0.0,
+            shape: terrain::Shape::Circle,
+        });
+        let wet_hp = w2.units[0].hp;
+        damage::apply(&mut w2, 0, 10.0, -1);
+        let wet = wet_hp - w2.units[0].hp;
+        (dry, wet)
+    };
 
-    assert!(wet < dry, "wet {wet} dry {dry}");
+    let (dry, wet) = wet_target("Alligator");
+    assert!(
+        wet < dry,
+        "the Alligator is armoured in water: {wet} vs {dry}"
+    );
+    assert!(
+        (wet / dry - 0.5).abs() < 0.01,
+        "and by exactly its declared 0.5, got {}",
+        wet / dry
+    );
+
+    let (dry, wet) = wet_target("Soldier");
+    assert!(
+        (wet - dry).abs() < 0.01,
+        "a unit that declares no waterArmor is not softened: {wet} vs {dry}"
+    );
 }
 
 #[test]
-fn attacker_buff_applies() {
+fn a_healthy_attacker_gets_no_damage_multiplier() {
+    // The old `attacker_buff_applies` asserted an invented 1.2x on every hit.
+    // The bundle's branch is the plague module's 0.7 **penalty** on a carrier
+    // past its 4 s onset (`c3e6031.pretty.js:10990`, `d.c` at `:12452`), so a
+    // healthy attacker must deal exactly its base damage.
     let (mut w1, _, t1) = two_unit_world(1.0, 1.0);
     let hp0 = w1.units[t1].hp;
     damage::apply(&mut w1, t1, 10.0, -1);
@@ -78,8 +110,8 @@ fn attacker_buff_applies() {
     let (mut w2, a2, t2) = two_unit_world(1.0, 1.0);
     let hp0 = w2.units[t2].hp;
     damage::apply(&mut w2, t2, 10.0, a2 as i32);
-    let buffed = hp0 - w2.units[t2].hp;
+    let dealt = hp0 - w2.units[t2].hp;
 
-    assert!(buffed > plain);
-    assert!((buffed / plain - damage::ATTACKER_BUFF).abs() < 0.01);
+    assert!((dealt - plain).abs() < 0.01, "dealt {dealt} plain {plain}");
+    assert!((dealt - 10.0).abs() < 0.01, "base damage is unscaled");
 }

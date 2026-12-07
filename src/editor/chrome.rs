@@ -1,4 +1,4 @@
-//! The editor's chrome layer: top bar, palette, bottom pills. No debug text.
+//! The editor's chrome layer: top bar, hint line, palette, bottom pills. No debug text.
 
 use super::EditorState;
 use crate::ui::{palette, pills, topbar};
@@ -6,14 +6,16 @@ use rune::El;
 
 /// Everything drawn over the canvas, in paint order.
 ///
-/// The unit-count pill is conditional: a click with no stroke under the brush radius spawns no
-/// units, and the reference shows no pill in that state.
+/// The top bar sits first, then the hint line under it. The unit-count pill is conditional: a
+/// click with no stroke under the brush radius spawns no units, and the reference shows no pill
+/// in that state.
 pub fn layer(s: &EditorState, viewport: (f32, f32)) -> El {
     let mut root = rune::el()
         .key("chrome")
         .w_full()
         .h_full()
-        .child(topbar::bar(viewport, false))
+        .child(topbar::bar(viewport, false, s.erase_mode))
+        .child(super::hint::hint_bar(viewport))
         .child(palette::panel(
             viewport,
             s.tab_index,

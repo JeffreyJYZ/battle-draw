@@ -1,0 +1,102 @@
+//! The z axis: a tossed body rises, travels and lands, per the extracted
+//! `Ot`/`_t` pair (`c3e6031.pretty.js:11325-11436`).
+//!
+//! Extracted model:
+//! ```text
+//! Ot(thrower-free, i, dirX, dirY, tossSpeed, tossUp):
+//!   l = 1 / sqrt(max(1, mass[i]))            // lighter bodies fly further
+//!   if mass >= 8 and not a prop, or untossable:
+//!     vx += dirX * tossSpeed * l * 0.5; return    // too heavy: a shove only
+//!   vx = dirX * tossSpeed * l + 0.3 * vx
+//!   vy = dirY * tossSpeed * l + 0.3 * vy
+//!   vz = tossUp * l                          // px/s, up
+//!   stun = max(stun, airtime + 0.3)
+//! each tick (17029-17034):
+//!   if z > 0 or vz > 0: vz -= GRAVITY * dt; z += vz * dt
+//!   if z <= 0 on the way down: land (Et false again), take fall damage
+//! ```
+//!
+//! Extracted constants (`c3e6031.pretty.js:11267-11279`):
+//! - `lt` gravity `900` px/s², the same value the leftover hat physics uses
+//!   (`27138`, `g = 900`, "x = z + h*e - 450*e*e" = `-0.5*900*e²`);
+//! - `ot` heavy-body toss threshold `8` mass, `ct` heavy shove `0.5`;
+//! - `mt` landing stun `0.3`;
+//! - `gt` fall damage `8`, `vt` fall reference speed `400`:
+//!   `T(self, gt * e / vt)` — damage is `8 * impactSpeed / 400`.
+//!
+//! Airborne bodies are skipped by ground melee and contact: `Et(units, i)`
+//! (`11322`) returns "above ground or rising", and every melee, splash, mine,
+//! slip and melee-loss pass guards on it (`76-77`, `1679`, `1894`, `5269`,
+//! `6217`, `8412`, `22873`).
+
+use super::damage;
+use super::world::World;
+
+/// Extracted gravity `lt` = 900 px/s² (`c3e6031.pretty.js:11269`).
+pub const GRAVITY: f32 = 900.0;
+/// Extracted heavy-body toss threshold `ot` = 8 mass (`11267`).
+pub const HEAVY_MASS: f32 = 8.0;
+/// Extracted heavy-body shove fraction `ct` = 0.5 (`11268`).
+pub const HEAVY_SHOVE: f32 = 0.5;
+/// Extracted landing stun `mt` = 0.3 s (`11276`).
+pub const LAND_STUN: f32 = 0.3;
+/// Extracted fall damage base `gt` = 8 (`11277`).
+pub const FALL_DAMAGE: f32 = 8.0;
+/// Extracted fall reference speed `vt` = 400 (`11278`).
+pub const FALL_REF_SPEED: f32 = 400.0;
+
+/// A body thrown with `toss_speed` horizontal and `toss_up` vertical px/s.
+/// Returns when it will land (airtime seconds), per `Ot` (`11325-11351`).
+///
+/// Heavy and untossable bodies get only a shove, and never leave the ground, so
+/// the returned airtime is 0.
+pub fn toss(w: &mut World, i: usize, dir_x: f32, dir_y: f32, toss_speed: f32, toss_up: f32) -> f32 {
+    let mass = super::motion::motion_for(w.units[i].def).mass;
+    let light = 1.0 / mass.max(1.0).sqrt();
+    let heavy = mass >= HEAVY_MASS;
+    if heavy {
+        // `vx += dirX * tossSpeed * l * HEAVY_SHOVE`, no z.
+        w.units[i].vel.x += dir_x * toss_speed * light * HEAVY_SHOVE;
+        w.units[i].vel.y += dir_y * toss_speed * light * HEAVY_SHOVE;
+        return 0.0;
+    }
+    w.units[i].vel.x = dir_x * toss_speed * light + 0.3 * w.units[i].vel.x;
+    w.units[i].vel.y = dir_y * toss_speed * light + 0.3 * w.units[i].vel.y;
+    let vz = toss_up * light;
+    w.units[i].vz = vz;
+    // Airtime from `vz` under gravity: `t = vz/g + sqrt(vz² + 2g·z)/g`, and
+    // `z` is 0 at toss time, so it simplifies to `2·vz/g`.
+    let airtime = if vz > 0.0 { 2.0 * vz / GRAVITY } else { 0.0 };
+    w.units[i].stun = w.units[i].stun.max(airtime + LAND_STUN);
+    airtime
+}
+
+/// Integrate one body's z under gravity for `dt`, landing it when it falls to the
+/// ground (`c3e6031.pretty.js:17029-17034`). Returns the impact speed if it
+/// landed this tick, else 0.
+pub fn integrate(w: &mut World, i: usize, dt: f32) -> f32 {
+    let u = &mut w.units[i];
+    if u.z <= 0.0 && u.vz <= 0.0 {
+        return 0.0;
+    }
+    let was_airborne = u.z > 0.0 || u.vz > 0.0;
+    u.vz -= GRAVITY * dt;
+    u.z += u.vz * dt;
+    if u.z <= 0.0 && was_airborne {
+        // Landed: zero z/vz, apply the extracted stun floor and fall damage.
+        let impact = (-u.vz).max(0.0);
+        u.z = 0.0;
+        u.vz = 0.0;
+        u.stun = u.stun.max(LAND_STUN);
+        let dmg = FALL_DAMAGE * impact / FALL_REF_SPEED;
+        if dmg > 0.0 {
+            damage::apply(w, i, dmg, -1);
+        }
+        return impact;
+    }
+    0.0
+}
+
+#[cfg(test)]
+#[path = "toss_tests.rs"]
+mod tests;

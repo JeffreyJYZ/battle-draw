@@ -99,12 +99,17 @@ mod tests {
     fn unit(brush: u32, alive: bool) -> SnapUnit {
         SnapUnit {
             pos: Vec2 { x: 0.0, y: 0.0 },
+            z: 0.0,
             facing: 0.0,
             hp_ratio: 1.0,
             team: 0,
             alive,
             brush: BrushId(brush),
             phase: 0.0,
+            state: 0,
+            morale: 1.0,
+            plague: false,
+            bravery: 1.0,
         }
     }
 

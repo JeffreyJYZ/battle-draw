@@ -53,18 +53,33 @@ fn clear_is_one_undoable_step() {
 }
 
 #[test]
-fn erasing_one_stroke_undoes_that_removal_only() {
+fn an_erase_replaces_the_list_in_one_undoable_step() {
     let mut d = Drawing::default();
     let mut h = History::new();
     h.push(&mut d, stroke(7));
     h.push(&mut d, stroke(8));
-    assert!(h.remove_at(&mut d, 0));
-    assert_eq!(d.strokes.len(), 1);
-    assert_eq!(d.strokes[0].brush, 8);
+    // A radius erase rewrites the first stroke as two pieces: three strokes result.
+    h.replace(&mut d, vec![stroke(7), stroke(7), stroke(8)]);
+    assert_eq!(d.strokes.len(), 3);
 
     assert!(h.undo(&mut d));
-    assert_eq!(d.strokes.len(), 2);
-    assert_eq!(d.strokes[0].brush, 7, "restored at its old index");
+    assert_eq!(d.strokes.len(), 2, "one undo restores the whole list");
+    assert_eq!(d.strokes[0].brush, 7);
+
+    assert!(h.redo(&mut d));
+    assert_eq!(d.strokes.len(), 3, "redo reapplies the erase");
+}
+
+#[test]
+fn a_replace_that_changes_nothing_records_no_step() {
+    let mut d = Drawing::default();
+    let mut h = History::new();
+    h.push(&mut d, stroke(7));
+    let same = d.strokes.clone();
+    h.replace(&mut d, same);
+    assert_eq!(h.undo_len(), 1, "only the push is on the stack");
+    assert!(h.undo(&mut d));
+    assert!(d.strokes.is_empty());
 }
 
 #[test]
@@ -109,15 +124,4 @@ fn clearing_an_empty_drawing_records_nothing() {
     let mut h = History::new();
     h.clear(&mut d);
     assert!(!h.can_undo());
-}
-
-#[test]
-fn reset_forgets_both_directions() {
-    let mut d = Drawing::default();
-    let mut h = History::new();
-    h.push(&mut d, stroke(0));
-    h.undo(&mut d);
-    h.reset();
-    assert!(!h.can_undo());
-    assert!(!h.can_redo());
 }

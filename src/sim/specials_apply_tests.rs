@@ -103,3 +103,76 @@ fn soldier_has_no_special() {
         super::super::specials::Special::None
     );
 }
+
+/// A Grenadier's dropped grenade carries the extracted fuse `0.9` (jittered
+/// within `rng.range(0.85, 1.15)`) and a radius-50 blast (`c3e6031:4881, 5098`).
+#[test]
+fn grenadier_drop_uses_the_extracted_fuse_and_blast() {
+    use super::super::specials::{GRENADE_BLAST_RADIUS, GRENADE_FUSE, GRENADE_FUSE_JITTER};
+    let mut w = World::new(400.0, 400.0, 7);
+    w.units.push(mk_unit(
+        0,
+        0,
+        index_of("Grenadier"),
+        Vec2 { x: 200.0, y: 200.0 },
+    ));
+    // 25% chance: roll up to the drop.
+    let mut dropped = false;
+    for _ in 0..40 {
+        w.projectiles.clear();
+        grenadier_death_drop(&mut w, 0);
+        if let Some(p) = w.projectiles.first() {
+            assert!((p.blast - GRENADE_BLAST_RADIUS).abs() < 1e-6);
+            assert!(p.min_falloff > 0.0);
+            let lo = GRENADE_FUSE * (1.0 - GRENADE_FUSE_JITTER);
+            let hi = GRENADE_FUSE * (1.0 + GRENADE_FUSE_JITTER);
+            assert!(
+                p.life >= lo && p.life <= hi,
+                "fuse {} out of [{lo},{hi}]",
+                p.life
+            );
+            dropped = true;
+            break;
+        }
+    }
+    assert!(dropped, "no grenade dropped in 40 rolls");
+}
+
+/// A dropped grenade detonates on expiry through the same blast applier the
+/// Barrel uses, and never before (`c3e6031:3708-3727`).
+#[test]
+fn a_grenade_blasts_on_expiry_not_before() {
+    let mut w = World::new(400.0, 400.0, 7);
+    w.units.push(mk_unit(
+        0,
+        0,
+        index_of("Grenadier"),
+        Vec2 { x: 200.0, y: 200.0 },
+    ));
+    w.units.push(mk_unit(
+        1,
+        1,
+        index_of("Soldier"),
+        Vec2 { x: 210.0, y: 200.0 },
+    ));
+    // Force a grenade at rest with a known fuse.
+    w.projectiles.push(super::super::world::Projectile {
+        pos: Vec2 { x: 205.0, y: 200.0 },
+        vel: Vec2 { x: 0.0, y: 0.0 },
+        damage: super::super::specials::GRENADE_BLAST_DAMAGE,
+        team: 0,
+        alive: true,
+        life: 0.05,
+        blast: super::super::specials::GRENADE_BLAST_RADIUS,
+        min_falloff: super::super::specials::GRENADE_MIN_FALLOFF,
+        bounces: 0,
+    });
+    let hp0 = w.units[1].hp;
+    // One small step: not yet expired, so no damage.
+    super::super::combat::projectile_hits(&mut w, 0.01);
+    assert_eq!(w.units[1].hp, hp0, "blast fired before the fuse ran out");
+    // Past the fuse: it detonates.
+    super::super::combat::projectile_hits(&mut w, 0.1);
+    assert!(w.units[1].hp < hp0, "grenade never detonated");
+    assert!(w.projectiles.is_empty(), "spent grenade should be gone");
+}

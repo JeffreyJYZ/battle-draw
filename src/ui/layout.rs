@@ -120,31 +120,6 @@ pub fn center(rect: Rect) -> (f32, f32) {
     (rect[0] + rect[2] * 0.5, rect[1] + rect[3] * 0.5)
 }
 
-/// The saved-drawings panel: pinned to the drawing area's top-left corner, under the wordmark.
-///
-/// It is not in the reference (which has no save/load), so it is placed on the drawing area's
-/// own margin, where nothing the reference draws can collide with it.
-pub fn library_rect(viewport: (f32, f32)) -> Rect {
-    let c = content_rect(viewport);
-    [c[0], c[1], t::LIBRARY_W, t::LIBRARY_H]
-}
-
-/// One row of the saved-drawings panel: slot `i` of `count`, top-aligned under the header.
-pub fn library_row_rect(panel: Rect, i: usize, count: usize) -> Rect {
-    let list_h = (panel[3] - t::LIBRARY_HEADER_H - t::LIBRARY_FOOTER_H).max(0.0);
-    let row_h = if count == 0 {
-        0.0
-    } else {
-        (list_h / count as f32).min(t::LIBRARY_ROW_H)
-    };
-    [
-        panel[0] + t::LIBRARY_PAD,
-        panel[1] + t::LIBRARY_HEADER_H + i as f32 * row_h,
-        panel[2] - 2.0 * t::LIBRARY_PAD,
-        row_h,
-    ]
-}
-
 #[cfg(test)]
 #[path = "layout_controls_tests.rs"]
 mod controls_tests;

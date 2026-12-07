@@ -4,7 +4,7 @@
 //! Everything over a running fight comes from `battle::hud` and `battle::chrome`, and the
 //! painted field itself from `battle::field`.
 //!
-//! Presentation juice (hit flashes, death pops, trails, marks, shake, puffs) lives in
+//! Presentation juice (hit flashes, death ghosts, puffs) lives in
 //! `battle::effects`; this file only asks it for the frame's state and draws what it says.
 
 use crate::battle::effects;
@@ -17,21 +17,20 @@ use rune::{El, canvas, col};
 pub fn render(battle: &Battle, paused: bool, muted: bool, viewport: (f32, f32)) -> El {
     let mut snap = Snapshot::default();
     snap.rebuild(&battle.world);
-    // One presentation update per frame, before the field is built, so the flash, shake and
-    // pool state this frame draws are this frame's. Presentation only: the sim is already
+    // One presentation update per frame, before the field is built, so the flash and pool
+    // state this frame draws are this frame's. Presentation only: the sim is already
     // ticked and nothing here writes back to it. Reads the world in place, so it allocates
-    // nothing of its own.
-    if !paused {
+    // nothing of its own. A held round has no new events, so it is skipped there too.
+    if !paused && battle.started {
         effects::frame(|e| e.update(&battle.world, &battle.world.sounds));
     }
-    let shake = effects::frame(|e| e.shake_offset());
     render_snapshot(
         &snap,
         matches!(battle.mode, Mode::Team),
         paused,
         muted,
+        !battle.started,
         viewport,
-        shake,
     )
 }
 
@@ -41,8 +40,8 @@ pub fn render_snapshot(
     teams: bool,
     paused: bool,
     muted: bool,
+    holding: bool,
     viewport: (f32, f32),
-    shake: (f32, f32),
 ) -> El {
     // Depth order: one sort per frame into a reused vec, never a pass per unit.
     let mut order: Vec<usize> = (0..snap.units.len()).collect();
@@ -55,7 +54,7 @@ pub fn render_snapshot(
     });
 
     let (w, h) = (t::CANVAS_W, t::CANVAS_H);
-    let canvas_shape = field::shape(snap, &order, w, h, shake);
+    let canvas_shape = field::shape(snap, &order, w, h);
 
     let mut root = col().key("battle").w_full().h_full().child(
         canvas(canvas_shape)
@@ -83,6 +82,9 @@ pub fn render_snapshot(
             ));
     }
     root = root.child(hud::counts_panel(snap, viewport));
+    if holding {
+        root = root.child(chrome::start_button(viewport));
+    }
     if paused {
         root = root.child(chrome::paused_pill(teams, viewport));
     }
@@ -161,10 +163,11 @@ mod tests {
         assert_eq!(rect_of(canvas), [0.0, 0.0, SIZE.0, SIZE.1]);
     }
 
-    /// The battle frame runs the effects update, and at rest it shakes nothing: a fresh
-    /// fight's offset is exactly zero, so the field is not nudged on frame one.
+    /// There is no camera shake: the reference has none (`rg -i shake` hits only the archer's
+    /// bowstring, `c3e6031.pretty.js:22213`), so nothing offsets the field. A fresh battle
+    /// renders clean and raises no debris.
     #[test]
-    fn a_fresh_battle_shakes_nothing() {
+    fn a_battle_field_is_never_offset() {
         use crate::sim::battle::Battle;
         effects::reset();
         let mut b = Battle::new_normal(
@@ -174,6 +177,6 @@ mod tests {
         );
         b.world.time = 0.5;
         render(&b, false, false, SIZE);
-        assert_eq!(effects::frame(|e| e.shake_offset()), (0.0, 0.0));
+        assert_eq!(effects::frame(|e| e.particles.iter().count()), 0);
     }
 }

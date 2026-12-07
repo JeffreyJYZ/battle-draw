@@ -8,12 +8,25 @@ use crate::types::{BrushId, Vec2};
 #[derive(Clone, Debug, Default)]
 pub struct SnapUnit {
     pub pos: Vec2,
+    /// Extracted vertical height px (`Unit::z`), so the renderer can lift a
+    /// thrown body. 0 on the ground.
+    pub z: f32,
     pub facing: f32,
     pub hp_ratio: f32,
     pub team: u8,
     pub alive: bool,
     pub brush: BrushId,
     pub phase: f32,
+    /// Extracted `state[i]` (`c3e6031.pretty.js:11546`): Idle 0, Advance 1,
+    /// Engage 2, Alert 3, Charge 4, Flee 5. The renderer reads it for gait.
+    pub state: u8,
+    /// Extracted `morale[i]`: a routing unit can be tinted by its `fleeColor`.
+    pub morale: f32,
+    /// Extracted plague state: `pastOnset` is the 4 s-onset `d.e` test, so a
+    /// sick unit can be shown with its cough/slump without a second pass.
+    pub plague: bool,
+    /// Extracted `bravery[i]` (`:6934`), exposed for the stats screen.
+    pub bravery: f32,
 }
 
 #[derive(Clone, Debug, Default)]
@@ -22,6 +35,12 @@ pub struct SnapTerrain {
     pub pos: Vec2,
     pub radius: f32,
     pub hp: f32,
+    /// Footprint aspect for a box kind (a wall is `radius` wide by
+    /// `radius/aspect` deep); `0` means a circle.
+    pub aspect: f32,
+    /// Extracted tree canopy radius over the trunk (`Terrain::canopy_radius`), 0
+    /// for every other kind.
+    pub canopy: f32,
 }
 
 #[derive(Clone, Debug, Default)]
@@ -48,15 +67,24 @@ impl Snapshot {
         for u in &w.units {
             self.units.push(SnapUnit {
                 pos: u.pos,
+                z: u.z,
                 facing: u.facing,
                 hp_ratio: u.hp_ratio(),
                 team: u.team,
                 alive: u.alive,
                 brush: BrushId(u.def as u32),
                 phase: u.facing,
+                state: u.state,
+                morale: u.morale,
+                plague: u.plague > 0.0 && w.time - u.plague_at >= super::plague::ONSET,
+                bravery: u.bravery,
             });
         }
         for t in &w.terrains {
+            let (aspect, canopy) = match t.shape {
+                super::terrain::Shape::Box { aspect } => (aspect, 0.0),
+                super::terrain::Shape::Circle => (0.0, t.canopy_radius().unwrap_or(0.0)),
+            };
             self.terrains.push(SnapTerrain {
                 kind: match t.kind {
                     TerrainKind::Wall => 0,
@@ -70,6 +98,8 @@ impl Snapshot {
                 pos: t.pos,
                 radius: t.radius,
                 hp: t.hp,
+                aspect,
+                canopy,
             });
         }
         for p in &w.projectiles {

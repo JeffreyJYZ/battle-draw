@@ -55,12 +55,20 @@ fn cycle_category_wraps() {
 }
 
 #[test]
-fn cycle_brush_stays_on_its_own_tab() {
-    let mut e = EditorState::new();
-    for _ in 0..9 {
-        e.cycle_brush();
-        assert!(e.selected_brush < 8, "left the Army row");
-    }
+fn brush_selection_stays_inside_the_current_tab() {
+    // `cycle_brush` was removed when brush cycling went: the reference's hint
+    // bar lists no `]`-cycles-brush binding (PARITY.md #5). A brush change now
+    // goes through the palette, which sets `selected_brush` within its own tab,
+    // so the invariant to keep is that the default selection belongs to the
+    // default tab.
+    let e = EditorState::new();
+    assert_eq!(e.tab_index, 0, "the panel opens on the first tab");
+    assert!(
+        e.selected_brush < 8,
+        "the default brush belongs to the Army row, got {}",
+        e.selected_brush
+    );
+    assert_eq!(e.tab_for_selected(), e.tab_index);
 }
 
 #[test]
@@ -90,44 +98,6 @@ fn jumping_to_the_selected_brush_lands_on_its_tab() {
     e.show_selected_brush();
     assert_eq!(e.tab_index, 2);
     assert_eq!(e.brush_name(), "Zombie");
-}
-
-fn temp_library(prefix: &str) -> EditorState {
-    let mut e = EditorState::new();
-    let mut p = std::env::temp_dir();
-    p.push(format!(
-        "{prefix}-{}-{:?}",
-        std::process::id(),
-        std::thread::current().id()
-    ));
-    let _ = std::fs::remove_dir_all(&p);
-    e.library.base = Some(p);
-    e
-}
-
-#[test]
-fn save_clear_load_restores_the_stroke_list_through_the_editor() {
-    let mut e = temp_library("battle-draw-save-load");
-    e.plan_push(Stroke {
-        points: vec![Vec2 { x: 100.0, y: 200.0 }, Vec2 { x: 300.0, y: 200.0 }],
-        width: 12.0,
-        brush: 0,
-    });
-    e.plan_push(Stroke {
-        points: vec![Vec2 { x: 500.0, y: 200.0 }],
-        width: 8.0,
-        brush: 2,
-    });
-    let name = e.save(false).expect("saved");
-    e.clear();
-    assert!(e.drawing.strokes.is_empty(), "clear must empty the canvas");
-
-    e.library.sel = e.library.names.iter().position(|n| *n == name);
-    assert!(e.load_selected(), "load must restore");
-    assert_eq!(e.drawing.strokes.len(), 2);
-    assert_eq!(e.drawing.strokes[0].width, 12.0);
-    assert_eq!(e.drawing.strokes[1].brush, 2);
-    assert!(!e.history.can_undo(), "a load resets the undo stack");
 }
 
 #[test]

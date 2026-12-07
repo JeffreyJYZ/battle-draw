@@ -15,6 +15,9 @@ pub struct Outcome {
     pub winner: Option<TeamId>,
     pub series: Vec<(f32, u32, u32)>,
     pub duration: f32,
+    /// The extracted outcome band (`c3e6031.pretty.js:9938-9943`):
+    /// `Decisive / Pyrrhic / Victory`, from the winner's surviving ratio.
+    pub band: crate::sim::battle::Band,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -57,12 +60,16 @@ pub fn view(outcome: &Outcome) -> El {
         .child(
             text(winner_txt)
                 .key("winner")
-                .font(rune::TextStyle::new(t::TITLE_SIZE, 700.0).tracking(2.0))
+                .font(t::title(t::RESULT_TEXT_SIZE).tracking(2.0))
                 .color(t::color(match outcome.winner {
                     Some(TeamId::Red) => t::TEAM_RED,
                     Some(TeamId::Blue) => t::TEAM_BLUE,
                     _ => t::CHART_AXIS,
-                })),
+                }))
+                // `-webkit-text-stroke:7px #1d1a22` and `text-shadow:0 5px 0 #1d1a22`
+                // (`#result-text`, `1ba73cf.js`).
+                .text_stroke(t::RESULT_TEXT_STROKE, t::result_ink())
+                .text_shadow(0.0, t::RESULT_TEXT_SHADOW_Y, 0.0, t::result_ink()),
         )
         .child(
             text(format!(
@@ -83,8 +90,17 @@ pub fn view(outcome: &Outcome) -> El {
 }
 
 /// Extracted: `#result`'s `result-in` keyframes (1ba73cf.js): 0.35 s,
-/// `cubic-bezier(.3,1.6,.6,1)`, from `opacity: 0` and `scale(.6)`. The cubic overshoots
-/// past 1, which is the little pop the reference's banner lands with.
+/// `cubic-bezier(.3,1.6,.6,1)`, from `opacity: 0` and `scale(.6)`.
+///
+/// ```css
+/// animation: result-in .35s cubic-bezier(.3,1.6,.6,1)
+/// @keyframes result-in { 0% { opacity: 0; transform: translateX(-50%) scale(.6) } }
+/// ```
+///
+/// The cubic overshoots past 1, which is the little pop the reference's banner lands with.
+/// `allow_small_scale` is required: Rune clamps a transition's scale to `[0.9, 1.1]` unless it
+/// is set (`Transition::kit_rules`, `rune-motion/src/transition.rs:169`), so without it the
+/// banner would pop from 0.9, not the reference's 0.6.
 ///
 /// Returns the effect and the curve together, so [`view`] applies them on one element.
 pub fn result_in() -> (rune::Transition, rune::Curve) {
@@ -95,7 +111,9 @@ pub fn result_in() -> (rune::Transition, rune::Curve) {
 pub fn result_in_with(seconds: f32) -> (rune::Transition, rune::Curve) {
     use rune::{Curve, Easing, Transition};
     let easing = Easing::cubic(0.3, 1.6, 0.6, 1.0);
-    let effect = Transition::scale(0.6).combined(Transition::opacity());
+    let effect = Transition::scale(0.6)
+        .combined(Transition::opacity())
+        .allow_small_scale();
     (effect, Curve::tween(seconds, easing))
 }
 
@@ -131,6 +149,7 @@ mod tests {
             winner: None,
             series: vec![],
             duration: 0.0,
+            band: crate::sim::battle::Band::Ongoing,
         };
         let _ = view(&o);
     }
@@ -147,6 +166,7 @@ mod tests {
             winner: Some(TeamId::Red),
             series: vec![(0.0, 10, 8), (1.0, 6, 5)],
             duration: 1.0,
+            band: crate::sim::battle::Band::Victory,
         };
         let _ = view(&o);
     }
@@ -156,13 +176,19 @@ mod tests {
     /// past its final size instead of landing flat.
     #[test]
     fn result_in_is_the_reference_keyframe() {
-        let (_, curve) = result_in();
+        let (effect, curve) = result_in();
         assert_eq!(
             curve,
             rune::Curve::tween(0.35, rune::Easing::cubic(0.3, 1.6, 0.6, 1.0))
         );
         let (_, fast) = result_in_with(0.1);
         assert_ne!(fast, curve, "duration is not carried");
+
+        // The reference starts at scale .6 and opacity 0. kit_rules clamps scale to
+        // [0.9, 1.1] without allow_small_scale, so an unclamped .6 proves the flag is set.
+        let enter = effect.insertion.kit_rules(false);
+        assert_eq!(enter.scale, 0.6, "scale .6 was clamped away");
+        assert_eq!(enter.opacity, 0.0, "not fading in from zero");
     }
 
     #[test]
@@ -171,6 +197,7 @@ mod tests {
             winner: Some(TeamId::Blue),
             series: vec![(0.0, 3, 9)],
             duration: 2.0,
+            band: crate::sim::battle::Band::Decisive,
         };
         let _ = view(&o);
     }

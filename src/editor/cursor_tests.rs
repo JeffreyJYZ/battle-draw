@@ -74,6 +74,9 @@ fn erase_mode_turns_the_ring_red_and_dashes_it() {
         "the erase ring must dash"
     );
     assert_ne!(ring_color(false), ring_color(true));
+    // `#brush.erasing{border-color:#d04a3a}` (`1ba73cf.js`).
+    assert_eq!(ring_color(true).hex(), theme::erase_ring().alpha(0.9).hex());
+    assert_eq!(theme::erase_ring().hex(), "#d04a3aff");
 }
 
 #[test]
