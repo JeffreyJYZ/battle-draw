@@ -96,19 +96,17 @@ fn puff_quads(sh: &mut Shape, e: &Effects) {
 }
 
 /// One puff: the `Smoke` sprite as a lobed contour at the quad's own phase (`:25013`).
+///
+/// The points go into a fixed array and one `polygon` call, so the path is a single exact-size
+/// allocation. Building it point by point grew the same buffer seven times per quad.
 fn smoke(sh: &mut Shape, x: f32, y: f32, size: f32, phase: f32, c: Color) {
-    let mut path = rune::shape::Path::new();
-    for i in 0..PUFF_STEPS {
+    let mut pts = [[0.0f32; 2]; PUFF_STEPS];
+    for (i, p) in pts.iter_mut().enumerate() {
         let ang = std::f32::consts::TAU * i as f32 / PUFF_STEPS as f32;
         let r = puffs::smoke_radius(ang, phase);
-        let p = [x + r * ang.cos() * size, y + r * ang.sin() * size];
-        path = if i == 0 {
-            path.move_to(p)
-        } else {
-            path.line_to(p)
-        };
+        *p = [x + r * ang.cos() * size, y + r * ang.sin() * size];
     }
-    path = path.close();
+    let path = rune::shape::Path::new().polygon(pts);
     *sh = std::mem::take(sh).fill_path_with(&path, rune::shape::FillRule::NonZero, c);
 }
 

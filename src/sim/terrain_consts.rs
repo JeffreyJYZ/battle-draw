@@ -5,6 +5,9 @@
 
 /// Ice friction, the multiplier a sliding body keeps (`c3e6031:6479-6560`).
 pub const ICE_FRICTION: f32 = 0.3;
+/// Ice sheet hp per cell (`c3e6031.pretty.js:1276-1278`, module 1081 `c = 1`):
+/// a painted cell is full, a blast cracks it down toward 0.
+pub const ICE_HP: f32 = 1.0;
 /// Banana slip factor, the reverse kick the peel applies (`:1075`).
 pub const BANANA_SLIP: f32 = -0.4;
 /// Extracted mine trigger radius (`MINE_R`, `c3e6031:14367`).

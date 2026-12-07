@@ -63,9 +63,7 @@ pub fn shape(snap: &Snapshot, order: &[usize], w: f32, h: f32) -> Shape {
                 a: 1.0,
             },
         };
-        sh = sh
-            .clone()
-            .rect([proj.pos.x - 2.0, proj.pos.y - 2.0, 4.0, 4.0], col);
+        sh = sh.rect([proj.pos.x - 2.0, proj.pos.y - 2.0, 4.0, 4.0], col);
     }
     // One borrow for the whole unit pass: a flash lookup is an array read, not a lock.
     effects::frame(|e| {
