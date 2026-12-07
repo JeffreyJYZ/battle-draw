@@ -5,6 +5,7 @@
 //! and the goal is then bent away from the nearest enemy (`:18560-18585`).
 
 use super::super::defs::UNIT_DEFS;
+use super::super::necromancer_consts::{EVADE_ANGLES, EVADE_CLEAR, EVADE_DISTANCE, EVADE_PAD};
 use super::super::terrain::{Shape, blocks};
 use super::super::world::World;
 use super::{ENEMY_SIGHT, HOP_GAP};
@@ -37,14 +38,39 @@ pub(super) fn hop_to(w: &mut World, i: usize, s: usize) {
     let p = w.units[i].pos;
     let (dx, dy) = (p.x - c.x, p.y - c.y);
     let d = dx.hypot(dy).max(0.001);
-    teleport(w, i, c.x + dx / d * HOP_GAP, c.y + dy / d * HOP_GAP);
+    let clr = w.units[i].radius;
+    teleport(w, i, c.x + dx / d * HOP_GAP, c.y + dy / d * HOP_GAP, clr);
+}
+
+/// The extracted enemy-evade hop (`c3:18376-18395`): try the ten directions
+/// around the vector away from `enemy`, at [`EVADE_DISTANCE`], and take the
+/// first whose landing spot has no enemy within [`EVADE_CLEAR`] and clears the
+/// field by radius + [`EVADE_PAD`]. Returns true when the body hopped.
+pub(super) fn evade_hop(w: &mut World, i: usize, enemy: usize) -> bool {
+    let p = w.units[i].pos;
+    let q = w.units[enemy].pos;
+    let away = (p.y - q.y).atan2(p.x - q.x);
+    let clr = w.units[i].radius + EVADE_PAD;
+    for off in EVADE_ANGLES {
+        let a = away + off;
+        let at = Vec2 {
+            x: p.x + a.cos() * EVADE_DISTANCE,
+            y: p.y + a.sin() * EVADE_DISTANCE,
+        };
+        if nearest_enemy(w, i, at, EVADE_CLEAR).is_some() {
+            continue;
+        }
+        if teleport(w, i, at.x, at.y, clr) {
+            return true;
+        }
+    }
+    false
 }
 
 /// The extracted `P(t, i, x, y, r)` (`c3:18611-18630`): a hop only lands with
-/// the body's radius inside the field and off a solid wall. It drops the
-/// velocity and restamps `hopStart`, so the 6 s gap starts at the landing.
-fn teleport(w: &mut World, i: usize, x: f32, y: f32) -> bool {
-    let clr = w.units[i].radius;
+/// the body's clearance `clr` inside the field and off a solid wall. It drops
+/// the velocity and restamps `hopStart`, so the 6 s gap starts at the landing.
+fn teleport(w: &mut World, i: usize, x: f32, y: f32, clr: f32) -> bool {
     if x < clr || y < clr || x > w.w - clr || y > w.h - clr || solid_at(w, x, y) {
         return false;
     }

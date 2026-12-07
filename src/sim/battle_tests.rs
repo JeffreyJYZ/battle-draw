@@ -46,6 +46,12 @@ mod corpse_tests;
 #[path = "battle_tests_damage.rs"]
 mod damage_tests;
 #[cfg(test)]
+#[path = "battle_tests_foe.rs"]
+mod foe_tests;
+#[cfg(test)]
+#[path = "battle_tests_hill_death.rs"]
+mod hill_death_tests;
+#[cfg(test)]
 #[path = "battle_tests_hill_fire.rs"]
 mod hill_fire_tests;
 #[cfg(test)]
@@ -60,6 +66,9 @@ mod morale_tests;
 #[cfg(test)]
 #[path = "battle_tests_motion.rs"]
 mod motion_tests;
+#[cfg(test)]
+#[path = "battle_tests_plague_corpse.rs"]
+mod plague_corpse_tests;
 #[cfg(test)]
 #[path = "battle_tests_sim.rs"]
 mod sim_tests;

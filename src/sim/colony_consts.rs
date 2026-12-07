@@ -77,6 +77,11 @@ pub const CORPSE_FOOD: f32 = 3.0;
 /// Extracted burning-corpse bank multiplier (`c3e6031.pretty.js:4424`).
 pub const CORPSE_BURNED: f32 = 0.5;
 
+/// Extracted plague window a sick corpse hands the colony,
+/// `col.plague[e] = 20` (`c3e6031.pretty.js:4427`). It drains one frame at a
+/// time (`:4590`) and each pour inside it infects an ant on a 50% roll (`:4739`).
+pub const CORPSE_PLAGUE: f32 = 20.0;
+
 /// Extracted `mass` fallback when a corpse's definition is missing: `:4422`
 /// reads `r ? r.mass : 1`.
 pub const CORPSE_MASS_FALLBACK: f32 = 1.0;

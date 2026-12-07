@@ -41,6 +41,7 @@ pub fn push_unit(
         noise: 0.0,
         flash: 1.0,
         hit_at: -1.0,
+        last_attacker: -1,
         stun: 0.0,
         infection: 0.0,
         infect_team: team,

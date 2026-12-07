@@ -31,17 +31,17 @@
 //! Our port models a corpse as the dead unit itself, so the bundle's ghost
 //! settling (`L`, `:18588-18595`) has no counterpart. The extracted teleport
 //! sound and puffs are dropped: the sim has no particle queue and no
-//! `Teleport` sound. The enemy-evade hop at `:18376-18395` stays unported; it
-//! is a separate branch from the corpse hop below.
+//! `Teleport` sound. The enemy-evade hop (`:18376-18395`) is ported beside the
+//! corpse hop, sharing its `hopStart` cooldown.
 
 use super::state;
 use super::world::{UnitKind, World};
 use crate::types::Vec2;
 
 use super::necromancer_consts::{
-    ENEMY_SIGHT, HOP_CLEAR, HOP_COOLDOWN, HOP_GAP, MAX_RISEN_RADIUS, RAISE_COOLDOWN, RAISE_RADIUS,
-    RAISE_TIME, RAISING, RESERVE, ROLE_GRACE, ROLE_QUIET, SEEK_RANGE, SHOCK_BASE, SHOCK_MAX,
-    SHOCK_PER_BODY, SHOCK_RADIUS,
+    ENEMY_SIGHT, EVADE_TRIGGER, HOP_CLEAR, HOP_COOLDOWN, HOP_GAP, MAX_RISEN_RADIUS, RAISE_COOLDOWN,
+    RAISE_RADIUS, RAISE_TIME, RAISING, RESERVE, ROLE_GRACE, ROLE_QUIET, SEEK_RANGE, SHOCK_BASE,
+    SHOCK_MAX, SHOCK_PER_BODY, SHOCK_RADIUS,
 };
 
 #[path = "necromancer_raise.rs"]
@@ -99,9 +99,23 @@ fn start_raise(w: &mut World, i: usize, s: usize) {
 pub fn brain(w: &mut World, i: usize, target: Option<usize>, goal: Option<Vec2>, dt: f32) {
     // Extracted `D(t, i, u.x[i], u.y[i], 300)` (`c3:18374`).
     let enemy = seek::nearest_enemy(w, i, w.units[i].pos, ENEMY_SIGHT);
+    // Extracted enemy-evade hop (`c3:18376-18395`): a fleeing Necromancer, or
+    // one with an enemy inside 150 px, tries to hop 260 px away once its 6 s
+    // gap has passed. A successful hop clears its work and returns at once.
+    let fleeing = w.units[i].state == state::FLEE;
+    if let Some(e) = enemy {
+        let d = raise_impl::dist(w.units[e].pos, w.units[i].pos);
+        if (fleeing || d < EVADE_TRIGGER)
+            && w.time - w.units[i].necro.hop_start >= HOP_COOLDOWN
+            && seek::evade_hop(w, i, e)
+        {
+            w.units[i].sub_state = 0;
+            return;
+        }
+    }
     // Extracted flee arm (`c3:18375`, `:18396-18397`): the morale pass already
     // chose Flee, so the brain only drops its work and moves away.
-    if w.units[i].state == state::FLEE {
+    if fleeing {
         w.units[i].sub_state = 0;
         seek::flee(w, i, target, goal, dt);
         return;

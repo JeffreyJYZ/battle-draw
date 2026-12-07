@@ -39,7 +39,10 @@ fn a_hill_burns_down_and_its_colony_stops() {
     let mut b = battle_with_hill(7);
     let i = hill_of(&b);
     // Kindle it the way the fire system does (`module527.txt:421-422`).
-    assert!(fire::kindle(&mut b.world, i), "the hill is not flammable");
+    assert!(
+        fire::kindle(&mut b.world, i, fire::IGNITE_SECONDS),
+        "the hill is not flammable"
+    );
     assert!(b.world.units[i].burning > 0.0);
     assert!(b.world.units[i].burning <= HILL_BURN_TIME + 1e-4);
     let hp0 = b.world.units[i].hp;
@@ -55,7 +58,7 @@ fn a_hill_burns_down_and_its_colony_stops() {
         }
         b.tick(1.0 / 60.0);
         if b.world.units[i].burning <= 0.0 && b.world.units[i].alive {
-            fire::kindle(&mut b.world, i);
+            fire::kindle(&mut b.world, i, fire::IGNITE_SECONDS);
         }
     }
     assert!(!b.world.units[i].alive, "the hill never burned out");
@@ -73,7 +76,7 @@ fn one_fire_plus_one_hit_kills_the_hill() {
     // numbers rather than against whatever a run happens to reach.
     let mut b = battle_with_hill(23);
     let i = hill_of(&b);
-    fire::kindle(&mut b.world, i);
+    fire::kindle(&mut b.world, i, fire::IGNITE_SECONDS);
     // Burn it to the last of its timer: `burnTime` seconds at 18 HP/s.
     let drain = fire::BURN_HP_PER_SEC * HILL_BURN_TIME.min(b.world.units[i].burning.max(0.0));
     assert!(

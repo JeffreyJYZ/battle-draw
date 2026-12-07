@@ -147,7 +147,7 @@ fn the_hill_is_deterministic() {
     let run = || {
         let mut b = battle_with_hill(42);
         let i = hill_of(&b);
-        fire::kindle(&mut b.world, i);
+        fire::kindle(&mut b.world, i, fire::IGNITE_SECONDS);
         for _ in 0..600 {
             b.tick(1.0 / 60.0);
         }

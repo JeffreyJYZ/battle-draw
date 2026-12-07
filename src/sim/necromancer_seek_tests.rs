@@ -95,7 +95,49 @@ fn a_corpse_beyond_raising_range_is_walked_to() {
     assert_eq!(risen(&b), 1);
 }
 
-/// The brain at crowd size: many Necromancers competing for many corpses.
+/// The extracted enemy-evade hop (`c3:18376-18395`): an enemy inside 150 px
+/// makes the Necromancer hop 260 px away, spending the shared 6 s cooldown; an
+/// enemy outside that trigger leaves it alone.
+#[test]
+fn an_enemy_nearby_hops_the_necromancer_away() {
+    let mut b = battle();
+    let n = add(&mut b, 0, "Necromancer", 640.0, 360.0);
+    let foe = add(&mut b, 1, "Soldier", 840.0, 360.0);
+    b.world.units[foe].stun = 1e6;
+    b.world.units[n].morale = 100.0;
+    run(&mut b, 1);
+    // 200 px is outside the 150 px trigger, so only the away-steer moves it.
+    assert_eq!(
+        b.world.units[n].necro.hop_start, -6.0,
+        "hopped with the enemy out of trigger range"
+    );
+    assert!(b.world.units[n].pos.x > 600.0, "it teleported anyway");
+
+    // Close the enemy: the first direction away (260 px) is clear, so it hops
+    // once the 0.4 s reaction pause on the fresh sighting is over.
+    b.world.units[foe].pos.x = b.world.units[n].pos.x + 40.0;
+    let x0 = b.world.units[n].pos.x;
+    run(&mut b, 30);
+    let p = b.world.units[n].pos;
+    let reach = crate::sim::necromancer_consts::EVADE_DISTANCE;
+    assert!(
+        (p.x - (x0 - reach)).abs() < 1.0,
+        "no evade hop: x = {} from {x0}",
+        p.x
+    );
+    let t = b.world.units[n].necro.hop_start;
+    assert!(t > 0.0, "the hop did not restamp hopStart");
+    assert!(
+        b.world.time - t < HOP_COOLDOWN,
+        "hopStart is not the landing time"
+    );
+    assert_eq!(HOP_COOLDOWN, 6.0);
+    // The cooldown holds: with the foe close again, one more tick is no hop.
+    b.world.units[foe].pos.x = b.world.units[n].pos.x + 40.0;
+    run(&mut b, 1);
+    assert_eq!(b.world.units[n].necro.hop_start, t, "two hops in a row");
+}
+
 #[test]
 #[ignore]
 fn bench_necromancers() {

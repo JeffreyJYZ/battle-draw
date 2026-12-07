@@ -40,6 +40,11 @@ pub const BURN_REACH: f32 = 3.0;
 /// kindled on `4 * dt` of probability per tick.
 pub const BURN_SPREAD: f32 = 4.0;
 
+/// The burn duration an ignite gets when the body's definition declares none,
+/// the extracted `W.a = 4` (`c3e6031.pretty.js:13674`, passed at `:4426` and
+/// `:13724`). A hill overrides it with its own `burnTime 8`.
+pub const IGNITE_SECONDS: f32 = 4.0;
+
 /// Extracted kindle jitter, `P = 0.5` (`c3e6031.pretty.js:11061`): the timer is
 /// `burnTime * rng.range(P, 1)`.
 pub const KINDLE_MIN: f32 = 0.5;
@@ -85,16 +90,17 @@ pub fn tick(w: &mut World, dt: f32) {
             }
             let f = UNIT_DEFS[w.units[j].def].flammability;
             if f > 0.0 && w.rng.next_f32() < BURN_SPREAD * dt * f {
-                kindle(w, j);
+                kindle(w, j, IGNITE_SECONDS);
             }
         }
     }
 }
 
 /// Extracted `I` (`c3e6031.pretty.js:11062-11083`): kindle one body for
-/// `burnTime * rng.range(0.5, 1)` seconds. Returns false when the body cannot
-/// burn — no `flammability`, or a wet body that is not already alight.
-pub fn kindle(w: &mut World, i: usize) -> bool {
+/// `seconds * rng.range(0.5, 1)`, overridden by the definition's own `burnTime`
+/// when it declares one. Returns false when the body cannot burn: no
+/// `flammability`, or a wet body that is not already alight.
+pub fn kindle(w: &mut World, i: usize, seconds: f32) -> bool {
     let def = &UNIT_DEFS[w.units[i].def];
     if def.flammability <= 0.0 {
         return false;
@@ -103,7 +109,13 @@ pub fn kindle(w: &mut World, i: usize) -> bool {
     if damage::wet(w, i) && w.units[i].burning <= 0.0 {
         return false;
     }
-    let seconds = def.burn_time.max(0.0);
+    // `void 0 !== o.burnTime && (n = o.burnTime)`: a definition that declares
+    // its own burn time wins over the caller's (`:11068`).
+    let seconds = if def.burn_time > 0.0 {
+        def.burn_time
+    } else {
+        seconds
+    };
     if seconds <= 0.0 {
         return false;
     }
