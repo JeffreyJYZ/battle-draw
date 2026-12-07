@@ -77,3 +77,22 @@ pub fn shaded(lift: f32) -> Gradient {
         [(0.0, Color { a: lift, ..white }), (1.0, clear)],
     )
 }
+
+/// A furry unit's base tone with its fur burnt off: `if (naked) base = mix(NAKED_SKIN, base,
+/// undead ? 0.45 : 0.0)` (`c3e6031.pretty.js:22213`, `boarBean` and `cheetahBean`).
+///
+/// A false `naked` is the identity, so a caller never needs a branch of its own; a risen one keeps
+/// 45% of its own colour under the skin.
+pub fn naked_tone(base: (f32, f32, f32), naked: bool, undead: bool) -> (f32, f32, f32) {
+    if !naked {
+        return base;
+    }
+    let k = if undead { 0.45 } else { 0.0 };
+    let skin = super::motion::NAKED_SKIN;
+    let mix = |c: f32, b: f32| c + (b - c) * k;
+    (
+        mix(skin.0, base.0),
+        mix(skin.1, base.1),
+        mix(skin.2, base.2),
+    )
+}

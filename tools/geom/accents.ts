@@ -146,6 +146,10 @@ export const ACCENTS: Record<string, Record<string, Accent>> = {
 		tusk: A(IVORY, STAGE.overlay),
 		// `inked(acc, ear, base * 0.85, 0.07, aa)`: the ear is the body's own tone, darkened.
 		"ear.flop": A(WHITE, STAGE.overlay, 1, 0.85),
+		// `legC = far ? dark * 0.8 : dark`: the far leg pair is a shade darker than the near.
+		// Same paint stage as a leg's default (the body's), so only the tone differs.
+		"leg.0": A(WHITE, STAGE.overlay, 1, 0.8),
+		"leg.1": A(WHITE, STAGE.overlay, 1, 0.8),
 	},
 	// `inked(acc, sdCircle(h - earAt, 0.3), base, OL_BASE, aa)`: the round ear is the body colour.
 	Rat: { "ear.flop": A(WHITE, STAGE.overlay, 1, 1) },

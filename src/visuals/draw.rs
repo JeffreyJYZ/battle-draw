@@ -97,6 +97,13 @@ pub fn draw_layers(
         return;
     }
     let walk = walk_of(brush);
+    // A furry beast whose fur was burnt off is drawn towards NAKED_SKIN (`:22213`): the shader
+    // passes `naked` to the Boar and the Cheetah only, and a false flag is the identity.
+    let body = if matches!(brush.0, motion::BRUSH_BOAR | motion::BRUSH_CHEETAH) {
+        super::shade::naked_tone(body, m.naked, m.undead)
+    } else {
+        body
+    };
     let f = Frame::new(feet, facing, quad);
     // A part whose own extent is under half a pixel at this unit's size is not visible; the body
     // layer is always drawn, so a unit is never a hole.

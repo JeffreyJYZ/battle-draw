@@ -1,7 +1,8 @@
 //! The data file, read by both test files: the rows, the brush an index names, and the two
 //! geometric helpers (point-in-loops, and the SDF-vs-drawn comparison).
 
-use super::super::sdf::{Op, sdf};
+use super::super::sdf::Op;
+pub use super::super::sdf::sdf;
 use serde::Deserialize;
 
 #[derive(Deserialize)]
@@ -49,6 +50,9 @@ pub struct RowLayer {
     /// The rim width the part is inked at, 0 for a `paint()`-only part.
     #[serde(default)]
     pub ink: f32,
+    /// The reference SDF the layer's loops were marched from, so a test can re-evaluate it.
+    #[serde(default)]
+    pub sdf: Vec<Op>,
     pub loops: Vec<RowLoop>,
 }
 

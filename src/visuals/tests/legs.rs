@@ -69,6 +69,49 @@ fn a_beasts_leg_hip_stays_fixed_while_its_ankle_moves() {
 }
 
 #[test]
+fn a_cheetahs_knee_and_an_apes_elbow_move_between_two_phases() {
+    for (brush, name) in [(15u32, "cheetah"), (11u32, "ape")] {
+        let (limb, loops) = legs_of(brush).into_iter().next().expect("no beast leg");
+        let e = leg_ends(loops).expect("a leg with ends");
+        let walk = walk_of(BrushId(brush));
+        let at = |phase: f32| {
+            let (x, y) = foot_step(phase + limb as f32 * std::f32::consts::PI);
+            let ankle = [e.ankle[0] + x * walk.reach, e.ankle[1] - y * walk.lift];
+            let j = leg_joint(BrushId(brush), &e, ankle).expect("no joint");
+            let mid = [(e.hip[0] + ankle[0]) * 0.5, (e.hip[1] + ankle[1]) * 0.5];
+            (j.at, mid)
+        };
+        let (a, am) = at(0.0);
+        let (b, _) = at(std::f32::consts::PI);
+        assert!(
+            (a[0] - b[0]).abs() + (a[1] - b[1]).abs() > 0.1,
+            "{name}'s joint did not move between the phases"
+        );
+        // Not just the midpoint: the shader bends the limb off the straight line.
+        let off = (a[0] - am[0]).hypot(a[1] - am[1]);
+        assert!(off > 0.05, "{name}'s joint sits on the midpoint ({off})");
+    }
+}
+
+#[test]
+fn a_giants_stomp_lifts_its_foot_and_sets_it_down() {
+    // The shader's `raised` through a stomp (`more.z` 3..4): up over GIANT_STOMP_HIT, down after.
+    let hit = 0.5714;
+    assert_eq!(giant_stomp_raise(0.0), 0.0);
+    let up = giant_stomp_raise(hit * 0.5);
+    assert!(up > 0.4 && up < 1.0, "halfway up the lift is {up}");
+    assert!(
+        (giant_stomp_raise(hit) - 1.0).abs() < 1e-3,
+        "not at the top at the hit"
+    );
+    assert!(
+        giant_stomp_raise(hit + 0.03) < 0.5,
+        "the foot did not come down"
+    );
+    assert_eq!(giant_stomp_raise(1.0), 0.0);
+}
+
+#[test]
 fn a_bean_foot_is_not_a_beast_leg() {
     // The soldier's feet are two exact rigid offsets, so the redraw must leave them alone.
     let soldier = BrushId(0);
@@ -118,7 +161,8 @@ fn the_drawn_boar_keeps_its_hips_across_the_cycle() {
     };
     let a = leg_fills(&draw(0.0));
     let b = leg_fills(&draw(std::f32::consts::PI));
-    assert_eq!(a.len(), 2, "the boar drew {} six-point legs", a.len());
+    // Four legs, far pair first: the shader's loop draws k 0..3.
+    assert_eq!(a.len(), 4, "the boar drew {} six-point legs", a.len());
     assert_eq!(a.len(), b.len(), "the phases drew different leg counts");
     for (la, lb) in a.iter().zip(&b) {
         // Point 3 of the hexagon is the hip (`legs.rs`).

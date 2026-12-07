@@ -16,6 +16,8 @@ use crate::visuals::motion::{Motion, Part};
 use crate::visuals::{BrushId, LayerDesc, Loop, WalkDesc, foot_step};
 use rune::shape::Path;
 
+use super::{LegJoint, leg_joint, leg_outline};
+
 /// The beasts whose legs the shader tapers, by catalogue index: Boar, Rat, Ape, Cheetah, Giant.
 const BEASTS: [u32; 5] = [8, 9, 11, 15, 19];
 /// The Rat draws only a foot pair, so its `foot` layers are its legs.
@@ -77,26 +79,7 @@ pub fn leg_ends(loops: &[Loop]) -> Option<LegEnds> {
 /// The leg as a tapered hexagon: the ankle's cap at `shift` from where it was baked, the hip's
 /// cap fixed. Six points, against the outline it replaces.
 pub fn leg_quad(e: &LegEnds, shift: (f32, f32)) -> Vec<[f32; 2]> {
-    let ankle = [e.ankle[0] + shift.0, e.ankle[1] + shift.1];
-    let d = [ankle[0] - e.hip[0], ankle[1] - e.hip[1]];
-    let len = d[0].hypot(d[1]).max(1e-3);
-    let u = [d[0] / len, d[1] / len];
-    let v = [-u[1], u[0]];
-    let at = |base: [f32; 2], along: f32, across: f32| {
-        [
-            base[0] + u[0] * along + v[0] * across,
-            base[1] + u[1] * along + v[1] * across,
-        ]
-    };
-    let (h, a) = (e.w0 * 0.5, e.w1 * 0.5);
-    vec![
-        at(ankle, a * 0.6, 0.0),
-        at(ankle, 0.0, a),
-        at(e.hip, 0.0, h),
-        e.hip,
-        at(e.hip, 0.0, -h),
-        at(ankle, 0.0, -a),
-    ]
+    leg_outline(e, [e.ankle[0] + shift.0, e.ankle[1] + shift.1], None)
 }
 
 /// One leg layer's path: the redrawn taper for a beast's leg, the baked loops for everything
@@ -123,7 +106,11 @@ pub(crate) fn leg_path(
             let (sx, sy) = foot_step(ph);
             let amp = m.stride.clamp(0.0, 1.0);
             let shift = (sx * walk.reach * amp, -sy * walk.lift * amp);
-            let pts: Vec<[f32; 2]> = leg_quad(&e, shift)
+            let ankle = [e.ankle[0] + shift.0, e.ankle[1] + shift.1];
+            // The joint the shader bends this brush's leg at (a cheetah's knee, an ape's elbow),
+            // drawn as one mitred outline from hip to ankle.
+            let joint: Option<LegJoint> = leg_joint(brush, &e, ankle);
+            let pts: Vec<[f32; 2]> = leg_outline(&e, ankle, joint)
                 .into_iter()
                 .map(|p| f.at(p[0], p[1]))
                 .collect();

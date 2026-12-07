@@ -83,9 +83,11 @@ export function layersOf(name: string, ops: Op[], paints: Paint[] = []): Layer[]
 		const prim = o.p as Prim;
 		if (LIMB_TAGS.has(o.tag) && prim.k === "min") {
 			const tag = o.tag === "feet" ? "foot" : "leg";
-			// A foot's colour is the boots the shader paints it in; the table names it `foot`.
-			const boot = table.foot ?? accent ?? BODY;
+			// A foot's colour is the boots the shader paints it in; the table names it `foot`. A
+			// limb can name its own (`leg.0`), for a pair the shader paints in another tone.
 			prim.parts.forEach((part, i) => {
+				const boot =
+					table[`${tag}.${i}`] ?? table.foot ?? accent ?? BODY;
 				out.push({
 					tag: `${tag}.${i}`,
 					ops: [partOp(part, tag)],

@@ -21,7 +21,10 @@ fn all_events_are_listed_in_order() {
 fn unconditional_silences_stay_silent() {
     for e in ALWAYS_SILENT {
         for who in [Who::NONE, Who::new(Brush::Soldier), Who::new(Brush::Dragon)] {
-            assert!(!e.route(who, 1.0).audible, "{e:?} played for {who:?}");
+            assert!(
+                !e.route(who, 1.0, 0.0, 0.0).audible,
+                "{e:?} played for {who:?}"
+            );
         }
     }
 }
@@ -34,7 +37,10 @@ fn every_other_event_has_an_audible_source() {
         if ALWAYS_SILENT.contains(&e) {
             continue;
         }
-        assert!(e.route(Who::NONE, 1.0).audible, "{e:?} never plays");
+        assert!(
+            e.route(Who::NONE, 1.0, 0.0, 0.0).audible,
+            "{e:?} never plays"
+        );
     }
 }
 
@@ -53,18 +59,18 @@ fn silent_events_start_no_voice() {
 /// a Zombie's is the recorded bite.
 #[test]
 fn soldier_and_zombie_strikes_select_different_presets() {
-    let soldier = Event::Strike.route(Who::new(Brush::Soldier), 1.0);
-    let zombie = Event::Strike.route(Who::new(Brush::Zombie), 1.0);
-    assert_eq!(soldier.preset, Preset::Hit, "Soldier: default punch");
-    assert_eq!(zombie.preset, Preset::Bite, "Zombie: zombie-bite");
-    assert_ne!(soldier.preset, zombie.preset);
+    let soldier = Event::Strike.route(Who::new(Brush::Soldier), 1.0, 0.0, 0.0);
+    let zombie = Event::Strike.route(Who::new(Brush::Zombie), 1.0, 0.0, 0.0);
+    assert_eq!(soldier.preset(), Preset::Hit, "Soldier: default punch");
+    assert_eq!(zombie.preset(), Preset::Bite, "Zombie: zombie-bite");
+    assert_ne!(soldier.preset(), zombie.preset());
 }
 
 /// A Giant's death names only empty voices; a Soldier's is the recorded thud.
 #[test]
 fn a_giant_death_is_silent_and_a_soldier_death_is_not() {
-    let giant = Event::Death.route(Who::new(Brush::Giant), 1.0);
-    let soldier = Event::Death.route(Who::new(Brush::Soldier), 1.0);
+    let giant = Event::Death.route(Who::new(Brush::Giant), 1.0, 0.0, 0.0);
+    let soldier = Event::Death.route(Who::new(Brush::Soldier), 1.0, 0.0, 0.0);
     assert!(!giant.audible, "Giant death played");
     assert!(soldier.audible, "Soldier death did not play");
 }
@@ -72,29 +78,30 @@ fn a_giant_death_is_silent_and_a_soldier_death_is_not() {
 /// The brush-conditional silences the reference has (`:7489-7661`).
 #[test]
 fn the_brush_conditional_silences_match_the_reference() {
-    assert!(!Event::Flame.route(Who::new(Brush::Soldier), 1.0).audible);
-    assert!(Event::Flame.route(Who::new(Brush::Dragon), 1.0).audible);
-    assert!(!Event::Strike.route(Who::new(Brush::Knight), 1.0).audible);
-    assert!(!Event::Strike.route(Who::new(Brush::Dragon), 1.0).audible);
-    assert!(!Event::Death.route(Who::new(Brush::Slime), 1.0).audible);
+    let r = |e: Event, b: Brush| e.route(Who::new(b), 1.0, 0.0, 0.0).audible;
+    assert!(!r(Event::Flame, Brush::Soldier));
+    assert!(r(Event::Flame, Brush::Dragon));
+    assert!(!r(Event::Strike, Brush::Knight));
+    assert!(!r(Event::Strike, Brush::Dragon));
+    assert!(!r(Event::Death, Brush::Slime));
     let mut prop = Who::new(Brush::Hill);
     prop.prop = true;
-    assert!(!Event::Death.route(prop, 1.0).audible);
-    assert!(!Event::Hop.route(Who::new(Brush::Soldier), 1.0).audible);
-    assert!(Event::Hop.route(Who::new(Brush::Slime), 1.0).audible);
-    assert!(!Event::Cough.route(Who::new(Brush::Zombie), 1.0).audible);
-    assert!(Event::Cough.route(Who::new(Brush::Soldier), 1.0).audible);
-    assert!(!Event::Charge.route(Who::new(Brush::Cavalry), 1.0).audible);
-    assert!(Event::Charge.route(Who::new(Brush::Alligator), 1.0).audible);
+    assert!(!Event::Death.route(prop, 1.0, 0.0, 0.0).audible);
+    assert!(!r(Event::Hop, Brush::Soldier));
+    assert!(r(Event::Hop, Brush::Slime));
+    assert!(!r(Event::Cough, Brush::Zombie));
+    assert!(r(Event::Cough, Brush::Soldier));
+    assert!(!r(Event::Charge, Brush::Cavalry));
+    assert!(r(Event::Charge, Brush::Alligator));
 }
 
 /// A silenced arm reaches the mixer as no voice; an audible one starts.
 #[test]
 fn a_silenced_brush_starts_no_voice() {
     let mut m = Mixer::new();
-    m.play_event_from(Event::Death, Who::new(Brush::Giant), 1.0, 0.0, 1.0);
+    m.play_event_from(Event::Death, Who::new(Brush::Giant), 1.0, 0.0, 1.0, 0.0);
     assert_eq!(m.played(), 0, "Giant death started a voice");
-    m.play_event_from(Event::Death, Who::new(Brush::Soldier), 1.0, 0.0, 1.0);
+    m.play_event_from(Event::Death, Who::new(Brush::Soldier), 1.0, 0.0, 1.0, 0.0);
     assert_eq!(m.played(), 1, "Soldier death started nothing");
 }
 
@@ -115,7 +122,10 @@ fn every_sfx_the_sim_can_emit_plays() {
         Sfx::Hop,
         Sfx::Cough,
     ] {
-        assert!(sfx.event().route(Who::NONE, 1.0).audible, "{sfx:?}");
+        assert!(
+            sfx.event().route(Who::NONE, 1.0, 0.0, 0.0).audible,
+            "{sfx:?}"
+        );
         let mut m = Mixer::new();
         m.play(sfx);
         assert_eq!(m.played(), 1, "{sfx:?} started nothing");
@@ -125,7 +135,7 @@ fn every_sfx_the_sim_can_emit_plays() {
 /// The step voice follows the brush, and water overrides it (`:8425-8447`).
 #[test]
 fn the_step_voice_follows_the_brush() {
-    let p = |b: Brush| Event::Step.route(Who::new(b), 1.0).preset;
+    let p = |b: Brush| Event::Step.route(Who::new(b), 1.0, 0.0, 0.0).preset();
     assert_eq!(p(Brush::Soldier), Preset::Step);
     assert_eq!(p(Brush::Boar), Preset::StepHeavy);
     assert_eq!(p(Brush::Cavalry), Preset::StepGallop);
@@ -133,13 +143,16 @@ fn the_step_voice_follows_the_brush() {
     assert_eq!(p(Brush::Ape), Preset::StepApe);
     let mut wet = Who::new(Brush::Soldier);
     wet.wet = true;
-    assert_eq!(Event::Step.route(wet, 1.0).preset, Preset::StepWade);
+    assert_eq!(
+        Event::Step.route(wet, 1.0, 0.0, 0.0).preset(),
+        Preset::StepWade
+    );
 }
 
 /// Grouping: the reference's perceptually similar voices share one preset.
 #[test]
 fn similar_reference_sounds_share_a_preset() {
-    let p = |e: Event| e.route(Who::NONE, 1.0).preset;
+    let p = |e: Event| e.route(Who::NONE, 1.0, 0.0, 0.0).preset();
     // Strike kinds: a sword, a bullet impact and a club are all a hit.
     assert_eq!(p(Event::Strike), p(Event::BulletHit));
     // Death kinds: a death, a flop and a landing are one thud.

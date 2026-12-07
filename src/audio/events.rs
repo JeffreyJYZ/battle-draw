@@ -9,10 +9,15 @@
 
 use super::catalog::Event;
 use super::source::Who;
+use super::synth::lcg;
 use super::{Mixer, Sfx};
 
 /// Extracted: `d = 1024` ring slots (`:11649`).
 pub const CAPACITY: usize = 1024;
+
+/// The ring's own routing stream when no seed is given: a fixed constant, so a
+/// default ring replays identically.
+const DEFAULT_SEED: u32 = 0x2545_F491;
 
 /// Bounded event queue. Only the newest [`CAPACITY`] events survive a burst; older ones
 /// are overwritten exactly as the reference's `written % capacity` does.
@@ -24,6 +29,12 @@ pub struct Events {
     width: [f32; CAPACITY],
     /// The source's unit type and kind, the reference's `who` slot (`:11656`).
     who: [Who; CAPACITY],
+    /// The reference's per-event `Math.random()` (`:8160`), one draw shared by
+    /// every voice of the event. Drawn from the ring's own stream, never the
+    /// battle RNG, so routing stays nondeterministic without perturbing the sim.
+    random: [f32; CAPACITY],
+    /// The ring's private routing stream.
+    rand: u32,
     /// Monotonic count of every event ever emitted, as the reference's `written`.
     written: u64,
     /// How far the mixer has consumed, as the reference's `read`.
@@ -44,9 +55,22 @@ impl Events {
             x: [0.5; CAPACITY],
             width: [1.0; CAPACITY],
             who: [Who::NONE; CAPACITY],
+            random: [0.0; CAPACITY],
+            rand: DEFAULT_SEED,
             written: 0,
             read: 0,
         }
+    }
+
+    /// A ring whose routing draws follow `seed`. The battle seed is the natural
+    /// choice, so one battle replays every draw while two battles differ,
+    /// exactly as the reference's `Math.random()` differs per run. It only reads
+    /// the seed: the sim's own RNG stream is untouched.
+    pub fn seeded(seed: u64) -> Self {
+        let mut e = Self::new();
+        e.rand = (seed as u32) ^ ((seed >> 32) as u32).wrapping_mul(0x9E37_79B9);
+        lcg(&mut e.rand);
+        e
     }
 
     /// Queue one event centred, as a caller with no position (battle effects, tests).
@@ -76,6 +100,8 @@ impl Events {
         self.x[slot] = x;
         self.width[slot] = width;
         self.who[slot] = who;
+        // One draw per event, shared by its voices, as `L(..., Math.random(), r)`.
+        self.random[slot] = lcg(&mut self.rand);
         self.written += 1;
     }
 
@@ -99,6 +125,7 @@ impl Events {
                 self.size[slot],
                 self.x[slot],
                 self.width[slot],
+                self.random[slot],
             );
             self.read += 1;
         }
@@ -124,11 +151,29 @@ impl Events {
     /// The source position stored for sequence `seq`, while the ring still holds it.
     #[cfg(test)]
     pub(super) fn position(&self, seq: u64) -> Option<(f32, f32)> {
+        let slot = self.slot(seq)?;
+        Some((self.x[slot], self.width[slot]))
+    }
+
+    /// The routing draw stored for sequence `seq`, while the ring still holds it.
+    #[cfg(test)]
+    pub(crate) fn random(&self, seq: u64) -> Option<f32> {
+        Some(self.random[self.slot(seq)?])
+    }
+
+    /// The reference event stored for `seq`, by its name, while the ring still
+    /// holds it: lets a sim test say which event its emitter queued.
+    #[cfg(test)]
+    pub(crate) fn kind_name(&self, seq: u64) -> Option<String> {
+        Some(format!("{:?}", self.kind[self.slot(seq)?]))
+    }
+
+    #[cfg(test)]
+    fn slot(&self, seq: u64) -> Option<usize> {
         if seq >= self.written || self.written - seq > CAPACITY as u64 {
             return None;
         }
-        let slot = (seq % CAPACITY as u64) as usize;
-        Some((self.x[slot], self.width[slot]))
+        Some((seq % CAPACITY as u64) as usize)
     }
 
     /// The loudest event written since `cursor`, `0` when none. Flash and shake read this

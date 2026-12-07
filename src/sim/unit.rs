@@ -96,6 +96,9 @@ pub struct Unit {
     /// Extracted `plagueFree[i]`: a unit that survived the plague never catches
     /// it again (`c3e6031.pretty.js:12500`).
     pub plague_free: bool,
+    /// Extracted `coughAt[i]` (`c3e6031.pretty.js:12510`, `:12517`): when the
+    /// infected body last coughed, so the next one waits `O = 0.8` s.
+    pub cough_at: f32,
     /// Extracted `react[i]` (`c3e6031.pretty.js:6172`, seeded from
     /// `reactTime[i]` on a fresh sighting): seconds left before the unit acts on
     /// a target it has only just noticed.

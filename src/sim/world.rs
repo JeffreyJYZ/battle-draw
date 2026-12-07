@@ -74,7 +74,7 @@ impl World {
             sample_timer: 0.0,
             left_strength: 0.0,
             right_strength: 0.0,
-            sounds: crate::audio::Events::new(),
+            sounds: crate::audio::Events::seeded(seed),
             dust: super::dust::Dust::new(),
             steps_due: 0.0,
             cohorts: Vec::new(),

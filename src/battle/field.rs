@@ -100,6 +100,9 @@ pub fn shape(snap: &Snapshot, order: &[usize], w: f32, h: f32) -> Shape {
                 eating: m.eating,
                 eat: m.eat,
                 undead: m.undead,
+                // The hatless bit (`v_shape & 64`) is not published: a boar's burnt-off fur
+                // draws only once SnapUnit carries it.
+                naked: false,
                 time: m.time,
                 dart_seed: m.dart_seed,
             };

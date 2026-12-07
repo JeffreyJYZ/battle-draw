@@ -156,6 +156,10 @@ mod caps;
 mod coverage;
 
 #[cfg(test)]
+#[path = "audio/tests/route.rs"]
+mod route_tests;
+
+#[cfg(test)]
 #[path = "audio/tests/pan.rs"]
 mod pan;
 

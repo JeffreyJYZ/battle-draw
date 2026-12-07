@@ -37,8 +37,13 @@ pub const ANGRY_EYE: (f32, f32, f32) = (0.88, 0.19, 0.16);
 /// The eye a risen unit draws, `vec3(0.95, 0.94, 0.77)` (`:22213`): the shader's milky
 /// white for the undead, in place of `IVORY`.
 pub const UNDEAD_EYE: (f32, f32, f32) = (0.95, 0.94, 0.77);
+/// The skin a furry unit shows with its fur burnt off: `NAKED_SKIN`, "Skin (fur burnt off)"
+/// (`u_palette`, `c3e6031.pretty.js:20363`), `vec3(0.93, 0.68, 0.64)`.
+pub const NAKED_SKIN: (f32, f32, f32) = (0.93, 0.68, 0.64);
 /// The Boar's catalogue index (`src/data.rs` order), the one brush whose pupil reddens.
 pub const BRUSH_BOAR: u32 = 8;
+/// The Cheetah's catalogue index: with the Boar, the two brushes the shader passes `naked` to.
+pub const BRUSH_CHEETAH: u32 = 15;
 /// The Boar's pupil centre as drawn, in body radii (`assets/data/unit-geometry.json`).
 pub const BOAR_PUPIL_AT: [f32; 2] = [1.05, -1.14];
 /// A risen Boar's pupil against a living one's: the shader draws `0.06075` where a
@@ -63,6 +68,10 @@ pub struct Motion {
     pub eat: f32,
     /// Whether the unit is risen, the shader's `undead` (`:22213`): it draws a milky eye.
     pub undead: bool,
+    /// Whether a furry unit's fur is burnt off, the shader's `naked`/hatless bit: a boar (or
+    /// cheetah) is then drawn towards `NAKED_SKIN` (`:22213`). The snapshot does not publish it
+    /// yet, so the field draws false; see `shade::naked_tone` for the mix it would drive.
+    pub naked: bool,
     /// World time in seconds, the clock a darting pupil reads.
     pub time: f32,
     /// The eye-dart seed, so each Giant's pupil is on its own beat.
@@ -79,6 +88,7 @@ impl Motion {
         eating: 0.0,
         eat: 0.0,
         undead: false,
+        naked: false,
         time: 0.0,
         dart_seed: 0.0,
     };
