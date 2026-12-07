@@ -71,6 +71,9 @@ pub fn spawn_ant(
     let idx = match slot {
         Some(i) => {
             u.id = w.units[i].id;
+            // The slot is reused, so the bundle's generation moves on: two ants
+            // in one slot are one brush but two killers (`c3e6031:14314`).
+            u.generation = w.units[i].generation.wrapping_add(1);
             w.units[i] = u;
             i
         }

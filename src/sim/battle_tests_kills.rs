@@ -74,7 +74,8 @@ fn a_projectile_kill_credits_the_shooter_and_stamps_blow() {
     assert_eq!(k.kill.victim, giant as u16);
     assert_eq!(k.kill.victim_team, 1);
     assert_eq!(k.kill.cause, CAUSE_BLOW, "T stamps Blow at c3:11003");
-    assert_eq!(k.killer_gen, 9, "killerGen is the killer's spawn id");
+    assert_eq!(k.attacker_unit(), Some(9), "killer is the shooter's slot");
+    assert_eq!(k.attacker_gen(), 0);
     assert_eq!(k.victim_mass, motion::motion_for(giant).mass);
 }
 
@@ -115,7 +116,7 @@ fn a_blast_kill_is_tagged_blast() {
     let k = b.world.records.kills.iter_records().next().expect("a kill");
     assert_eq!(k.kill.cause, CAUSE_BLAST, "c3:11139 overwrites Blow");
     assert_eq!(k.kill.attacker, thrower as u16, "thrower not credited");
-    assert_eq!(k.killer_gen, 4);
+    assert_eq!(k.attacker_unit(), Some(4));
 }
 
 /// The infection drain is a death source of its own and stamps `Plague`.

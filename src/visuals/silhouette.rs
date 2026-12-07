@@ -5,7 +5,8 @@
 //! which is what a brush with no accent table, or a test that wants a plain silhouette, needs. Both
 //! build their polylines through `Frame` and `layer_path`, so the two cannot drift.
 
-use super::draw::{Frame, layer_path};
+use super::frame::{Frame, layer_path};
+use super::motion::Part;
 use super::resolved_for;
 use super::{BrushId, Pose};
 use crate::types::Vec2;
@@ -45,7 +46,7 @@ pub fn draw_silhouette_pose(
     }
     let f = Frame::new(feet, facing, quad);
     let mut path = Path::new();
-    layer_path(&mut path, d.loops, &f, (0.0, 0.0));
+    layer_path(&mut path, d.loops, &f, (0.0, 0.0), Part::STILL);
     *shape = std::mem::take(shape).fill_path_with(&path, FillRule::EvenOdd, color);
 }
 
@@ -106,7 +107,7 @@ pub fn draw_terrain(shape: &mut rune::Shape, brush: BrushId, pos: Vec2, scale: f
     }
     let f = terrain_frame(brush, pos, scale);
     let mut path = Path::new();
-    layer_path(&mut path, d.loops, &f, (0.0, 0.0));
+    layer_path(&mut path, d.loops, &f, (0.0, 0.0), Part::STILL);
     *shape = std::mem::take(shape).fill_path_with(&path, FillRule::EvenOdd, color);
 }
 
@@ -126,7 +127,7 @@ pub fn draw_terrain_cut(
     }
     let f = terrain_frame(brush, pos, scale);
     let mut path = Path::new();
-    layer_path(&mut path, d.loops, &f, (0.0, 0.0));
+    layer_path(&mut path, d.loops, &f, (0.0, 0.0), Part::STILL);
     for hole in holes {
         if hole.len() >= 3 {
             path = std::mem::take(&mut path).polygon(hole.clone());

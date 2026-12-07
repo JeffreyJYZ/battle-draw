@@ -21,3 +21,5 @@ mod layers_paint;
 mod layers_shade;
 #[path = "layers_walk.rs"]
 mod layers_walk;
+#[path = "motion.rs"]
+mod motion;

@@ -43,3 +43,45 @@ fn the_kill_list_is_published_only_when_enabled() {
     assert_eq!(k.victim, super::super::defs::index_of("Soldier") as u16);
     assert_eq!(k.time, 3.5);
 }
+
+/// The animation rows stay index-parallel to the lists they describe, and each
+/// carries the unit's own integrated channels rather than a copy of a neighbour.
+#[test]
+fn the_animation_rows_are_index_parallel() {
+    let mut w = World::new(200.0, 200.0, 1);
+    w.time = 4.0;
+    let mut a = super::super::world::mk_unit(
+        0,
+        0,
+        super::super::defs::index_of("Boar"),
+        crate::types::Vec2 { x: 10.0, y: 10.0 },
+    );
+    a.state = super::super::state::CHARGE;
+    a.anim.mood = -0.5;
+    a.anim.sway = 0.25;
+    a.anim.walk_phase = 1.5;
+    let b = super::super::world::mk_unit(
+        1,
+        1,
+        super::super::defs::index_of("Soldier"),
+        crate::types::Vec2 { x: 30.0, y: 10.0 },
+    );
+    w.units.push(a);
+    w.units.push(b);
+    let mut s = Snapshot::default();
+    s.rebuild(&w);
+    assert_eq!(s.units.len(), s.motion.len());
+    assert_eq!(s.hills.len(), s.hill_growth.len());
+    assert_eq!(s.motion[0].mood, -0.5);
+    assert_eq!(s.motion[0].angry, 0.5);
+    assert_eq!(s.motion[0].sway, 0.25);
+    assert_eq!(s.motion[0].walk_phase, 1.5);
+    assert_eq!(s.motion[0].time, 4.0);
+    assert_eq!(s.motion[1].mood, 0.0, "the second unit copied the first");
+    // The dart seed is the bundle's golden-ratio spread by index (`:26375`).
+    assert_eq!(s.motion[0].dart_seed, 0.0);
+    assert!((s.motion[1].dart_seed - 0.618034).abs() < 1e-5);
+    // `SnapUnit.phase` is the stride phase the gait reads, not the facing.
+    assert_eq!(s.units[0].phase, 1.5);
+    assert_eq!(s.units[1].phase, b.anim.walk_phase);
+}

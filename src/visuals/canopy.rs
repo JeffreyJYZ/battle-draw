@@ -8,7 +8,7 @@
 //! follows the drawn tree exactly.
 
 use super::BrushId;
-use super::draw::Frame;
+use super::frame::Frame;
 use crate::types::Vec2;
 use std::sync::OnceLock;
 

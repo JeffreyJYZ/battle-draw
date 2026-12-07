@@ -1,4 +1,5 @@
 pub mod ai;
+pub mod anim;
 pub mod ant;
 pub mod attack;
 pub mod attack_fire;
@@ -51,6 +52,7 @@ pub mod stance;
 pub mod state;
 pub mod step;
 pub mod step_move;
+pub mod sway;
 pub mod terrain;
 pub mod terrain_consts;
 pub mod terrain_hazards;

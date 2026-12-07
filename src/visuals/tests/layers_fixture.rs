@@ -82,6 +82,17 @@ pub fn draw(brush: u32, feet: Vec2, step: crate::visuals::Step) -> rune::Shape {
 
 /// The same draw at a chosen quad width, so the ink rim's radius scaling can be held.
 pub fn draw_at(brush: u32, feet: Vec2, quad: f32, step: crate::visuals::Step) -> rune::Shape {
+    draw_moved(brush, feet, quad, step, crate::visuals::Motion::REST)
+}
+
+/// The same draw with the sway and face channels set, so a test can hold one part's motion.
+pub fn draw_moved(
+    brush: u32,
+    feet: Vec2,
+    quad: f32,
+    step: crate::visuals::Step,
+    motion: crate::visuals::Motion,
+) -> rune::Shape {
     let mut sh = rune::Shape::new();
     crate::visuals::draw_unit_pose(
         &mut sh,
@@ -92,6 +103,7 @@ pub fn draw_at(brush: u32, feet: Vec2, quad: f32, step: crate::visuals::Step) ->
         quad,
         (0.5, 0.5, 0.5),
         step,
+        motion,
     );
     sh
 }

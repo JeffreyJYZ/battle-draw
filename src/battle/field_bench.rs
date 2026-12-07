@@ -2,11 +2,13 @@
 //!
 //! `cargo test --release -- --ignored field_bench --nocapture` prints one line. It measures the
 //! `Shape` build only: no window, no GPU, no snapshot rebuild, which is the part this file owns.
-//! A unit is now several compound fills (its feet, body, eyes, pupils and kit, one per layer), so
-//! the cost that matters is the path each layer builds plus the shape's own op list.
+//! A unit is several compound fills (its feet, body, eyes, pupils and kit, one per layer) bent by
+//! its motion row, so the cost that matters is the path each layer builds plus the shape's own op
+//! list.
 
 use super::field;
-use crate::sim::snapshot::{SnapTerrain, SnapUnit, Snapshot};
+use crate::sim::pose;
+use crate::sim::snapshot::{SnapMotion, SnapTerrain, SnapUnit, Snapshot};
 use crate::types::{BrushId, Vec2};
 use crate::ui::theme as t;
 use std::time::Instant;
@@ -36,15 +38,34 @@ fn unit(i: usize) -> SnapUnit {
         team: (i % 2) as u8,
         alive: true,
         brush: BrushId(brush),
-        phase: 0.0,
-        state: 0,
+        // A real stride phase, and a walk pose for a third of the field, so the gait and the
+        // weapon bob both run.
+        phase: i as f32 * 0.37,
+        state: if i.is_multiple_of(3) { 1 } else { 0 },
         morale: 1.0,
         plague: false,
         bravery: 1.0,
         radius,
         color: crate::data::BRUSHES[brush as usize].color,
-        pose: crate::sim::pose::POSE_REST,
+        pose: if i.is_multiple_of(3) {
+            pose::POSE_WALK
+        } else {
+            pose::POSE_REST
+        },
         pose_variant: 0,
+    }
+}
+
+/// The motion row beside `unit(i)`: every channel non-zero somewhere.
+fn motion(i: usize) -> SnapMotion {
+    SnapMotion {
+        mood: ((i % 9) as f32 - 4.0) * 0.2,
+        angry: if i.is_multiple_of(5) { 1.0 } else { 0.0 },
+        sway: ((i % 7) as f32 - 3.0) * 0.1,
+        walk_phase: i as f32 * 0.37,
+        eating: if i.is_multiple_of(13) { 0.5 } else { 0.0 },
+        time: i as f32 * 0.01,
+        dart_seed: (0.618034 * i as f32) % 1.0,
     }
 }
 
@@ -67,6 +88,7 @@ fn terrain(i: usize) -> SnapTerrain {
 fn field_units(n: usize) -> (Snapshot, Vec<usize>) {
     let s = Snapshot {
         units: (0..n).map(unit).collect(),
+        motion: (0..n).map(motion).collect(),
         ..Snapshot::default()
     };
     let mut order: Vec<usize> = (0..n).collect();
@@ -80,15 +102,14 @@ fn field_units(n: usize) -> (Snapshot, Vec<usize>) {
     (s, order)
 }
 
-/// Mean seconds per frame to build the field for `n` units.
-fn cost(n: usize) -> f64 {
-    let (s, order) = field_units(n);
+/// Mean seconds per frame to build the field for one snapshot.
+fn cost_of(s: &Snapshot, order: &[usize]) -> f64 {
     for _ in 0..3 {
-        let _ = field::shape(&s, &order, t::CANVAS_W, t::CANVAS_H);
+        let _ = field::shape(s, order, t::CANVAS_W, t::CANVAS_H);
     }
     let t = Instant::now();
     for _ in 0..FRAMES {
-        let _ = field::shape(&s, &order, t::CANVAS_W, t::CANVAS_H);
+        let _ = field::shape(s, order, t::CANVAS_W, t::CANVAS_H);
     }
     t.elapsed().as_secs_f64() / f64::from(FRAMES)
 }
@@ -96,11 +117,10 @@ fn cost(n: usize) -> f64 {
 #[test]
 #[ignore]
 fn field_bench() {
-    let p = t::palette();
-    let _ = p.canvas;
-    let units_only = cost(UNITS);
-    let realistic = cost(REALISTIC);
     let (s, order) = field_units(UNITS);
+    let units_only = cost_of(&s, &order);
+    let (rs, rorder) = field_units(REALISTIC);
+    let realistic = cost_of(&rs, &rorder);
     let ops = field::shape(&s, &order, t::CANVAS_W, t::CANVAS_H).ops.len();
 
     // Terrain alone, for attribution: how much of the frame the layer pass is.
@@ -108,27 +128,25 @@ fn field_bench() {
         terrains: (0..TERRAIN).map(terrain).collect(),
         ..Snapshot::default()
     };
-    for _ in 0..3 {
-        let _ = field::shape(&ts, &[], t::CANVAS_W, t::CANVAS_H);
-    }
-    let t1 = Instant::now();
-    for _ in 0..FRAMES {
-        let _ = field::shape(&ts, &[], t::CANVAS_W, t::CANVAS_H);
-    }
-    let terrain_only = t1.elapsed().as_secs_f64() / f64::from(FRAMES);
+    let terrain_only = cost_of(&ts, &[]);
+
+    // Both together: the frame the brief's budget is about.
+    let (mut both, border) = field_units(UNITS);
+    both.terrains = (0..TERRAIN).map(terrain).collect();
+    let combined = cost_of(&both, &border);
 
     println!(
         "FIELD BENCH {UNITS} units + {TERRAIN} terrain, {FRAMES} frames: \
          {:.2} ms per frame ({:.2} us per unit, {ops} shape ops); \
-         {REALISTIC} units {:.2} ms; terrain alone {:.2} ms",
+         {REALISTIC} units {:.2} ms; terrain alone {:.2} ms; together {:.2} ms",
         units_only * 1e3,
         units_only * 1e6 / UNITS as f64,
         realistic * 1e3,
-        terrain_only * 1e3
+        terrain_only * 1e3,
+        combined * 1e3
     );
-    // A 60 Hz frame is 16.7 ms. 5000 units at their own sizes, painted in layers, is far more work
-    // than the one blob this replaced, so the budget is stated rather than assumed: measured 9.55 ms
-    // at 5000 units (1.91 us per unit, 26838 shape ops), against 4.22 ms for the single-fill draw.
+    // A 60 Hz frame is 16.7 ms. The motion rows add a handful of branches and at most one turn
+    // per layer; the budget is the whole frame, units and terrain together.
     assert!(
         units_only < 0.0167,
         "{units_only:.4} s per frame exceeds one 60 Hz frame"
@@ -140,5 +158,9 @@ fn field_bench() {
     assert!(
         terrain_only < 0.0167,
         "terrain {terrain_only:.4} s per frame exceeds one 60 Hz frame"
+    );
+    assert!(
+        combined < 0.0167,
+        "{UNITS} units + {TERRAIN} terrain cost {combined:.4} s, over one 60 Hz frame"
     );
 }

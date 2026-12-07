@@ -25,6 +25,16 @@ use crate::types::Vec2;
 /// `onDamaged` at `:449` and by the HP watch at `c3e6031.pretty.js:4641`).
 pub const ALARM_ON_DAMAGE: f32 = 5.0;
 
+/// Extracted colony size cap `Yt.j = 3` (`module527.txt:74`): the mound's size
+/// tops out at 3, so `aim.x/3` (`c3e6031.pretty.js:26339`) is a 0..1 fraction.
+pub const MAX_SIZE: f32 = 3.0;
+/// Extracted entrance cap, `Math.min(4, 1 + floor(size))` (`:4578`): a full
+/// colony's hill has four holes round it.
+pub const MAX_ENTRANCES: f32 = 4.0;
+/// Extracted ants per size point, `l / 8` (`:4568`): colony size grows one step
+/// per eight ants indoors plus poured.
+pub const ANTS_PER_SIZE: f32 = 8.0;
+
 /// The extracted hill definition index, resolved once.
 pub fn hill_def() -> usize {
     index_of(HILL)
@@ -84,8 +94,29 @@ pub fn tick(w: &mut World, colony: &mut Colony) {
         die(w, colony);
         return;
     }
+    grow(w, i, colony);
     let hp = w.units[i].hp;
     colony.watch_hill_hp(hp, w.time);
+}
+
+/// Extracted colony-size update (`c3e6031.pretty.js:4566-4578`): the hill's
+/// `aimX` is the colony's size and `aimY` its entrance count.
+///
+/// `l = indoors + poured`, `h = min(Yt.j, l / 8)` and `size = max(size, min(h, sqrt(dug/16)))`.
+/// This port tracks no excavation (`col.dug` is only fed by digging ants, which it
+/// does not have), so the dug floor has no source and `h` is the growth term. The
+/// size never shrinks, exactly as the bundle's `max(col.size, ...)`.
+fn grow(w: &mut World, hill: usize, colony: &Colony) {
+    let ants = colony.workers + colony.soldiers + super::ant::live_ants(w, colony);
+    let size = w.units[hill]
+        .aim
+        .x
+        .max((ants as f32 / ANTS_PER_SIZE).min(MAX_SIZE));
+    if size != w.units[hill].aim.x {
+        let u = &mut w.units[hill];
+        u.aim.x = size;
+        u.aim.y = (1.0 + size.floor()).min(MAX_ENTRANCES);
+    }
 }
 
 /// Extracted `onDamaged` for the hill (`module527.txt:445-452`): any damage

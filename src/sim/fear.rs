@@ -30,8 +30,16 @@ pub const CELL: f32 = 40.0;
 pub const HALF_LIFE: f32 = 4.0;
 /// Extracted noise half-life, the `1.5` closing that table (`c3:13041`).
 pub const NOISE_HALF_LIFE: f32 = 1.5;
-/// Extracted snap-to-zero floor (`c3:13101`, `n < 1e-4 ? 0 : n`).
-pub const MIN_VALUE: f32 = 1e-4;
+/// Extracted snap-to-zero floor (`c3:13101`, `n < 1e-4 ? 0 : n`), raised as a
+/// balance knob: the extraction's tail lingered for ~46 s after a single death,
+/// and cutting it short keeps the field from creeping between fights. The
+/// half-life below is untouched, so the decay itself is still the extracted one.
+pub const MIN_VALUE: f32 = 1e-3;
+/// Balance scale on fear's strength, applied to every splat amplitude and
+/// every per-unit fear weight. The extracted numbers stay verbatim in the
+/// morale table; this is the port's tuning, chosen so a pile of bodies moves
+/// morale measurably without routing an army. `1.0` reproduces the extraction.
+pub const SCALE: f32 = 0.3;
 /// Faction layers: one per team.
 pub const TEAMS: usize = 2;
 /// The noise layer sits after the faction layers (`h = o.b + 1`, `c3:13040`).

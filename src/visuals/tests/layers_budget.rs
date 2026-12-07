@@ -95,6 +95,7 @@ fn drawing_5000_units_stays_cheap() {
                 26.0,
                 (0.5, 0.5, 0.5),
                 Step::Left,
+                Motion::REST,
             );
         }
         (sh.ops.len(), t.elapsed().as_secs_f64() * 1000.0)

@@ -10,7 +10,7 @@
 //! foot's offset at the two phases a static silhouette can carry.
 
 use super::geo_shapes::{GeoFile, GeoLayer, GeoLoop, GeoWalk};
-use super::{LayerDesc, Loop, PoseDesc, SilDesc, WalkDesc};
+use super::{LayerDesc, Loop, PartKind, PoseDesc, SilDesc, WalkDesc};
 use std::sync::OnceLock;
 
 /// The number of brushes the catalogue has.
@@ -76,8 +76,10 @@ fn leak_layers(raw: Vec<GeoLayer>) -> &'static [LayerDesc] {
     for l in raw {
         let body = l.tag_is_body();
         let (loops, _) = leak_loops(l.loops);
+        let tag: &'static str = Box::leak(l.tag.into_boxed_str());
         out.push(LayerDesc {
-            tag: Box::leak(l.tag.into_boxed_str()),
+            tag,
+            part: PartKind::of_tag(tag),
             limb: l.limb,
             color: (l.accent[0], l.accent[1], l.accent[2]),
             blend: l.blend,

@@ -2,7 +2,6 @@
 //! pre-port version so `src/battle/view.rs` and `hud.rs` keep working.
 
 use super::terrain::TerrainKind;
-use super::world::World;
 use crate::data::BRUSHES;
 use crate::types::{BrushId, Vec2};
 
@@ -26,6 +25,8 @@ pub struct SnapUnit {
     pub team: u8,
     pub alive: bool,
     pub brush: BrushId,
+    /// The extracted stride phase `v_walk.x` (`Unit::anim.walk_phase`), the
+    /// cycle a gait picks its foot state from.
     pub phase: f32,
     /// Extracted `state[i]` (`c3e6031.pretty.js:11546`): Idle 0, Advance 1,
     /// Engage 2, Alert 3, Charge 4, Flee 5. The renderer reads it for gait.
@@ -78,7 +79,8 @@ pub struct SnapProjectile {
 /// The hill is a unit in the sim but not a *combatant*, so it is published on its
 /// own list: [`SnapUnit`] carries a palette brush and the HUD groups by brush, and
 /// a hill has neither. `hp_ratio` is what a renderer needs to show a hill being
-/// worn down, and `burning` to show it alight.
+/// worn down, and `burning` to show it alight. Its growth rides beside it in
+/// [`Snapshot::hill_growth`], index for index.
 #[derive(Clone, Debug, Default)]
 pub struct SnapHill {
     pub pos: Vec2,
@@ -96,6 +98,12 @@ pub struct Snapshot {
     pub projectiles: Vec<SnapProjectile>,
     /// Every colony's hill body, drawn as scenery rather than as a unit.
     pub hills: Vec<SnapHill>,
+    /// The animation channels beside each unit, index-parallel to `units`: the
+    /// mood that reddens an eye, the sway spring, the walk phase, the Giant's
+    /// meal and the clock its darting pupil reads.
+    pub motion: Vec<SnapMotion>,
+    /// How grown each hill in `hills` is, index-parallel to it.
+    pub hill_growth: Vec<SnapHillGrowth>,
     pub samples: Vec<(f32, u32, u32)>,
     pub left_alive: u32,
     pub right_alive: u32,
@@ -104,96 +112,12 @@ pub struct Snapshot {
     pub kills: Vec<super::kill_log::Kill>,
 }
 
-impl Snapshot {
-    pub fn rebuild(&mut self, w: &World) {
-        self.units.clear();
-        self.terrains.clear();
-        self.projectiles.clear();
-        self.hills.clear();
-        self.kills.clear();
-        if w.records.kills.enabled {
-            self.kills.extend(w.records.kills.iter().copied());
-        }
-        for u in &w.units {
-            // A prop is not a unit on the field: the hill is published on
-            // `hills` so the renderer draws it as scenery, not as a brush body.
-            if u.is_prop() {
-                if super::hill::is_hill(u) {
-                    self.hills.push(SnapHill {
-                        pos: u.pos,
-                        radius: u.radius,
-                        hp_ratio: u.hp_ratio(),
-                        team: u.team,
-                        alive: u.alive,
-                        burning: u.burning > 0.0,
-                    });
-                }
-                continue;
-            }
-            let (pose, pose_variant) = super::pose::pose_for(u);
-            self.units.push(SnapUnit {
-                pos: u.pos,
-                z: u.z,
-                facing: u.facing,
-                hp_ratio: u.hp_ratio(),
-                team: u.team,
-                alive: u.alive,
-                brush: BrushId(u.def as u32),
-                phase: u.facing,
-                state: u.state,
-                morale: u.morale,
-                plague: u.plague > 0.0 && w.time - u.plague_at >= super::plague::ONSET,
-                bravery: u.bravery,
-                radius: u.radius,
-                color: color_of(BrushId(u.def as u32)),
-                pose,
-                pose_variant,
-            });
-        }
-        for t in &w.terrains {
-            let (aspect, canopy) = match t.shape {
-                super::terrain::Shape::Box { aspect } => (aspect, 0.0),
-                super::terrain::Shape::Circle => (0.0, t.canopy_radius().unwrap_or(0.0)),
-            };
-            self.terrains.push(SnapTerrain {
-                kind: match t.kind {
-                    TerrainKind::Wall => 0,
-                    TerrainKind::Water => 1,
-                    TerrainKind::Ice => 2,
-                    TerrainKind::Mines => 3,
-                    TerrainKind::Banana => 4,
-                    TerrainKind::Barrel => 5,
-                    TerrainKind::Tree => 6,
-                },
-                pos: t.pos,
-                radius: t.radius,
-                hp: t.hp,
-                aspect,
-                canopy,
-            });
-        }
-        for p in &w.projectiles {
-            if p.alive {
-                self.projectiles.push(SnapProjectile {
-                    pos: p.pos,
-                    kind: 0,
-                    trail: p.trail,
-                });
-            }
-        }
-        self.samples = w.samples.clone();
-        self.left_alive = w
-            .units
-            .iter()
-            .filter(|u| u.alive && u.team == 0 && !u.is_prop())
-            .count() as u32;
-        self.right_alive = w
-            .units
-            .iter()
-            .filter(|u| u.alive && u.team == 1 && !u.is_prop())
-            .count() as u32;
-    }
-}
+#[path = "snapshot_motion.rs"]
+mod motion_rows;
+pub use motion_rows::{SnapHillGrowth, SnapMotion};
+
+#[path = "snapshot_rebuild.rs"]
+mod rebuild;
 
 #[cfg(test)]
 #[path = "snapshot_tests.rs"]

@@ -17,6 +17,43 @@ pub struct Loop {
     pub hole: bool,
 }
 
+/// How a layer moves with the sway spring, resolved from its tag once at parse, so the per-frame
+/// draw never compares strings.
+#[derive(Clone, Copy, PartialEq, Eq, Debug, Default)]
+pub enum PartKind {
+    /// Fixed to the body.
+    #[default]
+    Still,
+    /// A held weapon: it lags and bobs about the hand (`c3e6031.pretty.js:2787`).
+    Weapon,
+    /// Headgear: it rocks about the hat's pivot (`:2857`).
+    Hat,
+    /// A Roman's plume: the hat's rock plus `0.45` of its own (`:22213`).
+    Plume,
+    /// A wizard's cone: plus `0.45` of its own.
+    HatCone,
+    /// A ninja's headband tails: plus `0.35` of their own.
+    Tails,
+}
+
+impl PartKind {
+    /// The sway a layer's tag names, read once when the geometry file is parsed.
+    pub fn of_tag(tag: &str) -> PartKind {
+        match tag {
+            "rifle" | "bow" | "lance" | "spear" | "spear.head" | "staff" | "staff.skull" => {
+                PartKind::Weapon
+            }
+            "crest" => PartKind::Plume,
+            "hat" => PartKind::HatCone,
+            "headband.tails" => PartKind::Tails,
+            "helmet" | "helmet.brim" | "hat.brim" | "hat.crown" | "hood" | "headband.knot" => {
+                PartKind::Hat
+            }
+            _ => PartKind::Still,
+        }
+    }
+}
+
 /// One part of a brush the shader paints on its own: the body, a boot, an eye white, a pupil, a
 /// helmet. Each has its own loops and its own colour, and the layer list is already in the shader's
 /// paint order (`bean()`, `c3e6031.pretty.js:22213`), so drawing is a straight walk down it.
@@ -25,6 +62,8 @@ pub struct LayerDesc {
     /// The part it is: the shape table's tag (`body`, `foot.0`, `eye`, `pupil`, `helmet`, `rifle`).
     #[cfg_attr(not(test), allow(dead_code))]
     pub tag: &'static str,
+    /// How it moves with the sway spring.
+    pub part: PartKind,
     /// Which limb of its pair it is (the shader steps the two on opposite phases); -1 if not one.
     pub limb: i8,
     /// The palette colour, straight from the reference's `u_palette`.

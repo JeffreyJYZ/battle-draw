@@ -84,7 +84,7 @@ fn the_draw_path_allocates_nothing_after_parse() {
             let _ = l.shade((0.5, 0.5, 0.5));
         }
         let _ = walk_of(BrushId(i % 29));
-        let _ = Step::of_phase(i as f32 * 0.1, 1.0);
+        let _ = Step::of_phase(i as f32 * 0.1);
     }
     test_alloc::arm(false);
     assert_eq!(test_alloc::count() - before, 0, "a layer lookup allocated");

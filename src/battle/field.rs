@@ -13,6 +13,7 @@ use crate::battle::canopy_front;
 use crate::battle::effects;
 use crate::battle::terrain_layer;
 use crate::sim::snapshot::Snapshot;
+use crate::sim::{pose, state};
 use crate::ui::theme as t;
 use crate::visuals;
 use rune::{Color, Shape};
@@ -24,19 +25,22 @@ pub fn shape(snap: &Snapshot, order: &[usize], w: f32, h: f32) -> Shape {
     terrain_layer::draw(&mut sh, snap);
     // Hills are scenery under everyone: a mound the ants stand on and walk past, drawn from the
     // snapshot's own hill list (`Snapshot::hills`), before any unit can cover it.
-    for h in &snap.hills {
+    for (k, h) in snap.hills.iter().enumerate() {
         if !h.alive {
             continue;
         }
-        // The snapshot carries no colony size (the extracted `more.x` is the hill unit's
-        // `aim.x / 3`, and `SnapHill` publishes neither), so the mound is drawn at the hill's
-        // remaining life: a full hill is the tall heap, a worn one lower.
+        // Growth rides beside the hill (`Snapshot::hill_growth`), index for index: its real size
+        // (`more.x`) and entrance count (`more.y`). A snapshot without it (a bench, an old
+        // fixture) falls back to remaining life and the shader's one entrance, so a hill is never
+        // drawn as a bare lump.
+        let growth = snap.hill_growth.get(k).copied();
         visuals::draw_hill(
             &mut sh,
             h.pos,
             h.radius,
             visuals::HillLook {
-                size: h.hp_ratio.clamp(0.0, 1.0),
+                size: growth.map_or(h.hp_ratio.clamp(0.0, 1.0), |g| g.size.clamp(0.0, 1.0)),
+                entrances: growth.map_or(1, |g| g.entrances),
                 burning: h.burning,
             },
         );
@@ -70,12 +74,36 @@ pub fn shape(snap: &Snapshot, order: &[usize], w: f32, h: f32) -> Shape {
                 continue;
             }
             let tint = effects::draw::flashed_tint(u.color, e.flash_of(i));
-            // The pose and the walk state come from the snapshot together: a moving unit's phase
-            // picks which foot leads. This is the only change to the pass, which the brief allows.
-            let (pose, step) = visuals::pose_and_step(u.pose, u.pose_variant, u.phase, u.facing);
+            // The pose and the walk state come from the snapshot together: the unit's real stride
+            // phase picks which foot leads.
+            let (unit_pose, step) = visuals::pose_and_step(u.pose, u.pose_variant, u.phase);
+            // The sway and face channels ride beside the unit (`Snapshot::motion`), index for
+            // index; a snapshot without them draws a unit at rest.
+            let m = snap.motion.get(i).copied().unwrap_or_default();
+            let motion = visuals::Motion {
+                sway: m.sway,
+                // The same `v_walk.x` the motion row carries, read from the unit row so the gait
+                // still steps when no motion row was built.
+                walk_phase: u.phase,
+                // `walk.y` (stride size) is not published: the gait's weight is the unit's own
+                // motion signal, the walk pose or a state that moves it.
+                stride: if u.pose == pose::POSE_WALK
+                    || matches!(u.state, state::ADVANCE | state::CHARGE | state::FLEE)
+                {
+                    1.0
+                } else {
+                    0.0
+                },
+                angry: m.angry,
+                eating: m.eating,
+                time: m.time,
+                dart_seed: m.dart_seed,
+            };
             // Extracted: a unit's quad spans ±3 body radii, so its drawn width is `3 * radius`.
             let quad = 3.0 * u.radius;
-            visuals::draw_unit_pose(&mut sh, u.brush, pose, u.pos, u.facing, quad, tint, step);
+            visuals::draw_unit_pose(
+                &mut sh, u.brush, unit_pose, u.pos, u.facing, quad, tint, step, motion,
+            );
         }
     });
     // The canopy's front pass: the leaves a unit behind a tree is under, cut where a perched or

@@ -19,12 +19,13 @@
 //! ellipse, so its outline is found by walking a ray out to the zero of the shader's own SDF
 //! expression, which samples that boundary at any size.
 //!
-//! Not drawn, and why: the scattered grains are a per-cell hash of the position (no polygon), the
-//! darker near side is `max(mound + OL, -ellipse)` (a fill cannot express that clip), and its
-//! entrance holes need `aim.y` (how many) and `aim.x` (where round), which the snapshot does not
-//! carry (`module527.txt:468-477`).
+//! Not drawn, and why: the scattered grains are a per-cell hash of the position (no polygon) and
+//! the darker near side is `max(mound + OL, -ellipse)` (a fill cannot express that clip). The
+//! entrances are drawn from [`HillLook::entrances`] at the shader's own angle formula; what the
+//! shader calls `more.z`, the wander that turns them round the hill, is not carried by the
+//! snapshot, so they sit evenly about the front.
 
-use super::draw::Frame;
+use super::frame::Frame;
 use super::hill_mound::mound_loop;
 use super::shade::{INK, OL_BASE, rim_points};
 use crate::types::Vec2;
@@ -37,13 +38,20 @@ pub const DIRT: (f32, f32, f32) = (168.0 / 255.0, 124.0 / 255.0, 84.0 / 255.0);
 /// The charred mix burning dirt takes towards, `vec3(0.2, 0.15, 0.12)` (`:22213`).
 const CHAR: (f32, f32, f32) = (0.2, 0.15, 0.12);
 /// The dark inside its hole and entrances, `vec3(0.1, 0.07, 0.05)` (`:22213`).
-const HOLE_DARK: (f32, f32, f32) = (0.1, 0.07, 0.05);
+pub const HOLE_DARK: (f32, f32, f32) = (0.1, 0.07, 0.05);
+/// The spread between two entrances, `0.62` radians (`:22213`).
+const ENTRANCE_SPREAD: f32 = 0.62;
+/// The shader's entrance loop draws at most four (`k < 4`, `:1719`).
+const ENTRANCE_MAX: usize = 4;
 
-/// What a hill looks like: how grown its mound is, and whether it is alight.
+/// What a hill looks like: how grown its mound is, how many entrances it has, and whether it is
+/// alight.
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub struct HillLook {
     /// The colony's size, 0..1: the shader's `more.x`, which sets the mound's height.
     pub size: f32,
+    /// Its entrance holes, the shader's `more.y`: `1 + floor(size)` capped at 4 in the sim.
+    pub entrances: u8,
     /// `more.w > 0.5`: a burning hill's dirt is charred.
     pub burning: bool,
 }
@@ -138,8 +146,29 @@ pub fn draw_hill(sh: &mut rune::Shape, pos: Vec2, radius: f32, look: HillLook) {
         FillRule::EvenOdd,
         rgba(HOLE_DARK),
     );
+
+    // Its entrances: holes on its slopes round the front, each with a lip of dirt
+    // (`antHillBean`, `:1716-1726`). `more.z`, the wander that turns them, is not carried.
+    let n = (look.entrances as usize).min(ENTRANCE_MAX);
+    for i in 0..n {
+        // The shader writes `1.5708` (a quarter turn, the front of the hill); the constant is the
+        // same angle written exactly.
+        let a = std::f32::consts::FRAC_PI_2 + (i as f32 - (n as f32 - 1.0) * 0.5) * ENTRANCE_SPREAD;
+        let p = [a.cos() * 0.66, 0.08 + a.sin() * 0.32 - hgt * 0.2];
+        let lip = at(ellipse_pts([p[0], p[1] - 0.03], [0.16, 0.1], 16));
+        inked(sh, &lip, mix(dirt, (1.0, 1.0, 1.0), 0.12), OL_BASE * 0.6, r);
+        let hole = at(ellipse_pts(p, [0.11, 0.06], 16));
+        *sh = std::mem::take(sh).fill_path_with(
+            &Path::new().polygon(hole),
+            FillRule::EvenOdd,
+            rgba(HOLE_DARK),
+        );
+    }
 }
 
+#[cfg(test)]
+#[path = "tests/hill_entrances.rs"]
+mod entrances;
 #[cfg(test)]
 #[path = "tests/hill.rs"]
 mod tests;

@@ -70,9 +70,10 @@ pub struct KillRecord {
     /// (`motion_for(def).mass`) stands in, the same value the toss and
     /// locomotion passes read.
     pub victim_mass: f32,
-    /// Extracted `killerGen` (`c3:14314`, `u.gen[killer]`). A unit slot here is
-    /// never removed or reused, so a generation has nothing to disambiguate;
-    /// the killer's spawn id (`Unit::id`) stands in.
+    /// Extracted `killerGen` (`c3:14314`, `u.gen[killer]`), packed with the
+    /// killer's unit index: low 16 bits the index, above it the generation
+    /// ([`super::records::pack_killer`]). The pair tells two units of one brush
+    /// apart, and a reused slot apart from its previous occupant.
     pub killer_gen: u32,
 }
 
