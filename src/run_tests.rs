@@ -1,15 +1,31 @@
-//! The hold and its two triggers: the Start control and `Enter`.
+//! The hold and its triggers, and which mode is held at all: only team mode.
 
 use super::*;
 use crate::app::{AppState, stroke};
-use crate::ui::dump::{dump, rect_of, row_with_key, text_of};
+use crate::ui::dump::{dump, row_with_key};
 use crate::ui::theme as t;
-use rune::{Env, Runtime};
 
 const SIZE: (f32, f32) = (t::CANVAS_W, t::CANVAS_H);
 
-/// Two squads facing each other across the midline, built held.
+/// Two squads facing each other across the midline, built held. Only a team round is
+/// held (`setTeams` → `setHolding(true)`, `c3e6031.pretty.js:10414`), so this is one.
 fn held() -> AppState {
+    let mut s = AppState::headless();
+    s.editor.team_battle = true;
+    s.editor
+        .drawing
+        .strokes
+        .push(stroke(0, 200.0, 420.0, 320.0));
+    s.editor
+        .drawing
+        .strokes
+        .push(stroke(0, 860.0, 1080.0, 320.0));
+    s.start_battle();
+    s
+}
+
+/// The same two squads in normal mode, which is never held.
+fn unheld() -> AppState {
     let mut s = AppState::headless();
     s.editor
         .drawing
@@ -41,8 +57,9 @@ fn positions(s: &AppState) -> Vec<(f32, f32)> {
         .collect()
 }
 
-/// The freeze the reference calls `holding`: nothing moves, the clock stays at zero,
-/// and only Start releases it (`c3e6031.pretty.js:6169`, `6690`, `10419`).
+/// The freeze the reference calls `holding`, and it is team mode's alone: nothing moves,
+/// the clock stays at zero, and only Start releases it (`c3e6031.pretty.js:6169`, `6690`,
+/// `10414`).
 #[test]
 fn units_stay_frozen_until_start_then_move() {
     let mut s = held();
@@ -66,35 +83,42 @@ fn units_stay_frozen_until_start_then_move() {
     assert_ne!(before, positions(&s), "the units never moved after Start");
 }
 
-/// The button is the shell's trigger: pressing it calls `start_round` and no more.
+/// Normal mode has no holding phase: `sim.holding` starts `false` (`:6803`) and only
+/// `setTeams` and `clear` ever set it (`:10414`, `:10435`), so the round fights from its
+/// first frame with a delta and no Start pill is drawn.
 #[test]
-fn clicking_start_releases_the_round() {
-    let mut rt = Runtime::new(held(), crate::app::view, SIZE, Env::default());
-    rt.frame(0.0);
-    let btn = rt
-        .elements()
-        .into_iter()
-        .find(|e| e.key.as_deref() == Some("start"))
-        .expect("no Start button while held");
-    let (x, y) = (
-        btn.rect[0] + btn.rect[2] * 0.5,
-        btn.rect[1] + btn.rect[3] * 0.5,
-    );
-    rt.pointer_move(x, y);
-    rt.pointer_down(x, y);
-    rt.pointer_up(x, y);
-    rt.frame(1.0 / 60.0);
+fn a_normal_battle_ticks_on_the_first_frame_with_no_pill() {
+    let mut s = unheld();
     assert!(
-        rt.state.battle.as_ref().unwrap().started,
-        "the click did not start it"
+        s.battle.as_ref().unwrap().started,
+        "a normal battle must not be held"
+    );
+    let before = positions(&s);
+    let mut tx = Tx::default();
+    // Frame 0 only establishes `last_time` and carries no delta, so the first frame that
+    // has one is the next.
+    poll(&mut s, 0.0, &mut tx);
+    poll(&mut s, 1.0 / 60.0, &mut tx);
+    assert!(
+        s.battle.as_ref().unwrap().world.time > 0.0,
+        "the first frame with a delta banked no time"
+    );
+    assert_ne!(before, positions(&s), "the units never moved");
+    assert!(
+        row_with_key(&dump(s, SIZE), "start").is_none(),
+        "normal mode drew a Start pill"
     );
 }
 
-/// `Enter` on the editor builds the battle **held**; `Enter` again releases it. That is
-/// the reference's `onKey`: Enter while `holding` calls `startRound()` (`1ba73cf.js`).
+/// `Enter` on the editor builds the battle the toggle selects: a team round comes up
+/// **held** and `Enter` again releases it (`onKey`: `Enter` while `holding` calls
+/// `startRound()`, `1ba73cf.js`), while a normal round is already running.
 #[test]
-fn enter_builds_held_and_enter_again_starts() {
+fn enter_builds_held_in_team_mode_and_running_in_normal_mode() {
+    let mut tx = Tx::default();
+
     let mut s = AppState::headless();
+    s.editor.team_battle = true;
     s.editor
         .drawing
         .strokes
@@ -103,64 +127,31 @@ fn enter_builds_held_and_enter_again_starts() {
         .drawing
         .strokes
         .push(stroke(0, 860.0, 1080.0, 320.0));
-    let mut tx = Tx::default();
-
     assert!(on_key(&mut s, &enter(), &mut tx));
     assert_eq!(s.screen, Screen::Battle);
     assert!(
         !s.battle.as_ref().unwrap().started,
-        "Enter must not start the round"
+        "a team battle must come up held"
     );
-
     assert!(on_key(&mut s, &enter(), &mut tx));
     assert!(
         s.battle.as_ref().unwrap().started,
         "Enter did not release the hold"
     );
-}
 
-/// The control is drawn only while held: the reference renders it under
-/// `v-if="t.holding"`, and it must not linger once the round runs.
-#[test]
-fn the_start_button_shows_only_while_held() {
-    let s = held();
-    let rows = dump(s, SIZE);
+    let mut n = AppState::headless();
+    n.editor
+        .drawing
+        .strokes
+        .push(stroke(0, 200.0, 420.0, 320.0));
+    n.editor
+        .drawing
+        .strokes
+        .push(stroke(0, 860.0, 1080.0, 320.0));
+    assert!(on_key(&mut n, &enter(), &mut tx));
     assert!(
-        row_with_key(&rows, "start").is_some(),
-        "no Start button while held"
-    );
-
-    let mut s = held();
-    s.start_round();
-    let rows = dump(s, SIZE);
-    assert!(
-        row_with_key(&rows, "start").is_none(),
-        "Start outlived the hold"
-    );
-}
-
-/// Label, size and place from `#start` and `.big-button` (`1ba73cf.js`): 136 × 44,
-/// centred, 120 pt above the bottom, reading `START`.
-#[test]
-fn the_start_button_is_the_reference_big_red_one() {
-    let rows = dump(held(), SIZE);
-    let row = row_with_key(&rows, "start").expect("no Start button");
-    let [x, y, w, h] = rect_of(row);
-    assert_eq!((w, h), (133.0, 44.0), "wrong size: {row}");
-    assert!(
-        (x + w * 0.5 - SIZE.0 * 0.5).abs() < 0.5,
-        "not centred: {row}"
-    );
-    assert!(
-        (y + h - (SIZE.1 - 120.0)).abs() < 0.5,
-        "not 120 pt up: {row}"
-    );
-    let label = row_with_key(&rows, "start-text").expect("no Start label");
-    assert_eq!(text_of(label).trim(), "START", "wrong label: {label}");
-    assert_eq!(
-        crate::ui::dump::label_of(row),
-        "Start (Enter)",
-        "title must match the reference's: {row}"
+        n.battle.as_ref().unwrap().started,
+        "a normal battle must start on the drawing, not on a second Enter"
     );
 }
 
@@ -196,3 +187,6 @@ fn entering_team_mode_clears_and_reholds() {
         "a team battle must be held until Start"
     );
 }
+
+#[path = "run_tests_start.rs"]
+mod start;

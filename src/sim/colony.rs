@@ -14,14 +14,27 @@
 //! retreat-on-damage path: an ant whose `subState` is the mid-strike marker (`2`)
 //! and which takes at least `0.3 * maxHp` in a single blow retreats
 //! (`c3e6031.pretty.js:23353-23356`), and its strike sets that marker.
+//!
+//! # How a colony is fed
+//!
+//! The bundle's colony starts with **nothing** (`c3e6031.pretty.js:22090-22096`
+//! zeroes `workers`, `soldiers`, `food`, `eggs`). It is fed by its own ants
+//! walking home: an ant that comes within 5 px of the hill is absorbed
+//! (`module527.txt:341-352`) and adds one to `workers`, and one that arrives as
+//! `Returning` also banks `0.3` food (`:348`). A colony therefore only ever
+//! grows from ants that exist, which for a fresh battle means the ants the
+//! drawing placed — they attach at `Ant.init` (`:151`) and walk in.
 
+use super::ant;
+use super::colony_forage;
 use super::world::World;
 use crate::types::Vec2;
 
 pub use super::colony_consts::{
-    CARRYING, DEFENDING, DIGGING, EGG_CAP, FOOD_PER_EGG, FORAGING, HATCH_INTERVAL, HOME, LIVE_CAP,
-    MAX_ALIVE, RETURNING, SOLDIER_FROM, SOLDIER_SHARE, SPAWN_HOLD, digger_target,
+    CARRYING, DEFENDING, DIGGING, EGG_CAP, FOOD_PER_EGG, FORAGE_OUT_CAP, FORAGING, HATCH_INTERVAL,
+    HOME, LIVE_CAP, MAX_ALIVE, RETURNING, SOLDIER_FROM, SOLDIER_SHARE, SPAWN_HOLD, digger_target,
 };
+use super::state;
 
 #[derive(Clone, Debug)]
 pub struct Colony {
@@ -46,15 +59,20 @@ pub struct Colony {
 
 impl Colony {
     pub fn new(team: u8, hill: Vec2) -> Self {
+        Self::at(team, hill, team as i32 + 1)
+    }
+
+    /// A colony at `hill` whose ants carry the spawn slot `slot`, the extracted
+    /// `col.spawning = e + 1` (`:4716`). Every colony in a battle needs its own,
+    /// so an ant can be matched back to the hill that poured it.
+    pub fn at(team: u8, hill: Vec2, slot: i32) -> Self {
         Self {
             team,
             hill,
             state: DEFENDING,
             workers: 4,
             soldiers: 2,
-            // Extracted: `col.spawning = e + 1` during a spawn; the slot id is
-            // stable per colony here so spawned units can be counted.
-            spawning: team as i32 + 1,
+            spawning: slot,
             spawned: 0,
             next_spawn: 0.0,
             cohort: -1,
@@ -64,42 +82,13 @@ impl Colony {
         }
     }
 
-    /// Extracted hatch step (`c3e6031.pretty.js:4579-4589`): spend food on eggs,
-    /// and once [`HATCH_INTERVAL`] has passed since the last hatch, turn one egg
-    /// into a soldier (at `n >= 16`, up to the 20% share) or a worker.
-    ///
-    /// Returns `Some(true)` when a soldier hatched, `Some(false)` for a worker,
-    /// `None` when nothing hatched this tick.
-    pub fn hatch(&mut self, time: f32, indoors: u32) -> Option<bool> {
-        while self.food >= FOOD_PER_EGG && indoors + self.eggs < EGG_CAP {
-            self.food -= FOOD_PER_EGG;
-            self.eggs += 1;
-        }
-        if self.eggs == 0 {
-            self.next_hatch = time + HATCH_INTERVAL;
-            return None;
-        }
-        // A colony that has just laid its first egg has never armed the timer;
-        // the reference only ever arms it from the empty branch above or from a
-        // hatch, so a fresh `next_hatch` of 0 would fire instantly at time 0.
-        if self.next_hatch <= 0.0 {
-            self.next_hatch = time + HATCH_INTERVAL;
-            return None;
-        }
-        if time < self.next_hatch {
-            return None;
-        }
-        self.eggs -= 1;
-        self.next_hatch = time + HATCH_INTERVAL;
-        if indoors >= SOLDIER_FROM
-            && (self.soldiers as f32) < SOLDIER_SHARE * (indoors as f32 + 1.0)
-        {
-            self.soldiers += 1;
-            Some(true)
-        } else {
-            self.workers += 1;
-            Some(false)
-        }
+    /// A colony a drawing seeded: the extracted `col.create`
+    /// (`c3e6031.pretty.js:22075-22110`), which zeroes the whole reserve. The
+    /// drawing's own ants are absorbed into it at setup (see [`seed_world`]).
+    pub fn seeded(team: u8, hill: Vec2, slot: i32, cohort: i32) -> Self {
+        let mut c = Self::at(team, hill, slot);
+        c.cohort = cohort;
+        c
     }
 
     /// Food a returning forager brings home (`c3e6031.pretty.js:4577`,
@@ -119,6 +108,31 @@ impl Colony {
             None
         }
     }
+
+    /// The extracted pour, `le` (`c3e6031.pretty.js:4710-4742`): a fresh
+    /// `Foraging` ant at the hill, aimed at an extracted forage point. The
+    /// caller has already spent the worker via [`Colony::pick`].
+    pub fn pour_forager(&mut self, w: &mut World) -> Option<usize> {
+        let point = colony_forage::pick_point(w, self.hill);
+        let idx = ant::spawn_ant(w, self, false, state::ANT_FORAGING)?;
+        colony_forage::send_out(&mut w.units[idx], point, w.time);
+        // Extracted `col.nextOut[e] = v + 1.6 * rng.range(0.6, 1.4)` (`:4695`).
+        let jitter = w.rng.range(0.6, 1.4);
+        self.next_spawn = w.time + colony_consts::POUR_INTERVAL * jitter;
+        Some(idx)
+    }
+
+    /// One ant came home: the extracted absorb (`module527.txt:342-352`), which
+    /// adds the body back to the reserve. Kept for the reserve accounting a
+    /// caller may want; the colony loop feeds its reserve from hatches instead
+    /// (see [`tick`]).
+    pub fn absorb(&mut self, soldier: bool) {
+        if soldier {
+            self.soldiers += 1;
+        } else {
+            self.workers += 1;
+        }
+    }
 }
 
 /// One colony tick, the extracted pour loop (`c3e6031.pretty.js:4660-4680`):
@@ -136,33 +150,25 @@ pub fn tick(w: &mut World, colony: &mut Colony) {
     let indoors = colony.workers + colony.soldiers;
     // Hatch first: the egg cycle is independent of whether a foe is present.
     colony.hatch(w.time, indoors);
-    if enemy_near(w, colony) {
+    // The ants already out are stepped before anything new is poured: one that
+    // arrives banks its food and goes straight back out.
+    colony_forage::step_ants(w, colony);
+    if colony_forage::enemy_near(w, colony) {
         colony.state = DEFENDING;
         try_spawn(w, colony);
-    } else if colony.workers > 0 {
+    } else if colony.workers > 0 || ant::live_ants(w, colony) > 0 {
         colony.state = FORAGING;
+        super::colony_pour::pour_forager(w, colony);
     } else {
         // Nothing left to for with: the hill sits idle rather than vanishing.
         colony.state = HOME;
     }
 }
 
-/// True when an enemy is inside the alarm radius. The extracted alarm window is
-/// `col.alarmUntil` (`c3e6031.pretty.js:4652`); here a live foe within 400 px of
-/// the hill raises it.
-fn enemy_near(w: &World, colony: &Colony) -> bool {
-    let enemy = if colony.team == 0 { 1 } else { 0 };
-    w.units.iter().any(|u| {
-        u.alive && u.team == enemy && {
-            let dx = u.pos.x - colony.hill.x;
-            let dy = u.pos.y - colony.hill.y;
-            dx * dx + dy * dy < 400.0 * 400.0
-        }
-    })
-}
-
 /// True when a unit belongs to `colony` (match by spawn slot).
 pub use super::ant::{owns, retreat_on_damage, step_carry, try_spawn};
+
+use super::colony_consts;
 
 #[cfg(test)]
 #[path = "colony_tests.rs"]

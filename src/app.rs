@@ -7,7 +7,7 @@ use crate::prefs::MutePref;
 use crate::sim::battle::Battle;
 use crate::sim::clock::Clock;
 use crate::types::Screen;
-use crate::ui::result::{self, Outcome, TeamId};
+use crate::ui::result::{self, Outcome, Report, TeamId};
 use rune::{Cx, El, text};
 
 /// The dotted midline the two teams are split on.
@@ -18,6 +18,9 @@ pub struct AppState {
     pub editor: editor::EditorState,
     pub battle: Option<Battle>,
     pub outcome: Option<Outcome>,
+    /// Both teams' per-unit tallies, built once from the finished battle beside
+    /// [`Self::outcome`] and never rebuilt, so the card's rows cannot drift mid-screen.
+    pub report: Option<Report>,
     pub clock: Clock,
     pub last_time: Option<f64>,
     pub paused: bool,
@@ -71,23 +74,27 @@ impl AppState {
 
     /// Splits the drawing at the midline, then builds the battle the toggle selects.
     ///
-    /// The new battle is **held** (`Battle::started == false`), so the units are
-    /// spawned and drawn but the sim does not tick until the Start button, or
-    /// [`Self::start_round`], is pressed. That is the reference's `holding`
-    /// state (`c3e6031.pretty.js:10419`, `10435`).
+    /// The hold is **team-mode only**. In the reference `sim.holding` starts `false`
+    /// (`:6803`) and only `setTeams` (`:10414`) and `clear` (`:10435`) ever set it, so a
+    /// normal round is already running when its units appear and needs no Start, while a
+    /// team round is spawned and drawn but frozen until Start (`:6169`, `:6690`).
     pub fn start_battle(&mut self) {
+        let teams = self.editor.team_battle;
         let (left, right) = split_at_midline(&self.editor.drawing);
-        self.battle = Some(if self.editor.team_battle {
+        self.battle = Some(if teams {
             Battle::new_team(&left, &right, self.seed)
         } else {
             Battle::new_normal(&left, &right, self.seed)
         });
         if let Some(b) = self.battle.as_mut() {
             b.world.sounds.clear();
+            // Drawing is the trigger in normal mode: nothing holds the units back.
+            b.started = !teams;
         }
         // A new fight starts with no flash, pop or debris carried over from the last.
         crate::battle::effects::reset();
         self.outcome = None;
+        self.report = None;
         self.paused = false;
         self.clock = Clock::new();
         self.last_time = None;
@@ -100,6 +107,10 @@ impl AppState {
     }
 
     /// Routes to the result screen once the sim reports a winner, keeping its alive series.
+    ///
+    /// The report is built **here and only here**, from the finished battle, in the same
+    /// guarded block that first sets [`Self::outcome`]: one battle gets one outcome and one
+    /// tally, and a later frame returns on the guard without rebuilding either.
     pub fn finish_if_done(&mut self) {
         let Some(b) = &self.battle else { return };
         if !b.done || self.outcome.is_some() {
@@ -110,6 +121,7 @@ impl AppState {
             Some(1) => Some(TeamId::Blue),
             _ => None,
         };
+        self.report = Some(Report::from_battle(b));
         self.outcome = Some(Outcome {
             winner,
             series: b.world.samples.clone(),
@@ -136,6 +148,7 @@ impl AppState {
     pub fn back_to_editor(&mut self) {
         self.battle = None;
         self.outcome = None;
+        self.report = None;
         self.screen = Screen::Editor;
     }
 }
@@ -156,9 +169,10 @@ pub fn view(s: &AppState, cx: &mut Cx<AppState>) -> El {
             Some(b) => battle_view::render(b, s.paused, s.muted, viewport),
             None => text("no battle").key("none"),
         },
-        Screen::Result => match &s.outcome {
-            Some(o) => result::view(o),
-            None => text("no result").key("none"),
+        Screen::Result => match (&s.outcome, &s.report) {
+            (Some(o), Some(r)) => result::view_with(o, r),
+            (Some(o), None) => result::view(o),
+            (None, _) => text("no result").key("none"),
         },
     }
 }
@@ -166,6 +180,10 @@ pub fn view(s: &AppState, cx: &mut Cx<AppState>) -> El {
 #[cfg(test)]
 #[path = "app_tests.rs"]
 mod tests;
+
+#[cfg(test)]
+#[path = "app_tests_report.rs"]
+mod report_tests;
 
 #[cfg(test)]
 #[path = "app_tests_audio.rs"]

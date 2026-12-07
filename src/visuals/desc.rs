@@ -1,0 +1,119 @@
+//! The read-only description of what a brush draws: its silhouette, its layers and its walk.
+//!
+//! Every one of these is a `'static` view into `assets/data/unit-geometry.json`, parsed once by
+//! `store.rs`. Nothing here allocates, and nothing is computed at draw time: the layer list is
+//! already in the shader's paint order and the walk offsets are already tabulated.
+//!
+//! The reference is one fragment shader painting a unit part by part (`bean()`,
+//! `c3e6031.pretty.js:22213`); these types are that painting, written down.
+
+/// A closed loop of the drawn silhouette, in body radii from the unit's feet. `hole` comes from the
+/// file so a reader and the tests can tell a real hole (the ice sheet's chip) from an outline; the
+/// even-odd fill rule is what actually cuts it when drawing.
+#[derive(Clone, Copy)]
+pub struct Loop {
+    pub pts: &'static [(f32, f32)],
+    #[allow(dead_code)]
+    pub hole: bool,
+}
+
+/// One part of a brush the shader paints on its own: the body, a boot, an eye white, a pupil, a
+/// helmet. Each has its own loops and its own colour, and the layer list is already in the shader's
+/// paint order (`bean()`, `c3e6031.pretty.js:22213`), so drawing is a straight walk down it.
+#[derive(Clone, Copy)]
+pub struct LayerDesc {
+    /// The part it is: the shape table's tag (`body`, `foot.0`, `eye`, `pupil`, `helmet`, `rifle`).
+    #[cfg_attr(not(test), allow(dead_code))]
+    pub tag: &'static str,
+    /// Which limb of its pair it is (the shader steps the two on opposite phases); -1 if not one.
+    pub limb: i8,
+    /// The palette colour, straight from the reference's `u_palette`.
+    pub color: (f32, f32, f32),
+    /// How much of the unit's own body colour is mixed in (a slime's bubble is `mix(base, white)`).
+    pub blend: f32,
+    /// A multiplier applied after the blend (a ninja's sash is `fill * 0.62`).
+    #[cfg_attr(not(test), allow(dead_code))]
+    pub mul: f32,
+    /// The layer's own extent in body radii: the largest `|x|` or `|y|` of its loops. A layer too
+    /// small to see at a unit's size is skipped, which is what keeps a crowded field's cost down.
+    pub extent: f32,
+    /// Whether it is the unit's silhouette. The body is never skipped, however small the unit.
+    pub body: bool,
+    pub loops: &'static [Loop],
+}
+
+impl LayerDesc {
+    /// The colour this layer is drawn in, given the unit's own body tint: the body layer is the
+    /// tint itself, an eye is ivory, a sash is the tint darkened. The shader's own blend.
+    pub fn shade(&self, body: (f32, f32, f32)) -> (f32, f32, f32) {
+        let t = self.blend.clamp(0.0, 1.0);
+        let mix = |c: f32, b: f32| (c + (b - c) * t) * self.mul;
+        (
+            mix(self.color.0, body.0),
+            mix(self.color.1, body.1),
+            mix(self.color.2, body.2),
+        )
+    }
+}
+
+/// One brush's walk cycle: the foot offset at each of the two phases a static silhouette can carry.
+///
+/// The shader's `footStep` (`c3e6031.pretty.js:22213`) is continuous; a frozen silhouette can hold
+/// two of its states, and choosing between them by the unit's own phase is what makes a moving unit
+/// step. `offsets[phase][limb]` is that limb's offset in body radii, feet frame (-y up).
+#[derive(Clone, Copy)]
+pub struct WalkDesc {
+    /// How far a foot reaches forward and back of its hip, body radii (`BEAN_REACH` and friends).
+    #[cfg_attr(not(test), allow(dead_code))]
+    pub reach: f32,
+    /// How high it lifts, body radii.
+    #[cfg_attr(not(test), allow(dead_code))]
+    pub lift: f32,
+    pub offsets: [[(f32, f32); 2]; 2],
+    /// False for a brush the shader gives no legs to (a slime, a prop): it draws its rest body.
+    pub has: bool,
+}
+
+impl WalkDesc {
+    /// A brush with no walk: both phases and limbs at zero, so a caller never needs a branch.
+    pub const REST: WalkDesc = WalkDesc {
+        reach: 0.0,
+        lift: 0.0,
+        offsets: [[(0.0, 0.0); 2]; 2],
+        has: false,
+    };
+}
+
+/// One pose's drawn silhouette, keyed by the name it came into the file under.
+#[derive(Clone, Copy)]
+pub struct PoseDesc {
+    pub name: &'static str,
+    pub loops: &'static [Loop],
+    /// Height of the posed silhouette, in body radii (feet 0 to highest ink).
+    #[cfg_attr(not(test), allow(dead_code))]
+    pub height: f32,
+    /// The pose's own layers, in the shader's paint order.
+    #[cfg_attr(not(test), allow(dead_code))]
+    pub layers: &'static [LayerDesc],
+}
+
+/// One brush's silhouette.
+#[derive(Clone, Copy)]
+pub struct SilDesc {
+    pub loops: &'static [Loop],
+    /// The parts the shader paints separately, in its paint order.
+    pub layers: &'static [LayerDesc],
+    /// The pose extremes the shader branches on for this brush, empty when it has none.
+    pub poses: &'static [PoseDesc],
+    /// The unit's height: feet (0) up to its highest ink, in body radii. The tests hold every brush
+    /// inside the quad with it; drawing itself uses the shape's own coordinates.
+    #[cfg_attr(not(test), allow(dead_code))]
+    pub height: f32,
+}
+
+/// What a brush draws in a pose: its silhouette, and the layers the shader paints it in.
+#[derive(Clone, Copy)]
+pub struct Resolved {
+    pub loops: &'static [Loop],
+    pub layers: &'static [LayerDesc],
+}

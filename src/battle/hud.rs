@@ -110,6 +110,10 @@ mod tests {
             morale: 1.0,
             plague: false,
             bravery: 1.0,
+            radius: 8.63,
+            color: crate::data::BRUSHES[brush as usize].color,
+            pose: crate::sim::pose::POSE_REST,
+            pose_variant: 0,
         }
     }
 

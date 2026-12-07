@@ -46,7 +46,9 @@ fn a_death_leaves_one_body_without_touching_the_sim() {
     e.update(&w, &sounds);
     assert_eq!(e.pops.len(), 1, "a dead unit drew twice");
 
-    for _ in 0..70 {
+    // The corpse lives for the ghost's whole window (`0.35 + 1.2 = 1.55 s`, `:27220-27222`), not
+    // the body's `1.1 s`, so it needs 94 frames at 60 Hz, not 70.
+    for _ in 0..100 {
         w.time += 1.0 / 60.0;
         e.update(&w, &sounds);
     }

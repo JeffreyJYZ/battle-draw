@@ -1,91 +1,132 @@
-//! Drawing a silhouette into a `Shape`: filled, turned, and for a unit with its feet on the point
-//! it occupies.
+//! Drawing a unit into a `Shape`: its layers, in the shader's paint order, with its feet stepped.
+//!
+//! The reference is one fragment shader painting a unit part by part: the feet, the body, the eyes,
+//! the pupils, the headgear, the weapon (`c3e6031.pretty.js:22213`, `bean()`). Each part is its own
+//! fill in its own colour, so `draw_unit_in` is a walk down the read-only layer list building one
+//! `Path` per layer. Nothing is allocated per unit beyond the `Shape`'s own buffers, and nothing is
+//! sorted: the file's layers are already in the shader's order.
+//!
+//! The walk is the shader's `footStep` at one of two phases. A limb layer is translated by its own
+//! offset (body radii, feet frame), which is exact for a bean's foot and an approximation for a
+//! beast's leg (see `tools/geom/walk.ts`).
 
-use super::{BrushId, Pose, desc, silhouette_pose};
+use super::walk::Step;
+use super::{BrushId, LayerDesc, Loop, Pose, WalkDesc, layers_pose, walk_of};
 use crate::types::Vec2;
 use rune::Color;
 use rune::shape::{FillRule, Path};
 
-/// Fill one loop list into `shape` with the feet frame and facing: the shared body of every draw.
-fn fill_loops(
-    shape: &mut rune::Shape,
-    loops: &[super::Loop],
+/// Where a unit's feet frame starts: `pos` is its feet, and a layer's coordinates are body radii up
+/// from there.
+pub(crate) struct Frame {
     feet: Vec2,
-    facing: f32,
-    quad: f32,
-    color: Color,
-) {
-    if loops.is_empty() {
-        return;
+    /// One body radius in points: the reference's quad spans ±3 radii, so `quad / 6`.
+    r: f32,
+    /// The facing's cosine and sine, so each point is one multiply and one add.
+    cf: f32,
+    sf: f32,
+}
+
+impl Frame {
+    pub(crate) fn new(feet: Vec2, facing: f32, quad: f32) -> Frame {
+        Frame {
+            feet,
+            r: quad.max(0.5) / 6.0,
+            cf: facing.cos(),
+            sf: facing.sin(),
+        }
     }
-    let r = quad.max(0.5) / 6.0;
-    let (cf, sf) = (facing.cos(), facing.sin());
-    let mut path = Path::new();
-    let mut any = false;
+
+    /// One point of a layer, in body radii, taken into the field.
+    pub(crate) fn at(&self, x: f32, y: f32) -> [f32; 2] {
+        let u = x * self.r;
+        let v = y * self.r;
+        [
+            self.feet.x + u * self.cf - v * self.sf,
+            self.feet.y + u * self.sf + v * self.cf,
+        ]
+    }
+}
+
+/// Build `path` from one layer's loops, every loop of the layer in one compound path so its even-odd
+/// rule cuts a real hole (the ice sheet's chip) and no two loops double-blend.
+pub(crate) fn layer_path(path: &mut Path, loops: &[Loop], f: &Frame, shift: (f32, f32)) {
     for l in loops {
         let mut first = true;
         for &(px, py) in l.pts {
-            let u = px * r;
-            let v = py * r;
-            let p = [feet.x + u * cf - v * sf, feet.y + u * sf + v * cf];
+            let p = f.at(px + shift.0, py + shift.1);
             if first {
-                path = path.move_to(p);
+                *path = std::mem::take(path).move_to(p);
                 first = false;
             } else {
-                path = path.line_to(p);
+                *path = std::mem::take(path).line_to(p);
             }
         }
         if l.pts.len() >= 3 {
-            path = path.close();
-            any = true;
+            *path = std::mem::take(path).close();
         }
     }
-    if any {
-        *shape = std::mem::take(shape).fill_path_with(&path, FillRule::EvenOdd, color);
+}
+
+/// The offset a layer takes from the walk: its own limb's, and nothing for a part that stays put.
+fn limb_shift(layer: &LayerDesc, walk: &WalkDesc, step: Step) -> (f32, f32) {
+    if !walk.has || layer.limb < 0 {
+        return (0.0, 0.0);
     }
+    walk.offsets[step.index()][layer.limb as usize % 2]
 }
 
-/// Draw a silhouette filled: `quad` points across, the unit's feet on `feet`, turned by
-/// `facing`. Every loop goes into one compound path under the even-odd rule, so a hole cuts and
-/// no two loops double-blend. This draws the resting silhouette; `draw_silhouette_pose` is the
-/// pose-aware twin and the existing call keeps its exact meaning.
-#[cfg_attr(not(test), allow(dead_code))]
-pub fn draw_silhouette(
-    shape: &mut rune::Shape,
-    brush: BrushId,
-    feet: Vec2,
-    facing: f32,
-    quad: f32,
-    color: Color,
-) {
-    draw_silhouette_pose(shape, brush, Pose::Rest, feet, facing, quad, color);
-}
+/// The smallest a part may be drawn before it is left out, in points: about half a pixel. A pupil
+/// two points across reads as an eye; one a third of a pixel across is not there at all, and a
+/// crowded field of 5000 units is mostly that. The body layer is never skipped.
+const MIN_PART_PX: f32 = 0.55;
 
-/// Draw a brush's silhouette in a given pose (the shader's branch at that animation state), falling
-/// back to its resting silhouette when it has no branch for `pose`.
-pub fn draw_silhouette_pose(
+/// Draw a brush's layers into `shape`: `quad` points across, its feet on `feet`, turned by `facing`,
+/// each layer in its own colour over `body`. `step` is the walk state; a brush with no walk ignores
+/// it.
+pub fn draw_layers(
     shape: &mut rune::Shape,
     brush: BrushId,
     pose: Pose,
     feet: Vec2,
     facing: f32,
     quad: f32,
-    color: Color,
+    body: (f32, f32, f32),
+    step: Step,
 ) {
-    fill_loops(
-        shape,
-        silhouette_pose(brush, pose),
-        feet,
-        facing,
-        quad,
-        color,
-    );
+    let layers = layers_pose(brush, pose);
+    if layers.is_empty() {
+        return;
+    }
+    let walk = walk_of(brush);
+    let f = Frame::new(feet, facing, quad);
+    // A part whose own extent is under half a pixel at this unit's size is not visible; the body
+    // layer is always drawn, so a unit is never a hole.
+    let min_extent = (MIN_PART_PX * 0.5) / f.r;
+    for layer in layers {
+        // A layer with no triangle to fill is a point, not a part: skip before building a path.
+        if layer.loops.iter().all(|l| l.pts.len() < 3) {
+            continue;
+        }
+        if !layer.body && layer.extent < min_extent {
+            continue;
+        }
+        let shift = limb_shift(layer, &walk, step);
+        let mut path = Path::new();
+        layer_path(&mut path, layer.loops, &f, shift);
+        let (r, g, b) = layer.shade(body);
+        *shape = std::mem::take(shape).fill_path_with(
+            &path,
+            FillRule::EvenOdd,
+            Color { r, g, b, a: 1.0 },
+        );
+    }
 }
 
-/// Draw a unit: its feet on `pos`, its body above it, `quad` points across, in `pose`.
+/// Draw a unit: its feet on `pos`, its body above it, `quad` points across, in `pose`, stepped.
 ///
-/// The reference is the same: a unit's quad is centred `BEAN_LIFT` body radii above its feet, so
-/// the point a unit occupies is where its feet are and its body rises from there.
+/// The reference is the same: a unit's quad is centred `BEAN_LIFT` body radii above its feet, so the
+/// point a unit occupies is where its feet are and its body rises from there.
 pub fn draw_unit_pose(
     shape: &mut rune::Shape,
     brush: BrushId,
@@ -94,17 +135,13 @@ pub fn draw_unit_pose(
     facing: f32,
     scale: f32,
     tint: (f32, f32, f32),
+    step: Step,
 ) {
-    let color = Color {
-        r: tint.0,
-        g: tint.1,
-        b: tint.2,
-        a: 1.0,
-    };
-    draw_silhouette_pose(shape, brush, pose, pos, facing, scale, color);
+    draw_layers(shape, brush, pose, pos, facing, scale, tint, step);
 }
 
-/// Draw a unit at rest: `draw_unit_pose` with `Pose::Rest`.
+/// Draw a unit at rest: `draw_unit_pose` with `Pose::Rest` and its feet planted.
+#[cfg_attr(not(test), allow(dead_code))]
 pub fn draw_unit(
     shape: &mut rune::Shape,
     brush: BrushId,
@@ -113,52 +150,14 @@ pub fn draw_unit(
     scale: f32,
     tint: (f32, f32, f32),
 ) {
-    draw_unit_pose(shape, brush, Pose::Rest, pos, facing, scale, tint);
-}
-
-/// Draw a terrain prop: centred on `pos` (a footprint's centre, not a unit's feet), `quad` points
-/// across. A ground layer draws the mask its shader samples (a wall ridge, a water band, an ice
-/// sheet), which is the resting silhouette the generator wrote for it.
-pub fn draw_terrain(shape: &mut rune::Shape, brush: BrushId, pos: Vec2, scale: f32) {
-    let color = Color {
-        r: 0.5,
-        g: 0.5,
-        b: 0.5,
-        a: 1.0,
-    };
-    let d = desc(brush);
-    if d.loops.is_empty() {
-        return;
-    }
-    let r = scale.max(0.5) / 6.0;
-    // Centre the shape on the footprint: its own vertical middle, not its feet.
-    let (mut top, mut bottom) = (f32::MAX, f32::MIN);
-    for l in d.loops {
-        for &(_, y) in l.pts {
-            top = top.min(y);
-            bottom = bottom.max(y);
-        }
-    }
-    let mid = (top + bottom) * 0.5;
-    let mut path = Path::new();
-    let mut any = false;
-    for l in d.loops {
-        let mut first = true;
-        for &(px, py) in l.pts {
-            let p = [pos.x + px * r, pos.y + (py - mid) * r];
-            if first {
-                path = path.move_to(p);
-                first = false;
-            } else {
-                path = path.line_to(p);
-            }
-        }
-        if l.pts.len() >= 3 {
-            path = path.close();
-            any = true;
-        }
-    }
-    if any {
-        *shape = std::mem::take(shape).fill_path_with(&path, FillRule::EvenOdd, color);
-    }
+    draw_unit_pose(
+        shape,
+        brush,
+        Pose::Rest,
+        pos,
+        facing,
+        scale,
+        tint,
+        Step::Left,
+    );
 }

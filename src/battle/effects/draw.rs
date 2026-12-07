@@ -1,10 +1,17 @@
-//! Painting the effect pools into the field's [`Shape`], and the hit-flash / ghost maths.
+//! Painting the effect pools into the field's [`Shape`], and the hit-flash maths.
 //!
 //! Flash lifts a fill toward white by `clamp(flash * 1.6, 0, 1)` and only where the fill's
 //! luminance clears `0.28`, exactly as the reference shader does (`c3e6031.pretty.js:22213`).
+//!
+//! A death paints twice: its **body** for `1.1 s` (`:27206`, `:27634-27636`) and its **ghost**
+//! from `0.35 s`, which is where the bundle hands one over to the other (`:27212-27221`). The
+//! body's window is the handoff point, not the ghost's: the ghost runs to `1.55 s`.
 
-use super::{Effects, POP_FADE, Puff, ghost, puffs};
+use super::body;
+use super::{Effects, Puff, ghost, headgear, puffs};
+use crate::types::BrushId;
 use crate::ui::theme as t;
+use crate::visuals;
 use rune::{Color, Shape};
 
 /// Extracted: the shader's white mix is `clamp(v_extra * 1.6, 0, 1)` (`:22213`).
@@ -37,20 +44,34 @@ pub fn flashed_tint(tint: (f32, f32, f32), flash: f32) -> (f32, f32, f32) {
 /// Extracted: the body holds full until `0.75 s` and fades over the next `0.35 s`
 /// (`:27634-27636`: `1 - max(0, (h - 0.75) / 0.35)`). It does not grow: the bundle draws the
 /// corpse at its own size and only its alpha falls, so the scale is constant.
+#[cfg_attr(not(test), allow(dead_code))]
 pub fn pop_shape(age: f32, _ttl: f32) -> (f32, f32) {
-    let fade = POP_FADE.max(1e-4);
-    let hold = super::POP_FADE_FROM.max(0.0);
-    let alpha = (1.0 - ((age - hold) / fade).max(0.0)).clamp(0.0, 1.0);
-    (1.0, alpha)
+    (1.0, body::fade(age))
 }
 
-/// Paint puffs and death ghosts onto the field, over the terrain and under the living.
+/// Paint puffs, death bodies and death ghosts onto the field, over the terrain and under the
+/// living.
 pub fn behind_units(sh: &mut Shape, e: &Effects) {
+    puff_quads(sh, e);
+    for pop in e.pops.iter() {
+        paint_death(sh, pop, e.now);
+    }
+}
+
+/// Every puff as its kind's sub-quads, each drawn with the `Smoke` sprite (`:25013`).
+fn puff_quads(sh: &mut Shape, e: &Effects) {
     let mut quads = [puffs::Quad::default(); puffs::TRAIL_MAX];
     for p in e.particles.iter() {
         let (r, g, b, a0) = p.kind.rgba();
         let n = match p.kind {
-            Puff::Dust => puffs::dust(p.x, p.y, p.size, p.age, &mut quads[..puffs::DUST_QUADS]),
+            Puff::Dust => puffs::dust(
+                p.x,
+                p.y,
+                p.size,
+                p.age,
+                p.seed,
+                &mut quads[..puffs::DUST_QUADS],
+            ),
             Puff::Splash | Puff::Steam => puffs::spray(
                 p.x,
                 p.y,
@@ -64,33 +85,58 @@ pub fn behind_units(sh: &mut Shape, e: &Effects) {
             Puff::Trail => puffs::trail(p.x, p.y, p.angle, p.size, p.age, &mut quads),
         };
         for q in &quads[..n] {
-            let c = Color {
-                r,
-                g,
-                b,
-                a: a0 * q.alpha,
-            };
-            let s = q.size;
-            *sh = take(sh).rect([q.x - s, q.y - s, s * 2.0, s * 2.0], c);
+            let a = a0 * q.alpha;
+            if a <= 0.0 || q.size <= 0.0 {
+                continue;
+            }
+            // The sprite fills its quad: `v_local` runs `-1..1` either way (`:25013`). Its
+            // contour is the lobe shape, and its `phase` is what turns the five lobes.
+            smoke(sh, q.x, q.y, q.size, q.phase, Color { r, g, b, a });
         }
-    }
-    for pop in e.pops.iter() {
-        let (_, fade) = pop_shape(pop.age, pop.ttl);
-        // `scale` is the dead unit's quad (six body radii, as `draw_unit` reads it), and the
-        // bundle's ghost is a four-radii quad (`GHOST_EXTENT`), so one body radius is `scale/6`.
-        let Some(p) = ghost::pose(pop.age, pop.x, pop.y, pop.scale / 6.0, pop.phase) else {
-            continue;
-        };
-        let tint = if pop.team == 0 {
-            t::TEAM_RED
-        } else {
-            t::TEAM_BLUE
-        };
-        let facing = if pop.facing.cos() >= 0.0 { 1.0 } else { -1.0 };
-        ghost::draw(sh, &p, tint, facing, e.now, fade);
     }
 }
 
-fn take(sh: &mut Shape) -> Shape {
-    std::mem::take(sh)
+/// One puff: the `Smoke` sprite as a lobed contour at the quad's own phase (`:25013`).
+fn smoke(sh: &mut Shape, x: f32, y: f32, size: f32, phase: f32, c: Color) {
+    let mut path = rune::shape::Path::new();
+    for i in 0..PUFF_STEPS {
+        let ang = std::f32::consts::TAU * i as f32 / PUFF_STEPS as f32;
+        let r = puffs::smoke_radius(ang, phase);
+        let p = [x + r * ang.cos() * size, y + r * ang.sin() * size];
+        path = if i == 0 {
+            path.move_to(p)
+        } else {
+            path.line_to(p)
+        };
+    }
+    path = path.close();
+    *sh = std::mem::take(sh).fill_path_with(&path, rune::shape::FillRule::NonZero, c);
+}
+
+/// How finely a puff's sprite is sampled round its five lobes.
+const PUFF_STEPS: usize = 40;
+
+/// One death: its body, then its ghost, in the bundle's order (`:27212-27221`).
+fn paint_death(sh: &mut Shape, pop: &crate::battle::effects::Pop, now: f32) {
+    let tint = if pop.team == 0 {
+        t::TEAM_RED
+    } else {
+        t::TEAM_BLUE
+    };
+    let facing = if pop.facing.cos() >= 0.0 { 1.0 } else { -1.0 };
+    let radius = pop.scale / 6.0;
+    // The body: the brush's own silhouette for its `1.1 s` window (`:27206`).
+    if let Some(b) = body::pose(pop.age, pop.x, pop.y, radius, pop.facing, pop.brush) {
+        let loops = visuals::silhouette(BrushId(pop.brush));
+        body::draw(sh, &b, loops, facing, tint, body::fade(pop.age));
+    }
+    // The ghost from `0.35 s`, carrying the hat and the hatless bit (`:27220-27226`). A snake is
+    // skipped upstream: `d.shape[s] !== j.c.Snake` (`:27212`).
+    if !ghost::is_ghostable(pop.brush) {
+        return;
+    }
+    let kind = headgear::kind_of(pop.brush, if pop.burning { 1.0 } else { 0.0 });
+    if let Some(p) = ghost::pose(pop.age, pop.x, pop.y, radius, pop.phase, kind) {
+        ghost::draw(sh, &p, tint, facing, now, 1.0);
+    }
 }

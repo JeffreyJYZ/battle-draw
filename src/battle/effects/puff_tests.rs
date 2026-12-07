@@ -1,6 +1,9 @@
 //! Puff geometry against the bundle's own formulas: position, size and alpha at three ages.
 
-use super::puffs::{DUST_QUADS, Quad, SPRAY_QUADS, TRAIL_MAX, dust, spray, trail};
+use super::puffs::{
+    DUST_QUADS, PHASE_RATE, Quad, SPRAY_QUADS, TRAIL_MAX, dust, smoke_alpha, smoke_radius, spray,
+    trail,
+};
 
 fn close(got: f32, want: f32) {
     assert!((got - want).abs() < 1e-4, "{got} != {want}");
@@ -11,17 +14,17 @@ fn close(got: f32, want: f32) {
 #[test]
 fn dust_matches_the_bundle_at_three_ages() {
     let mut q = [Quad::default(); DUST_QUADS];
-    assert_eq!(dust(100.0, 200.0, 2.0, 0.0, &mut q), DUST_QUADS);
+    assert_eq!(dust(100.0, 200.0, 2.0, 0.0, 0, &mut q), DUST_QUADS);
     close(q[0].x, 92.0);
     close(q[0].y, 196.0);
     close(q[0].size, 7.0);
     close(q[0].alpha, 1.0);
-    dust(100.0, 200.0, 2.0, 0.275, &mut q);
+    dust(100.0, 200.0, 2.0, 0.275, 0, &mut q);
     close(q[0].x, 71.0);
     close(q[0].y, 188.5);
     close(q[0].size, 13.0);
     close(q[0].alpha, 0.5);
-    dust(100.0, 200.0, 2.0, 0.55, &mut q);
+    dust(100.0, 200.0, 2.0, 0.55, 0, &mut q);
     close(q[0].x, 64.0);
     close(q[0].y, 186.0);
     close(q[0].size, 15.0);
@@ -98,4 +101,61 @@ fn the_trail_count_is_bounded_and_lies_along_the_angle() {
         close(along, ((i as f32 + 0.5) / 4.0) * 10.0);
         assert!(across.abs() <= 3.0 * d + 1e-4, "wobble off the axis");
     }
+}
+
+/// A puff's orientation is the depth key the bundle passes as `v_extra`, and the `Smoke` sprite
+/// turns its five lobes by `phase * 6` (`:25013`). Two quads with different keys must therefore
+/// present different shapes, and the same key the same shape.
+#[test]
+fn the_puff_orientation_follows_the_stored_angle() {
+    // The stored angle reaches the sprite through the sub-quad's position, and the phase through
+    // the lobed contour: verify both, since either can silently go constant.
+    let mut a = [Quad::default(); TRAIL_MAX];
+    let mut b = [Quad::default(); TRAIL_MAX];
+    let n = trail(0.0, 0.0, 0.0, 10.0, 0.7, &mut a);
+    let m = trail(0.0, 0.0, std::f32::consts::FRAC_PI_2, 10.0, 0.7, &mut b);
+    assert_eq!(n, m, "the trail's count followed the angle");
+    assert!(
+        (a[0].x - b[0].x).abs() > 1.0,
+        "two angles drew the same sub-quad"
+    );
+    // The phase is the entry's depth key, and it differs per sub-quad and per anchor.
+    assert!(
+        a[0].phase != a[1].phase,
+        "the sub-quads share one depth key"
+    );
+    // The sprite turns by `phase`: two phases give two different radii at the same angle.
+    let r0 = smoke_radius(0.0, 0.0);
+    let r1 = smoke_radius(0.0, 0.5);
+    assert!((r0 - r1).abs() > 1e-3, "the sprite ignored its phase");
+    // And the lobe count is the shader's five: a half turn mirrors it.
+    let half = smoke_radius(std::f32::consts::PI, 0.0);
+    assert!((r0 - half).abs() < 1e-5, "the sprite is not five-lobed");
+    // The phase's rate is `6.0`, so a phase step of `TAU/6` is a full turn of the lobes.
+    let turned = smoke_radius(0.0, std::f32::consts::TAU / PHASE_RATE);
+    assert!((r0 - turned).abs() < 1e-4, "the phase's rate drifted");
+}
+
+/// The `Smoke` sprite is a soft disc, not a square: its half-alpha contour lies inside the quad at
+/// every angle, and it is not axis-aligned (`:25013`).
+#[test]
+fn the_smoke_sprite_is_a_lobed_disc() {
+    let mut radii = Vec::new();
+    for i in 0..64 {
+        let ang = std::f32::consts::TAU * i as f32 / 64.0;
+        radii.push(smoke_radius(ang, 0.0));
+    }
+    assert!(
+        radii.iter().all(|&r| r > 0.4 && r < 1.0),
+        "the sprite left its quad"
+    );
+    let widest = radii.iter().copied().fold(0.0f32, f32::max);
+    let narrowest = radii.iter().copied().fold(f32::MAX, f32::min);
+    assert!(
+        widest - narrowest > 0.1,
+        "the sprite has no lobes: {widest} vs {narrowest}"
+    );
+    // `smoke_alpha` is its own alpha function: full at the middle, zero outside the quad.
+    assert!(smoke_alpha(0.0, 0.0, 0.0) > 0.5, "the sprite is hollow");
+    assert_eq!(smoke_alpha(1.5, 1.5, 0.0), 0.0, "the sprite leaked outside");
 }

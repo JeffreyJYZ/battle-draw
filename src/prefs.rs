@@ -129,6 +129,7 @@ impl AppState {
             editor: crate::editor::EditorState::new(),
             battle: None,
             outcome: None,
+            report: None,
             clock: crate::sim::clock::Clock::new(),
             last_time: None,
             paused: false,

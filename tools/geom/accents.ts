@@ -1,0 +1,155 @@
+// The colours the reference shader paints each part in, and which part of a brush each tag is.
+//
+// Every colour is either a `u_palette` entry (`c3e6031.pretty.js:20201`-`:20411`, one `key`/`rgb`
+// pair each) or a `const vec3` beside the SDFs (`:22213`). The cited line is the palette row, so a
+// colour can be checked against the bundle rather than trusted to a memory of which brush used it.
+//
+// A part is painted `(colour * (1 - blend) + bodyTint * blend) * mul`: `blend` is how much of the
+// unit's own colour the shader mixes in (a slime's bubble is `mix(base, white, 0.45)`), and `mul`
+// darkens it (a ninja's sash is `fill * 0.62`).
+//
+// `stage` is the order `bean()` paints in: feet, then carried-on-the-back kit, the body, the body
+// overlays (`beanBody`), the face (`beanFace`), the headgear, and the weapon last. The layers array
+// is generated already sorted by it, so the renderer draws front to back without sorting.
+
+export type Accent = {
+	color: [number, number, number];
+	/** Weight of the unit's own body colour mixed in, 0..1. */
+	blend: number;
+	/** Multiplier applied after the blend (`fill * 0.62`). */
+	mul: number;
+	/** Paint order, one stage per part of `bean()`. */
+	stage: number;
+};
+
+/** Paint order: `bean()`'s own sequence (`:22213`). */
+export const STAGE = {
+	feet: 0,
+	back: 1,
+	body: 2,
+	overlay: 3,
+	eye: 4,
+	pupil: 5,
+	head: 6,
+	weapon: 7,
+} as const;
+
+const A = (
+	color: [number, number, number],
+	stage: number,
+	blend = 0,
+	mul = 1,
+): Accent => ({ color, stage, blend, mul });
+
+const hex = (r: number, g: number, b: number): [number, number, number] => [
+	r / 255,
+	g / 255,
+	b / 255,
+];
+
+// `u_palette`, by key.
+export const INK = [0.114, 0.102, 0.133] as [number, number, number]; // :20201
+export const IVORY = [0.984, 0.98, 0.965] as [number, number, number]; // :20207
+export const FEET = [0.165, 0.153, 0.188] as [number, number, number]; // :20213
+const STEEL = [0.6, 0.63, 0.67] as [number, number, number]; // :20219
+const GUNMETAL = [0.24, 0.255, 0.28] as [number, number, number]; // :20225
+const LIGHT_WOOD = [0.8, 0.6, 0.34] as [number, number, number]; // :20231
+const SOLDIER_HELMET = [0.18, 0.256, 0.331] as [number, number, number]; // :20243
+const SNIPER_HAT = [0.354, 0.306, 0.198] as [number, number, number]; // :20249
+const FLAMER_TANK = [0.7, 0.15, 0.12] as [number, number, number]; // :20273
+const FLAMER_MASK = [0.43, 0.45, 0.48] as [number, number, number]; // :20279
+const FLAMER_GOGGLES = [0.96, 0.76, 0.106] as [number, number, number]; // :20285
+const GRENADIER_HELMET = [0.184, 0.227, 0.173] as [number, number, number]; // :20291
+const BANDOLIER = [0.45, 0.3, 0.16] as [number, number, number]; // :20297
+const HOOD = [0.36, 0.56, 0.33] as [number, number, number]; // :20309
+const QUIVER = [0.43, 0.27, 0.15] as [number, number, number]; // :20315
+const ROMAN_CREST = [0.88, 0.16, 0.15] as [number, number, number]; // :20321
+const BRONZE = hex(237, 176, 80); // :20327
+const ROMAN_BOOTS = [0.42, 0.267, 0.137] as [number, number, number]; // :20339
+const MAGE_HAT = [0.17, 0.2, 0.46] as [number, number, number]; // :20387
+const NINJA_BAND = hex(214, 48, 49); // :20399
+// Beside the SDFs rather than in the palette table.
+const NECRO_HOOD = [0.17, 0.11, 0.23] as [number, number, number];
+const NECRO_STAFF = [0.24, 0.18, 0.15] as [number, number, number];
+const SKULL = [0.9, 0.87, 0.78] as [number, number, number];
+const WHITE = [1, 1, 1] as [number, number, number];
+const ZOMBIE_FEET = [0.745, 0.784, 0.588] as [number, number, number];
+
+/** The face's two layers: the eye white, and the pupil drawn inside it (`beanFace`, `:22213`). */
+export const EYE_WHITE: Accent = A(IVORY, STAGE.eye);
+export const PUPIL: Accent = A(INK, STAGE.pupil);
+/** Every bean's boots are `FEET`, not its body colour (`bean()`, `:22213`). */
+export const BOOT: Accent = A(FEET, STAGE.feet);
+
+/** Per brush, the tags the shader paints in something other than the body colour. */
+export const ACCENTS: Record<string, Record<string, Accent>> = {
+	Soldier: {
+		foot: BOOT, // beanFeet's own colour
+		helmet: A(SOLDIER_HELMET, STAGE.head), // beanHelmet (HAT_0)
+		"helmet.brim": A(SOLDIER_HELMET, STAGE.head),
+		rifle: A(GUNMETAL, STAGE.weapon), // beanWeapon shape 0
+	},
+	Flamethrower: {
+		foot: BOOT,
+		tank: A(FLAMER_TANK, STAGE.back), // SHAPE_4's fuel tank
+		goggles: A(FLAMER_GOGGLES, STAGE.head),
+		mask: A(FLAMER_MASK, STAGE.head), // the gas mask stands in for the face
+	},
+	Sniper: {
+		foot: BOOT,
+		"hat.brim": A(SNIPER_HAT, STAGE.head), // HAT_6
+		"hat.crown": A(SNIPER_HAT, STAGE.head),
+		rifle: A(GUNMETAL, STAGE.weapon),
+	},
+	Roman: {
+		foot: A(ROMAN_BOOTS, STAGE.feet), // `shape == 7 ? ROMAN_BOOTS : FEET`
+		crest: A(ROMAN_CREST, STAGE.head), // HAT_7, romanV 0
+		helmet: A(BRONZE, STAGE.head),
+		shield: A(BRONZE, STAGE.weapon), // romanShield; its face is painted in paint, not a layer
+		spear: A(LIGHT_WOOD, STAGE.weapon),
+		"spear.head": A(STEEL, STAGE.weapon),
+	},
+	Grenadier: {
+		foot: BOOT,
+		helmet: A(GRENADIER_HELMET, STAGE.head), // HAT_8
+		"helmet.brim": A(GRENADIER_HELMET, STAGE.head),
+		bandolier: A(BANDOLIER, STAGE.overlay), // beanBody shape 8
+	},
+	Archer: {
+		foot: BOOT,
+		hood: A(HOOD, STAGE.head), // HAT_11
+		quiver: A(QUIVER, STAGE.back),
+		"quiver.arrow": A(IVORY, STAGE.back),
+		bow: A(LIGHT_WOOD, STAGE.weapon),
+	},
+	Cavalry: {
+		foot: A(ROMAN_BOOTS, STAGE.feet), // hooves, MANE-dark in the shader; nearest palette row
+		"hat.brim": A(SNIPER_HAT, STAGE.head), // the rider's HAT_6
+		"hat.crown": A(SNIPER_HAT, STAGE.head),
+		lance: A(LIGHT_WOOD, STAGE.weapon),
+	},
+	Ninja: {
+		foot: BOOT,
+		sash: A(WHITE, STAGE.overlay, 1, 0.62), // beanBody shape 46: fill * 0.62
+		"headband.knot": A(NINJA_BAND, STAGE.head), // HAT_46
+		"headband.tails": A(NINJA_BAND, STAGE.head),
+	},
+	Boar: { tusk: A(IVORY, STAGE.overlay) },
+	Mage: {
+		foot: BOOT,
+		hat: A(MAGE_HAT, STAGE.head),
+		beard: A(IVORY, STAGE.head),
+	},
+	Necromancer: {
+		foot: BOOT,
+		hood: A(NECRO_HOOD, STAGE.head), // HAT_45
+		"robe.hem": A(WHITE, STAGE.overlay, 1, 0.72), // beanBody shape 45: fill * 0.72
+		staff: A(NECRO_STAFF, STAGE.weapon),
+		"staff.skull": A(SKULL, STAGE.weapon),
+	},
+	Zombie: {
+		// `mix(base, (0.745,0.784,0.588), 0.3)`: a third of the way from the body to pale cloth.
+		foot: A(ZOMBIE_FEET, STAGE.feet, 0.7),
+	},
+	Slime: { bubble: A(WHITE, STAGE.overlay, 0.55) }, // mix(base, white, 0.45)
+};

@@ -15,6 +15,15 @@ pub struct Row {
     pub area: f32,
     #[serde(default)]
     pub poses: Vec<RowPose>,
+    /// The brush's layers, in the shader's paint order.
+    #[serde(default)]
+    pub layers: Vec<RowLayer>,
+}
+
+/// The geometry file: the brushes, then the walk tables. The reader only needs the brushes.
+#[derive(Deserialize)]
+struct File {
+    brushes: Vec<Row>,
 }
 
 #[derive(Deserialize)]
@@ -23,6 +32,21 @@ pub struct RowPose {
     pub sdf: Vec<Op>,
     pub loops: Vec<RowLoop>,
     pub area: f32,
+    /// The pose's own layers, in the shader's paint order.
+    #[serde(default)]
+    pub layers: Vec<RowLayer>,
+}
+
+/// One layer of a brush or pose, as the generator wrote it: its part, its colour and its loops.
+#[derive(Deserialize)]
+pub struct RowLayer {
+    pub tag: String,
+    pub limb: i8,
+    pub stage: i32,
+    pub accent: [f32; 3],
+    pub blend: f32,
+    pub mul: f32,
+    pub loops: Vec<RowLoop>,
 }
 
 #[derive(Deserialize)]
@@ -32,7 +56,9 @@ pub struct RowLoop {
 }
 
 pub fn rows() -> Vec<Row> {
-    serde_json::from_str(super::super::store::raw()).expect("unit-geometry.json parses")
+    let file: File =
+        serde_json::from_str(super::super::store::raw()).expect("unit-geometry.json parses");
+    file.brushes
 }
 
 /// The catalogue index for a brush name. The lists in `mod.rs` are indices, so this is how a test

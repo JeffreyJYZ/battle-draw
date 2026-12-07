@@ -76,6 +76,19 @@ pub fn step(w: &mut World, i: usize, target: Option<usize>, goal: Option<Vec2>, 
         w.units[i].state_time,
     );
     w.units[i].morale = super::morale::step(w.units[i].morale, target_morale, &block, dt);
+    // Extracted `:12898-12901`: a holds-ground unit with a target outside its weapon range goes to
+    // `Alert` and holds there — it does not walk its target down. It still needs `Advance` to reach
+    // its own `sightRange` in the first place, which is the `targetless` arm of `move_by_state`.
+    let next = if super::step_move::holds_ground(&w.units[i]) {
+        super::step_move::ground_state(
+            next,
+            target.is_some(),
+            dist.unwrap_or(f32::INFINITY) <= engage,
+        )
+    } else {
+        next
+    };
+
     if next != cur {
         w.units[i].state = next;
         w.units[i].state_time = 0.0;
@@ -88,6 +101,29 @@ pub fn step(w: &mut World, i: usize, target: Option<usize>, goal: Option<Vec2>, 
     // rout is the morale system's decision and not something to reconsider.
     if w.units[i].state != state::FLEE && super::ai::tick_reaction(w, i, target, dt) {
         super::step_move::integrate(w, i, dt);
+        return;
+    }
+    // Extracted ant brain (`module527.txt:183-198`): a colony-owned ant that
+    // finds a foe close to it — or close to its hill — drops what it was doing
+    // and defends. That is the only way out of `Foraging`/`Returning` by threat.
+    let colony_owned = w.units[i].colony > 0;
+    if colony_owned
+        && matches!(
+            w.units[i].sub_state,
+            state::ANT_FORAGING | state::ANT_RETURNING
+        )
+        && dist.is_some_and(|d| d < engage)
+    {
+        w.units[i].sub_state = state::ANT_DEFENDING;
+    }
+    // A colony-owned ant still out for food is moved by its colony
+    // (`colony::tick`), not by the combat brain: the extracted brain has one
+    // path that branches into the colony sub-states (`module527.txt:167-355`),
+    // so the two never fight over its velocity.
+    if matches!(
+        w.units[i].sub_state,
+        state::ANT_FORAGING | state::ANT_RETURNING
+    ) {
         return;
     }
     super::step_move::move_by_state(w, i, target, goal, dt);

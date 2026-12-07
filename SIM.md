@@ -150,10 +150,31 @@ Reconstructed (extract names the guard, not the number):
   ratio, so it is applied and labelled reconstructed.
 
 ## Colony rule
-`Colony::pick(defending)`; spawn at the hill with `facing` toward the enemy
-centroid and `vel = 40 * dir`; `colony.spawning` carries the slot id. Colony
-state is `Defending` within 400 px of the hill, else `Foraging`. Caps
-`MAX_ALIVE = 12` and `SPAWN_HOLD = 2.5` are both reconstructed.
+
+A colony exists only where the drawing placed ants. The extracted `Ant.init`
+(`module527.txt:127-153`) gives a drawn ant a colony of its own team inside 150 px,
+or starts one at the ant's position; nothing seeds a colony per team. The hill is a
+prop the colony emits later (`c3:4488-4509`, `:4501`) and every later read finds it
+by unit type, `u.type[n] === Y.e.AntHill` (`:17181`); the hill brush is itself
+`unpaintable` (`module527.txt:414`, palette filter `c3:9737`), so the drawn ant is
+what a hill needs.
+
+Ported in `colony_hill.rs` (cluster seeding) and `colony.rs::seed_world`. A battle
+with no ant drawn has no colony, no foragers and no eggs.
+
+`Colony::pick(defending)` spends a soldier under `Defending`, else a worker; the
+extracted pour stamps the sub-state it spawned for (`:4732`). Caps and cadence are
+the extracted ones: `LIVE_CAP = 15` (`Qt[e] < 15`), `HATCH_INTERVAL = 3` (`Yt.e`),
+`FOOD_PER_EGG = 1.5`, `EGG_CAP = 40`, soldier share `0.2` from `SOLDIER_FROM = 16`
+indoors. `SPAWN_HOLD` is an alias of `HATCH_INTERVAL`.
+
+Foragers are `colony_forage.rs`: out to a point `60 + 240·sqrt(rng)` from the hill,
+linger `_ = 1.4` s inside 8 px, walk home at `1.3·walkSpeed`, bank `0.3` on arrival
+(`module527.txt:274-278`, `:341-352`, `:4577`). The colony steps them at a fixed
+1/60 inside `colony::tick`, so `Battle::tick`'s `dt` does not have to be the clock.
+`Unit::forage_timer` is a separate field from `Unit::timer` because this port runs
+the combat state machine and the colony loop as two paths, and `state::entry_timer`
+rewrites `timer` on every combat state change.
 
 ## Tests
 `damage_relative_by_strength_ratio`, `shield_blocks_from_front_only`,
@@ -167,6 +188,14 @@ state is `Defending` within 400 px of the hill, else `Foraging`. Caps
 `transition_engage_to_advance_past_hysteresis`,
 `separated_units_close_to_engage`, `colony_spawns_and_consumes`,
 `determinism_1000`, `battle_runs`, `bench_5000`.
+
+The colony loop in play (`battle_tests_colony.rs`, all driven through
+`Battle::tick`): `a_battle_with_no_ant_drawn_has_no_colony`,
+`a_drawn_ant_hill_exists_where_the_ants_were_drawn`,
+`a_drawn_hill_produces_foragers_that_return_food`,
+`a_drawn_hill_lays_an_egg_and_hatches_it`,
+`a_hill_past_sixteen_indoors_hatches_soldiers_at_the_twenty_percent_share`,
+`the_colony_loop_stays_deterministic_in_play`, `the_gettysburg_of_ants_is_stable`.
 
 Terrain: `a_terrain_brush_in_the_drawing_creates_terrain`,
 `every_terrain_brush_creates_its_kind`, `a_unit_walks_onto_mines_and_takes_damage`,

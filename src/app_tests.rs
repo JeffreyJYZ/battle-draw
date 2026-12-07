@@ -91,12 +91,13 @@ fn every_screen_renders_headless() {
         .expect("result screen is not the active view");
     assert!(result.contains("text=") || !result.is_empty());
     assert!(
-        crate::ui::dump::row_with_key(&result_rows, "chart").is_some(),
+        crate::ui::dump::row_with_key(&result_rows, "report-chart").is_some(),
         "chart is missing from the result screen"
     );
-    let winner = crate::ui::dump::row_with_key(&result_rows, "winner").expect("no winner line");
+    let winner =
+        crate::ui::dump::row_with_key(&result_rows, "result-text").expect("no winner line");
     assert!(
-        ["RED WINS", "BLUE WINS", "DRAW"]
+        ["Red team wins!", "Blue team wins!", "It's a draw!"]
             .iter()
             .any(|w| winner.contains(w)),
         "winner line unreadable: {winner}"

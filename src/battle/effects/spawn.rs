@@ -4,7 +4,7 @@
 //! the next frame's debris. Nothing here allocates: the world is read in place. Terrain
 //! puffs live in `terrain`, and dust/splash/steam are re-exported from there.
 
-use super::{Effects, POP_TTL, Puff, UNIT_SLOTS};
+use super::{Effects, Puff, UNIT_SLOTS};
 use crate::types::Vec2;
 
 pub(super) use super::terrain::{dust, puffs as terrain_puffs};
@@ -106,7 +106,8 @@ pub(super) fn deaths(e: &mut Effects, w: &crate::sim::world::World, emit: bool) 
             u.radius * 2.0,
             u.team,
             phase,
-            POP_TTL,
+            u.def as u32,
+            u.burning > 0.0,
         );
     }
 }

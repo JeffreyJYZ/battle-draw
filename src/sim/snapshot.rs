@@ -3,7 +3,17 @@
 
 use super::terrain::TerrainKind;
 use super::world::World;
+use crate::data::BRUSHES;
 use crate::types::{BrushId, Vec2};
+
+/// The colour a brush draws in, from the catalogue (`look.color` in the bundle). A brush id past
+/// the catalogue falls back to grey rather than panicking: the sim never produces one, and this
+/// path runs per unit per frame.
+fn color_of(brush: BrushId) -> (f32, f32, f32) {
+    BRUSHES
+        .get(brush.0 as usize)
+        .map_or((0.5, 0.5, 0.5), |b| b.color)
+}
 
 #[derive(Clone, Debug, Default)]
 pub struct SnapUnit {
@@ -27,6 +37,17 @@ pub struct SnapUnit {
     pub plague: bool,
     /// Extracted `bravery[i]` (`:6934`), exposed for the stats screen.
     pub bravery: f32,
+    /// Extracted `radius[i]` (`:6931`, stamped as `look.radius * (1 + tri() * radiusJitter)`).
+    /// The unit's quad spans `±UNIT_EXTENT.x` body radii, i.e. `6 * radius` across, so the
+    /// drawn width is `3 * radius` (`:27693` packs `d[$ + 3] = 3 * y * M * D` from it).
+    pub radius: f32,
+    /// The unit's own colour, `look.color` (`:12411` for the Soldier, `:21405` for the Giant):
+    /// the palette brush's, never the team's. The team is drawn by the midline and labels.
+    pub color: (f32, f32, f32),
+    /// One of `sim::pose`'s ids: the silhouette branch the shader takes at this unit's state.
+    pub pose: u8,
+    /// The pose's own variant, `0` for every pose but a Roman's look (`romanV` 0..4).
+    pub pose_variant: u8,
 }
 
 #[derive(Clone, Debug, Default)]
@@ -65,6 +86,7 @@ impl Snapshot {
         self.terrains.clear();
         self.projectiles.clear();
         for u in &w.units {
+            let (pose, pose_variant) = super::pose::pose_for(u);
             self.units.push(SnapUnit {
                 pos: u.pos,
                 z: u.z,
@@ -78,6 +100,10 @@ impl Snapshot {
                 morale: u.morale,
                 plague: u.plague > 0.0 && w.time - u.plague_at >= super::plague::ONSET,
                 bravery: u.bravery,
+                radius: u.radius,
+                color: color_of(BrushId(u.def as u32)),
+                pose,
+                pose_variant,
             });
         }
         for t in &w.terrains {

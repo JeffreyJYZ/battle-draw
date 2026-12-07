@@ -13,7 +13,8 @@ pub const PARTICLES: usize = 1024;
 /// Dying bodies.
 ///
 /// Extracted: the bundle's ghost ring is sized `4000` (`:25058`, used at `:25838`); this app
-/// keeps a smaller fixed slab.
+/// keeps a smaller fixed slab. A ghost's own window runs to `1.55 s` (`:27220-27222`), so the
+/// slab's `ttl` is that span, not the body's `1.1 s` (`:25037`).
 pub const POPS: usize = 512;
 
 /// A fixed array with a live count. A push at the cap is refused, never reallocated.
@@ -102,7 +103,8 @@ impl Pops {
         scale: f32,
         team: u8,
         phase: f32,
-        ttl: f32,
+        brush: u32,
+        burning: bool,
     ) {
         let _ = self.0.push(Pop {
             x,
@@ -112,7 +114,11 @@ impl Pops {
             team,
             phase,
             age: 0.0,
-            ttl,
+            // The ghost outlives the body: its own window is `0.35 + 1.2 = 1.55 s`
+            // (`:27220-27222`), and the body's `1.1 s` (`:25037`) is only its handoff.
+            ttl: super::GHOST_DELAY + super::GHOST_SPAN,
+            brush,
+            burning,
         });
     }
 }
