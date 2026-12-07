@@ -102,7 +102,9 @@ pub fn apply_fluids(w: &mut World) {
             for tr in &w.terrains {
                 match tr.kind {
                     TerrainKind::Water if tr.contains(p) => on_water = true,
-                    TerrainKind::Ice if tr.contains(p) => on_ice = true,
+                    // A broken sheet no longer freezes: `frozenAt` requires
+                    // `hp > 0` (`c3e6031.pretty.js:12019-12026`).
+                    TerrainKind::Ice if tr.contains(p) && tr.hp > 0.0 => on_ice = true,
                     TerrainKind::Banana if tr.contains_inflated(p, br) => on_banana = true,
                     _ => {}
                 }

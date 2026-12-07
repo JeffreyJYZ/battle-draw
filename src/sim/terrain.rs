@@ -5,8 +5,8 @@
 use crate::types::{BrushId, Vec2};
 
 pub use super::terrain_consts::{
-    BANANA_SLIP, BARREL_DAMAGE, BARREL_MIN_FALLOFF, BARREL_RADIUS, ICE_FRICTION, MINE_DAMAGE,
-    MINE_PLATE, MINE_RADIUS,
+    BANANA_SLIP, BARREL_DAMAGE, BARREL_MIN_FALLOFF, BARREL_RADIUS, ICE_FRICTION, ICE_HP,
+    MINE_DAMAGE, MINE_PLATE, MINE_RADIUS,
 };
 pub use super::terrain_shape::{
     Shape, TREE_CANOPY, WALL_ASPECT, canopy_radius, contains, contains_inflated,
@@ -57,6 +57,19 @@ impl Terrain {
     pub fn canopy_radius(&self) -> Option<f32> {
         canopy_radius(self.kind, self.radius)
     }
+
+    /// Per-cell water depth, the ramp `water.frag` samples; `None` when this
+    /// footprint is not water (`terrain_mask::water_cells`).
+    pub fn water_cells(&self) -> Option<super::terrain_mask::WaterCells> {
+        super::terrain_mask::water_cells(self)
+    }
+
+    /// The ice sheet's crack level and lake tint; `None` when this footprint is
+    /// not ice. `around` is the world's terrain, as the underlay follows what
+    /// the sheet was drawn over.
+    pub fn ice_sheet(&self, around: &[Terrain]) -> Option<super::terrain_ice::IceSheet> {
+        super::terrain_ice::ice_sheet(self, around)
+    }
 }
 
 /// The footprint a kind takes at a given hosted radius. A wall is a ridge box, a
@@ -105,6 +118,9 @@ pub fn max_hp(kind: TerrainKind) -> f32 {
     match kind {
         TerrainKind::Barrel => 45.0,
         TerrainKind::Tree => 700.0,
+        // An ice sheet is a field of hp-1 cells (`c3e6031.pretty.js:1276-1278`);
+        // the port keeps one hp for the whole sheet.
+        TerrainKind::Ice => ICE_HP,
         _ => 0.0,
     }
 }

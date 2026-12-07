@@ -99,6 +99,8 @@ impl Snapshot {
                 hp: t.hp,
                 aspect,
                 canopy,
+                water: t.water_cells(),
+                ice: t.ice_sheet(&w.terrains),
             });
         }
         for p in &w.projectiles {

@@ -63,6 +63,12 @@ pub struct SnapTerrain {
     /// Extracted tree canopy radius over the trunk (`Terrain::canopy_radius`), 0
     /// for every other kind.
     pub canopy: f32,
+    /// Per-cell water depth (water rows only), the ramp `water.frag` samples:
+    /// the bundle's `level` plus the softened wet and deep channels.
+    pub water: Option<super::terrain_mask::WaterCells>,
+    /// Ice crack level and lake tint (ice rows only): `ice.frag`'s green and
+    /// blue channels.
+    pub ice: Option<super::terrain_ice::IceSheet>,
 }
 
 #[derive(Clone, Debug, Default)]
