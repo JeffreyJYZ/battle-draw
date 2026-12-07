@@ -4,6 +4,7 @@ pub mod audio;
 pub mod battle;
 pub mod data;
 pub mod editor;
+pub mod prefs;
 pub mod run;
 pub mod sim;
 pub mod types;

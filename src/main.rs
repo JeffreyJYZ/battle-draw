@@ -10,6 +10,7 @@ mod data;
 mod demo;
 mod dev;
 mod editor;
+mod prefs;
 mod run;
 mod sim;
 mod types;

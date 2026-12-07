@@ -162,7 +162,7 @@ pub fn buttons(paused: bool, muted: bool, viewport: (f32, f32)) -> El {
                     if key == "pause" {
                         s.paused = !s.paused;
                     } else {
-                        s.muted = !s.muted;
+                        s.toggle_mute();
                     }
                 })
                 .child(

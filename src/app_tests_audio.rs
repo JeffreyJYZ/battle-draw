@@ -40,6 +40,78 @@ fn the_mute_key_reaches_the_engine() {
     assert!(!s.audio.muted(), "unmute flag did not reach the mixer");
 }
 
+/// A prefs file at a temp path, cleaned up on drop.
+struct PrefFile(std::path::PathBuf);
+
+impl PrefFile {
+    fn new(name: &str) -> PrefFile {
+        let dir = std::env::temp_dir().join(format!(
+            "battle-draw-app-audio-{name}-{}",
+            std::process::id()
+        ));
+        let _ = std::fs::remove_dir_all(&dir);
+        PrefFile(dir.join("prefs.json"))
+    }
+    fn path(&self) -> std::path::PathBuf {
+        self.0.clone()
+    }
+}
+
+impl Drop for PrefFile {
+    fn drop(&mut self) {
+        if let Some(dir) = self.0.parent() {
+            let _ = std::fs::remove_dir_all(dir);
+        }
+    }
+}
+
+#[test]
+fn a_saved_mute_opens_the_engine_muted() {
+    let file = PrefFile::new("saved-muted");
+    let mut pref = crate::prefs::MutePref::at(file.path());
+    pref.store(true);
+    let s = AppState::for_test(pref);
+    assert!(s.muted, "the saved mute flag did not reach app state");
+    assert!(
+        s.audio.muted(),
+        "the engine started unmuted though the pref said muted"
+    );
+}
+
+#[test]
+fn an_absent_pref_opens_unmuted() {
+    let file = PrefFile::new("absent");
+    let s = AppState::for_test(crate::prefs::MutePref::at(file.path()));
+    assert!(!s.muted && !s.audio.muted());
+}
+
+#[test]
+fn a_toggle_writes_once_and_the_next_launch_reads_it() {
+    let file = PrefFile::new("roundtrip");
+    let mut s = AppState::for_test(crate::prefs::MutePref::at(file.path()));
+    s.toggle_mute();
+    assert!(s.muted);
+    // A fresh launch from the same file opens muted: the round trip the reference has.
+    let again = AppState::for_test(crate::prefs::MutePref::at(file.path()));
+    assert!(again.muted && again.audio.muted(), "toggle was not saved");
+}
+
+#[test]
+fn the_frame_loop_never_writes_the_pref() {
+    let mut s = both_sides();
+    s.start_battle();
+    let before = s.mute_pref.writes();
+    let mut tx = Tx::default();
+    for i in 0..120 {
+        poll(&mut s, 1.0 / 60.0 * f64::from(i + 1), &mut tx);
+    }
+    assert_eq!(
+        s.mute_pref.writes(),
+        before,
+        "the frame loop wrote the pref"
+    );
+}
+
 #[test]
 fn a_frame_drains_the_sims_queue_into_the_mixer() {
     let mut s = both_sides();

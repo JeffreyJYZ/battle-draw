@@ -1,0 +1,13 @@
+# battle-draw
+
+Rust + Rune reimplementation of neal.fun/battle-draw. Public at https://github.com/JeffreyJYZ/battle-draw.
+
+## Rules for this repo
+
+- **Merge on green without asking** (user, 2026-12-07): when a PR here has a green CI run, approve and squash-merge it as the owner. No per-PR confirmation. Publishing, tagging and release builds still need an explicit yes.
+- **One tree, one target**: work in the checkout, never a worktree per lane, never a second `target/`. The repo's `target/` is 27 GiB; duplicating it has already filled the disk twice.
+- **No GUI launch from an agent**: every launch steals focus. Verification is `cargo test`, `--demo`, and the view-tree dump. `tools/capture.sh` exists but is opt-in by the user only.
+- **Never run `git reset`/`checkout`/`stash`/`clean`** in this checkout while lanes are live; one lane already reverted another's files that way.
+- **Rune is a git dependency pinned by rev**, and the nine patched crates are vendored under `vendor/` because `rune-text` needs `parley_engine`'s `line-dictionaries` feature. Do not remove those patches to "clean up"; the build fails.
+- **The reference bundle is the authority**, not our tests: `/Users/jyz/dev/rdm/battle-draw-recon/` holds the pretty-printed bundles, extracted data and `PARITY.md` scoring. A passing test proves our behaviour is stable, not that it matches.
+- **No original assets**: geometry is generated from the bundle's SDF definitions, audio is synthesised, and only the Luckiest Guy font is bundled, under its Apache-2.0 licence.
