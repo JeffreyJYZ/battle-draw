@@ -22,7 +22,10 @@ pub fn shape(snap: &Snapshot, order: &[usize], w: f32, h: f32) -> Shape {
     let p = t::palette();
     let mut sh = Shape::new().view_box(w, h).rect([0.0, 0.0, w, h], p.canvas);
 
-    terrain_layer::draw(&mut sh, snap);
+    // The battle clock rides on the motion rows: every row carries the same world time, so the
+    // first is the frame's clock, and a snapshot with no units draws the water still.
+    let time = snap.motion.first().map_or(0.0, |m| m.time);
+    terrain_layer::draw(&mut sh, snap, time);
     // Hills are scenery under everyone: a mound the ants stand on and walk past, drawn from the
     // snapshot's own hill list (`Snapshot::hills`), before any unit can cover it.
     for (k, h) in snap.hills.iter().enumerate() {

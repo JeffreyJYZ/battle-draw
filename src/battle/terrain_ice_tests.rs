@@ -1,20 +1,36 @@
-//! Ice: the Voronoi crack net and the glossy sheen over the frost sheet.
+//! Ice: the per-cell crack net against the published crack level, the lake tint and the sheen.
 
 use super::*;
 use crate::sim::snapshot::Snapshot;
+use crate::sim::terrain_ice::IceSheet;
 use rune::shape::Op;
 
-fn rendered() -> Shape {
+fn sheet(crack: f32, lake: bool) -> SnapTerrain {
+    SnapTerrain {
+        kind: 2,
+        pos: crate::types::Vec2 { x: 400.0, y: 400.0 },
+        radius: 120.0,
+        ice: Some(IceSheet { crack, lake }),
+        ..SnapTerrain::default()
+    }
+}
+
+fn rendered(t: SnapTerrain) -> Shape {
     let snap = Snapshot {
-        terrains: vec![SnapTerrain {
-            kind: 2,
-            pos: crate::types::Vec2 { x: 400.0, y: 400.0 },
-            radius: 120.0,
-            ..SnapTerrain::default()
-        }],
+        terrains: vec![t],
         ..Snapshot::default()
     };
     crate::battle::field::shape(&snap, &[], 1280.0, 720.0)
+}
+
+fn fills(sh: &Shape) -> Vec<rune::Color> {
+    sh.ops
+        .iter()
+        .filter_map(|op| match op {
+            Op::FillCompound { color, .. } => Some(*color),
+            _ => None,
+        })
+        .collect()
 }
 
 fn strokes(sh: &Shape) -> Vec<(rune::Color, Vec<[f32; 2]>)> {
@@ -27,21 +43,49 @@ fn strokes(sh: &Shape) -> Vec<(rune::Color, Vec<[f32; 2]>)> {
         .collect()
 }
 
+fn near(a: rune::Color, b: (f32, f32, f32)) -> bool {
+    (a.r - b.0).abs() < 0.02 && (a.g - b.1).abs() < 0.02 && (a.b - b.2).abs() < 0.02
+}
+
+/// Crack lines drawn: the net's ink colour, one stroke per shown cell edge.
+fn cracks(crack: f32) -> usize {
+    strokes(&rendered(sheet(crack, false)))
+        .iter()
+        .filter(|(c, p)| p.len() >= 2 && near(*c, CRACK_INK))
+        .count()
+}
+
+#[test]
+fn a_higher_crack_level_draws_more_crack_lines() {
+    let (low, high) = (cracks(0.1), cracks(0.9));
+    assert!(low >= 1, "a cracked sheet drew no crack lines");
+    assert!(
+        high > low,
+        "crack 0.9 drew {high} lines, crack 0.1 drew {low}"
+    );
+    assert_eq!(cracks(0.0), 0, "an intact sheet drew cracks");
+}
+
+#[test]
+fn a_lake_sheet_tints_differently_from_a_land_sheet() {
+    let lake = fills(&rendered(sheet(0.3, true)));
+    let land = fills(&rendered(sheet(0.3, false)));
+    assert!(
+        lake.iter().any(|c| near(*c, ICE_LAKE)),
+        "a lake sheet has no lake tint"
+    );
+    assert!(
+        !land.iter().any(|c| near(*c, ICE_LAKE)),
+        "a land sheet drew the lake tint"
+    );
+    assert!(lake.len() > land.len(), "the lake tint added no fill");
+}
+
 #[test]
 fn ice_draws_cracks_and_a_sheen() {
-    let st = strokes(&rendered());
-    let crack = (CRACK_INK.0, CRACK_INK.1, CRACK_INK.2);
-    let cracks = st
-        .iter()
-        .filter(|(c, p)| {
-            p.len() >= 2
-                && (c.r - crack.0).abs() < 0.02
-                && (c.g - crack.1).abs() < 0.02
-                && (c.b - crack.2).abs() < 0.02
-        })
-        .count();
-    assert!(cracks >= 1, "ice drew no crack lines");
-    let sheen = st
+    let sh = rendered(sheet(0.6, false));
+    assert!(cracks(0.6) >= 1, "ice drew no crack lines");
+    let sheen = strokes(&sh)
         .iter()
         .filter(|(c, p)| p.len() >= 2 && c.r > 0.99 && c.g > 0.99 && c.a > 0.0 && c.a < 0.6)
         .count();

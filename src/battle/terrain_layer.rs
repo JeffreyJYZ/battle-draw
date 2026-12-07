@@ -6,10 +6,11 @@
 //! shading lands on and dispatches the detail each shader paints on top of it.
 //!
 //! What is geometry is drawn: a wall's face under its top with its block courses, flagstone
-//! joints, chips and crack net (`terrain_wall.rs`); the water's two depth steps with its wobbled
-//! shore, wave bands and crests (`terrain_water.rs`); the ice sheet with its Voronoi cracks and
-//! sheen (`terrain_ice.rs`). What needs a per-pixel derivative or a live noise texture is named as
-//! approximated in the module that draws its closest static form.
+//! joints, chips and crack net (`terrain_wall.rs`); the water's real per-cell depth ramp with its
+//! wobbled shore, moving wave bands and half-depth line (`terrain_water.rs`); the ice sheet with
+//! its crack-level Voronoi net, lake tint and sheen (`terrain_ice.rs`). What needs a per-pixel
+//! derivative or a live noise texture is named as approximated in the module that draws its
+//! closest static form.
 
 use crate::sim::snapshot::{SnapTerrain, Snapshot};
 use crate::visuals;
@@ -29,14 +30,15 @@ pub fn brush_of(t: &SnapTerrain) -> crate::types::BrushId {
 }
 
 /// Paint every terrain footprint, in the order the snapshot carries them (the sim's own, so a
-/// later stamp covers an earlier one as it does in the reference's layer pass).
-pub fn draw(sh: &mut Shape, snap: &Snapshot) {
+/// later stamp covers an earlier one as it does in the reference's layer pass). `time` is the
+/// battle clock, for the shaders whose surface moves.
+pub fn draw(sh: &mut Shape, snap: &Snapshot, time: f32) {
     for t in &snap.terrains {
-        draw_one(sh, t);
+        draw_one(sh, t, time);
     }
 }
 
-fn draw_one(sh: &mut Shape, t: &SnapTerrain) {
+fn draw_one(sh: &mut Shape, t: &SnapTerrain, time: f32) {
     let brush = brush_of(t);
     // A prop's own quad: the reference draws each of these on a fixed-size quad from its radius
     // (`MINE_HALF` for a mine, `PEEL_HALF` for a peel), so the layer scale is its footprint's
@@ -44,7 +46,7 @@ fn draw_one(sh: &mut Shape, t: &SnapTerrain) {
     let quad = t.radius * 2.0;
     match t.kind {
         KIND_WALL => terrain_wall::draw(sh, brush, t, quad),
-        KIND_WATER => terrain_water::draw(sh, brush, t, quad),
+        KIND_WATER => terrain_water::draw(sh, brush, t, quad, time),
         KIND_ICE => terrain_ice::draw(sh, brush, t, quad),
         _ => prop(sh, brush, t, quad),
     }

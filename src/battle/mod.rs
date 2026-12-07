@@ -7,7 +7,9 @@ pub mod hud;
 pub mod terrain_layer;
 pub mod view;
 
+mod terrain_cells;
 mod terrain_chips;
+mod terrain_contour;
 mod terrain_detail;
 mod terrain_ice;
 mod terrain_net;

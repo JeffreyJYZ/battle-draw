@@ -163,6 +163,12 @@ pub fn tint(c: (f32, f32, f32), k: f32) -> rune::Color {
     rgba((c.0 * k, c.1 * k, c.2 * k))
 }
 
+/// The shader's `smoothstep(a, b, x)`: the 0..1 ramp between two edges.
+pub fn smoothstep(a: f32, b: f32, x: f32) -> f32 {
+    let t = ((x - a) / (b - a).max(1e-6)).clamp(0.0, 1.0);
+    t * t * (3.0 - 2.0 * t)
+}
+
 /// Linear mix of two colours, the shader's `mix(a, b, t)`.
 pub fn mix(a: (f32, f32, f32), b: (f32, f32, f32), t: f32) -> (f32, f32, f32) {
     let t = t.clamp(0.0, 1.0);

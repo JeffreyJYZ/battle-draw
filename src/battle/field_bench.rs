@@ -75,16 +75,34 @@ fn terrain(i: usize) -> SnapTerrain {
     // All seven kinds, so the bench measures every layer's full shading, the tree's canopy
     // included, not just the three ground shaders.
     let kind = (i % 7) as u8;
-    SnapTerrain {
+    let pos = Vec2 {
+        x: (i as f32 * 57.0) % t::CANVAS_W,
+        y: (i as f32 * 41.0) % t::CANVAS_H,
+    };
+    let radius = 16.0;
+    let mut t = SnapTerrain {
         kind,
-        pos: Vec2 {
-            x: (i as f32 * 57.0) % t::CANVAS_W,
-            y: (i as f32 * 41.0) % t::CANVAS_H,
-        },
-        radius: 16.0,
+        pos,
+        radius,
         canopy: if kind == 6 { 16.0 * 3.2 } else { 0.0 },
         ..SnapTerrain::default()
+    };
+    // The fluid rows carry the channels a live snapshot publishes, so the per-cell water and
+    // ice paths are measured too, not just their base fills.
+    use crate::sim::terrain::{Shape as Foot, Terrain, TerrainKind};
+    let foot = |kind| Terrain {
+        kind,
+        pos,
+        radius,
+        hp: 0.4,
+        shape: Foot::Circle,
+    };
+    if kind == 1 {
+        t.water = foot(TerrainKind::Water).water_cells();
+    } else if kind == 2 {
+        t.ice = foot(TerrainKind::Ice).ice_sheet(&[]);
     }
+    t
 }
 
 fn field_units(n: usize) -> (Snapshot, Vec<usize>) {
