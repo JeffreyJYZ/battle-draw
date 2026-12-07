@@ -171,6 +171,8 @@ fn push_unit(out: &mut Vec<Unit>, id: &mut u32, team: u8, brush: usize, pos: Vec
         split: 0,
         colony: -1,
         colony_state: 0,
+        aim: pos,
+        forage_timer: 0.0,
         cohort: -1,
         kind: super::world::kind_of(&def.name),
         death_dropped: false,
@@ -184,6 +186,7 @@ fn push_unit(out: &mut Vec<Unit>, id: &mut u32, team: u8, brush: usize, pos: Vec
         next_think: 0,
         last_think: 0,
         target: None,
+        stance: super::stance::Stance::default(),
     });
     *id += 1;
 }

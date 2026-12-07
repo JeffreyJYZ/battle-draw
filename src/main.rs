@@ -8,6 +8,7 @@ mod audio;
 mod battle;
 mod data;
 mod demo;
+mod demo_rows;
 mod dev;
 mod editor;
 mod prefs;

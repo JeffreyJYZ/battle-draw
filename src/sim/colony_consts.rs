@@ -44,3 +44,32 @@ pub const SOLDIER_SHARE: f32 = 0.2;
 pub fn digger_target(indoors: u32) -> u32 {
     (2 + indoors / 3).min(LIVE_CAP)
 }
+
+/// Extracted forage gate `Vt[e] < 4` (`c3e6031.pretty.js:4687`): at most four
+/// ants are out foraging or returning at once.
+pub const FORAGE_OUT_CAP: u32 = 4;
+
+/// Extracted pour cadence `col.nextOut[e] = v + 1.6 * rng.range(0.6, 1.4)`
+/// (`c3e6031.pretty.js:4695`).
+pub const POUR_INTERVAL: f32 = 1.6;
+
+/// Extracted forager travel budget, `u.timer[i] = v + 14` (`:4694`).
+pub const FORAGE_BUDGET: f32 = 14.0;
+
+/// The bundle's `_ = 1.4` (`module527.txt:73`): the pause an ant spends at its
+/// forage point before turning home (`module527.txt:274-278`).
+pub const FORAGE_PAUSE: f32 = 1.4;
+
+/// Extracted pour distance `c = 60 + 240 * sqrt(rng.next())`
+/// (`c3e6031.pretty.js:4688`).
+pub const FORAGE_MIN: f32 = 60.0;
+pub const FORAGE_SPAN: f32 = 240.0;
+
+/// Extracted arrival test at the hill, `E < 5` (`module527.txt:341`).
+pub const HOME_EPS: f32 = 5.0;
+
+/// Extracted forage radius `r < 8` still counts as "at the patch"
+/// (`module527.txt:274-279`), and `r < 12` is what earns a `Returning` rather
+/// than an empty-handed walk home (`:278`).
+pub const FORAGE_ARRIVED: f32 = 8.0;
+pub const FORAGE_NEAR: f32 = 12.0;

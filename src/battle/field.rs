@@ -3,10 +3,15 @@
 //! Split from `view` so the layout and the painting stay two readable files. Every effect
 //! state this needs is taken under one `effects::frame` borrow per pass, never one per unit.
 //! The reference has no camera shake, so nothing offsets the field here.
+//!
+//! A unit draws its own silhouette at its own radius in its own `look.color`, as the reference
+//! does (`c3e6031.pretty.js:27693` packs the unit's quad and its colour per instance); the team
+//! shows in the midline and the labels, never in the body. Nothing scales a unit by its health:
+//! a wounded body is the same size and only its flash and its wear differ.
 
 use crate::battle::effects;
+use crate::battle::terrain_layer;
 use crate::sim::snapshot::Snapshot;
-use crate::types::BrushId;
 use crate::ui::theme as t;
 use crate::visuals;
 use rune::{Color, Shape};
@@ -15,10 +20,7 @@ pub fn shape(snap: &Snapshot, order: &[usize], w: f32, h: f32) -> Shape {
     let p = t::palette();
     let mut sh = Shape::new().view_box(w, h).rect([0.0, 0.0, w, h], p.canvas);
 
-    for terrain in &snap.terrains {
-        let brush = BrushId((22 + terrain.kind) as u32);
-        visuals::draw_terrain(&mut sh, brush, terrain.pos, terrain.radius * 2.0);
-    }
+    terrain_layer::draw(&mut sh, snap);
     // Puffs and death ghosts sit over the ground and under the living.
     effects::frame(|e| effects::draw::behind_units(&mut sh, e));
     for proj in &snap.projectiles {
@@ -47,15 +49,13 @@ pub fn shape(snap: &Snapshot, order: &[usize], w: f32, h: f32) -> Shape {
             if !u.alive {
                 continue;
             }
-            let base = if u.team == 0 {
-                t::TEAM_RED
-            } else {
-                t::TEAM_BLUE
-            };
-            let tint = effects::draw::flashed_tint(base, e.flash_of(i));
-            // Wounded units shrink with their remaining health, never below a readable third.
-            let scale = 16.0 * u.hp_ratio.max(0.3);
-            visuals::draw_unit(&mut sh, u.brush, u.pos, u.facing, scale, tint);
+            let tint = effects::draw::flashed_tint(u.color, e.flash_of(i));
+            // The pose and the walk state come from the snapshot together: a moving unit's phase
+            // picks which foot leads. This is the only change to the pass, which the brief allows.
+            let (pose, step) = visuals::pose_and_step(u.pose, u.pose_variant, u.phase, u.facing);
+            // Extracted: a unit's quad spans ±3 body radii, so its drawn width is `3 * radius`.
+            let quad = 3.0 * u.radius;
+            visuals::draw_unit_pose(&mut sh, u.brush, pose, u.pos, u.facing, quad, tint, step);
         }
     });
     sh

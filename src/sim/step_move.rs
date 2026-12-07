@@ -29,6 +29,39 @@ pub(super) fn move_by_state(
         motion::apply(w, i, goal, dt);
     };
     match st {
+        // Extracted `holdsGround` (`c3e6031.pretty.js:12898-12901`): a unit that holds its ground
+        // does not walk at its target at all. `z()` (`:12976-12995`) gives it no goal unless the
+        // target is inside `minDistance`, where it backs off; otherwise it stands and faces its
+        // enemy. That standing still is what lets its brain's no-goal gate open.
+        state::ADVANCE | state::ENGAGE if holds_ground(&w.units[i]) => match target {
+            // A target inside weapon range: stand, or back off if it is inside the hold.
+            Some(t) => {
+                let p = w.units[t].pos;
+                match hold_position(w, i, p) {
+                    Some(want) => seek(w, want, dt),
+                    None => brake(w, i, dt),
+                }
+                let dx = p.x - w.units[i].pos.x;
+                let dy = p.y - w.units[i].pos.y;
+                if dx.abs() > 1e-3 || dy.abs() > 1e-3 {
+                    w.units[i].facing = dy.atan2(dx);
+                }
+            }
+            // No target yet: it still has to close on the enemy centroid to reach its own
+            // `sightRange`. The hold starts the moment it has something to shoot at, which is the
+            // `h >= 0` branch of the bundle brain (`:12888`).
+            None => match goal {
+                Some(g) => {
+                    let speed = step_speed(&w.units[i]);
+                    let want = toward(w, i, g, 1.0, speed);
+                    seek(w, want, dt);
+                    let dx = g.x - w.units[i].pos.x;
+                    let dy = g.y - w.units[i].pos.y;
+                    w.units[i].facing = dy.atan2(dx);
+                }
+                None => brake(w, i, dt),
+            },
+        },
         state::ADVANCE | state::ENGAGE => match target {
             Some(t) => {
                 let p = w.units[t].pos;
@@ -85,6 +118,48 @@ pub(super) fn toward(w: &World, i: usize, p: Vec2, sign: f32, speed: f32) -> Vec
         y: dy / len * speed,
     }
 }
+
+/// Extracted `holdsGround` (`c3e6031.pretty.js:20460`): the Sniper alone declares it.
+pub(super) fn holds_ground(u: &Unit) -> bool {
+    UNIT_DEFS[u.def].name == "Sniper"
+}
+
+/// Extracted `:12893-12903`: with a target a holds-ground unit holds in `Alert` until the target is
+/// inside its weapon range, then `Engage`. It never walks a target down (`Advance`), which is what
+/// the bundle's `holdsGround` arm skips. Without a target it keeps the state machine's answer,
+/// the `Advance` that brings it into sight range in the first place.
+pub(super) fn ground_state(next: u8, has_target: bool, in_range: bool) -> u8 {
+    if has_target && !in_range && next == state::ADVANCE {
+        state::ALERT
+    } else {
+        next
+    }
+}
+
+/// Port of `z()` (`c3e6031.pretty.js:12976-12995`): the goal a holds-ground unit gets, `None`
+/// when it should stand.
+///
+/// Inside `minDistance` it backs off at `walkSpeed * 0.5` (`:12993`, `D` = 0.5); at or beyond it
+/// the bundle sets no goal at all. The charge sidestep above that (`:12981-12990`) needs a charge
+/// speed this port does not route through a holds-ground unit, so it is not reachable here.
+pub(super) fn hold_position(w: &World, i: usize, p: Vec2) -> Option<Vec2> {
+    let def = &UNIT_DEFS[w.units[i].def];
+    let dx = p.x - w.units[i].pos.x;
+    let dy = p.y - w.units[i].pos.y;
+    let d = (dx * dx + dy * dy).sqrt().max(0.001);
+    // The bundle measures centre to centre against `minDistance`.
+    if d >= def.min_distance {
+        return None;
+    }
+    let speed = def.walk_speed.unwrap_or(60.0) * HOLD_BACK;
+    Some(Vec2 {
+        x: -dx / d * speed,
+        y: -dy / d * speed,
+    })
+}
+
+/// Extracted `D` (`c3e6031.pretty.js:12975`): a holds-ground unit backs off at `walkSpeed * 0.5`.
+const HOLD_BACK: f32 = 0.5;
 
 pub(super) fn brake(w: &mut World, i: usize, dt: f32) {
     let m = motion::motion_for(w.units[i].def);

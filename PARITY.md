@@ -37,8 +37,8 @@ Bundle paths are relative to `research/assets/`; `c3` = `c3e6031.pretty.js`, `1b
 | 10 | Flock separation/cohesion steering | match | `src/sim/flock.rs:25-135`, wired `step_move.rs:28` | `c3:16902-16941` | same-cohort, per-state weights |
 | 11 | Per-unit water pace | match | `src/sim/terrain_hazards.rs:25-31`, `defs.rs` waterPace | `c3:12127-12142` | declares-pace-first, size fallback agree |
 | 12 | Per-unit water armour | match | `src/sim/damage.rs:99-104` | `c3:11000` | only a declared value applies (Alligator 0.5) |
-| 13 | Colony loop: hatch, food→eggs, soldier share, caps | differs | `src/sim/colony.rs:73-148`, `colony_consts.rs` | `c3:4577-4589`, `c3:4660-4680` | hatch/caps match; forager return-food and carry walk are never run, so food stays 0 and no egg ever forms in play |
-| 14 | Colony spawned for every battle | invented | `src/sim/battle_setup.rs:48-57` | `c3:4488-4509`, `c3:4525-4562` | every battle with a centroid gets a colony, so ants appear with no ant brush |
+| 13 | Colony loop: hatch, food→eggs, soldier share, caps | match | `src/sim/colony.rs`, `colony_forage.rs`, `colony_consts.rs` | `c3:4577-4589`, `c3:4660-4680`, `module527.txt:262-355` | foragers walk out, linger 1.4 s, return and bank 0.3 each; food→eggs 1.5, 3 s hatch, 0.2 soldier share from 16 indoors |
+| 14 | Colony only where an ant hill was drawn | match | `src/sim/colony_hill.rs`, `colony.rs seed_world` | `module527.txt:127-153`, `c3:4488-4509`, `c3:17181` | a colony exists per cluster of drawn ants, its hill on the first ant; no ant drawn means no colony |
 | 15 | Height axis: z/vz, toss, gravity, land, fall damage | match | `src/sim/toss.rs:53-102`, `step.rs:20` | `c3:11267-11351`, `c3:17029-17034` | gravity 900, heavy shove, 8·v/400 agree |
 | 16 | Airborne bodies excluded from ground hits | match | `src/sim/attack.rs:18`, `combat.rs:99-105`, `terrain_hazards.rs:43-99` | `c3:11322` `Et` guards | airborne skipped by melee, projectiles, terrain |
 | 17 | Holding gate + red Start pill | differs | `src/app.rs:123-145`, `run.rs:91-96`, `battle/chrome.rs:46-69` | `c3:10410-10435`, `c3:10446` | bundle holds **only** in team mode (setTeams/clear re-hold); ours holds every battle and shows Start in normal mode too |
@@ -68,9 +68,9 @@ Bundle paths are relative to `research/assets/`; `c3` = `c3e6031.pretty.js`, `1b
 | 41 | Boar/Cavalry toss + slow (+ Boar water heal) | match | `src/sim/attack.rs:35-77`, `specials_apply.rs water_heal` | `c3:22447-22459`, `c3:15574-15585` | tossUp/Speed, stun, slow, heal gate |
 | 42 | Necromancer summon | differs | `src/sim/attack.rs:81-88` spawns a Zombie at the target every 0.5 s | `c3:18484-18520`, `c3:18631-18650` | bundle raises a nearby corpse with a role/limit; here it conjures a fresh Zombie anywhere, unbounded |
 | 43 | Win: fielded both sides, 1.2 s grace, draw | match | `src/sim/battle_watch.rs:27-64` | `c3:10446-10457` | fielded flags and 1.2 s grace agree |
-| 44 | Outcome bands decisive/pyrrhic | differs | `src/sim/result.rs:37-63`, `battle_watch.rs:86-94` | `c3` `jt()` ratio bands | computed into `Outcome.band` but `result::view` never reads it, so never shown |
-| 45 | Result banner wording | differs | `src/ui/result.rs:42-46` "RED WINS"/"BLUE WINS"/"DRAW" | `1b` `_={left:"Red team wins!",…}` | different strings |
-| 46 | Result report card: per-unit table, badges, highlights, chart | differs | `src/ui/result.rs:40-90`, `chart.rs:33-77` | `1b` `report-card`/`report-chart`/`report-units`, `c3` `record.summary` | no report card, no unit rows/highlights/badges; chart is red/blue lines on a dark rect with no legend or axes |
+| 44 | Outcome bands decisive/pyrrhic | match | `src/ui/result_state.rs:198-215` | `c3` `jt()` ratio bands | `Band` is computed in `battle_watch.rs` and drawn as the card's sub line, `"<band> in <time>"` |
+| 45 | Result banner wording | match | `src/ui/result_copy.rs:10-30` | `1b` `_={left:"Red team wins!",…}` | the banner and the card's own title case are ported verbatim |
+| 46 | Result report card: per-unit table, badges, highlights, chart | differs | `src/ui/result_card.rs`, `result_teams.rs`, `chart.rs` | `1b` `report-card`/`report-chart`/`report-units`, `c3` `record.summary` | card, rows, `Winner` badge, band, legend, both axes and end dots are ported; the highlight tiles (`gt()`, `:8993-9398`) are not |
 | 47 | Result-in animation (0.35 s, cubic(.3,1.6,.6,1), scale .6) | match | `src/ui/result.rs:106-118` | `1b` `@keyframes result-in` | duration, curve, start scale |
 | 48 | Speed controls | match | none | bundle has none | both are pause-only |
 | 49 | Step-one-tick while paused (Period) | missing | — | `1b` `"Period"===t.code&&e.paused&&e.stepOnce()` | no single-step key |
@@ -118,11 +118,8 @@ Bundle paths are relative to `research/assets/`; `c3` = `c3e6031.pretty.js`, `1b
 
 ## Invented since the last audit
 
-Four rows carry no bundle counterpart:
+Three rows carry no bundle counterpart:
 
-- **A colony for every battle** (`battle_setup.rs:48-57`): a colony is created from each team's
-  centroid whether or not an AntHill was drawn, so ants spawn from an empty field. The bundle creates
-  a colony only when an AntHill exists (`c3:4488-4509`).
 - **Spawn dust on unit appearance** (`spawn.rs:145-155`): see item 6. Nothing in `spawnUnit`
   (`c3:6895-6942`) emits a puff.
 - **Health-scaled body size** (`field.rs:57`): wounds shrink a unit; the bundle keeps body size fixed
@@ -143,15 +140,17 @@ normal mode (`app.rs:123-145` where the bundle holds only in team mode).
 2. **No corpse body, and the ghost is clipped at 1.1 s** (`effects/mod.rs:43`, `draw.rs:77-91`). The
    bundle draws a full lying body to 1.1 s and a ghost to 1.55 s; ours draws neither for 0–0.35 s and
    never draws the body.
-3. **Colonies exist without an AntHill, and the colony loop cannot feed itself** (`battle_setup.rs:48`,
-   `colony.rs:135-148`; no forager return), so ant behaviour is both unconditional and inert.
-4. **Pose and layer-mask visuals are generated but unreachable** (`visuals/mod.rs:54-163` always
+3. **Pose and layer-mask visuals are generated but unreachable** (`visuals/mod.rs:54-163` always
    `Pose::Rest` at `field.rs:58`; `draw_terrain` fills one flat grey). The geometry exists; the
    renderer path from `SnapUnit.state`/`morale`/`plague` to a pose, and the wall/water/ice masks, are
    not wired.
-5. **Result screen is a banner plus a bare chart, not the report card** (`ui/result.rs:40-90`,
+4. **Result screen is a banner plus a bare chart, not the report card** (`ui/result.rs:40-90`,
    `chart.rs:33-77`). No per-unit table, badges, highlights, legend or outcome band; wording and chart
    styling also differ from `1b`.
+5. **No hill prop is drawn or damageable.** Colonies exist and feed themselves, but the extracted
+   `Y.e.AntHill` body (`module527.txt:407-467`, radius 7, maxHp 150, `prop: true`) has no unit here:
+   the hill is a colony position, so nothing can be shot, healed or burned as the bundle's hill can
+   (`c3:3871`, `c3:882`).
 
 ## Could not judge
 

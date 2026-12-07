@@ -31,6 +31,12 @@ mod bands_ratio_tests;
 #[path = "battle_tests_bands.rs"]
 mod bands_tests;
 #[cfg(test)]
+#[path = "battle_tests_colony_econ.rs"]
+mod colony_econ_tests;
+#[cfg(test)]
+#[path = "battle_tests_colony.rs"]
+mod colony_play_tests;
+#[cfg(test)]
 #[path = "battle_tests_damage.rs"]
 mod damage_tests;
 #[cfg(test)]
@@ -42,6 +48,9 @@ mod motion_tests;
 #[cfg(test)]
 #[path = "battle_tests_sim.rs"]
 mod sim_tests;
+#[cfg(test)]
+#[path = "battle_tests_stance_bench.rs"]
+mod stance_bench_tests;
 #[cfg(test)]
 #[path = "battle_tests_state.rs"]
 mod state_tests;

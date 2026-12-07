@@ -98,6 +98,14 @@ impl Battle {
             let g = goal[(w.units[i].team as usize) % 2];
             step::step(w, i, targets[i], g, dt);
         }
+        // Stance after the brain: `prone`/`climb` are written by the unit's own brain in the
+        // bundle (`c3e6031.pretty.js:20515`, `17806`), so they are resolved from the state this
+        // tick produced rather than from last tick's.
+        for i in 0..n {
+            if w.units[i].alive {
+                super::stance::tick(w, i, targets[i], dt);
+            }
+        }
 
         for c in &mut self.colonies {
             colony::tick(w, c);

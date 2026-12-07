@@ -150,7 +150,13 @@ fn one_battle(teams: bool) -> bool {
         None => "DRAW",
     };
     let points = state.outcome.as_ref().map(|o| o.series.len()).unwrap_or(0);
-    let laid_out = layout_result(state);
+    let rows = layout_rows(state);
+    let laid_out = rows
+        .as_deref()
+        .is_some_and(|r| crate::demo_rows::has_result(r));
+    if let Some(r) = rows.as_deref() {
+        crate::demo_rows::print(r);
+    }
     println!(
         "DEMO mode={mode} seed={seed} winner={winner} red={red} blue={blue} ticks={ticks} \
          series_points={points} frames={RESULT_FRAMES} result_frame={laid_out}"
@@ -160,51 +166,23 @@ fn one_battle(teams: bool) -> bool {
 
 /// Lays the result screen out headless for [`RESULT_FRAMES`] frames; true when it drew.
 fn layout_result(state: AppState) -> bool {
+    layout_rows(state)
+        .as_deref()
+        .is_some_and(crate::demo_rows::has_result)
+}
+
+/// The laid-out elements themselves, or `None` when the state draws no result screen.
+fn layout_rows(state: AppState) -> Option<Vec<rune::ElementInfo>> {
+    if state.outcome.is_none() {
+        return None;
+    }
     let mut rt = rune::Runtime::new(state, app::view, (W, H), rune::Env::default());
     for i in 0..RESULT_FRAMES {
         rt.frame(1.0 / 60.0 * f64::from(i + 1));
     }
-    let rows = rt.elements();
-    let has = |key: &str| rows.iter().any(|e| e.key.as_deref() == Some(key));
-    let winner = rows
-        .iter()
-        .find(|e| e.key.as_deref() == Some("winner"))
-        .and_then(|e| e.text.clone().or_else(|| e.label.clone()))
-        .unwrap_or_default();
-    has("result") && has("chart") && !winner.is_empty()
+    Some(rt.elements())
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn the_result_layout_gate_really_fails_an_unfinished_battle() {
-        // An editor/empty state has no result screen, so the gate must refuse it.
-        assert!(!layout_result(AppState::new()));
-    }
-
-    #[test]
-    fn a_finished_normal_battle_passes_the_gate() {
-        let mut state = AppState::headless();
-        state
-            .editor
-            .drawing
-            .strokes
-            .push(app::stroke(0, 200.0, 420.0, 320.0));
-        state
-            .editor
-            .drawing
-            .strokes
-            .push(app::stroke(0, 860.0, 1080.0, 320.0));
-        state.start_battle();
-        assert!(run::run_to_result(&mut state, MAX_SIM_FRAMES, true));
-        assert!(layout_result(state));
-    }
-
-    #[test]
-    fn both_modes_complete() {
-        assert!(one_battle(false));
-        assert!(one_battle(true));
-    }
-}
+#[path = "demo_tests.rs"]
+mod tests;

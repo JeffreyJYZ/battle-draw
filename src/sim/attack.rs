@@ -18,6 +18,11 @@ pub fn attack(w: &mut World, i: usize, target: Option<usize>) {
     if w.units[t].airborne() {
         return;
     }
+    // Extracted `u.attack[i] = 1` at the strike (`c3e6031.pretty.js:356`, `11494`): the attack pose
+    // starts when a blow actually lands and [`super::stance`] decays it over the unit's own
+    // `look.attack.time`. Set here rather than in `damage::apply` because an ant's `strike` carries
+    // no HP loss and still animates.
+    w.units[i].stance.attack = 1.0;
     let def_idx = w.units[i].def;
     let def = &UNIT_DEFS[def_idx];
     let name = def.name.clone();

@@ -83,7 +83,6 @@ fn colony_spawns_and_consumes() {
     assert!(colony::try_spawn(&mut w, &mut c).is_none());
     assert_eq!(w.units.len(), before + 3);
 }
-
 #[test]
 fn determinism_1000() {
     let d = line(0);

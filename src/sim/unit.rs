@@ -54,6 +54,16 @@ pub struct Unit {
     pub split: u8,
     pub colony: i32,
     pub colony_state: u8,
+    /// Extracted `aimX[i]`/`aimY[i]` (`module527.txt:4694`, `:4750`): the point
+    /// an ant is walking to — its forage patch, a dig site, a corpse. Only the
+    /// colony's ants read it.
+    pub aim: Vec2,
+    /// The colony's own deadline for an ant, the extracted `u.timer[i]`
+    /// (`module527.txt:4694`, `:477`) read from the ant brain. It is a separate
+    /// field from `Unit::timer` because this port runs the combat state machine
+    /// and the colony loop as two paths, and `state::entry_timer` rewrites
+    /// `timer` on every combat state change.
+    pub forage_timer: f32,
     /// Extracted `group[i]` (`c3e6031:6921`): the cohort id, `-1` when ungrouped.
     /// Casualties in a cohort lower its living members' morale (`casualtyRatio`).
     pub cohort: i32,
@@ -93,6 +103,9 @@ pub struct Unit {
     /// Extracted `lastThink[i]` (`:6042`), kept for the morale pass which only
     /// runs for units that thought this tick.
     pub last_think: u64,
+    /// Extracted body-stance ramps: `prone`, `perch`/`climb` and the attack pose.
+    /// [`super::stance`] owns the rules; the pose mapping and the shader read it.
+    pub stance: super::stance::Stance,
 }
 
 /// Extracted unit kinds this port needs to name. `Y.e` in the bundle is a larger
@@ -143,51 +156,7 @@ pub fn kind_of(name: &str) -> UnitKind {
     }
 }
 
-/// Small constructor shared by sim internals and tests.
-pub fn mk_unit(id: u32, team: u8, def: usize, pos: Vec2) -> Unit {
-    let d = &super::defs::UNIT_DEFS[def];
-    Unit {
-        id,
-        team,
-        def,
-        pos,
-        vel: Vec2 { x: 0.0, y: 0.0 },
-        z: 0.0,
-        vz: 0.0,
-        facing: 0.0,
-        hp: d.hp,
-        max_hp: d.hp,
-        alive: true,
-        cooldown: 0.0,
-        radius: d.radius,
-        strength: d.strength.unwrap_or(1.0),
-        water_pace: 1.0,
-        state: super::state::IDLE,
-        sub_state: 0,
-        timer: 0.0,
-        state_time: 0.0,
-        morale: super::morale::for_unit(&d.name).baseline,
-        bravery: 1.0,
-        fear: 0.0,
-        flash: 1.0,
-        hit_at: -1.0,
-        stun: 0.0,
-        infection: 0.0,
-        infect_team: team,
-        split: 0,
-        colony: -1,
-        colony_state: 0,
-        cohort: -1,
-        kind: kind_of(&d.name),
-        death_dropped: false,
-        plague: 0.0,
-        plague_at: 0.0,
-        plague_free: false,
-        react: 0.0,
-        burning: 0.0,
-        react_target: None,
-        target: None,
-        next_think: 0,
-        last_think: 0,
-    }
-}
+#[path = "unit_mk.rs"]
+mod unit_mk;
+
+pub use unit_mk::mk_unit;

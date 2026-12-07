@@ -1,0 +1,80 @@
+//! The tests' own view of the geometry file: one brush's row, its layers, and a built `Shape` read
+//! back as `(colour, points)` per fill.
+//!
+//! Shared by `layers_colour.rs` and `layers_walk.rs` so both read a draw the same way, which is what
+//! makes "the eye is a separate fill" and "the phases differ" checkable against one another.
+
+#![allow(dead_code)]
+
+use crate::types::Vec2;
+use crate::visuals::tests::data::{Row, rows};
+use rune::shape::Op;
+
+/// The reference's own colours (`c3e6031.pretty.js` `u_palette`, `:20201`-`:20211`).
+pub const IVORY: (f32, f32, f32) = (0.984, 0.98, 0.965);
+pub const INK: (f32, f32, f32) = (0.114, 0.102, 0.133);
+
+pub fn same(a: (f32, f32, f32), b: (f32, f32, f32)) -> bool {
+    (a.0 - b.0).abs() < 0.02 && (a.1 - b.1).abs() < 0.02 && (a.2 - b.2).abs() < 0.02
+}
+
+/// A palette triple as the test's own tuple.
+pub fn t3(a: [f32; 3]) -> (f32, f32, f32) {
+    (a[0], a[1], a[2])
+}
+
+/// The brush's row as the generator wrote it.
+pub fn row(name: &str) -> Row {
+    rows()
+        .into_iter()
+        .find(|r| r.name == name)
+        .unwrap_or_else(|| panic!("no brush {name}"))
+}
+
+/// A brush's layers with the given tag.
+pub fn layers_of<'a>(row: &'a Row, tag: &str) -> Vec<&'a crate::visuals::tests::data::RowLayer> {
+    row.layers.iter().filter(|l| l.tag == tag).collect()
+}
+
+/// Every fill in a built shape, in paint order, as `(colour, points)`.
+pub fn fills(sh: &rune::Shape) -> Vec<(rune::Color, Vec<[f32; 2]>)> {
+    let mut out = Vec::new();
+    for op in sh.ops.iter().skip(1) {
+        if let Op::FillCompound {
+            contours, color, ..
+        } = op
+        {
+            out.push((*color, contours.iter().flatten().copied().collect()));
+        }
+    }
+    out
+}
+
+/// Draw one brush at a fixed spot, its feet on `feet`, so two draws differ only in what changes.
+pub fn draw(brush: u32, feet: Vec2, step: crate::visuals::Step) -> rune::Shape {
+    let mut sh = rune::Shape::new();
+    crate::visuals::draw_unit_pose(
+        &mut sh,
+        crate::types::BrushId(brush),
+        crate::visuals::Pose::Rest,
+        feet,
+        0.0,
+        26.0,
+        (0.5, 0.5, 0.5),
+        step,
+    );
+    sh
+}
+
+/// A bounding box as `(x0, y0, x1, y1)`.
+pub fn bbox(pts: &[[f32; 2]]) -> (f32, f32, f32, f32) {
+    let (mut x0, mut x1) = (f32::MAX, f32::MIN);
+    let (mut y0, mut y1) = (f32::MAX, f32::MIN);
+    for p in pts {
+        x0 = x0.min(p[0]);
+        x1 = x1.max(p[0]);
+        y0 = y0.min(p[1]);
+        y1 = y1.max(p[1]);
+    }
+    (x0, y0, x1, y1)
+}

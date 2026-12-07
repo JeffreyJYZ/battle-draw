@@ -6,3 +6,5 @@
 .idea/
 *.swp
 *~
+# local research artefacts (reference bundles, screenshots, extracted data)
+/research

@@ -5,7 +5,7 @@
 //! one.
 
 use super::battle::{Battle, Mode};
-use super::colony::Colony;
+use super::colony_seed;
 use super::world::World;
 use crate::types::Drawing;
 
@@ -45,16 +45,10 @@ impl Battle {
                 c.size = n;
             }
         }
-        let colonies = (0..2u8)
-            .filter_map(|team| {
-                w.team_centroid(team).map(|c| {
-                    let mut col = Colony::new(team, c);
-                    // Ants join the same team cohort.
-                    col.cohort = team as i32;
-                    col
-                })
-            })
-            .collect();
+        // Colonies come from the drawing, never from a team centroid: the
+        // extracted `Ant.init` creates one for a drawn ant and for nothing else
+        // (`module527.txt:127-153`), so a battle with no ant drawn has none.
+        let colonies = colony_seed::seed_world(&mut w);
         let start_counts = [
             w.units.iter().filter(|u| u.alive && u.team == 0).count() as u32,
             w.units.iter().filter(|u| u.alive && u.team == 1).count() as u32,

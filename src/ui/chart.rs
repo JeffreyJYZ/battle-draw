@@ -1,114 +1,175 @@
-//! Result chart: alive unit counts per team over time.
+//! Result chart: the reference's plot (`c3e6031.pretty.js:9970-10036`).
+//!
+//! [`layout`] does the arithmetic the bundle's `Lt()` does and [`draw`] paints the grid, the
+//! two step lines and their end markers. `Shape` carries no glyphs, so the caller places the
+//! tick labels that [`layout`] sizes and positions.
 
-use crate::ui::theme as t;
-use rune::Shape;
+use crate::ui::chart_scale as s;
+use crate::ui::result_theme as rt;
+use rune::{Color, LineCap, Shape};
 
-/// Compute axis bounds: (t_min, t_max, max_count). None for empty series.
-pub fn bounds(series: &[(f32, u32, u32)]) -> Option<(f32, f32, u32)> {
-    if series.is_empty() {
-        return None;
-    }
-    let mut t_min = series[0].0;
-    let mut t_max = series[0].0;
-    let mut maxc = 0u32;
-    for (tt, a, b) in series {
-        if *tt < t_min {
-            t_min = *tt;
-        }
-        if *tt > t_max {
-            t_max = *tt;
-        }
-        maxc = maxc.max(*a).max(*b);
-    }
-    if t_max <= t_min {
-        t_max = t_min + 1.0;
-    }
-    if maxc == 0 {
-        maxc = 1;
-    }
-    Some((t_min, t_max, maxc))
+/// One horizontal gridline: its y in the plot and its printed label.
+#[derive(Clone, Debug, PartialEq)]
+pub struct GridRow {
+    pub y: f32,
+    pub label: String,
+    /// The zero row is the axis, drawn darker (`:9988`).
+    pub axis: bool,
 }
 
-/// Draw the result chart into `sh` within `rect` = [x, y, w, h].
-pub fn draw_chart(sh: &mut Shape, series: &[(f32, u32, u32)], rect: [f32; 4]) {
-    let [rx, ry, rw, rh] = rect;
-    let axis = t::color(t::CHART_AXIS);
-    let bg = t::color(t::CHART_BG);
-    *sh = sh.clone().rect(rect, bg);
-    // axes
-    *sh = sh.clone().line(
-        [rx, ry + rh],
-        [rx + rw, ry + rh],
-        1.0,
-        rune::LineCap::Butt,
-        axis,
+/// One time tick along the bottom.
+#[derive(Clone, Debug, PartialEq)]
+pub struct TimeTick {
+    pub x: f32,
+    pub label: String,
+}
+
+/// The last sample's marker: a dot, and the count printed beside it.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct EndMark {
+    pub x: f32,
+    pub y: f32,
+    /// Nudged 7 pt up or down where the two ends would overlap (`:10009-10021`).
+    pub label_y: f32,
+    pub count: u32,
+}
+
+/// Everything the plot needs, in the plot's own points.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Layout {
+    pub width: f32,
+    pub height: f32,
+    pub rows: Vec<GridRow>,
+    pub ticks: Vec<TimeTick>,
+    /// The two step-shaped polylines, red then blue.
+    pub lines: [Vec<[f32; 2]>; 2],
+    pub ends: [EndMark; 2],
+    /// The battle's length in seconds, the plot's `tEnd`.
+    pub t_end: f32,
+}
+
+/// The plot at `width` points: `Lt()` (`:9970-10036`). None for an empty series.
+pub fn layout(series: &[(f32, u32, u32)], width: f32) -> Option<Layout> {
+    let last = *series.last()?;
+    let w = width.max(s::MIN_W);
+    let h = s::height_for(w);
+    let [l, r, t, b] = s::PAD;
+    let t_end = last.0.max(1.0);
+    let mut peak = 1u32;
+    for (_, red, blue) in series {
+        peak = peak.max(*red).max(*blue);
+    }
+    let dv = s::nice_step(peak as f32, s::VALUE_LINES);
+    let top = (peak as f32 / dv).ceil() * dv;
+    let dt = s::nice_step(
+        t_end,
+        if w < 420.0 {
+            s::TIME_TICKS_NARROW
+        } else {
+            s::TIME_TICKS_WIDE
+        },
     );
-    *sh = sh
-        .clone()
-        .line([rx, ry], [rx, ry + rh], 1.0, rune::LineCap::Butt, axis);
-    let Some((t_min, t_max, maxc)) = bounds(series) else {
-        return;
-    };
-    let tr = t_max - t_min;
-    let yr = maxc as f32;
-    // red team (a)
-    let red = t::color(t::TEAM_RED);
-    let blue = t::color(t::TEAM_BLUE);
-    let mut prev: Option<[f32; 2]> = None;
-    for (tt, a, _) in series {
-        let x = rx + (tt - t_min) / tr * rw;
-        let y = ry + rh - (*a as f32) / yr * rh;
-        if let Some(p) = prev {
-            *sh = sh.clone().line(p, [x, y], 2.0, rune::LineCap::Round, red);
-        }
-        prev = Some([x, y]);
+    let sx = |v: f32| l + (v / t_end) * (w - l - r);
+    let sy = |v: f32| t + (1.0 - v / top) * (h - t - b);
+
+    let mut rows = Vec::new();
+    let mut v = 0.0f32;
+    while v <= top + 1e-6 {
+        rows.push(GridRow {
+            y: sy(v),
+            label: s::value_label(v),
+            axis: v == 0.0,
+        });
+        v += dv;
     }
-    let mut prev: Option<[f32; 2]> = None;
-    for (tt, _, b) in series {
-        let x = rx + (tt - t_min) / tr * rw;
-        let y = ry + rh - (*b as f32) / yr * rh;
-        if let Some(p) = prev {
-            *sh = sh.clone().line(p, [x, y], 2.0, rune::LineCap::Round, blue);
-        }
-        prev = Some([x, y]);
+    let mut ticks = Vec::new();
+    let mut at = 0.0f32;
+    while at <= t_end + 1e-6 {
+        ticks.push(TimeTick {
+            x: sx(at),
+            label: s::clock_label(at),
+        });
+        at += dt;
     }
-    // suppress unused
-    let _ = (red, blue);
+
+    // `M x,y H x' V y'` per sample (`:9993-10004`): a step, not a diagonal.
+    let mut lines: [Vec<[f32; 2]>; 2] = [Vec::with_capacity(series.len() * 2), Vec::new()];
+    for (side, line) in lines.iter_mut().enumerate() {
+        let mut prev_y = 0.0;
+        for (i, smp) in series.iter().enumerate() {
+            let x = sx(smp.0);
+            let y = sy(if side == 0 { smp.1 } else { smp.2 } as f32);
+            if i > 0 {
+                line.push([x, prev_y]);
+            }
+            line.push([x, y]);
+            prev_y = y;
+        }
+    }
+
+    let last = series[series.len() - 1];
+    let counts = [last.1, last.2];
+    let ys = [sy(counts[0] as f32), sy(counts[1] as f32)];
+    let crowded = (ys[0] - ys[1]).abs() < 14.0;
+    let ends = [0, 1].map(|side| {
+        let nudge = if !crowded {
+            0.0
+        } else if counts[side] >= counts[1 - side] {
+            if side == 0 { -7.0 } else { 7.0 }
+        } else if side == 0 {
+            7.0
+        } else {
+            -7.0
+        };
+        EndMark {
+            x: sx(t_end),
+            y: ys[side],
+            label_y: ys[side] + 4.0 + nudge,
+            count: counts[side],
+        }
+    });
+
+    Some(Layout {
+        width: w,
+        height: h,
+        rows,
+        ticks,
+        lines,
+        ends,
+        t_end,
+    })
+}
+
+/// Paint the grid, the zero axis, both step lines and their end dots.
+pub fn draw(layout: &Layout) -> Shape {
+    let mut sh = Shape::new().view_box(layout.width, layout.height);
+    let [l, r, _, _] = s::PAD;
+    let right = layout.width - r;
+    for row in &layout.rows {
+        let color = if row.axis { rt::axis() } else { rt::grid() };
+        sh = sh.line([l, row.y], [right, row.y], 1.0, LineCap::Butt, color);
+    }
+    for (side, line) in layout.lines.iter().enumerate() {
+        let color = rt::team(side);
+        sh = sh.stroke(line.clone(), 2.0, color);
+        let end = layout.ends[side];
+        sh = dot(sh, end.x, end.y, color);
+    }
+    sh
+}
+
+/// A filled dot inside a 2 pt ring, as the reference draws its end marker (`:10012-10013`).
+fn dot(sh: Shape, x: f32, y: f32, color: Color) -> Shape {
+    let ring: Vec<[f32; 2]> = (0..16)
+        .map(|i| {
+            let a = std::f32::consts::TAU * i as f32 / 16.0;
+            [x + a.cos() * 4.0, y + a.sin() * 4.0]
+        })
+        .collect();
+    let sh = sh.fill(ring.clone(), color);
+    sh.stroke_with(ring, true, 2.0, LineCap::Round, rt::card())
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn empty_series_bounds_none() {
-        assert!(bounds(&[]).is_none());
-    }
-
-    #[test]
-    fn one_point_bounds() {
-        let b = bounds(&[(2.0, 5, 3)]).unwrap();
-        assert_eq!(b.0, 2.0);
-        assert_eq!(b.1, 3.0); // extended
-        assert_eq!(b.2, 5);
-    }
-
-    #[test]
-    fn equal_series_extends_t() {
-        let b = bounds(&[(1.0, 2, 2)]).unwrap();
-        assert!(b.1 > b.0);
-    }
-
-    #[test]
-    fn empty_draw_no_panic() {
-        let mut sh = Shape::new().view_box(100.0, 100.0);
-        draw_chart(&mut sh, &[], [0.0, 0.0, 100.0, 100.0]);
-    }
-
-    #[test]
-    fn equal_series_draw() {
-        let s = vec![(0.0, 4, 4), (1.0, 2, 2)];
-        let mut sh = Shape::new().view_box(100.0, 100.0);
-        draw_chart(&mut sh, &s, [0.0, 0.0, 100.0, 100.0]);
-    }
-}
+#[path = "chart_tests.rs"]
+mod tests;

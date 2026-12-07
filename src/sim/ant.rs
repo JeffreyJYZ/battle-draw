@@ -1,4 +1,5 @@
-//! Ant behaviour: the extracted `onDamaged` retreat and the carry walk.
+//! Ant behaviour: the extracted `onDamaged` retreat, the carry walk, and the
+//! spawn that every colony pour goes through.
 //!
 //! Split from `colony.rs` so the hill's loop and one ant's reaction stay
 //! separate responsibilities.
@@ -15,22 +16,20 @@ pub fn owns(u: &Unit, colony: &Colony) -> bool {
     u.colony == colony.spawning && u.team == colony.team
 }
 
-/// Try to spawn one ant at `colony.hill`. Returns the new unit index.
-pub fn try_spawn(w: &mut World, colony: &mut Colony) -> Option<usize> {
-    if w.time < colony.next_spawn {
-        return None;
-    }
-    // Extracted live cap `Qt[e] < 15` (`c3e6031.pretty.js:4664`, `:4675`).
-    let live = w
-        .units
-        .iter()
-        .filter(|u| u.alive && u.colony == colony.spawning)
-        .count();
-    if live as u32 >= LIVE_CAP {
-        return None;
-    }
-    let defending = colony.state == DEFENDING;
-    let soldier = colony.pick(defending)?;
+/// Spawn one ant at `colony.hill` in `sub_state`, headed away from the hill.
+/// The caller has already spent the worker or soldier from the reserve.
+///
+/// A dead slot this colony owns is reused, the extracted `alloc` free-list
+/// (`c3e6031.pretty.js:6907`, `:2808`): an absorbed ant's index comes straight
+/// back into service, so the world's unit list stays bounded however long the
+/// colony forages. A slot reused inside the same tick reads alive again by the
+/// next frame, so an absorb never shows up as a corpse.
+pub fn spawn_ant(
+    w: &mut World,
+    colony: &mut Colony,
+    soldier: bool,
+    sub_state: u8,
+) -> Option<usize> {
     let def = if soldier {
         index_of("SoldierAnt")
     } else {
@@ -48,24 +47,80 @@ pub fn try_spawn(w: &mut World, colony: &mut Colony) -> Option<usize> {
         x: 40.0 * u.facing.cos(),
         y: 40.0 * u.facing.sin(),
     };
-    u.colony = colony.spawning;
-    u.colony_state = colony.state;
-    u.sub_state = state::ANT_HOME;
+    // The extracted pour stamps the sub-state it spawned for (`:4732`); a
+    // spawned ant is never a bare Home.
+    u.sub_state = sub_state;
     u.timer = w.time + SPAWN_HOLD;
     // Extracted: a spawned ant joins the colony's cohort (`module527.txt:133-135`
     // sets `u.colony`, and the spawn's group id is that slot).
     u.cohort = colony.cohort;
+    u.colony = colony.spawning;
+    u.colony_state = colony.state;
     let cohort = colony.cohort;
     let faction = u.team;
-    let idx = w.units.len();
-    u.id = idx as u32;
-    w.units.push(u);
+    let slot = w
+        .units
+        .iter()
+        .position(|o| !o.alive && o.colony == colony.spawning);
+    let idx = match slot {
+        Some(i) => {
+            u.id = w.units[i].id;
+            w.units[i] = u;
+            i
+        }
+        None => {
+            let i = w.units.len();
+            u.id = i as u32;
+            w.units.push(u);
+            i
+        }
+    };
     if cohort >= 0 {
         w.join_cohort(cohort, faction);
     }
     colony.spawned += 1;
+    Some(idx)
+}
+
+/// Try to spawn one defender at `colony.hill`. Returns the new unit index.
+pub fn try_spawn(w: &mut World, colony: &mut Colony) -> Option<usize> {
+    if w.time < colony.next_spawn {
+        return None;
+    }
+    // Extracted live cap `Qt[e] < 15` (`c3e6031.pretty.js:4664`, `:4675`).
+    if live_ants(w, colony) >= LIVE_CAP {
+        return None;
+    }
+    let defending = colony.state == DEFENDING;
+    let soldier = colony.pick(defending)?;
+    let sub_state = if defending {
+        state::ANT_DEFENDING
+    } else {
+        state::ANT_FORAGING
+    };
+    let idx = spawn_ant(w, colony, soldier, sub_state)?;
     colony.next_spawn = w.time + SPAWN_HOLD;
     Some(idx)
+}
+
+/// Live ants this colony has in the field, the extracted `Qt[e]`.
+pub fn live_ants(w: &World, colony: &Colony) -> u32 {
+    w.units
+        .iter()
+        .filter(|u| u.alive && u.colony == colony.spawning)
+        .count() as u32
+}
+
+/// Ants out foraging or returning, the extracted `Vt[e]` (`:6748`, `:4687`).
+pub fn out_foraging(w: &World, colony: &Colony) -> u32 {
+    w.units
+        .iter()
+        .filter(|u| {
+            u.alive
+                && u.colony == colony.spawning
+                && matches!(u.sub_state, state::ANT_FORAGING | state::ANT_RETURNING)
+        })
+        .count() as u32
 }
 
 /// Extracted ant `onDamaged` retreat trigger (`c3e6031.pretty.js:23353-23356`):

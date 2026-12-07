@@ -22,7 +22,7 @@ fn the_particle_pool_holds_its_cap_under_a_burst() {
 fn every_pool_refuses_past_its_cap() {
     let mut e = Effects::new();
     for i in 0..(POPS * 3) {
-        e.pops.spawn(i as f32, 0.0, 0.0, 4.0, 0, 0.0, 0.2);
+        e.pops.spawn(i as f32, 0.0, 0.0, 4.0, 0, 0.0, 0, false);
     }
     assert_eq!(e.pops.len(), POPS);
 }
@@ -36,10 +36,11 @@ fn effects_expire_after_their_lifetime() {
     e.particles.step(Puff::Dust.life());
     assert_eq!(e.particles.len(), 0, "outlived its ttl");
 
-    e.pops.spawn(0.0, 0.0, 0.0, 4.0, 0, 0.0, POP_TTL);
+    // A death now lives for the ghost's own window (`0.35 + 1.2 s`), not the body's `1.1 s`.
+    e.pops.spawn(0.0, 0.0, 0.0, 4.0, 0, 0.0, 0, false);
     e.pops.step(POP_TTL - 0.01);
     assert_eq!(e.pops.len(), 1);
-    e.pops.step(0.02);
+    e.pops.step(GHOST_DELAY + GHOST_SPAN);
     assert_eq!(e.pops.len(), 0);
 }
 

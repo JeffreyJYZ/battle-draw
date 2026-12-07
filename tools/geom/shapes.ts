@@ -47,6 +47,7 @@ const Y = (c: [number, number], r: [number, number], v: number): Prim => ({
   cut: { kind: "y", v },
 });
 const add = (p: Prim, tag: string): Op => ({ op: "u", p, tag });
+/** A hole in the fill: the ice sheet's chip. Eyes are `add` now, not holes (see `layers.ts`). */
 const sub = (p: Prim, tag: string): Op => ({ op: "s", p, tag });
 
 /** The primitive constructors and constants the pose builders reuse (exported for `poses.ts`). */
@@ -108,8 +109,8 @@ function bean(kit: Op[] = [], comp = "bean"): Shape {
       add(FEET, "feet"),
       add(BODY, "body"),
       ...kit,
-      sub(EYE_L, "eye"),
-      sub(EYE_R, "eye"),
+      add(EYE_L, "eye"),
+      add(EYE_R, "eye"),
     ],
   };
 }
@@ -404,8 +405,8 @@ export const SHAPES: Shape[] = [
       add(Y([0, -0.75], [1.15, 1.0], 0), "dome"),
       add(C([-0.55, -0.5], 0.1), "bubble"),
       add(C([0.6, -0.38], 0.07), "bubble"),
-      sub(EYE_L, "eye"),
-      sub(EYE_R, "eye"),
+      add(EYE_L, "eye"),
+      add(EYE_R, "eye"),
     ],
   },
   {

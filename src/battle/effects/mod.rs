@@ -9,12 +9,14 @@
 //!   `1` on a clean hit and `0.4` on a blocked one (`:11004`); the shader only brightens
 //!   fills whose luminance clears `0.28` (`:22213`).
 //! - A death draws a **ghost sprite** (`v_shape == 16`), not a fading silhouette: a sheet
-//!   with a wavy hem, hollow eyes and the hat it died in (`:22209`, the `v_shape == 16`
-//!   branch). Its body is drawn for `1.1 s` with the `0.75 s`/`0.35 s` fade (`:27206`,
-//!   `:27634-27636`), and the ghost rises from `0.35 s` after death for `1.2 s`
-//!   (`:27198-27246`).
+//!   with a wavy hem, hollow eyes, the white highlight the shader turns, and the hat it died in
+//!   (`:22209`, the `v_shape == 16` branch).
+//! - The body is drawn for `1.1 s` (`:27206`) with the `0.75 s`/`0.35 s` fade
+//!   (`:27634-27636`), and the ghost rises `0.35 s` after death for `1.2 s` (`:27198-27246`),
+//!   so ages `0..0.35` show the body alone.
 //! - Puffs store no velocity: position is recomputed from age with trigonometry, per kind
-//!   (`:27010-27026`, `:27106-27134`, `:27818-27862`).
+//!   (`:27010-27026`, `:27106-27134`, `:27818-27862`), and every one is drawn with the `Smoke`
+//!   sprite, a lumpy disc whose five lobes a depth key turns (`:25013`).
 //! - There is **no camera shake and no impact-mark ring in the bundle**. The old mark pool
 //!   here was invented and has been removed.
 //!
@@ -23,17 +25,23 @@
 //! and the ring's own magnitude sizes it. Only each unit's *position* and health come from
 //! the snapshot, because a ring entry carries no unit.
 
+mod accents;
+mod body;
 pub mod draw;
 mod ghost;
+mod headgear;
+mod headgear_fancy;
+mod headgear_metal;
 mod kinds;
 mod particles;
+mod place;
 mod pool;
 mod puffs;
 mod spawn;
 mod state;
 mod terrain;
 
-pub use kinds::Puff;
+pub use kinds::{Pop, Puff};
 pub use state::Effects;
 
 /// Extracted: flash lives `0.12 s` (`c3e6031.pretty.js:6158`).
@@ -48,9 +56,9 @@ pub const POP_FADE_FROM: f32 = 0.75;
 pub const POP_FADE: f32 = 0.35;
 
 /// Extracted: the ghost sprite starts `0.35 s` after death (`:27220`) and spans `1.2 s`
-/// (`:27221-27222`).
+/// (`:27221-27222`), so its fade must run to `w = 1` at `1.55 s`, past the body's `1.1 s`.
 pub const GHOST_DELAY: f32 = 0.35;
-/// Extracted: the ghost's rise window (`:27222`).
+/// Extracted: the ghost's own window, `y > 1.2` (`:27221`).
 pub const GHOST_SPAN: f32 = 1.2;
 /// Extracted: rise height is `10 * size * w^1.6` px (`:27224`).
 pub const GHOST_RISE: f32 = 10.0;
@@ -68,9 +76,11 @@ pub const GHOST_TILT: f32 = 0.12;
 pub const GHOST_LIFT: f32 = 1.3;
 /// Extracted: the ghost's overall alpha is `* 0.85` (`:22209`, `v_shape == 16`).
 pub const GHOST_ALPHA: f32 = 0.85;
-/// Extracted: quad scale `0.75 + 0.25 * M` (`:27230`).
+/// Extracted: the shader's ink, `INK` in the palette (`:22213`): outlines and pupils.
+pub const INK: (f32, f32, f32) = (0.114, 0.102, 0.133);
+/// Extracted: quad scale `0.75 + 0.25 * M` (`:27230`), read by `place::ghost_scale`.
 pub const GHOST_GROW_BASE: f32 = 0.75;
-/// Extracted: the quad's grow term (`:27230`).
+/// Extracted: the quad's grow term (`:27230`), read by `place::ghost_scale`.
 pub const GHOST_GROW: f32 = 0.25;
 /// Extracted: ghost quads span `+-2` body radii (`:22209`).
 pub const GHOST_EXTENT: f32 = 2.0;
@@ -95,11 +105,17 @@ mod alloc;
 #[path = "bench.rs"]
 mod bench;
 #[cfg(test)]
+#[path = "body_tests.rs"]
+mod body_tests;
+#[cfg(test)]
 #[path = "emitters.rs"]
 mod emitters;
 #[cfg(test)]
 #[path = "ghost_tests.rs"]
 mod ghost_tests;
+#[cfg(test)]
+#[path = "headgear_tests.rs"]
+mod headgear_tests;
 #[cfg(test)]
 #[path = "puff_tests.rs"]
 mod puff_tests;

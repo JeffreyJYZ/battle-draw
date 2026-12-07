@@ -120,9 +120,14 @@ fn all_six_states_are_reachable() {
     w.units.clear();
     tick(&mut w, &mut c);
     assert_eq!(c.state, FORAGING);
-    // With neither workers nor soldiers the hill rests at Home.
+    // With neither workers nor soldiers, and nothing still out, the hill rests
+    // at Home: the extracted guard is `0 === col.workers[e]` after the pour
+    // (`c3e6031.pretty.js:4669`).
     c.workers = 0;
     c.soldiers = 0;
+    for u in w.units.iter_mut() {
+        u.alive = false;
+    }
     tick(&mut w, &mut c);
     assert_eq!(c.state, HOME);
 }
@@ -146,16 +151,19 @@ fn the_food_cycle_runs_end_to_end() {
 }
 
 #[test]
-fn a_spawn_consumes_a_worker_and_starts_at_home() {
+fn a_spawn_consumes_a_worker_and_starts_out_foraging() {
     let mut w = world();
     let mut c = Colony::new(0, Vec2 { x: 200.0, y: 300.0 });
     c.workers = 2;
     c.soldiers = 0;
+    c.state = FORAGING;
     w.time = 50.0;
     let i = try_spawn(&mut w, &mut c).expect("a worker spawns");
     assert_eq!(c.workers, 1);
     assert_eq!(w.units[i].colony_state, c.state);
-    assert_eq!(w.units[i].sub_state, super::super::state::ANT_HOME);
+    // The extracted pour stamps the sub-state it spawned for (`:4732`): a
+    // non-defending pour is a `Foraging` ant, never a bare `Home`.
+    assert_eq!(w.units[i].sub_state, super::super::state::ANT_FORAGING);
 }
 
 #[test]

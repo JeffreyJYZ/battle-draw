@@ -14,6 +14,11 @@ fn is_enter(ev: &KeyEvent) -> bool {
     }
 }
 
+/// `Escape` arrives as its own key variant, so a text match never sees it.
+fn is_escape(ev: &KeyEvent) -> bool {
+    matches!(ev.key, Key::Escape)
+}
+
 /// Keys for the screen showing. Returns whether the key was consumed.
 pub fn on_key(s: &mut AppState, ev: &KeyEvent, tx: &mut Tx) -> bool {
     let key = match &ev.key {
@@ -27,9 +32,10 @@ pub fn on_key(s: &mut AppState, ev: &KeyEvent, tx: &mut Tx) -> bool {
                 return true;
             }
             if is_enter(ev) {
-                // Enter builds the battle **held**: units are spawned and drawn, the
-                // Start button appears, and nothing ticks until Start or Enter is
-                // pressed again (`c3e6031.pretty.js:10419`). It never starts the round.
+                // The first Enter builds the battle the toggle selects. Team mode holds
+                // it (`setTeams` → `setHolding(true)`, `c3e6031.pretty.js:10414`), so its
+                // Start pill shows and nothing ticks; normal mode is never held
+                // (`holding` starts `false`, `:6803`), so it fights at once.
                 s.start_battle();
                 return true;
             }
@@ -51,24 +57,35 @@ pub fn on_key(s: &mut AppState, ev: &KeyEvent, tx: &mut Tx) -> bool {
                     s.toggle_mute();
                     true
                 }
-                "Escape" => {
+                _ if is_escape(ev) => {
                     s.back_to_editor();
                     true
                 }
                 _ => false,
             }
         }
-        Screen::Result => match key {
-            "r" | "R" => {
+        Screen::Result => {
+            // The two labels carry their own keys: `New battle (Enter)` and `Close (Esc)`.
+            if is_enter(ev) {
                 s.rematch();
-                true
+                return true;
             }
-            "e" | "E" | "Escape" => {
+            if is_escape(ev) {
                 s.back_to_editor();
-                true
+                return true;
             }
-            _ => false,
-        },
+            match key {
+                "r" | "R" => {
+                    s.rematch();
+                    true
+                }
+                "e" | "E" => {
+                    s.back_to_editor();
+                    true
+                }
+                _ => false,
+            }
+        }
     }
 }
 
@@ -86,7 +103,8 @@ pub fn poll(s: &mut AppState, now: f64, tx: &mut Tx) -> bool {
         return false;
     }
     // A held round is frozen: the clock is not advanced, so nothing is banked for the
-    // first tick after Start. That is the reference's `holding` gate (`:6169`, `:6690`).
+    // first tick after Start. That is the reference's `holding` gate (`:6169`, `:6690`),
+    // which only team mode ever enters.
     // Its queued sounds still drain, so a voice already asked for is not held with it.
     if s.battle.as_ref().map(|b| !b.started).unwrap_or(true) {
         if let Some(b) = s.battle.as_mut() {
@@ -126,10 +144,10 @@ pub fn poll(s: &mut AppState, now: f64, tx: &mut Tx) -> bool {
 
 /// Runs the sim to a result with no renderer, as the demo and tests do.
 ///
-/// A fresh battle is **held** until Start, so the headless caller says whether it
-/// presses Start itself: `start_now = true` runs the round unattended (the demo),
-/// and `false` leaves it held exactly as a click would, so a test can prove the
-/// units do not move before the trigger.
+/// Only a team round is held, so the headless caller says whether it presses Start
+/// itself: `start_now = true` releases a held round and runs it unattended (the demo),
+/// and `false` leaves it held exactly as a click would, so a test can prove the units do
+/// not move before the trigger. A normal round ignores the flag: it is already running.
 pub fn run_to_result(s: &mut AppState, max_frames: u32, start_now: bool) -> bool {
     let mut tx = Tx::default();
     if start_now {

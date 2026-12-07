@@ -77,7 +77,8 @@ pub struct Particle {
 /// The bundle's corpse is a ghost sprite (`v_shape == 16`, `:22209`); its body draws while
 /// `h < 1.1` with the `0.75`/`0.35` fade (`:27206`, `:27634-27636`), and the ghost rises from
 /// `0.35 s` for `1.2 s` (`:27198-27246`). `scale` is the dead unit's diameter in px; `phase`
-/// is the ghost slot the bundle's sway phase uses (`:27225`).
+/// is the ghost slot the bundle's sway phase uses (`:27225`); `brush` is its shape id, which
+/// picks the corpse's own silhouette, its hat and whether it topples as a beast.
 #[derive(Clone, Copy, Debug, Default)]
 pub struct Pop {
     pub x: f32,
@@ -88,4 +89,8 @@ pub struct Pop {
     pub phase: f32,
     pub age: f32,
     pub ttl: f32,
+    /// The dead unit's brush: its silhouette, its headgear and its fall.
+    pub brush: u32,
+    /// Whether it died alight, which is the sim's only corpse state that can strip a hat.
+    pub burning: bool,
 }

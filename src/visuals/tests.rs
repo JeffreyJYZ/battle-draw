@@ -131,4 +131,5 @@ fn drawing_allocates_nothing_after_the_first_parse() {
 }
 
 mod compose;
+mod layers;
 mod pose;
