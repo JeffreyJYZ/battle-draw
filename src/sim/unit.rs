@@ -51,6 +51,10 @@ pub struct Unit {
     pub noise: f32,
     pub flash: f32,
     pub hit_at: f32,
+    /// The unit that dealt the last blow, `-1` for a hazard or none yet. The
+    /// hill's `onDamaged` (`module527.txt:445-452`) reads it to remember its
+    /// foe; `damage::apply` writes it and the hill tick clears it.
+    pub last_attacker: i32,
     /// Seconds of the extracted `stun` timer; a stunned unit is not steered or
     /// allowed to attack (`c3e6031:6164`, `17106`).
     pub stun: f32,

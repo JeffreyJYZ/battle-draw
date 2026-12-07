@@ -88,6 +88,11 @@ pub fn spawn_ant(
         w.join_cohort(cohort, faction);
     }
     colony.spawned += 1;
+    // Extracted pour infection (`c3e6031.pretty.js:4739`): while the colony's
+    // plague window runs, a fresh ant catches it on a 50% roll.
+    if colony.plague > 0.0 && w.rng.next_f32() < 0.5 {
+        super::plague::infect(w, idx);
+    }
     Some(idx)
 }
 

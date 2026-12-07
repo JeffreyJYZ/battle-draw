@@ -94,6 +94,14 @@ pub fn tick(w: &mut World, colony: &mut Colony) {
         die(w, colony);
         return;
     }
+    // The extracted `onDamaged` hook (`module527.txt:445-452`): the blow's
+    // attacker becomes the colony's remembered foe. `damage::apply` stamps it
+    // on the body, and this tick consumes it once.
+    let attacker = w.units[i].last_attacker;
+    if attacker >= 0 {
+        w.units[i].last_attacker = -1;
+        on_damaged(w, colony, attacker);
+    }
     grow(w, i, colony);
     let hp = w.units[i].hp;
     colony.watch_hill_hp(hp, w.time);
@@ -129,37 +137,33 @@ pub fn on_damaged(w: &World, colony: &mut Colony, attacker: i32) {
         return;
     }
     colony.alarm_until = w.time + ALARM_ON_DAMAGE;
-    if attacker >= 0 {
-        colony.foe = Some(attacker as usize);
+    if let Ok(a) = usize::try_from(attacker)
+        && let Some(u) = w.units.get(a)
+    {
+        colony.foe = Some(a);
+        colony.foe_gen = u.generation;
     }
 }
 
-/// Extracted colony death, `re(t, e)` (`c3e6031.pretty.js:4520-4561`): the hill
-/// body is gone, so every ant it owned is released (`:4552-4553`), every corpse
-/// claim it held is dropped (`:4554-4560`), and the reserve empties (`:4561`).
-/// `alive = 0` is what [`super::colony::tick`] reads to stop pouring.
-pub fn die(w: &mut World, colony: &mut Colony) {
-    if !colony.alive {
-        return;
+/// How far a remembered foe may stray from the hill before the colony forgets
+/// it, the extracted `dist > 450` drop (`module527.txt:181`).
+pub const FOE_FORGET: f32 = 450.0;
+
+/// The extracted foe validation (`module527.txt:177-182`): a remembered foe is
+/// still current, alive, and within [`FOE_FORGET`] of the hill, else `None`.
+pub fn foe_target(w: &World, colony: &Colony) -> Option<usize> {
+    let f = colony.foe?;
+    let u = w.units.get(f)?;
+    if !u.alive || u.hp <= 0.0 || u.generation != colony.foe_gen {
+        return None;
     }
-    colony.alive = false;
-    colony.workers = 0;
-    colony.soldiers = 0;
-    colony.eggs = 0;
-    colony.food = 0.0;
-    colony.hauls.clear();
-    colony.state = super::colony_consts::HOME;
-    for u in w.units.iter_mut() {
-        if u.colony == colony.spawning {
-            u.colony = 0;
-            u.sub_state = state::ANT_HOME;
-            u.haul = None;
-        }
-        if u.corpse.claimed_by == colony.spawning {
-            u.corpse = super::corpse::Corpse::default();
-        }
-    }
+    let d = (u.pos.x - colony.hill.x).hypot(u.pos.y - colony.hill.y);
+    (d <= FOE_FORGET).then_some(f)
 }
+
+/// Extracted colony death lives in [`super::hill_death`] so the living hill and
+/// its death stay separate files.
+pub use super::hill_death::die;
 
 #[cfg(test)]
 #[path = "hill_tests.rs"]

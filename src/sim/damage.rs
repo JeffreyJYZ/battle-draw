@@ -164,6 +164,12 @@ pub fn apply_cause(w: &mut World, target: usize, base: f32, attacker: i32, cause
     };
     let pow = (dmg / w.units[target].max_hp.max(1.0)).clamp(0.0, 1.0);
     let u = &mut w.units[target];
+    // The extracted `onDamaged(t, target, attacker)` hook reads this: the hill
+    // remembers who hit it (`module527.txt:445-452`). A hazard (-1) leaves the
+    // last known attacker in place; the hill tick consumes it once.
+    if attacker >= 0 {
+        u.last_attacker = attacker;
+    }
     u.hp -= dmg;
     if u.hp <= 0.0 {
         u.hp = 0.0;

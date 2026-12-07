@@ -22,7 +22,7 @@ fn add(w: &mut World, name: &str, team: u8, x: f32, y: f32) -> usize {
 fn a_kindled_body_burns_for_a_jittered_burn_time() {
     let mut w = world();
     let i = hill::spawn_hill(&mut w, Vec2 { x: 100.0, y: 100.0 }, 0, 1);
-    assert!(kindle(&mut w, i));
+    assert!(kindle(&mut w, i, IGNITE_SECONDS));
     let b = w.units[i].burning;
     // `burnTime * rng.range(0.5, 1.0)` (`:11081`), `burnTime 8` for the hill.
     assert!(
@@ -36,7 +36,7 @@ fn a_body_with_no_flammability_does_not_light() {
     let mut w = world();
     // The Soldier's block declares no flammability, so it cannot be kindled.
     let i = add(&mut w, "Soldier", 0, 100.0, 100.0);
-    assert!(!kindle(&mut w, i));
+    assert!(!kindle(&mut w, i, IGNITE_SECONDS));
     assert_eq!(w.units[i].burning, 0.0);
 }
 
@@ -101,5 +101,5 @@ fn a_wet_body_does_not_catch() {
     ));
     let i = hill::spawn_hill(&mut w, Vec2 { x: 100.0, y: 100.0 }, 0, 1);
     // `:11066`: a wet body does not light unless it is already burning.
-    assert!(!kindle(&mut w, i));
+    assert!(!kindle(&mut w, i, IGNITE_SECONDS));
 }

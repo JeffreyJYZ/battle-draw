@@ -61,8 +61,15 @@ pub struct Colony {
     pub alarm_until: f32,
     /// Extracted `col.nextPour[e]` (`:4657`): the next alarm pour time.
     pub next_pour: f32,
+    /// Extracted `col.plague[e]` (`c3e6031.pretty.js:4427`, `:4590`): seconds of
+    /// colony-wide infection left after a sick corpse was eaten. Poured ants
+    /// catch it on a 50% roll while it runs (`:4739`).
+    pub plague: f32,
     /// Extracted `col.foe[e]` (`:451`, `:182`): the unit that last hit the hill.
     pub foe: Option<usize>,
+    /// Extracted `col.foeGen[e]` (`:451`, `:182`): the generation the foe slot
+    /// held when it was remembered, so a reused slot is not mistaken for it.
+    pub foe_gen: u32,
     /// Extracted `col.hillHp[e]` (`:4509`, `:4640`): last tick's hill HP.
     pub hill_hp: f32,
     /// Corpse hauls in flight: `(corpse index, ant index)` pairs.
@@ -70,63 +77,6 @@ pub struct Colony {
 }
 
 impl Colony {
-    pub fn new(team: u8, hill: Vec2) -> Self {
-        Self::at(team, hill, team as i32 + 1)
-    }
-
-    /// A colony at `hill` whose ants carry the spawn slot `slot`, the extracted
-    /// `col.spawning = e + 1` (`:4716`). Every colony in a battle needs its own,
-    /// so an ant can be matched back to the hill that poured it.
-    pub fn at(team: u8, hill: Vec2, slot: i32) -> Self {
-        Self {
-            team,
-            hill,
-            hill_unit: None,
-            alive: true,
-            state: DEFENDING,
-            workers: 4,
-            soldiers: 2,
-            spawning: slot,
-            spawned: 0,
-            next_spawn: 0.0,
-            cohort: -1,
-            food: 0.0,
-            eggs: 0,
-            next_hatch: 0.0,
-            alarm_until: 0.0,
-            next_pour: 0.0,
-            foe: None,
-            hill_hp: crate::sim::defs_table::HILL_HP,
-            hauls: Vec::new(),
-        }
-    }
-
-    /// A colony a drawing seeded: the extracted `col.create`
-    /// (`c3e6031.pretty.js:22075-22110`), which zeroes the reserve.
-    pub fn seeded(team: u8, hill: Vec2, slot: i32, cohort: i32) -> Self {
-        let mut c = Self::at(team, hill, slot);
-        c.cohort = cohort;
-        c
-    }
-
-    /// Food a returning forager brings home (`c3e6031.pretty.js:4577`,
-    /// `col.food[e] += 0.3`).
-    pub const RETURN_FOOD: f32 = 0.3;
-
-    /// Extracted spawn: `true` from Defending uses a soldier when one is left,
-    /// otherwise a worker; `false` (not defending) is a worker only.
-    pub fn pick(&mut self, defending: bool) -> Option<bool> {
-        if defending && self.soldiers > 0 {
-            self.soldiers -= 1;
-            Some(true)
-        } else if self.workers > 0 {
-            self.workers -= 1;
-            Some(false)
-        } else {
-            None
-        }
-    }
-
     /// The extracted pour `le` (`c3e6031.pretty.js:4710-4742`): a fresh
     /// `Foraging` ant at the hill, aimed at an extracted forage point.
     pub fn pour_forager(&mut self, w: &mut World) -> Option<usize> {
@@ -137,16 +87,6 @@ impl Colony {
         let jitter = w.rng.range(0.6, 1.4);
         self.next_spawn = w.time + colony_consts::POUR_INTERVAL * jitter;
         Some(idx)
-    }
-
-    /// One ant came home: the extracted absorb (`module527.txt:342-352`), which
-    /// adds the body back to the reserve.
-    pub fn absorb(&mut self, soldier: bool) {
-        if soldier {
-            self.soldiers += 1;
-        } else {
-            self.workers += 1;
-        }
     }
 }
 
@@ -166,8 +106,25 @@ pub fn tick(w: &mut World, colony: &mut Colony) {
         return;
     }
     let indoors = colony.workers + colony.soldiers;
+    // The extracted foe read (`module527.txt:177-198`): a remembered foe is
+    // dropped once it is gone or too far, and while it is current every
+    // defender charges it even when its own sight would not reach.
+    let foe = super::hill::foe_target(w, colony);
+    if foe.is_none() {
+        colony.foe = None;
+    }
+    if let Some(f) = foe {
+        for u in w.units.iter_mut() {
+            if u.alive && u.colony == colony.spawning && u.sub_state == state::ANT_DEFENDING {
+                u.target = Some(f);
+            }
+        }
+    }
     // Hatch first: the egg cycle is independent of whether a foe is present.
     colony.hatch(w.time, indoors);
+    // Extracted `col.plague[e] > 0 && (col.plague[e] -= 1/60)` (`:4590`), right
+    // after the hatch and before the corpse scan.
+    colony.plague = (colony.plague - 1.0 / 60.0).max(0.0);
     // The ants already out are stepped before anything new is poured: one that
     // arrives banks its food and goes straight back out.
     colony_forage::step_ants(w, colony);

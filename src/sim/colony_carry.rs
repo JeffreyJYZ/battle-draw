@@ -14,7 +14,9 @@
 //! `j = 3` (`:74`).
 
 use super::colony::Colony;
-use super::colony_consts::{CARRY_REACH, CORPSE_BURNED, CORPSE_FOOD, CORPSE_MASS_FALLBACK};
+use super::colony_consts::{
+    CARRY_REACH, CORPSE_BURNED, CORPSE_FOOD, CORPSE_MASS_FALLBACK, CORPSE_PLAGUE,
+};
 use super::defs::UNIT_DEFS;
 use super::motion;
 use super::state;
@@ -39,7 +41,7 @@ pub(super) fn step(w: &mut World, colony: &mut Colony) {
         let gap = dist(w.units[corpse].pos, w.units[ant].pos);
         let reach = 0.5 * w.units[corpse].radius + CARRY_REACH;
         if gap <= reach {
-            bank(w, colony, corpse);
+            bank(w, colony, corpse, ant);
             // The extracted `V` returns false once the body is eaten, and the ant
             // goes back to `Home` (`module527.txt:265`, `:263-266`).
             w.units[ant].sub_state = state::ANT_HOME;
@@ -74,17 +76,27 @@ fn haul(w: &mut World, ant: usize, corpse: usize) {
 }
 
 /// The extracted `se` bank (`c3e6031.pretty.js:4419-4428): one corpse is eaten,
-/// its mass decides the food, and a burning body is worth half.
-fn bank(w: &mut World, colony: &mut Colony, corpse: usize) {
+/// its mass decides the food, and a burning body is worth half. It also carries
+/// the two side effects the bundle writes here: a burning corpse kindles the
+/// hauler (`B.m(t, n, W.a)`) and a sick one raises the colony's plague window to
+/// [`CORPSE_PLAGUE`] (`col.plague[e] = 20`).
+fn bank(w: &mut World, colony: &mut Colony, corpse: usize, ant: usize) {
     let u = &w.units[corpse];
     let mass = UNIT_DEFS
         .get(u.def)
         .and_then(|d| d.mass)
         .unwrap_or(CORPSE_MASS_FALLBACK);
     let burning = u.burning > 0.0;
+    let sick = u.plague > 0.0;
     colony.bank_corpse(mass, burning);
     w.units[corpse].corpse.eaten = true;
     w.units[corpse].corpse.claimed_by = 0;
+    if burning {
+        super::fire::kindle(w, ant, super::fire::IGNITE_SECONDS);
+    }
+    if sick {
+        colony.plague = CORPSE_PLAGUE;
+    }
 }
 
 fn dist(a: Vec2, b: Vec2) -> f32 {

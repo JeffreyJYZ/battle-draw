@@ -35,6 +35,31 @@ pub const HOP_CLEAR: f32 = 120.0;
 /// Past this distance the Necromancer walks to the corpse instead of raising
 /// (`c3:18541`); inside it the raise starts at once (`:18551`).
 pub const SEEK_RANGE: f32 = 320.0;
+/// The evade hop's length, the extracted `S = 260` (`c3:18304`).
+pub const EVADE_DISTANCE: f32 = 260.0;
+/// A direction is only taken when no enemy is this close to the landing spot,
+/// the extracted `D(..., 120)` (`c3:18387`).
+pub const EVADE_CLEAR: f32 = 120.0;
+/// A Necromancer that is not fleeing tries to hop only when an enemy is this
+/// close, the extracted `dist < 150` (`c3:18378`).
+pub const EVADE_TRIGGER: f32 = 150.0;
+/// Clearance a landing spot needs beyond the body radius, the extracted
+/// `u.radius[i] + 30` (`c3:18388`).
+pub const EVADE_PAD: f32 = 30.0;
+/// The ten directions tried around the away vector, the extracted `M`
+/// (`c3:18305`).
+pub const EVADE_ANGLES: [f32; 10] = [
+    0.0,
+    0.5,
+    -0.5,
+    1.0,
+    -1.0,
+    1.6,
+    -1.6,
+    2.3,
+    -2.3,
+    std::f32::consts::PI,
+];
 /// The role gate opens after this long without a blow (`c3:18486`).
 pub const ROLE_QUIET: f32 = 8.0;
 /// Inside this window after a blow only the one-faction branch can open it
