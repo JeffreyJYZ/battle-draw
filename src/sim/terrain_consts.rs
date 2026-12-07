@@ -1,0 +1,21 @@
+//! Terrain hazard numbers: the extracted constants a per-tick pass reads.
+//!
+//! Split from `terrain.rs` so the kind table and the numbers stay separate.
+//! Effects live in [`super::terrain_hazards`].
+
+/// Ice friction, the multiplier a sliding body keeps (`c3e6031:6479-6560`).
+pub const ICE_FRICTION: f32 = 0.3;
+/// Banana slip factor, the reverse kick the peel applies (`:1075`).
+pub const BANANA_SLIP: f32 = -0.4;
+/// Extracted mine trigger radius (`MINE_R`, `c3e6031:14367`).
+pub const MINE_RADIUS: f32 = 9.45;
+/// Extracted mine plate radius (`MINE_PLATE_R`, `c3e6031:14368`).
+#[allow(dead_code)]
+pub const MINE_PLATE: f32 = 5.46;
+/// Extracted mine blast damage, the barrel-class explosion (`:18086-18095`).
+pub const MINE_DAMAGE: f32 = 110.0;
+/// Barrel blast radius and damage (`c3e6031.pretty.js:18086-18095`).
+pub const BARREL_RADIUS: f32 = 70.0;
+pub const BARREL_DAMAGE: f32 = 110.0;
+/// Barrel blast falloff floor (`minFalloff: 0.2`, `:18090`).
+pub const BARREL_MIN_FALLOFF: f32 = 0.2;

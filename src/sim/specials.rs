@@ -6,10 +6,13 @@
 //! - Slime split at three generations (`18999`, `subState >= 3`), each halving
 //!   HP, mass and radius (`19002-19020`).
 //! - Boar toss 0.25 / stun 0.55 / slowdown 0.6 (`22447-22457`); Cavalry toss
-//!   0.3 / stun 0.6 / slowdown 0.72 (`15574-15585`).
+//!   0.3 / stun 0.6 / slowdown 0.72 (`15574-15585`). The toss's vertical is
+//!   `tossUp` (450 / 470) and its speed `tossSpeed` (170 / 190); the z physics
+//!   lives in [`super::toss`].
 //! - Boar water heal 6 hp/s below 85% HP (`1082`, `893`).
 //! - Barrel death blast radius 70, damage 110, falloff floor 0.2
-//!   (`18086-18095`).
+//!   (`18086-18095`); a Grenadier's dropped grenade blasts radius 50, damage
+//!   125, falloff 0.2, fuse 0.9 s (`4881-4892`, `5092-5124`).
 //!
 //! Nothing else is specified: there is no AoE-explode unit, no healer, no
 //! dedicated slow caster, and no infect that spreads without a bite. Those are
@@ -36,15 +39,27 @@ pub const BOAR_SLOWDOWN: f32 = 0.6;
 pub const CAVALRY_SLOWDOWN: f32 = 0.72;
 pub const BOAR_STUN: f32 = 0.55;
 pub const CAVALRY_STUN: f32 = 0.6;
-/// Extracted `tossUp` in the bundle's z units (`22449`, `15577`); the port has
-/// no z axis, so it only lengthens the stun. Reconstructed mapping, noted here.
-pub const BOAR_TOSS_STUN: f32 = 0.9;
-pub const CAVALRY_TOSS_STUN: f32 = 1.0;
+/// Extracted `tossUp` px/s (`c3e6031:22459`, `15577`): the vertical launch speed
+/// the z physics in [`super::toss`] consumes.
+pub const BOAR_TOSS_UP: f32 = 450.0;
+pub const CAVALRY_TOSS_UP: f32 = 470.0;
+/// Extracted `tossSpeed` px/s (`22458`, `15578`): the horizontal launch speed.
+pub const BOAR_TOSS_SPEED: f32 = 170.0;
+pub const CAVALRY_TOSS_SPEED: f32 = 190.0;
 pub const SLIME_MAX_SPLIT: u8 = 3;
 pub const BOAR_HEAL_RATE: f32 = 6.0;
 pub const BOAR_HEAL_BELOW: f32 = 0.85;
 pub const BARREL_BLAST_DAMAGE: f32 = 110.0;
 pub const BARREL_BLAST_RADIUS: f32 = 70.0;
+/// Extracted Grenadier blast `Ee` (`c3e6031.pretty.js:4881-4892`).
+pub const GRENADE_BLAST_RADIUS: f32 = 50.0;
+pub const GRENADE_BLAST_DAMAGE: f32 = 125.0;
+pub const GRENADE_MIN_FALLOFF: f32 = 0.2;
+/// Extracted Grenadier drop fuse `n = 0.9 * rng.range(0.85, 1.15)`
+/// (`c3e6031.pretty.js:5098`) and drop chance 0.25 (`5094`).
+pub const GRENADE_FUSE: f32 = 0.9;
+pub const GRENADE_FUSE_JITTER: f32 = 0.15;
+pub const GRENADE_DROP_CHANCE: f32 = 0.25;
 
 pub fn special_for(name: &str) -> Special {
     match name {
@@ -66,7 +81,7 @@ pub const MAP: &[(&str, &str)] = &[
     ("Barrel (terrain)", "explode-on-death"),
     (
         "Grenadier",
-        "explode-on-death (dropped grenade, approximated)",
+        "dropped grenade on death (blast r50, dmg 125, fuse 0.9)",
     ),
 ];
 
@@ -90,5 +105,13 @@ mod tests {
         let names: Vec<&str> = MAP.iter().map(|(u, _)| *u).collect();
         assert!(names.contains(&"Zombie"));
         assert!(names.contains(&"Barrel (terrain)"));
+    }
+
+    #[test]
+    fn toss_up_and_speed_match_the_extracted_trample_blocks() {
+        assert_eq!(BOAR_TOSS_UP, 450.0);
+        assert_eq!(CAVALRY_TOSS_UP, 470.0);
+        assert_eq!(BOAR_TOSS_SPEED, 170.0);
+        assert_eq!(CAVALRY_TOSS_SPEED, 190.0);
     }
 }

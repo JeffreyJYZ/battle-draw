@@ -12,8 +12,7 @@ fn a_frame_allocates_nothing_after_warmup() {
     // Warm every pool so the measurement is steady state, not first touch.
     for _ in 0..4 {
         e.update(&w, &sounds);
-        e.particles
-            .spawn(10.0, 10.0, 0.0, 0.0, 2.0, 0.4, super::Puff::Dust);
+        e.particles.spawn(10.0, 10.0, 0.0, 2.0, super::Puff::Dust);
     }
     let before = test_alloc::count();
     test_alloc::arm(true);

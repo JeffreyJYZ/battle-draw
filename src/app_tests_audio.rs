@@ -82,7 +82,10 @@ fn victim_sound_is_emitted_on_a_lethal_hit_only_once() {
 fn victory_fires_exactly_once_when_the_outcome_is_first_set() {
     let mut s = both_sides();
     s.start_battle();
-    assert!(run_to_result(&mut s, 60 * 60 * 5), "battle never finished");
+    assert!(
+        run_to_result(&mut s, 60 * 60 * 5, true),
+        "battle never finished"
+    );
     let first = s.audio.played();
     // Re-entering the result path must not replay victory: finish_if_done returns early.
     s.finish_if_done();

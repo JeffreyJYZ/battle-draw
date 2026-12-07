@@ -129,9 +129,8 @@ Necromancer summon (already present) and Grenadier splash (already present).
 caster, an infection that spreads without a bite, a corpse that is eaten, and a
 Necromancer raise limit beyond the spawn cap.
 
-*Approximated*: `toss` has no z axis in the port, so `tossUp` (450/470) is
-replaced by a longer stun; the infection's `1/0` timer means a bitten corpse
-rises on the tick it dies.
+*Approximated*: the infection's `1/0` timer means a bitten corpse rises on the
+tick it dies.
 
 Ported guards:
 - Flee at `hp < 0.5 * maxHp`, plus `morale < breakAt` when `canBreak`.
@@ -140,8 +139,7 @@ Ported guards:
 - Engage requires `dist <= engage_range`; disengage at `1.5x` (hysteresis).
 - Alert only when within `3x` engage range; holds `ALERT_HOLD`.
 - Charge entered by strike, released after `CHARGE_HOLD` back to Engage.
-- `onDamaged` retreat while carrying: **skipped** (no `subState == Carrying`
-  ant path ported; ants use the generic strike).
+- `onDamaged` retreat while carrying: ported (see "Ant retreat sub-state").
 
 Reconstructed (extract names the guard, not the number):
 - `ATTACKER_BUFF = 1.2`, `ALERT_HOLD = 0.4`, `CHARGE_HOLD = 0.95`,
@@ -193,8 +191,10 @@ Movement: `heavy_unit_accelerates_slower_than_light_over_same_ticks`,
 `heavy_unit_reaches_less_speed_in_the_real_sim`.
 
 ## Bench
-`cargo test --lib bench_5000 -- --ignored --nocapture` → **3.17 s** for
-5000 units × 600 ticks (budget 6 s). Release build.
+`cargo test --release --lib bench_5000 -- --ignored --nocapture` → **3.16 s**
+for 5000 units × 600 ticks (budget 6 s). The five fidelity items above did not
+regress the baseline 3.17 s. Determinism: `determinism_1000` still passes (same
+seed, 1000 ticks, identical result).
 
 Demo proof: `--demo --no-audio` prints
 `DEMO terrain terrains=11 mines=6->1 unit_damage=700 result_frame=true`.
@@ -205,6 +205,98 @@ Demo proof: `--demo --no-audio` prints
 - Per-unit `waterArmor` / `hitShock` values (JSON carries neither; Alligator's
   extracted `waterArmor: 0.5` is in the bundle but absent from the JSON).
 - `SoldierAnt` stats: HP/radius invented to fill the missing type.
-- The `onDamaged` ant retreat path (`subState == 2` and damage ≥ 30% maxHp).
 - The colony `Forage cap` (`ce`) number.
-- A z axis, so `tossUp` and the thrown-body arc are approximated by stun time.
+
+## z axis, toss and airborne exclusion (item 1, extracted)
+The port now carries `Unit::z` (height px) and `Unit::vz` (vertical speed px/s),
+matching the extracted `this.z` / `this.vz` (`c3e6031:13325`, `2597`). Physics
+from the toss routine `Ot` and the per-tick integration:
+
+- Gravity `lt = 900` px/s² (`c3e6031:11269`; the leftover hat physics repeats it
+  as `g = 900` and `z + h*e - 450*e*e` = `-0.5*900*e²`, `27153`).
+- `Ot(t, i, dirX, dirY, tossSpeed, tossUp)` (`11325-11351`): for a body of
+  mass `< HEAVY_MASS 8` (`ot`, `11267`), `vz = tossUp * 1/sqrt(max(1,mass))` and
+  the horizontal speed is `tossSpeed * 1/sqrt(max(1,mass))` blended 0.3 with the
+  old velocity. A heavy body (mass ≥ 8) is shoved instead, `vx += dirX*tossSpeed*
+  l*0.5` (`ct`), and never rises. Airtime `2·vz/g`, stun `airtime + 0.3` (`mt`).
+- Per-tick (`17029-17034`): `vz -= 900*dt; z += vz*dt`; on reaching the ground,
+  stun to `0.3` and fall damage `8 * impactSpeed / 400` (`gt`/`vt`, `11434`).
+- Airborne bodies (`Et(units,i) = z > 0 || vz > 0`, `11322`) are skipped by
+  ground melee and contact: guards at `76-77`, `1679`, `1894`, `5269`, `6217`,
+  `8412`, `22873`. Ported in `attack::attack`, `combat::projectile_hits` and the
+  terrain passes.
+
+Copied constants: `GRAVITY 900`, `HEAVY_MASS 8`, `HEAVY_SHOVE 0.5`,
+`LAND_STUN 0.3`, `FALL_DAMAGE 8`, `FALL_REF_SPEED 400` (`c3e6031:11267-11285`);
+Boar `tossUp 450 / tossSpeed 170` (`22458-22459`), Cavalry `470 / 190`
+(`15577-15578`). Toss tests: `a_boar_toss_peaks_at_the_extracted_height_and_lands`,
+`an_airborne_unit_cannot_be_reached_by_ground_melee`, `a_heavy_body_is_shoved_not_tossed`,
+`landing_applies_the_extracted_fall_damage`.
+
+## Terrain footprints (item 2, extracted)
+A terrain entry now carries a `shape` (`terrain::Shape`), used for spawn,
+collision and hazard radius:
+
+- `Wall` is a ridge **box**, `radius` wide by `radius/2.5` deep (aspect `2.5`,
+  the silhouette's horizontal stretch, `c3e6031:22228` wall shader). A body is
+  pushed out along the shallower axis (`terrain_hazards::apply_solids`).
+- Every other kind is a `Circle` of its extracted radius (Water/Ice 20, Mines
+  9.45, Banana 16, Barrel 9, Tree 5.5).
+- A `Tree` keeps a trunk circle but also answers `canopy_radius() = radius *
+  3.2` (`TREE_CANOPY`), the extracted ratio between a tree's drawn body and its
+  collision radius (`c3e6031:26243`, `26814`). `snapshot::SnapTerrain` exposes
+  `aspect` (0 for a circle) and `canopy` (0 for a non-tree) so the renderer can
+  draw the box and the leaf disc.
+
+Tests: `a_wall_is_a_wide_box_not_a_circle`,
+`a_tree_has_a_canopy_wider_than_its_trunk`.
+
+## Ant retreat sub-state (item 3, extracted)
+The extracted six-value ant `subState` (`O` in `module527.txt:65-71`:
+`Home, Digging, Defending, Foraging, Returning, Carrying`) is ported in
+`colony::state` constants. The `Carrying` retreat-on-damage path:
+
+- A strike sets the ant's mid-strike marker `2` (`c3e6031:23433`).
+- `onDamaged` (`23353-23356`): `2 === u.subState[i] && damage >= 0.3 * maxHp[i]`
+  calls `L`, the retreat (`23441-23448`): sub-state to `Home`, state `Idle`,
+  timer `+2.5 s`. Ported as `colony::retreat_on_damage`, called from
+  `damage::apply` for an ant kind.
+- `step_carry` walks a `Carrying` ant to its hill and returns it to `Home` on
+  arrival, the `module527.txt:263-266` branch.
+
+Tests: `an_ant_retreats_only_when_the_blow_is_heavy_enough`,
+`an_ant_out_of_the_carry_state_does_not_retreat`,
+`damage_through_the_applier_retreats_an_ant`.
+
+## Morale cohorts (item 4, extracted)
+The reference groups units into cohorts (`groups`, `c3e6031:6876`), and a
+cohort's `casualtyRatio = 1 - size/joined` (`2867`) feeds the morale target's
+`casualtyWeight` term (`6107`, `6114`). Ported as `World::cohorts` (`Cohort {
+joined, size }`), `join_cohort`, `sync_cohorts` (recounts survivors each tick)
+and `casualty_ratio`. `Battle::new_normal` enrolls each side as one cohort
+(`joined = size = member count`); spawned ants join their colony's cohort.
+
+Per-unit `fear` and `casualty` weights now read real inputs (a unit's sampled
+fear and its cohort ratio), not zero: Soldier/Roman carry 0 for both in the
+bundle and stay unaffected; Ape/Cheetah/Cavalry/Rat/Ninja carry the extracted
+non-zero weights. Tests: `casualties_lower_the_morale_target`,
+`fear_lowers_the_morale_target`, `cohort_casualties_move_morale`,
+`an_ungrouped_unit_has_no_casualty_penalty`.
+
+## Grenadier death drop (item 5, extracted)
+The dropped grenade is a lobbed blast, not a `life`-as-fuse approximation:
+
+- Drop chance `0.25` (`c3e6031:5094`), yaw `rng.next()*TAU`, speed
+  `30*rng.range(0.5,1)`, fuse `0.9*rng.range(0.85,1.15)` (`5096-5098`).
+- On expiry it blasts `Ee.radius` 50, damage 125, falloff floor 0.2, no source
+  unit (`Ee`, `4881-4892`; blast `11137-11139`). It does not direct-hit a body;
+  the blast is the only damage (`3708-3727`). Ported as
+  `specials_apply::grenadier_death_drop` (fills the projectile's `blast`,
+  `bounces = 0`) and `grenade_expire` (called from `combat::projectile_hits`
+  when a blast projectile's `life` runs out). `specials` carries
+  `GRENADE_BLAST_RADIUS 50`, `GRENADE_BLAST_DAMAGE 125`,
+  `GRENADE_MIN_FALLOFF 0.2`, `GRENADE_FUSE 0.9`, `GRENADE_FUSE_JITTER 0.15`,
+  `GRENADE_DROP_CHANCE 0.25`.
+
+Tests: `grenadier_drop_uses_the_extracted_fuse_and_blast`,
+`a_grenade_blasts_on_expiry_not_before`.

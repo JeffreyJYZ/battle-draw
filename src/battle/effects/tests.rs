@@ -1,18 +1,16 @@
-//! Effects behaviour: pool caps, lifetimes, shake decay, and what the sim's own state
-//! drives. The no-allocation test lives in `alloc.rs` beside the counting allocator.
+//! Effects behaviour: pool caps, lifetimes, the puff-kind set, and the flash maths.
+//! The bundle-formula tests live in `puff_tests`, the ghost's in `ghost_tests`, and the
+//! no-allocation gate in `alloc`.
 
-use super::draw::{flash_allows, flash_mix, flashed_tint, pop_shape};
-use super::pool::{PARTICLES, POPS, TRAILS};
+use super::draw::{flash_allows, flash_mix, flashed_tint};
+use super::pool::{PARTICLES, POPS};
 use super::*;
-use crate::sim::world::World;
-use crate::types::Vec2;
 
 #[test]
 fn the_particle_pool_holds_its_cap_under_a_burst() {
     let mut e = Effects::new();
     for i in 0..(PARTICLES * 4) {
-        e.particles
-            .spawn(i as f32, 0.0, 0.0, 0.0, 2.0, 0.4, Puff::Dust);
+        e.particles.spawn(i as f32, 0.0, 0.0, 2.0, Puff::Dust);
     }
     assert_eq!(e.particles.len(), PARTICLES, "a burst exceeded the cap");
     // A step at the cap still cannot grow it, and expiry only shrinks it.
@@ -23,40 +21,47 @@ fn the_particle_pool_holds_its_cap_under_a_burst() {
 #[test]
 fn every_pool_refuses_past_its_cap() {
     let mut e = Effects::new();
-    for i in 0..(TRAILS * 3) {
-        e.trails.spawn(i as f32, 0.0, 0.2, 0);
-        e.marks.spawn(i as f32, 0.0, 0.2, 1);
-        e.pops.spawn(i as f32, 0.0, 0.0, 4.0, 0, 0, 0.2);
+    for i in 0..(POPS * 3) {
+        e.pops.spawn(i as f32, 0.0, 0.0, 4.0, 0, 0.0, 0.2);
     }
-    assert_eq!(e.trails.len(), TRAILS);
-    assert_eq!(e.marks.len(), 64);
     assert_eq!(e.pops.len(), POPS);
 }
 
 #[test]
 fn effects_expire_after_their_lifetime() {
     let mut e = Effects::new();
-    e.particles.spawn(0.0, 0.0, 0.0, 0.0, 2.0, 0.25, Puff::Dust);
+    e.particles.spawn(0.0, 0.0, 0.0, 2.0, Puff::Dust);
     e.particles.step(0.1);
     assert_eq!(e.particles.len(), 1, "gone before its ttl");
-    e.particles.step(0.2);
+    e.particles.step(Puff::Dust.life());
     assert_eq!(e.particles.len(), 0, "outlived its ttl");
 
-    e.pops.spawn(0.0, 0.0, 0.0, 4.0, 0, 0, POP_TTL);
+    e.pops.spawn(0.0, 0.0, 0.0, 4.0, 0, 0.0, POP_TTL);
     e.pops.step(POP_TTL - 0.01);
     assert_eq!(e.pops.len(), 1);
     e.pops.step(0.02);
     assert_eq!(e.pops.len(), 0);
+}
 
-    e.trails.spawn(0.0, 0.0, TRAIL_TTL, 0);
-    e.trails.step(TRAIL_TTL / 2.0);
-    assert_eq!(e.trails.len(), 1);
-    e.trails.step(TRAIL_TTL / 2.0);
-    assert_eq!(e.trails.len(), 0);
+/// The set of puff kinds is exactly the extracted set: the four the bundle's own code emits
+/// that this sim can produce. `Smoke`, `Spray`, `Goo`, `RotGoo`, `Spark` and `Leaf` are in
+/// the bundle's ten-entry table (`c3e6031.pretty.js:11753-11762`) but need systems this sim
+/// does not model, so they must not appear here.
+#[test]
+fn the_puff_kinds_equal_the_extracted_set() {
+    let mut got: Vec<&str> = Puff::ALL.iter().map(|p| puff_name(*p)).collect();
+    got.sort_unstable();
+    let want = ["Dust", "Splash", "Steam", "Trail"];
+    assert_eq!(got, want, "puff kinds drifted from the extracted set");
+}
 
-    e.marks.spawn(0.0, 0.0, MARK_TTL, 0);
-    e.marks.step(MARK_TTL);
-    assert_eq!(e.marks.len(), 0);
+fn puff_name(p: Puff) -> &'static str {
+    match p {
+        Puff::Dust => "Dust",
+        Puff::Splash => "Splash",
+        Puff::Steam => "Steam",
+        Puff::Trail => "Trail",
+    }
 }
 
 #[test]
@@ -75,28 +80,28 @@ fn the_flash_decays_and_triggers_only_above_the_extracted_luminance() {
     assert_eq!(flashed_tint((0.2, 0.2, 0.2), 1.0), (0.2, 0.2, 0.2));
 }
 
+/// No mark ring exists anywhere: a projectile that vanishes raises nothing but its trail
+/// entries, and the effect state exposes only particles and ghosts.
 #[test]
-fn the_shake_decays_to_exactly_zero() {
+fn a_vanishing_projectile_leaves_no_mark_ring() {
     let mut e = Effects::new();
-    e.shake = SHAKE_BLAST;
-    assert!(e.shake_offset() != (0.0, 0.0));
-    for _ in 0..60 {
-        e.shake *= (-SHAKE_DECAY * (1.0 / 60.0)).exp();
-        if e.shake <= SHAKE_EPSILON {
-            e.shake = 0.0;
-        }
-    }
-    assert_eq!(e.shake, 0.0);
-    assert_eq!(e.shake_offset(), (0.0, 0.0));
-}
-
-#[test]
-fn a_pop_starts_bigger_then_shrinks_and_fades() {
-    let (s0, a0) = pop_shape(0.0, POP_TTL);
-    let (s1, _) = pop_shape(0.1, POP_TTL);
-    let (s2, a2) = pop_shape(POP_TTL, POP_TTL);
-    assert!(s1 > s0, "no overshoot");
-    assert!(s2 < s0, "does not shrink on the way out");
-    assert!(a0 > a2, "does not fade");
-    assert!((0.0..=1.0).contains(&a2));
+    let mut w = crate::sim::world::World::new(1280.0, 720.0, 3);
+    w.projectiles.push(crate::sim::world::Projectile {
+        pos: crate::types::Vec2 { x: 100.0, y: 100.0 },
+        vel: crate::types::Vec2 { x: 0.0, y: 0.0 },
+        damage: 1.0,
+        team: 0,
+        alive: true,
+        life: 1.0,
+        blast: 0.0,
+        min_falloff: 0.0,
+        bounces: 0,
+    });
+    let sounds = crate::audio::Events::new();
+    e.update(&w, &sounds);
+    w.projectiles.clear();
+    w.time += 1.0 / 60.0;
+    e.update(&w, &sounds);
+    assert_eq!(e.particles.len(), 0, "a stopped projectile drew debris");
+    assert_eq!(e.pops.len(), 0);
 }

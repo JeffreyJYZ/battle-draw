@@ -1,7 +1,24 @@
-//! Terrain kinds and their constants. Per-tick effects are in
-//! [`super::terrain_hazards`].
+//! Terrain kinds, the brush table, and their numbers. Per-tick effects are in
+//! [`super::terrain_hazards`]; the non-circular footprints are in
+//! [`super::terrain_shape`], re-exported here so callers keep one import path.
 
 use crate::types::{BrushId, Vec2};
+
+pub use super::terrain_consts::{
+    BANANA_SLIP, BARREL_DAMAGE, BARREL_MIN_FALLOFF, BARREL_RADIUS, ICE_FRICTION, MINE_DAMAGE,
+    MINE_PLATE, MINE_RADIUS,
+};
+pub use super::terrain_shape::{
+    Shape, TREE_CANOPY, WALL_ASPECT, canopy_radius, contains, contains_inflated,
+};
+
+/// Retired: the global water pace. The bundle has **no** global factor; a unit
+/// declares its own `waterPace` (`c3e6031.pretty.js:12135`) and only a unit that
+/// declares none falls through to the size-based `wade` in
+/// [`super::terrain_hazards::wade_pace`]. Kept so an older reader still compiles;
+/// nothing in the sim applies it.
+#[allow(dead_code)]
+pub const WATER_PACE: f32 = 0.6;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum TerrainKind {
@@ -20,6 +37,32 @@ pub struct Terrain {
     pub pos: Vec2,
     pub radius: f32,
     pub hp: f32,
+    pub shape: Shape,
+}
+
+impl Terrain {
+    /// True when `p` lies on this footprint, this close to its centre.
+    pub fn contains(&self, p: Vec2) -> bool {
+        contains(self.shape, self.pos, self.radius, p)
+    }
+
+    /// True when `p`, inflated by `br`, touches this footprint (for a slip or a
+    /// trigger, where a body's edge counts).
+    pub fn contains_inflated(&self, p: Vec2, br: f32) -> bool {
+        contains_inflated(self.shape, self.pos, self.radius, p, br)
+    }
+
+    /// Extracted tree canopy disc: a tree's leaves cover `TREE_CANOPY` times its
+    /// trunk radius. `None` for every other kind.
+    pub fn canopy_radius(&self) -> Option<f32> {
+        canopy_radius(self.kind, self.radius)
+    }
+}
+
+/// The footprint a kind takes at a given hosted radius. A wall is a ridge box, a
+/// tree's trunk a circle but its canopy wider; everything else a circle.
+pub fn shape_for(kind: TerrainKind, _radius: f32) -> Shape {
+    super::terrain_shape::shape_for(kind)
 }
 
 /// Extracted: the seven terrain brushes are brush ids 22..28 in the catalogue
@@ -81,21 +124,6 @@ pub fn terrain_radius(kind: TerrainKind) -> f32 {
     }
 }
 
-/// Extracted water pace factor (`k = 0.6`).
-pub const WATER_PACE: f32 = 0.6;
-/// Extracted ice friction.
-pub const ICE_FRICTION: f32 = 0.3;
-/// Extracted banana slip factor.
-pub const BANANA_SLIP: f32 = -0.4;
-/// Extracted mine trigger radius and damage. Radius `MINE_R` 9.45 plus its
-/// plate `MINE_PLATE_R` 5.46 is the extraction's 9.45 body with a 5.46 plate
-/// (`c3e6031.pretty.js:14367-14368`); the blast damage is the barrel-class
-/// explosion the extraction routes through the same blast applier.
-pub const MINE_RADIUS: f32 = 9.45;
-#[allow(dead_code)]
-pub const MINE_PLATE: f32 = 5.46;
-pub const MINE_DAMAGE: f32 = 110.0;
-
 pub fn blocks(kind: TerrainKind) -> bool {
     // Barrel and Tree are destructible props, not walls: the extraction walks
     // through them and they explode or fall (`c3e6031.pretty.js:18100`,
@@ -103,51 +131,6 @@ pub fn blocks(kind: TerrainKind) -> bool {
     matches!(kind, TerrainKind::Wall)
 }
 
-/// Extracted water pace helper, kept beside the constant so a caller that wants
-/// the factor without a world can read it. `apply_fluids` writes the same value
-/// onto the unit.
-#[allow(dead_code)]
-pub fn water_pace_factor(on_water: bool, base: f32) -> f32 {
-    if on_water { base } else { 1.0 }
-}
-
-#[allow(dead_code)]
-pub fn ice_friction(on_ice: bool) -> f32 {
-    if on_ice { ICE_FRICTION } else { 1.0 }
-}
-
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn wall_blocks() {
-        assert!(blocks(TerrainKind::Wall));
-        assert!(!blocks(TerrainKind::Water));
-    }
-
-    #[test]
-    fn water_pace_constant() {
-        assert!((water_pace_factor(true, WATER_PACE) - 0.6).abs() < 1e-6);
-    }
-
-    #[test]
-    fn the_seven_terrain_brushes_map_to_kinds() {
-        for (brush, kind) in [
-            (22, TerrainKind::Wall),
-            (23, TerrainKind::Water),
-            (24, TerrainKind::Ice),
-            (25, TerrainKind::Mines),
-            (26, TerrainKind::Banana),
-            (27, TerrainKind::Barrel),
-            (28, TerrainKind::Tree),
-        ] {
-            assert_eq!(kind_for_brush(brush), Some(kind));
-            assert_eq!(brush_for_kind(kind).0, brush);
-        }
-        // A unit brush is not terrain.
-        assert_eq!(kind_for_brush(0), None);
-        assert_eq!(kind_for_brush(28), Some(TerrainKind::Tree));
-        assert_eq!(kind_for_brush(29), None);
-    }
-}
+#[path = "terrain_tests.rs"]
+mod tests;

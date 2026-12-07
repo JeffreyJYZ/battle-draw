@@ -46,6 +46,9 @@ fn effects_bench() {
             team: (i % 2) as u8,
             alive: true,
             life: 1.0,
+            blast: 0.0,
+            min_falloff: 0.0,
+            bounces: 0,
         });
     }
 
@@ -101,7 +104,7 @@ fn frame_step(
     w: &mut World,
     sounds: &crate::audio::Events,
     snap: &mut Snapshot,
-    order: &mut Vec<usize>,
+    order: &mut [usize],
 ) {
     w.time += 1.0 / 60.0;
     w.tick += 1;
@@ -117,6 +120,5 @@ fn frame_step(
             .partial_cmp(&snap.units[b].pos.y)
             .unwrap_or(std::cmp::Ordering::Equal)
     });
-    let shake = frame(|e| e.shake_offset());
-    let _ = crate::battle::field::shape(snap, order, 1280.0, 720.0, shake);
+    let _ = crate::battle::field::shape(snap, order, 1280.0, 720.0);
 }

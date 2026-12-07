@@ -26,6 +26,29 @@ pub const CHARGE_HOLD: f32 = 0.95;
 /// Reconstructed: disengage hysteresis multiplier over engage range.
 pub const DISENGAGE: f32 = 1.5;
 
+// ===== Ant sub-states, from the extracted ant brain (`module527.txt:65-71`) =====
+/// `O.Home` — the default: wander near the hill / engage.
+pub const ANT_HOME: u8 = 0;
+/// `O.Digging` — intent stance.
+pub const ANT_DIGGING: u8 = 1;
+/// `O.Defending` — hold the hill, charge a foe.
+pub const ANT_DEFENDING: u8 = 2;
+/// `O.Foraging` — walk to the aim point.
+pub const ANT_FORAGING: u8 = 3;
+/// `O.Returning` — home with something.
+pub const ANT_RETURNING: u8 = 4;
+/// `O.Carrying` — the retreat-on-damage state (`module527.txt:537`, `23353`).
+pub const ANT_CARRYING: u8 = 5;
+
+/// Extracted carry retreat: `2 === u.subState[i] && n >= 0.3 * u.maxHp[i]`
+/// triggers `L` (a retreat to Home for 2.5 s). The mid-strike sub-state value
+/// the ant sets is `2` (`c3e6031.pretty.js:23433`).
+pub const CARRY_HOLD: u8 = 2;
+/// Extracted retreat fraction of max HP (`23355`).
+pub const RETREAT_DAMAGE_FRACTION: f32 = 0.3;
+/// Extracted retreat hold `2.5` s (`23445`, `L`).
+pub const RETREAT_HOLD: f32 = 2.5;
+
 pub struct Ctx {
     pub hp_ratio: f32,
     pub dist: Option<f32>,

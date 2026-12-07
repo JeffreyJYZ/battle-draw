@@ -1,0 +1,83 @@
+//! Battle setup: turn two drawings into a world with units, terrain, cohorts
+//! and colonies.
+//!
+//! Split from `battle.rs` so constructing a round stays separate from running
+//! one.
+
+use super::battle::{Battle, Mode};
+use super::colony::Colony;
+use super::world::World;
+use crate::types::Drawing;
+
+impl Battle {
+    pub fn new_normal(left: &Drawing, right: &Drawing, seed: u64) -> Self {
+        let mut w = World::new(1280.0, 720.0, seed);
+        // Teams keep their drawn positions; no midpoint shove. If a side was
+        // drawn already overlapping, Advance still separates them.
+        w.units.extend(super::spawn::spawn_units(left, 0));
+        w.units.extend(super::spawn::spawn_units(right, 1));
+        for (i, u) in w.units.iter_mut().enumerate() {
+            u.id = i as u32;
+        }
+        // Extracted `u.bravery[i] = rng.range(0.85, 1.15)` (`c3e6031:6934`),
+        // drawn once per unit at creation and never resampled. Stamped here, in
+        // spawn order, so the draw is deterministic and independent of drawing
+        // order between the two sides.
+        for i in 0..w.units.len() {
+            w.units[i].bravery = super::morale::bravery(&mut w.rng);
+        }
+        // Terrain from the drawing's terrain-brush strokes, both sides. The
+        // midline split does not apply: a drawn wall or pool is the field.
+        w.terrains.extend(super::spawn::spawn_terrain(left));
+        w.terrains.extend(super::spawn::spawn_terrain(right));
+        // One cohort per team (`c3e6031.pretty.js:6876`, `createGroup`): the
+        // reference signals each drawn army as a group, and a group's casualty
+        // ratio lowers its living members' morale (`2867`, `6107`).
+        for (team, cohort) in [(0u8, 0i32), (1u8, 1i32)] {
+            w.join_cohort(cohort, team);
+            for u in w.units.iter_mut().filter(|u| u.team == team) {
+                u.cohort = cohort;
+            }
+            // The group was created empty; enroll every member.
+            let n = w.units.iter().filter(|u| u.team == team).count() as u32;
+            if let Some(c) = w.cohorts.get_mut(cohort as usize) {
+                c.joined = n;
+                c.size = n;
+            }
+        }
+        let colonies = (0..2u8)
+            .filter_map(|team| {
+                w.team_centroid(team).map(|c| {
+                    let mut col = Colony::new(team, c);
+                    // Ants join the same team cohort.
+                    col.cohort = team as i32;
+                    col
+                })
+            })
+            .collect();
+        let start_counts = [
+            w.units.iter().filter(|u| u.alive && u.team == 0).count() as u32,
+            w.units.iter().filter(|u| u.alive && u.team == 1).count() as u32,
+        ];
+        Self {
+            world: w,
+            mode: Mode::Normal,
+            done: false,
+            winner: None,
+            duration: 0.0,
+            colonies,
+            // Extracted `holding` (`c3e6031.pretty.js:10419`): a fresh battle is
+            // held until Start.
+            started: false,
+            over_since: None,
+            fielded: [false; 2],
+            start_counts,
+        }
+    }
+
+    pub fn new_team(a: &Drawing, b: &Drawing, seed: u64) -> Self {
+        let mut s = Self::new_normal(a, b, seed);
+        s.mode = Mode::Team;
+        s
+    }
+}

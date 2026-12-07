@@ -1,41 +1,28 @@
-//! Editor key handling: brush size, erase, clear, undo, tabs, and the saved-drawing panel.
+//! Editor key handling: category, erase mode, clear, teams, undo/redo.
 //!
-//! Bindings follow the reference's hint bar where it has one (Tab, C, Space, M) and add the
-//! saved-drawing keys the reference lacks, because it has no save/load at all (report §1).
-//! Undo/redo is app-side: the reference has no undo (report, Unknowns).
+//! Bindings follow the reference's hint bar where it has one (Tab, C, Space, M) plus `E` for the
+//! eraser toggle the reference's `#erase` button carries (`1ba73cf.js`, `title:"Erase (E)"`).
+//! Undo/redo is app-side: the reference has no undo (report §1).
 //!
 //! | Key | Action |
 //! |---|---|
-//! | Tab, `]`, `[` | cycle category, cycle brush, shrink brush (reference) |
+//! | Tab | cycle category (reference) |
+//! | E | toggle erase mode (reference `#erase`) |
 //! | C, T | clear, team-battle toggle (reference) |
 //! | U, R, Cmd-Z, Shift-Cmd-Z, Cmd-Y | undo, redo (app-side, no reference undo) |
-//! | S, Cmd-S | save to a new slot (app-side) |
-//! | O, L | open or close the saved-drawings picker (app-side) |
-//! | Up, Down, Enter, Delete, Escape | inside the picker: select, load, delete, close |
 
 use super::EditorState;
-use crate::ui::theme;
 use rune::Key;
 
 /// Keys the editor consumes. Returns whether the key was handled.
 pub fn on_key(s: &mut EditorState, ev: &rune::KeyEvent, _tx: &mut rune::Tx) -> bool {
-    // The picker takes the arrow keys, Enter and Delete while it is open.
-    if s.library.open && picker_key(s, ev) {
-        return true;
-    }
     match &ev.key {
         Key::Text(t) if t == "\t" => {
             s.cycle_category();
             true
         }
-        Key::Text(t) if t == "]" => {
-            s.cycle_brush();
-            s.show_selected_brush();
-            true
-        }
-        Key::Text(t) if t == "[" => {
-            s.brush_size = (s.brush_size - theme::BRUSH_SCROLL_STEP)
-                .clamp(theme::MIN_BRUSH_SIZE, theme::MAX_BRUSH_SIZE);
+        Key::Text(t) if t == "e" || t == "E" => {
+            s.toggle_erase_mode();
             true
         }
         Key::Text(t) if t == "c" || t == "C" => {
@@ -48,14 +35,6 @@ pub fn on_key(s: &mut EditorState, ev: &rune::KeyEvent, _tx: &mut rune::Tx) -> b
         }
         Key::Text(t) if t == "u" || t == "U" => s.undo(),
         Key::Text(t) if t == "r" || t == "R" => s.redo(),
-        Key::Text(t) if t == "s" || t == "S" => {
-            s.save(false);
-            true
-        }
-        Key::Text(t) if t == "o" || t == "O" || t == "l" || t == "L" => {
-            s.toggle_library();
-            true
-        }
         Key::Command(c) if *c == 'z' => {
             if ev.mods.shift {
                 s.redo()
@@ -64,37 +43,6 @@ pub fn on_key(s: &mut EditorState, ev: &rune::KeyEvent, _tx: &mut rune::Tx) -> b
             }
         }
         Key::Command(c) if *c == 'y' => s.redo(),
-        Key::Command(c) if *c == 's' => {
-            s.save(false);
-            true
-        }
-        _ => false,
-    }
-}
-
-/// Keys the open saved-drawings picker takes: move, load, delete, close.
-fn picker_key(s: &mut EditorState, ev: &rune::KeyEvent) -> bool {
-    match &ev.key {
-        Key::Up => {
-            s.library.move_sel(-1);
-            true
-        }
-        Key::Down => {
-            s.library.move_sel(1);
-            true
-        }
-        Key::Enter => {
-            s.load_selected();
-            true
-        }
-        Key::Delete | Key::Backspace => {
-            s.delete_selected();
-            true
-        }
-        Key::Escape => {
-            s.library.open = false;
-            true
-        }
         _ => false,
     }
 }
@@ -141,11 +89,15 @@ mod tests {
     }
 
     #[test]
-    fn bracket_shrinks_then_floors_the_brush() {
+    fn e_toggles_erase_mode_both_ways() {
         let mut s = EditorState::new();
-        s.brush_size = theme::MIN_BRUSH_SIZE;
-        press(&mut s, "[");
-        assert_eq!(s.brush_size, theme::MIN_BRUSH_SIZE);
+        assert!(!s.erase_mode);
+        assert!(press(&mut s, "e"), "E must be handled");
+        assert!(s.erase_mode);
+        assert!(s.shows_erase_ring(), "erase mode must tint the ring");
+        press(&mut s, "e");
+        assert!(!s.erase_mode, "a second E must toggle it off");
+        assert!(!s.shows_erase_ring());
     }
 
     #[test]
@@ -155,6 +107,14 @@ mod tests {
         assert!(s.team_battle);
         press(&mut s, "t");
         assert!(!s.team_battle);
+    }
+
+    #[test]
+    fn the_removed_bindings_fall_through() {
+        let mut s = EditorState::new();
+        for gone in ["[", "]", "s", "S", "o", "O", "l", "L"] {
+            assert!(!press(&mut s, gone), "{gone} must no longer be bound");
+        }
     }
 
     #[test]
@@ -180,16 +140,6 @@ mod tests {
     }
 
     #[test]
-    fn s_saves_and_o_opens_the_picker() {
-        let mut s = EditorState::new();
-        s.library.base =
-            Some(std::env::temp_dir().join(format!("battle-draw-keys-{}", std::process::id())));
-        assert!(press(&mut s, "s"), "s must be handled");
-        assert!(press(&mut s, "o"), "o must be handled");
-        assert!(s.library.open);
-    }
-
-    #[test]
     fn command_z_undoes_and_shift_command_z_redoes() {
         let mut s = EditorState::new();
         s.plan_push(crate::types::Stroke {
@@ -201,27 +151,5 @@ mod tests {
         assert!(s.drawing.strokes.is_empty());
         assert!(press_ev(&mut s, &cmd('z', true)));
         assert_eq!(s.drawing.strokes.len(), 1);
-    }
-
-    #[test]
-    fn the_picker_arrow_keys_move_and_escape_closes() {
-        let mut s = EditorState::new();
-        s.library.base =
-            Some(std::env::temp_dir().join(format!("battle-draw-picker-{}", std::process::id())));
-        s.library.names = vec!["a".into(), "b".into()];
-        s.library.open = true;
-        s.library.sel = Some(0);
-        let down = KeyEvent {
-            key: Key::Down,
-            mods: Mods::default(),
-        };
-        assert!(press_ev(&mut s, &down));
-        assert_eq!(s.library.sel, Some(1));
-        let esc = KeyEvent {
-            key: Key::Escape,
-            mods: Mods::default(),
-        };
-        assert!(press_ev(&mut s, &esc));
-        assert!(!s.library.open);
     }
 }

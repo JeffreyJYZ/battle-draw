@@ -25,6 +25,12 @@ pub fn two_unit_world(str_a: f32, str_b: f32) -> (world::World, usize, usize) {
 }
 
 #[cfg(test)]
+#[path = "battle_tests_bands_ratio.rs"]
+mod bands_ratio_tests;
+#[cfg(test)]
+#[path = "battle_tests_bands.rs"]
+mod bands_tests;
+#[cfg(test)]
 #[path = "battle_tests_damage.rs"]
 mod damage_tests;
 #[cfg(test)]
@@ -45,3 +51,9 @@ mod terrain_kinds_tests;
 #[cfg(test)]
 #[path = "battle_tests_terrain.rs"]
 mod terrain_tests;
+#[cfg(test)]
+#[path = "battle_tests_water_pace.rs"]
+mod water_pace_tests;
+#[cfg(test)]
+#[path = "battle_tests_water.rs"]
+mod water_tests;

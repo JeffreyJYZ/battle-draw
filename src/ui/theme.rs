@@ -36,9 +36,42 @@ pub const TAB_SIZE: f32 = 14.0;
 pub const LABEL_SIZE: f32 = 13.0;
 pub const BUTTON_SIZE: f32 = 13.0;
 
-/// Display faces, tried in order. Switzer carries a Black cut; General Sans and the built-in
+/// The hint line under the top bar: `#hint{font-size:12px;top:46px}` (`1ba73cf.js`).
+pub const HINT_SIZE: f32 = 12.0;
+pub const HINT_Y: f32 = 46.0;
+pub const HINT_H: f32 = 18.0;
+
+/// The result banner's winner text: `#result-text{font:56px/1 "Luckiest Guy";
+/// -webkit-text-stroke:7px #1d1a22;text-shadow:0 5px 0 #1d1a22}` (`1ba73cf.js`).
+pub const RESULT_TEXT_SIZE: f32 = 56.0;
+pub const RESULT_TEXT_STROKE: f32 = 7.0;
+/// The banner's hard drop shadow offset, `0 5px 0`.
+pub const RESULT_TEXT_SHADOW_Y: f32 = 5.0;
+/// The ink the reference strokes and shadows the banner with.
+pub const RESULT_INK: &str = "#1d1a22";
+
+/// The banner's stroke and shadow colour, `#1d1a22`.
+pub fn result_ink() -> Color {
+    rune::color::hex(RESULT_INK).unwrap_or(Color::BLACK)
+}
+
+/// The erase ring's red, `#brush.erasing{border-color:#d04a3a}` (`1ba73cf.js`).
+pub fn erase_ring() -> Color {
+    rune::color::hex(palette::hex::ERASE_RING).unwrap_or(palette().chip_selected_border)
+}
+
+/// Body faces, tried in order. Switzer carries a Black cut; General Sans and the built-in
 /// sans are the fallbacks.
 pub const DISPLAY: Family = Family::Named("Switzer Variable, General Sans Variable, Inter");
+
+/// The display face: the reference's headings are **Luckiest Guy** (`.big-button`,
+/// `#result-text`, `.report-title`), bundled under `assets/fonts/`. The body stays on the
+/// grotesque, so this list only leads with Luckiest Guy and falls back to it.
+pub const TITLE_FACE: Family =
+    Family::Named("Luckiest Guy, Switzer Variable, General Sans Variable, Inter");
+
+/// The bundled face's bytes, registered at startup (`main.rs` `AppSpec::fonts`).
+pub const TITLE_FONT: &[u8] = include_bytes!("../../assets/fonts/LuckiestGuy-Regular.ttf");
 
 // Top bar
 pub const TOPBAR_H: f32 = 56.0;
@@ -96,19 +129,6 @@ pub const MIN_BRUSH_SIZE: f32 = 4.0;
 pub const MAX_BRUSH_SIZE: f32 = 60.0;
 pub const BRUSH_SCROLL_STEP: f32 = 2.0;
 
-// Saved-drawings panel. Not in the reference (it has no save/load); sized to hold about eight
-// slots without covering the palette or the top bar.
-pub const LIBRARY_W: f32 = 220.0;
-pub const LIBRARY_H: f32 = 300.0;
-pub const LIBRARY_PAD: f32 = 10.0;
-pub const LIBRARY_HEADER_H: f32 = 34.0;
-pub const LIBRARY_FOOTER_H: f32 = 36.0;
-pub const LIBRARY_ROW_H: f32 = 28.0;
-pub const LIBRARY_RADIUS: f32 = 14.0;
-pub const LIBRARY_TITLE_SIZE: f32 = 13.0;
-pub const LIBRARY_ROW_SIZE: f32 = 12.0;
-pub const LIBRARY_NOTE_SIZE: f32 = 11.0;
-
 // Start / result buttons
 pub const START_BTN_H: f32 = 44.0;
 
@@ -121,6 +141,16 @@ pub const CHART_BG: (f32, f32, f32) = (0.10, 0.11, 0.15);
 /// Display type in the reference's grotesque, at `size`/`weight`.
 pub fn display(size: f32, weight: f32) -> rune::TextStyle {
     rune::TextStyle::new(size, weight).family(DISPLAY)
+}
+
+/// A heading in the reference's Luckiest Guy, at `size`.
+pub fn title(size: f32) -> rune::TextStyle {
+    rune::TextStyle::new(size, 400.0).family(TITLE_FACE)
+}
+
+/// The `NEAL.FUN` wordmark: Luckiest Guy, the site's own display face.
+pub fn wordmark(size: f32) -> rune::TextStyle {
+    title(size)
 }
 
 pub fn color(rgb: (f32, f32, f32)) -> Color {
@@ -173,5 +203,35 @@ mod tests {
         let p = palette();
         assert!(p.ink.r < p.ink_muted.r);
         assert!(p.ink_muted.r < p.hairline.r);
+    }
+
+    #[test]
+    fn the_title_face_leads_with_the_bundled_luckiest_guy() {
+        let Family::Named(list) = TITLE_FACE else {
+            panic!("the title face must be a named list");
+        };
+        assert!(list.starts_with("Luckiest Guy"), "title list is {list}");
+        assert!(
+            list.contains("Inter"),
+            "the body fallback must stay reachable: {list}"
+        );
+        assert!(!TITLE_FONT.is_empty(), "the bundled face has no bytes");
+    }
+
+    #[test]
+    fn body_text_stays_on_the_grotesque() {
+        // `display` must not reach for Luckiest Guy: the reference's UI is system/Roboto.
+        let Family::Named(list) = DISPLAY else {
+            panic!("the display face must be a named list");
+        };
+        assert!(!list.contains("Luckiest Guy"), "body picked the title face");
+    }
+
+    #[test]
+    fn the_result_banner_is_56_with_a_7_stroke() {
+        assert!((RESULT_TEXT_SIZE - 56.0).abs() < 1e-6);
+        assert!((RESULT_TEXT_STROKE - 7.0).abs() < 1e-6);
+        assert!((RESULT_TEXT_SHADOW_Y - 5.0).abs() < 1e-6);
+        assert_eq!(result_ink().hex(), "#1d1a22ff");
     }
 }

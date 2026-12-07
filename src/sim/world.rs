@@ -1,8 +1,13 @@
-//! Unit storage, spatial grid, world clock.
+//! The world: unit storage, the spatial grid, cohorts and the clock.
+//!
+//! The unit body itself is [`super::unit`], re-exported here so every existing
+//! `world::Unit` / `world::mk_unit` import keeps working.
 
 use super::rng::Rng;
 use super::terrain::Terrain;
 use crate::types::Vec2;
+
+pub use super::unit::{Unit, UnitKind, kind_of, mk_unit};
 
 #[derive(Clone, Copy, Debug)]
 pub struct Projectile {
@@ -12,54 +17,12 @@ pub struct Projectile {
     pub team: u8,
     pub alive: bool,
     pub life: f32,
-}
-
-#[derive(Clone, Copy, Debug)]
-pub struct Unit {
-    pub id: u32,
-    pub team: u8,
-    pub def: usize,
-    pub pos: Vec2,
-    pub vel: Vec2,
-    pub facing: f32,
-    pub hp: f32,
-    pub max_hp: f32,
-    pub alive: bool,
-    pub cooldown: f32,
-    pub radius: f32,
-    pub strength: f32,
-    pub water_pace: f32,
-    pub state: u8,
-    pub sub_state: u8,
-    pub timer: f32,
-    /// Seconds in the current state. The extracted morale pass reads `stateTime`
-    /// before rallying out of Flee (`c3e6031:6142`).
-    pub state_time: f32,
-    pub morale: f32,
-    pub flash: f32,
-    pub hit_at: f32,
-    /// Seconds of the extracted `stun` timer; a stunned unit is not steered or
-    /// allowed to attack (`c3e6031:6164`, `17106`).
-    pub stun: f32,
-    /// Seconds of infection left, `f32::INFINITY` while it never expires (the
-    /// extracted `turnsWhenKilled` case, `c3e6031:11049`).
-    pub infection: f32,
-    /// Team the infection will raise the corpse for (`infectTeam`).
-    pub infect_team: u8,
-    /// Slime split generation, 0 for a whole slime (`c3e6031:19002`).
-    pub split: u8,
-    pub colony: i32,
-    pub colony_state: u8,
-}
-
-impl Unit {
-    pub fn hp_ratio(&self) -> f32 {
-        if self.max_hp > 0.0 {
-            self.hp / self.max_hp
-        } else {
-            0.0
-        }
-    }
+    /// Blast radius on expiry (0 = no blast). Extracted grenade `Ee.radius` 50.
+    pub blast: f32,
+    /// Extracted `minFalloff` floor (0.2 on a grenade blast).
+    pub min_falloff: f32,
+    /// Extracted `bounces` count (a grenade scatters on expiry).
+    pub bounces: u8,
 }
 
 pub struct World {
@@ -78,6 +41,30 @@ pub struct World {
     pub left_strength: f32,
     pub right_strength: f32,
     pub sounds: crate::audio::Events,
+    /// Per-cohort casualty bookkeeping (`c3e6031:2839`): `joined` is the running
+    /// total ever enrolled, `alive` the current size. A `casualtyRatio` is
+    /// `1 - alive/joined`.
+    pub cohorts: Vec<Cohort>,
+}
+
+/// One extracted cohort (`groups`). `size` is the live count, `joined` the total
+/// ever enrolled; `casualty_ratio` is the difference (`c3e6031:2867`).
+#[derive(Clone, Copy, Debug, Default)]
+pub struct Cohort {
+    pub joined: u32,
+    pub size: u32,
+    pub faction: u8,
+}
+
+impl Cohort {
+    /// Extracted `casualtyRatio(g)` (`c3e6031:2867`): `1 - size/joined`.
+    pub fn casualty_ratio(&self) -> f32 {
+        if self.joined == 0 {
+            0.0
+        } else {
+            1.0 - self.size as f32 / self.joined as f32
+        }
+    }
 }
 
 impl World {
@@ -98,6 +85,52 @@ impl World {
             left_strength: 0.0,
             right_strength: 0.0,
             sounds: crate::audio::Events::new(),
+            cohorts: Vec::new(),
+        }
+    }
+
+    /// Enroll a unit in a cohort, creating it when new. Mirrors the extracted
+    /// `createGroup` + `groups.join` (`c3e6031:6876`, `6938`).
+    pub fn join_cohort(&mut self, cohort: i32, faction: u8) {
+        if cohort < 0 {
+            return;
+        }
+        let c = cohort as usize;
+        if c >= self.cohorts.len() {
+            self.cohorts.resize(c + 1, Cohort::default());
+        }
+        if self.cohorts[c].joined == 0 {
+            self.cohorts[c].faction = faction;
+        }
+        self.cohorts[c].joined += 1;
+        self.cohorts[c].size += 1;
+    }
+
+    /// Extracted `groups.casualtyRatio` for a cohort id; 0 when ungrouped.
+    pub fn casualty_ratio(&self, cohort: i32) -> f32 {
+        if cohort < 0 {
+            return 0.0;
+        }
+        self.cohorts
+            .get(cohort as usize)
+            .map(|c| c.casualty_ratio())
+            .unwrap_or(0.0)
+    }
+
+    /// Recount every cohort's live members so `casualty_ratio` follows deaths
+    /// (`c3e6031.pretty.js:2871`, `groups.update`). `joined` never shrinks; only
+    /// `size` tracks survivors.
+    pub fn sync_cohorts(&mut self) {
+        for c in &mut self.cohorts {
+            c.size = 0;
+        }
+        for u in &self.units {
+            if u.alive
+                && u.cohort >= 0
+                && let Some(c) = self.cohorts.get_mut(u.cohort as usize)
+            {
+                c.size += 1;
+            }
         }
     }
 
@@ -144,39 +177,6 @@ impl World {
     }
 }
 
-/// Small constructor shared by sim internals and tests.
-pub fn mk_unit(id: u32, team: u8, def: usize, pos: Vec2) -> Unit {
-    let d = &super::defs::UNIT_DEFS[def];
-    Unit {
-        id,
-        team,
-        def,
-        pos,
-        vel: Vec2 { x: 0.0, y: 0.0 },
-        facing: 0.0,
-        hp: d.hp,
-        max_hp: d.hp,
-        alive: true,
-        cooldown: 0.0,
-        radius: d.radius,
-        strength: d.strength.unwrap_or(1.0),
-        water_pace: 1.0,
-        state: super::state::IDLE,
-        sub_state: 0,
-        timer: 0.0,
-        state_time: 0.0,
-        morale: super::morale::for_unit(&d.name).baseline,
-        flash: 1.0,
-        hit_at: -1.0,
-        stun: 0.0,
-        infection: 0.0,
-        infect_team: team,
-        split: 0,
-        colony: -1,
-        colony_state: 0,
-    }
-}
-
 /// A terrain entry, for tests and hazard wiring.
 #[cfg(test)]
 pub fn mk_terrain(kind: super::terrain::TerrainKind, pos: Vec2, radius: f32) -> Terrain {
@@ -185,5 +185,10 @@ pub fn mk_terrain(kind: super::terrain::TerrainKind, pos: Vec2, radius: f32) -> 
         pos,
         radius,
         hp: super::terrain::max_hp(kind),
+        shape: super::terrain::shape_for(kind, 0.0),
     }
 }
+
+#[cfg(test)]
+#[path = "retreat_cohort_tests.rs"]
+mod retreat_cohort_tests;

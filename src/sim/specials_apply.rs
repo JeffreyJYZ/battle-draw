@@ -100,26 +100,53 @@ pub fn peel_slip(u: &mut Unit) {
     u.vel.y *= BANANA_SLIP;
 }
 
-/// Grenadier `onDeath` drop (`c3e6031.pretty.js:5092-5100`): 25% chance of a
-/// grenade at the body. The fuse is the projectile's `life`, detonating on
-/// expiry through [`blast`].
+/// Grenadier `onDeath` drop (`c3e6031.pretty.js:5092-5124`): 25% chance of a
+/// grenade thrown from the body. The fuse is the extracted `life` `0.9 *
+/// rng.range(0.85, 1.15)` with a yaw throw `30 * rng.range(0.5, 1)` and 8 bits
+/// of scatter; on expiry it blasts `Ee.radius` 50 for `Ee.damage` 125 with a
+/// 0.2 falloff floor (`4881-4892`). Extracted `p.bounces = 0`.
 pub fn grenadier_death_drop(w: &mut World, i: usize) {
-    if w.rng.next_f32() >= 0.25 {
+    if w.rng.next_f32() >= specials::GRENADE_DROP_CHANCE {
         return;
     }
     let p = w.units[i].pos;
-    let a = w.rng.next_f32() * std::f32::consts::TAU;
+    let yaw = w.rng.next_f32() * std::f32::consts::TAU;
+    let speed = 30.0 * (0.5 + w.rng.next_f32() * 0.5);
+    let fuse = specials::GRENADE_FUSE * (0.85 + w.rng.next_f32() * 0.3);
+    let team = w.units[i].team;
     w.projectiles.push(Projectile {
         pos: p,
         vel: Vec2 {
-            x: a.cos() * 30.0,
-            y: a.sin() * 30.0,
+            x: yaw.cos() * speed,
+            y: yaw.sin() * speed,
         },
-        damage: 125.0,
-        team: w.units[i].team,
+        damage: specials::GRENADE_BLAST_DAMAGE,
+        team,
         alive: true,
-        life: 0.9,
+        life: fuse,
+        blast: specials::GRENADE_BLAST_RADIUS,
+        min_falloff: specials::GRENADE_MIN_FALLOFF,
+        bounces: 0,
     });
+}
+
+/// One grenade's expiry: the extracted blast, radius 50, damage 125, falloff
+/// floor 0.2, no source unit (`c3e6031.pretty.js:11137-11139`). Called from the
+/// projectile step when a blast-carrying projectile's `life` runs out.
+pub fn grenade_expire(w: &mut World, center: Vec2, damage: f32, min_falloff: f32) {
+    let radius = specials::GRENADE_BLAST_RADIUS;
+    for k in 0..w.units.len() {
+        if !w.units[k].alive {
+            continue;
+        }
+        let dx = w.units[k].pos.x - center.x;
+        let dy = w.units[k].pos.y - center.y;
+        let d = (dx * dx + dy * dy).sqrt();
+        if d <= radius {
+            let fall = (1.0 - d / radius).max(min_falloff);
+            damage::apply(w, k, damage * fall, -1);
+        }
+    }
 }
 
 /// Extracted blast falloff: `max(minFalloff, 1 - d/r)` with the 0.2 floor

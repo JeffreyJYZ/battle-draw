@@ -71,7 +71,7 @@ fn terrain_demo() -> bool {
         eprintln!("DEMO terrain terrains={terrains} mines={mines} (expected non-empty)");
         return false;
     }
-    if !run::run_to_result(&mut state, MAX_SIM_FRAMES) {
+    if !run::run_to_result(&mut state, MAX_SIM_FRAMES, true) {
         eprintln!("DEMO terrain no result");
         return false;
     }
@@ -134,7 +134,7 @@ fn one_battle(teams: bool) -> bool {
         _ => "normal",
     };
     let seed = state.seed.wrapping_sub(1);
-    if !run::run_to_result(&mut state, MAX_SIM_FRAMES) {
+    if !run::run_to_result(&mut state, MAX_SIM_FRAMES, true) {
         eprintln!("DEMO FAILED mode={mode} seed={seed} no result in {MAX_SIM_FRAMES} frames");
         return false;
     }
@@ -198,7 +198,7 @@ mod tests {
             .strokes
             .push(app::stroke(0, 860.0, 1080.0, 320.0));
         state.start_battle();
-        assert!(run::run_to_result(&mut state, MAX_SIM_FRAMES));
+        assert!(run::run_to_result(&mut state, MAX_SIM_FRAMES, true));
         assert!(layout_result(state));
     }
 

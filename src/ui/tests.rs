@@ -11,7 +11,7 @@ fn top_bar_has_wordmark_title_and_four_buttons() {
     let rows = dump(AppState::new(), SIZE);
     assert!(row_with_key(&rows, "wordmark").is_some(), "{rows:#?}");
     assert!(row_with_key(&rows, "title").is_some());
-    for name in ["pencil", "brush", "menu", "mute"] {
+    for name in ["erase", "clear", "pause", "sound"] {
         assert!(
             row_with_key(&rows, &format!("icon-{name}")).is_some(),
             "missing icon-{name}:\n{rows:#?}"
@@ -41,7 +41,7 @@ fn title_text_is_centred_on_the_drawing_area() {
 fn the_last_icon_ends_flush_with_the_drawing_area() {
     let rows = dump(AppState::new(), SIZE);
     let content = crate::ui::layout::content_rect(SIZE);
-    let [x, _, w, _] = rect_of(row_with_key(&rows, "icon-mute").unwrap());
+    let [x, _, w, _] = rect_of(row_with_key(&rows, "icon-sound").unwrap());
     assert!(
         ((content[0] + content[2]) - (x + w)).abs() <= 1.0,
         "icon ends at {} but the drawing area ends at {}",
@@ -158,5 +158,28 @@ fn tree_dump_is_available_on_demand() {
         for row in &rows {
             eprintln!("{row}");
         }
+    }
+}
+
+#[test]
+fn the_hint_bar_is_drawn_with_the_reference_text() {
+    let rows = dump(AppState::new(), SIZE);
+    let hint = row_with_key(&rows, "hint").expect("no hint line drawn");
+    assert!(
+        hint.contains("Drag to draw") && hint.contains("C to clear"),
+        "hint text is wrong: {hint}"
+    );
+    let [_, y, _, _] = rect_of(hint);
+    assert!((y - t::HINT_Y).abs() <= 1.0, "hint sits at {y}, not 46");
+}
+
+#[test]
+fn no_saved_drawings_panel_or_menu_button_exists() {
+    let rows = dump(AppState::new(), SIZE);
+    for gone in ["library", "icon-menu", "library-save", "library-close"] {
+        assert!(
+            row_with_key(&rows, gone).is_none(),
+            "invented {gone} is still drawn:\n{rows:#?}"
+        );
     }
 }

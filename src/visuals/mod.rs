@@ -1,166 +1,179 @@
 //! Unit and terrain visual library.
+//!
+//! Every brush draws the shape the reference shader draws for it (`c3e6031.pretty.js`, the
+//! DRAW_UNITS program): one shared bean body for the humanoids with per-brush kit, and separate
+//! SDFs for the beasts, snake, mine, peel and props. `assets/data/unit-geometry.json` holds those
+//! silhouettes as closed loops with their holes marked, generated once by `tools/geom/gen.ts` from
+//! the transcribed SDFs, so this module only parses and draws them.
+//!
+//! The same file carries each brush's pose extremes (the branches the shader takes on an animation
+//! state: a zombie's jaw, a sniper lying prone, an ape hanging, a snake striking, a Roman's
+//! `romanV` looks) and the three ground layers as the masks their own fragment shaders sample.
+//! `silhouette_pose` resolves a pose to its loops; `silhouette` is `silhouette_pose(_, Pose::Rest)`.
+//!
+//! Coordinates in the file are body radii from the unit's feet, -y up. The unit's quad spans
+//! ±3 body radii across, as the reference's does, so one body radius is `quad / 6` points and the
+//! feet sit on the quad's baseline. A giant is therefore tall and a snake low and long, which is
+//! the whole point of drawing real shapes.
 
-use crate::types::{BrushId, Stroke, Vec2};
-use rune::Color;
-use serde::Deserialize;
-use std::sync::OnceLock;
+use crate::types::BrushId;
+
+#[cfg(test)]
+mod sdf;
+#[cfg(test)]
+mod sdf_prim;
+#[cfg(test)]
+mod tests;
 
 mod palette;
 pub use palette::*;
 
-#[derive(Deserialize)]
-struct GeoEntry {
-    strokes: Vec<Vec<[f32; 2]>>,
-    #[serde(default)]
-    aspect: f32,
-    #[serde(default)]
-    width: Option<f32>,
-    #[serde(default)]
-    widths: Option<Vec<f32>>,
-    #[serde(default)]
-    kit: bool,
-}
+mod draw;
+pub use draw::*;
 
+mod store;
+
+/// A closed loop of the drawn silhouette, in body radii from the unit's feet. `hole` comes from the
+/// file so a reader and the tests can tell an eye socket from an outline; the even-odd fill rule is
+/// what actually cuts it when drawing.
 #[derive(Clone, Copy)]
-pub struct StrokeDesc {
+pub struct Loop {
     pub pts: &'static [(f32, f32)],
-    pub width: f32,
+    #[allow(dead_code)]
+    pub hole: bool,
 }
 
+/// A pose the shader branches on for a unit's animation state. A brush draws its rest silhouette
+/// unless it has a branch for the pose asked for; `Rest` always means the resting silhouette.
+///
+/// The families and the shader branch each one names are documented in `tools/geom/poses.ts` with
+/// line citations: Zombie jaw, Sniper prone, Ape hang, Snake agape (the gorgon-like serpent; the
+/// catalogue has no Gorgon brush), and the Roman `romanV` variants 0..4.
+#[cfg_attr(not(test), allow(dead_code))]
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum Pose {
+    /// The resting silhouette: what `silhouette` draws.
+    Rest,
+    /// A zombie's jaw gaping wide, about to bite (shader `jaw` 1.6).
+    JawOpen,
+    /// A zombie's jaw clamped shut in the bite (shader `jaw` 0, the teeth).
+    JawShut,
+    /// A sniper lying prone, stretched out along the ground.
+    Prone,
+    /// An ape hanging from a tree by one arm.
+    Hang,
+    /// A snake's jaws agape, striking.
+    Agape,
+    /// A Roman's look, `romanV` 0..4 (plume/bronze, brush crest/pilum, cheek guards, gold, shield wall).
+    Roman(u8),
+}
+
+/// The `romanV` look names, in variant order; `Pose::Roman(n)` indexes this.
+const ROMAN_KEYS: [&str; 5] = ["roman0", "roman1", "roman2", "roman3", "roman4"];
+
+impl Pose {
+    /// The pose's key in the geometry file, or `None` for `Rest` (which uses the base loops).
+    fn key(self) -> Option<&'static str> {
+        Some(match self {
+            Pose::Rest => return None,
+            Pose::JawOpen => "jaw-open",
+            Pose::JawShut => "jaw-shut",
+            Pose::Prone => "prone",
+            Pose::Hang => "hang",
+            Pose::Agape => "agape",
+            Pose::Roman(n) => *ROMAN_KEYS.get(n as usize)?,
+        })
+    }
+}
+
+/// One pose's drawn silhouette, keyed by the name it came into the file under.
+#[derive(Clone, Copy)]
+pub struct PoseDesc {
+    pub name: &'static str,
+    pub loops: &'static [Loop],
+    /// Height of the posed silhouette, in body radii (feet 0 to highest ink).
+    #[cfg_attr(not(test), allow(dead_code))]
+    pub height: f32,
+}
+
+/// One brush's silhouette.
 #[derive(Clone, Copy)]
 pub struct SilDesc {
-    pub strokes: &'static [StrokeDesc],
-    pub aspect: f32,
+    pub loops: &'static [Loop],
+    /// The pose extremes the shader branches on for this brush, empty when it has none.
+    pub poses: &'static [PoseDesc],
+    /// The unit's height: feet (0) up to its highest ink, in body radii. The tests hold every brush
+    /// inside the quad with it; drawing itself uses the shape's own coordinates.
+    #[cfg_attr(not(test), allow(dead_code))]
+    pub height: f32,
 }
 
-pub const VERTEX_BUDGET: usize = 64;
-pub const BEAN_BRUSHES: &[usize] = &[
-    0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 27, 28,
-];
-pub const SPECIAL_BRUSHES: &[usize] = &[14, 25, 26];
-pub const KIT_BRUSHES: &[usize] = &[0, 3, 4, 6, 7, 8, 10, 11, 21];
+/// Put back if a caller needs a quad budget: the reference's unit quad is 6×4 body radii, and the
+/// old 64-point budget is what the stroke-era silhouette could not exceed. Kept so the value is not
+/// silently lost, and asserted in the tests.
+#[cfg_attr(not(test), allow(dead_code))]
+pub const VERTEX_BUDGET: usize = 256;
 
-static RAW: &str = include_str!("../../assets/data/unit-geometry.json");
-static SILHOUETTES: OnceLock<[&'static [Stroke]; 29]> = OnceLock::new();
+/// The brushes the reference draws on the shared bean body. Every one carries kit, because the
+/// shader gives every bean-drawn shape a hat or a body overlay.
+#[cfg_attr(not(test), allow(dead_code))]
+pub const BEAN_BRUSHES: &[usize] = &[0, 1, 2, 3, 4, 5, 7, 16, 18, 21];
+/// The brushes whose kit the shader's `beanBody`/`beanHeadgear`/`beanWeapon` branches name. In this
+/// port that is the same set as the bean brushes: no brush is a kit-less bean.
+#[cfg_attr(not(test), allow(dead_code))]
+pub const KIT_BRUSHES: &[usize] = &[0, 1, 2, 3, 4, 5, 7, 16, 18, 21];
+/// The brushes drawn as their own SDF rather than as a bean.
+#[cfg_attr(not(test), allow(dead_code))]
+pub const OWN_SHAPE_BRUSHES: &[usize] = &[6, 8, 9, 10, 11, 12, 13, 14, 15, 17, 19, 20];
+/// The brushes the reference paints as ground layers, not per-instance units.
+#[cfg_attr(not(test), allow(dead_code))]
+pub const LAYER_BRUSHES: &[usize] = &[22, 23, 24];
+/// The brushes drawn as standalone props (a mine, a peel, a barrel, a tree).
+#[cfg_attr(not(test), allow(dead_code))]
+pub const PROP_BRUSHES: &[usize] = &[25, 26, 27, 28];
 
-fn empty_slice() -> &'static [Stroke] {
+fn empty_slice() -> &'static [Loop] {
     &[]
 }
 
-fn leak(desc: &SilDesc, brush: u32) -> &'static [Stroke] {
-    let strokes: Vec<Stroke> = desc
-        .strokes
-        .iter()
-        .map(|sd| Stroke {
-            points: sd.pts.iter().map(|(x, y)| Vec2 { x: *x, y: *y }).collect(),
-            width: sd.width,
-            brush,
-        })
-        .collect();
-    Box::leak(strokes.into_boxed_slice())
+fn desc_at(i: usize) -> Option<&'static SilDesc> {
+    store::descs().get(i)
 }
 
-fn parse() -> Vec<GeoEntry> {
-    serde_json::from_str(RAW).expect("unit-geometry.json")
+/// The resting silhouette of a brush. This is `silhouette_pose(brush, Pose::Rest)`: the existing
+/// call keeps its exact meaning while the pose-aware path sits beside it.
+pub fn silhouette(brush: BrushId) -> &'static [Loop] {
+    silhouette_pose(brush, Pose::Rest)
 }
 
-fn build_descs() -> Vec<SilDesc> {
-    let entries = parse();
-    let mut descs = Vec::with_capacity(entries.len());
-    for e in entries {
-        let default_w = e.width.unwrap_or(0.05);
-        let widths = e.widths.clone();
-        let mut stroke_descs: Vec<StrokeDesc> = Vec::with_capacity(e.strokes.len());
-        for (i, poly) in e.strokes.iter().enumerate() {
-            let pts: Vec<(f32, f32)> = poly.iter().map(|p| (p[0], p[1])).collect();
-            let pts_static = Box::leak(pts.into_boxed_slice());
-            let w = widths
-                .as_ref()
-                .and_then(|ws| ws.get(i).copied())
-                .unwrap_or(default_w);
-            stroke_descs.push(StrokeDesc {
-                pts: pts_static,
-                width: w,
-            });
-        }
-        let strokes_static = Box::leak(stroke_descs.into_boxed_slice());
-        let aspect = if e.aspect == 0.0 { 1.0 } else { e.aspect };
-        descs.push(SilDesc {
-            strokes: strokes_static,
-            aspect,
-        });
-    }
-    descs
-}
-
-fn build() -> [&'static [Stroke]; 29] {
-    let descs = build_descs();
-    let mut out = [empty_slice(); 29];
-    for (i, desc) in descs.iter().enumerate() {
-        if i < out.len() {
-            out[i] = leak(desc, i as u32);
-        }
-    }
-    out
-}
-
-pub fn silhouette(brush: BrushId) -> &'static [Stroke] {
-    let arr = SILHOUETTES.get_or_init(build);
-    let i = brush.0 as usize;
-    if i < arr.len() { arr[i] } else { empty_slice() }
-}
-
-pub fn silhouette_by_index(i: usize) -> &'static [Stroke] {
-    silhouette(BrushId(i as u32))
-}
-
-pub fn draw_unit(
-    shape: &mut rune::Shape,
-    brush: BrushId,
-    pos: Vec2,
-    facing: f32,
-    scale: f32,
-    tint: (f32, f32, f32),
-) {
-    let sil = silhouette(brush);
-    let color = Color {
-        r: tint.0,
-        g: tint.1,
-        b: tint.2,
-        a: 1.0,
+/// The silhouette a brush draws in a given pose, as the shader's branch at that state shapes it.
+/// `Pose::Rest` and any pose the brush has no branch for fall back to the resting silhouette, so a
+/// caller can always pass the pose its unit state maps to.
+pub fn silhouette_pose(brush: BrushId, pose: Pose) -> &'static [Loop] {
+    let Some(d) = desc_at(brush.0 as usize) else {
+        return empty_slice();
     };
-    let (cf, sf) = (facing.cos(), facing.sin());
-    for st in sil {
-        let mut pts: Vec<[f32; 2]> = Vec::with_capacity(st.points.len());
-        for p in &st.points {
-            let x = (p.x - 0.5) * scale;
-            let y = (p.y - 0.5) * scale;
-            let rx = x * cf - y * sf;
-            let ry = x * sf + y * cf;
-            pts.push([pos.x + rx, pos.y + ry]);
-        }
-        let w = (st.width * scale).max(0.5);
-        *shape = std::mem::take(shape).stroke(pts, w, color);
+    match pose
+        .key()
+        .and_then(|k| d.poses.iter().find(|p| p.name == k))
+    {
+        Some(p) => p.loops,
+        None => d.loops,
     }
 }
 
-pub fn draw_terrain(shape: &mut rune::Shape, brush: BrushId, pos: Vec2, scale: f32) {
-    let sil = silhouette(brush);
-    let color = Color {
-        r: 0.5,
-        g: 0.5,
-        b: 0.5,
-        a: 1.0,
+#[cfg_attr(not(test), allow(dead_code))]
+pub fn silhouette_by_index(i: usize) -> &'static [Loop] {
+    desc_at(i).map_or(empty_slice(), |d| d.loops)
+}
+
+/// The brush's silhouette description, including the poses it branches on and its height in body
+/// radii. An unknown brush gets the empty description, so a caller can test `loops.is_empty()`.
+pub fn desc(brush: BrushId) -> &'static SilDesc {
+    static EMPTY: SilDesc = SilDesc {
+        loops: &[],
+        poses: &[],
+        height: 1.0,
     };
-    for st in sil {
-        let mut pts: Vec<[f32; 2]> = Vec::with_capacity(st.points.len());
-        for p in &st.points {
-            pts.push([pos.x + p.x * scale, pos.y + p.y * scale]);
-        }
-        let w = (st.width * scale).max(0.5);
-        *shape = std::mem::take(shape).stroke(pts, w, color);
-    }
+    desc_at(brush.0 as usize).unwrap_or(&EMPTY)
 }
-
-#[cfg(test)]
-mod tests;

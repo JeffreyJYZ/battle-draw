@@ -1,9 +1,11 @@
-//! Canvas pointer handling: draw on the primary button, erase on the secondary, wheel resizes.
+//! Canvas pointer handling: draw on the primary button, erase on the secondary or in erase
+//! mode, wheel resizes.
 //!
 //! The brush ring follows the pointer whether or not a button is down, and tints for erase while
-//! the secondary button drags, as the reference's `#brush` does.
+//! the secondary button drags or erase mode is on, as the reference's `#brush` does. Erase cuts
+//! a circle out of the drawn field (see [`super::erase`]), so a stroke it crosses is split.
 
-use super::{BrushCursor, EditorState};
+use super::{BrushCursor, EditorState, erase};
 use crate::types::{Stroke, Vec2};
 use crate::ui::theme;
 
@@ -12,8 +14,9 @@ pub fn on_drag(st: &mut EditorState, d: &mut rune::Drag, tx: &mut rune::Tx) {
     st.cursor = BrushCursor::at(true, d.x, d.y);
     match d.phase {
         rune::Phase::Down => {
-            if tx.button() == rune::PointerButton::Secondary {
+            if tx.button() == rune::PointerButton::Secondary || st.erasing {
                 st.erasing = true;
+                erase_near(st, d.x, d.y);
             } else {
                 st.erasing = false;
                 let brush = st.selected_brush as u32;
@@ -39,7 +42,8 @@ pub fn on_drag(st: &mut EditorState, d: &mut rune::Drag, tx: &mut rune::Tx) {
             {
                 st.history.push(&mut st.drawing, cs);
             }
-            st.erasing = false;
+            // Erase mode persists across strokes; only the press-and-erase state clears.
+            st.erasing = st.erase_mode;
             tx.live_only();
         }
     }
@@ -63,29 +67,26 @@ pub fn set_cursor(st: &mut EditorState, x: f32, y: f32, tx: &mut rune::Tx) {
     tx.live_only();
 }
 
-/// Drops any stroke with a point within twice the brush size of the pointer, as one undoable
-/// erase. A sweep removes several strokes; each removal is its own undo step, so undo peels them
-/// back one at a time — the same granularity as the eraser's own reach.
+/// Cuts the erase circle at `(x, y)` out of every stroke, as one undoable step.
+///
+/// The circle's radius is the brush radius, matching the ring the pointer shows, so the erase
+/// removes exactly what fills the visible circle. A stroke the circle crosses is split into the
+/// runs that survive (see [`erase::cut`]); a miss records nothing.
 pub fn erase_near(st: &mut EditorState, x: f32, y: f32) {
-    let reach = st.brush_size * 2.0;
-    let mut hit: Vec<usize> = st
+    let reach = st.brush_size * 0.5;
+    if !st
         .drawing
         .strokes
         .iter()
-        .enumerate()
-        .filter(|(_, stroke)| {
-            stroke.points.iter().any(|p| {
-                let dx = p.x - x;
-                let dy = p.y - y;
-                (dx * dx + dy * dy).sqrt() < reach
-            })
-        })
-        .map(|(i, _)| i)
-        .collect();
-    hit.reverse();
-    for index in hit {
-        st.history.remove_at(&mut st.drawing, index);
+        .any(|s| erase::touches(s, x, y, reach))
+    {
+        return;
     }
+    let mut next: Vec<Stroke> = Vec::with_capacity(st.drawing.strokes.len());
+    for stroke in &st.drawing.strokes {
+        next.extend(erase::cut(stroke, x, y, reach));
+    }
+    st.history.replace(&mut st.drawing, next);
 }
 
 /// Wheel over the canvas resizes the brush by one step.
@@ -114,44 +115,51 @@ mod tests {
         s
     }
 
-    #[test]
-    fn erasing_near_a_point_removes_its_stroke() {
-        let mut s = state_with(vec![Vec2 { x: 100.0, y: 100.0 }]);
-        erase_near(&mut s, 101.0, 101.0);
-        assert!(s.drawing.strokes.is_empty());
+    fn line(x0: f32, x1: f32) -> Vec<Vec2> {
+        vec![Vec2 { x: x0, y: 100.0 }, Vec2 { x: x1, y: 100.0 }]
     }
 
     #[test]
-    fn erasing_far_away_leaves_the_stroke() {
-        let mut s = state_with(vec![Vec2 { x: 100.0, y: 100.0 }]);
-        erase_near(&mut s, 400.0, 400.0);
+    fn erasing_through_the_middle_splits_the_stroke() {
+        let mut s = state_with(line(100.0, 300.0));
+        s.brush_size = theme::DEFAULT_BRUSH_SIZE;
+        erase_near(&mut s, 200.0, 100.0);
+        assert_eq!(s.drawing.strokes.len(), 2, "a cut must split, not delete");
+        assert!(s.drawing.strokes[0].points.last().unwrap().x < 200.0);
+        assert!(s.drawing.strokes[1].points.first().unwrap().x > 200.0);
+    }
+
+    #[test]
+    fn erasing_away_from_the_stroke_changes_nothing() {
+        let mut s = state_with(line(100.0, 300.0));
+        erase_near(&mut s, 100.0, 500.0);
         assert_eq!(s.drawing.strokes.len(), 1);
     }
 
     #[test]
-    fn a_wider_brush_erases_from_further_away() {
-        let mut thin = state_with(vec![Vec2 { x: 100.0, y: 100.0 }]);
-        thin.brush_size = theme::MIN_BRUSH_SIZE;
-        erase_near(&mut thin, 100.0 + theme::MIN_BRUSH_SIZE * 2.5, 100.0);
-        assert_eq!(thin.drawing.strokes.len(), 1, "a thin brush must not reach");
-
-        let mut thick = state_with(vec![Vec2 { x: 100.0, y: 100.0 }]);
-        thick.brush_size = theme::MAX_BRUSH_SIZE;
-        erase_near(&mut thick, 100.0 + theme::MIN_BRUSH_SIZE * 2.5, 100.0);
-        assert!(thick.drawing.strokes.is_empty(), "a thick brush must reach");
+    fn the_circle_covers_what_the_ring_shows() {
+        let mut s = state_with(vec![Vec2 { x: 100.0, y: 100.0 }]);
+        s.brush_size = theme::MAX_BRUSH_SIZE;
+        // Brush radius is half the size; just outside it the stroke survives, inside it goes.
+        let edge = theme::MAX_BRUSH_SIZE * 0.5;
+        let mut outside = state_with(vec![Vec2 {
+            x: 100.0 + edge + 4.0,
+            y: 100.0,
+        }]);
+        outside.brush_size = theme::MAX_BRUSH_SIZE;
+        erase_near(&mut outside, 100.0, 100.0);
+        assert_eq!(outside.drawing.strokes.len(), 1, "outside the radius");
+        erase_near(&mut s, 100.0, 100.0);
+        assert!(s.drawing.strokes.is_empty(), "inside the radius");
     }
 
     #[test]
-    fn an_erase_can_be_undone() {
-        let mut s = state_with(vec![Vec2 { x: 100.0, y: 100.0 }]);
-        erase_near(&mut s, 101.0, 101.0);
-        assert!(s.drawing.strokes.is_empty());
+    fn an_erase_can_be_undone_in_one_step() {
+        let mut s = state_with(line(100.0, 300.0));
+        erase_near(&mut s, 200.0, 100.0);
+        assert_eq!(s.drawing.strokes.len(), 2);
         assert!(s.undo());
-        assert_eq!(
-            s.drawing.strokes.len(),
-            1,
-            "undo must restore the erased stroke"
-        );
+        assert_eq!(s.drawing.strokes.len(), 1, "undo restores the whole stroke");
     }
 
     #[test]

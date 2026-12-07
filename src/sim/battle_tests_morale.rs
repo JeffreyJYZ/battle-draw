@@ -104,7 +104,7 @@ fn a_unit_that_cannot_break_never_flees_from_morale() {
 fn morale_falls_when_the_odds_are_bad() {
     let block = morale::for_unit("Soldier");
     // Same HP, ten-to-one odds against: target morale is lower.
-    let even = morale::target(&block, 1.0, 1.0);
-    let bad = morale::target(&block, 1.0, 10.0);
+    let even = morale::target(&block, 1.0, 1.0, 1.0, 0.0, 0.0);
+    let bad = morale::target(&block, 1.0, 1.0, 10.0, 0.0, 0.0);
     assert!(bad < even);
 }

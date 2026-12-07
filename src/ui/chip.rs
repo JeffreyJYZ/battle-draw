@@ -1,13 +1,11 @@
 //! A palette chip's interior: the brush's own silhouette, tinted, on white.
 //!
-//! The reference tile is a pale silhouette, not a filled swatch: about 16% of the tile carries
-//! ink at roughly 13% saturation. So this draws `visuals::silhouette` at the tile's size in a
+//! The reference tile is a pale silhouette, not a filled swatch: about 16% of the tile carries ink
+//! at roughly 13% saturation. So this draws `visuals::draw_silhouette` at the tile's size in a
 //! desaturated tint over the chip's white, and falls back to a plain tinted disc only when the
 //! silhouette is empty.
 
 mod tint;
-
-pub use tint::STROKE_WEIGHT;
 
 use crate::types::{Brush, BrushId};
 use crate::visuals;
@@ -45,7 +43,14 @@ pub fn chip_shape(brush: &Brush, size: (f32, f32)) -> Shape {
     sh
 }
 
-/// Draw a brush's silhouette centred in a square of `side`, at [`STROKE_WEIGHT`].
+/// How much of the chip's square the fitted silhouette spans. Chosen so the drawn ink lands on the
+/// reference tile's 16.1% coverage: the old stroke-and-fatten approach needed a `STROKE_WEIGHT` to
+/// reach it, a filled shape reaches it by size.
+pub const FIT: f32 = 0.78;
+
+/// Draw a brush's silhouette in a chip: filled, fitted to the tile so the brush reads at the tile's
+/// size whatever its own proportions (a snake stays low and wide, a giant tall, but both fill the
+/// box), its feet on the square's baseline.
 pub fn draw_silhouette(
     shape: &mut Shape,
     id: BrushId,
@@ -53,145 +58,103 @@ pub fn draw_silhouette(
     side: f32,
     ink: Color,
 ) {
-    for st in visuals::silhouette(id) {
-        let pts: Vec<[f32; 2]> = st
-            .points
-            .iter()
-            .map(|p| [centre.x + (p.x - 0.5) * side, centre.y + (p.y - 0.5) * side])
-            .collect();
-        if pts.is_empty() {
-            continue;
+    let loops = visuals::silhouette(id);
+    if loops.is_empty() {
+        return;
+    }
+    let (mut x0, mut x1, mut y0, mut y1) = (f32::MAX, f32::MIN, f32::MAX, f32::MIN);
+    for l in loops {
+        for &(x, y) in l.pts {
+            x0 = x0.min(x);
+            x1 = x1.max(x);
+            y0 = y0.min(y);
+            y1 = y1.max(y);
         }
-        let width = (st.width * side * STROKE_WEIGHT).max(0.5);
-        *shape = std::mem::take(shape).stroke(pts, width, ink);
+    }
+    let (w, h) = (x1 - x0, y1 - y0);
+    if w <= 0.0 || h <= 0.0 {
+        return;
+    }
+    let box_side = side * FIT;
+    let scale = box_side / w.max(h);
+    let cx_data = (x0 + x1) * 0.5;
+    let bottom = centre.y + side * 0.5;
+    let mut path = rune::shape::Path::new();
+    let mut any = false;
+    for l in loops {
+        let mut first = true;
+        for &(x, y) in l.pts {
+            let px = centre.x + (x - cx_data) * scale;
+            let py = bottom - (y1 - y) * scale;
+            if first {
+                path = path.move_to([px, py]);
+                first = false;
+            } else {
+                path = path.line_to([px, py]);
+            }
+        }
+        if l.pts.len() >= 3 {
+            path = path.close();
+            any = true;
+        }
+    }
+    if any {
+        *shape = std::mem::take(shape).fill_path_with(&path, rune::shape::FillRule::EvenOdd, ink);
     }
 }
 
-/// Estimate the fraction of the tile the silhouette's ink covers, by stamping the drawn
-/// polylines into a one-pixel grid. This is the same geometry [`chip_shape`] draws.
+/// Estimate the fraction of the tile the silhouette's ink covers, by testing tile centres against
+/// the drawn loops under the even-odd rule. This is the same geometry [`chip_shape`] draws: the
+/// shape fitted to the square, its feet on the baseline.
+#[cfg_attr(not(test), allow(dead_code))]
 pub fn coverage(brush: &Brush, size: (f32, f32)) -> f32 {
     let (w, h) = size;
     let (gw, gh) = (w.round().max(1.0) as usize, h.round().max(1.0) as usize);
-    let mut grid = vec![false; gw * gh];
     let side = w.min(h) - 2.0 * crate::ui::theme::CHIP_INSET;
     let (ox, oy) = art_box(size);
     let centre = (ox + side * 0.5, oy + side * 0.5);
-    let sil = visuals::silhouette(BrushId(brush.id.0));
-    if sil.is_empty() {
+    let id = BrushId(brush.id.0);
+    let loops = visuals::silhouette(id);
+    if loops.is_empty() {
         return 0.0;
     }
-    for st in sil {
-        let radius = (st.width * side * STROKE_WEIGHT * 0.5).max(0.5);
-        let pts: Vec<(f32, f32)> = st
-            .points
-            .iter()
-            .map(|p| (centre.0 + (p.x - 0.5) * side, centre.1 + (p.y - 0.5) * side))
-            .collect();
-        for seg in pts.windows(2) {
-            let (dx, dy) = (seg[1].0 - seg[0].0, seg[1].1 - seg[0].1);
-            let len = (dx * dx + dy * dy).sqrt();
-            let steps = (len / 0.5).ceil().max(1.0) as usize;
-            for i in 0..=steps {
-                let t = i as f32 / steps as f32;
-                stamp(
-                    &mut grid,
-                    gw,
-                    gh,
-                    seg[0].0 + dx * t,
-                    seg[0].1 + dy * t,
-                    radius,
-                );
-            }
-        }
-        if pts.len() == 1 {
-            stamp(&mut grid, gw, gh, pts[0].0, pts[0].1, radius);
+    let (mut x0, mut x1, mut y1) = (f32::MAX, f32::MIN, f32::MIN);
+    for l in loops {
+        for &(x, y) in l.pts {
+            x0 = x0.min(x);
+            x1 = x1.max(x);
+            y1 = y1.max(y);
         }
     }
-    let hit = grid.iter().filter(|c| **c).count();
+    let span = (x1 - x0).max(0.0);
+    let scale = if span > 0.0 { (side * FIT) / span } else { 1.0 };
+    let cx_data = (x0 + x1) * 0.5;
+    let bottom = centre.1 + side * 0.5;
+    // Invert the drawn transform: a tile centre maps back into the shape's own frame.
+    let mut hit = 0usize;
+    for gy in 0..gh {
+        let y = y1 - (bottom - (gy as f32 + 0.5)) / scale;
+        for gx in 0..gw {
+            let x = (gx as f32 + 0.5 - centre.0) / scale + cx_data;
+            let mut odd = false;
+            for l in loops {
+                let v = l.pts;
+                for i in 0..v.len() {
+                    let a = v[i];
+                    let b = v[(i + 1) % v.len()];
+                    if (a.1 > y) != (b.1 > y) && x < ((b.0 - a.0) * (y - a.1)) / (b.1 - a.1) + a.0 {
+                        odd = !odd;
+                    }
+                }
+            }
+            if odd {
+                hit += 1;
+            }
+        }
+    }
     hit as f32 / (gw * gh) as f32
 }
 
-fn stamp(grid: &mut [bool], gw: usize, gh: usize, x: f32, y: f32, r: f32) {
-    let x0 = ((x - r).floor().max(0.0)) as usize;
-    let x1 = ((x + r).ceil().min(gw as f32 - 1.0)).max(0.0) as usize;
-    let y0 = ((y - r).floor().max(0.0)) as usize;
-    let y1 = ((y + r).ceil().min(gh as f32 - 1.0)).max(0.0) as usize;
-    for gy in y0..=y1 {
-        for gx in x0..=x1 {
-            let dx = gx as f32 + 0.5 - x;
-            let dy = gy as f32 + 0.5 - y;
-            if dx * dx + dy * dy <= r * r {
-                grid[gy * gw + gx] = true;
-            }
-        }
-    }
-}
-
 #[cfg(test)]
-mod tests {
-    use super::*;
-    use crate::data::BRUSHES;
-
-    const TILE: (f32, f32) = (crate::ui::theme::CHIP_W, crate::ui::theme::CHIP_H);
-
-    #[test]
-    fn the_old_solid_swatch_covered_44_percent() {
-        // The defect this replaces: a 28x28 swatch on the old 40x44 tile.
-        let old: f32 = 28.0 * 28.0 / (40.0 * 44.0);
-        assert!((old - 0.445).abs() < 0.002, "old coverage {old}");
-    }
-
-    #[test]
-    fn a_silhouette_covers_far_less_than_a_solid_swatch() {
-        for b in BRUSHES.iter().take(8) {
-            let c = coverage(b, TILE);
-            assert!(c > 0.05, "{} covers only {c}", b.name);
-            assert!(c < 0.30, "{} covers {c}, still a swatch", b.name);
-        }
-    }
-
-    #[test]
-    fn coverage_lands_at_the_reference_sixteen_percent() {
-        let mean: f32 = BRUSHES
-            .iter()
-            .take(8)
-            .map(|b| coverage(b, TILE))
-            .sum::<f32>()
-            / 8.0;
-        assert!(
-            (mean - 0.161).abs() < 0.02,
-            "mean coverage {mean} is not the reference 0.161"
-        );
-    }
-
-    #[test]
-    fn every_brush_draws_a_non_empty_shape() {
-        for b in BRUSHES {
-            let sh = chip_shape(b, TILE);
-            assert!(!sh.is_empty(), "{} draws nothing", b.name);
-        }
-    }
-
-    #[test]
-    fn an_unknown_brush_falls_back_without_panicking() {
-        let ghost = Brush {
-            id: BrushId(999),
-            name: "Ghost",
-            category: crate::types::BrushCategory::Army,
-            kind: crate::types::BrushKind::Unit,
-            color: (0.5, 0.2, 0.2),
-            sprite_ref: None,
-        };
-        assert!(visuals::silhouette(ghost.id).is_empty());
-        assert_eq!(coverage(&ghost, TILE), 0.0);
-        assert!(!chip_shape(&ghost, TILE).is_empty(), "fallback must draw");
-    }
-
-    #[test]
-    fn art_stays_inside_the_tile() {
-        let (ox, oy) = art_box(TILE);
-        let side = TILE.0.min(TILE.1) - 2.0 * crate::ui::theme::CHIP_INSET;
-        assert!(ox >= 0.0 && oy >= 0.0);
-        assert!(ox + side <= TILE.0 && oy + side <= TILE.1);
-    }
-}
+#[path = "chip_tests.rs"]
+mod tests;

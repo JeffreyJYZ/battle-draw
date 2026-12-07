@@ -1,11 +1,18 @@
-//! The particle pool: the only one whose entries move as well as age.
+//! The particle pool: entries that only age, because the bundle stores no velocity.
 
 use super::Puff;
 use super::kinds::Particle;
-use super::pool::{GRAVITY, PARTICLES, Pool};
+use super::pool::{PARTICLES, Pool};
 
-/// Live particles under gravity; the reference's ring holds 1024 slots.
-pub struct Particles(Pool<Particle, PARTICLES>);
+/// Live puffs.
+///
+/// Extracted: one 1024-slot ring holds every kind (`c3e6031.pretty.js:11649`, `:11764-11785`),
+/// and an entry carries an anchor, an angle and a size rather than a velocity
+/// (`:11787-11800`); the draw pass recomputes every position from age (`:27010-27026`).
+pub struct Particles {
+    pool: Pool<Particle, PARTICLES>,
+    seed: u32,
+}
 
 impl Default for Particles {
     fn default() -> Self {
@@ -15,43 +22,39 @@ impl Default for Particles {
 
 impl Particles {
     pub fn new() -> Self {
-        Self(Pool::new())
+        Self {
+            pool: Pool::new(),
+            seed: 0,
+        }
     }
 
     #[cfg(test)]
     pub fn len(&self) -> usize {
-        self.0.len
+        self.pool.len
     }
 
     pub fn iter(&self) -> impl Iterator<Item = &Particle> {
-        self.0.iter()
+        self.pool.iter()
     }
 
+    /// Age every entry; nothing moves, because the bundle derives position from age.
     pub fn step(&mut self, dt: f32) {
-        self.0.step(
-            dt,
-            |p, dt| {
-                p.age += dt;
-                p.x += p.vx * dt;
-                p.y += p.vy * dt;
-                p.vy += GRAVITY * dt;
-            },
-            |p| p.age >= p.ttl,
-        );
+        self.pool.step(dt, |p, dt| p.age += dt, |p| p.age >= p.ttl);
     }
 
-    /// Add a particle; refused at the cap.
-    #[allow(clippy::too_many_arguments)]
-    pub fn spawn(&mut self, x: f32, y: f32, vx: f32, vy: f32, size: f32, ttl: f32, kind: Puff) {
-        let _ = self.0.push(Particle {
+    /// Add one entry: an anchor, the direction its sub-puffs fan along, and its size.
+    pub fn spawn(&mut self, x: f32, y: f32, angle: f32, size: f32, kind: Puff) {
+        let seed = self.seed;
+        self.seed = self.seed.wrapping_add(1);
+        let _ = self.pool.push(Particle {
             x,
             y,
-            vx,
-            vy,
-            age: 0.0,
-            ttl,
+            angle,
             size,
+            age: 0.0,
+            ttl: kind.life(),
             kind,
+            seed,
         });
     }
 }

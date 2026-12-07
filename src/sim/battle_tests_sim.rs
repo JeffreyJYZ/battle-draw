@@ -29,6 +29,7 @@ fn separated_units_close_to_engage() {
         }],
     };
     let mut b = battle::Battle::new_normal(&left, &right, 5);
+    b.started = true;
     let start = b.world.team_centroid(0).unwrap().x;
     let mut engaged = false;
     for _ in 0..1200 {
@@ -87,7 +88,9 @@ fn colony_spawns_and_consumes() {
 fn determinism_1000() {
     let d = line(0);
     let mut a = battle::Battle::new_normal(&d, &d, 99);
+    a.started = true;
     let mut b = battle::Battle::new_normal(&d, &d, 99);
+    b.started = true;
     for _ in 0..1000 {
         a.tick(1.0 / 60.0);
         b.tick(1.0 / 60.0);
@@ -101,6 +104,7 @@ fn determinism_1000() {
 fn battle_runs() {
     let d = line(0);
     let mut b = battle::Battle::new_normal(&d, &d, 1);
+    b.started = true;
     for _ in 0..10 {
         b.tick(1.0 / 60.0);
     }

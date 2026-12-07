@@ -1,36 +1,87 @@
-//! Solids, fluids and hazard blasts. Split from terrain.rs to stay small.
+//! Solids and fluids: the continuous terrain passes.
+//!
+//! Discreet explosions live in [`super::blasts`]; their numbers in
+//! [`super::terrain_consts`].
 
-use super::damage;
-use super::specials;
+use super::defs::UNIT_DEFS;
 use super::specials_apply;
-use super::terrain::{ICE_FRICTION, MINE_DAMAGE, MINE_RADIUS, TerrainKind, WATER_PACE, blocks};
+use super::terrain::{ICE_FRICTION, TerrainKind, blocks};
 use super::world::World;
-use crate::types::Vec2;
+
+/// Push a body out of a blocking footprint. A wall is a ridge box, so the
+/// shallow axis is what a body is shoved along; a circle pushes radially.
+/// Extracted `wade` pace (`c3e6031.pretty.js:12127-12142`), in the order the
+/// bundle tests it:
+///
+/// ```text
+/// if (void 0 !== t.waterPace) return t.waterPace;        // per-unit table
+/// t.swims && (depth = Math.min(depth, SWIM_DEPTH));
+/// n = Math.min(1.3, Math.max(0.45, 9.5 / u.radius[i]));   // size factor
+/// return Math.max(0.35, 1 - 0.8 * depth * n);
+/// ```
+///
+/// `SWIM_DEPTH` is the bundle's `l`, the deeper of the two clamped levels; a
+/// swimmer is treated as sitting in shallow water so it keeps its speed.
+pub fn wade_pace(def: usize, radius: f32) -> f32 {
+    if let Some(p) = UNIT_DEFS[def].water_pace() {
+        return p;
+    }
+    let n = (9.5 / radius.max(0.1)).clamp(0.45, 1.3);
+    (1.0 - 0.8 * SWIM_DEPTH * n).max(0.35)
+}
+
+/// Extracted `l` (`c3e6031.pretty.js:12118`): the depth a swimmer is clamped to.
+pub const SWIM_DEPTH: f32 = 0.5;
 
 pub fn apply_solids(w: &mut World) {
     for i in 0..w.units.len() {
         if !w.units[i].alive {
             continue;
         }
+        // A body in the air clears the wall (`c3e6031.pretty.js:17062`: wall
+        // `collide` is skipped while `z > 0`).
+        if w.units[i].airborne() {
+            continue;
+        }
         for tr in &w.terrains {
             if !blocks(tr.kind) {
                 continue;
             }
-            let dx = w.units[i].pos.x - tr.pos.x;
-            let dy = w.units[i].pos.y - tr.pos.y;
-            let d = (dx * dx + dy * dy).sqrt();
-            let min_d = tr.radius + w.units[i].radius;
-            if d < min_d && d > 1e-6 {
-                let push = (min_d - d) + 0.5;
-                w.units[i].pos.x += dx / d * push;
-                w.units[i].pos.y += dy / d * push;
+            let p = w.units[i].pos;
+            let br = w.units[i].radius;
+            // The extracted wall collision is a swept box; push along whichever
+            // axis is shallowest.
+            let dx = p.x - tr.pos.x;
+            let dy = p.y - tr.pos.y;
+            match tr.shape {
+                super::terrain::Shape::Circle => {
+                    let d = (dx * dx + dy * dy).sqrt();
+                    let min_d = tr.radius + br;
+                    if d < min_d && d > 1e-6 {
+                        let push = (min_d - d) + 0.5;
+                        w.units[i].pos.x += dx / d * push;
+                        w.units[i].pos.y += dy / d * push;
+                    }
+                }
+                super::terrain::Shape::Box { aspect } => {
+                    let half_w = tr.radius + br;
+                    let half_h = tr.radius / aspect.max(0.01) + br;
+                    let ox = half_w - dx.abs();
+                    let oy = half_h - dy.abs();
+                    if ox > 0.0 && oy > 0.0 {
+                        // Push out along the shallower axis.
+                        if ox < oy {
+                            let s = if dx >= 0.0 { 1.0 } else { -1.0 };
+                            w.units[i].pos.x += s * (ox + 0.5);
+                        } else {
+                            let s = if dy >= 0.0 { 1.0 } else { -1.0 };
+                            w.units[i].pos.y += s * (oy + 0.5);
+                        }
+                    }
+                }
             }
         }
     }
-}
-
-fn in_circle(p: Vec2, c: Vec2, r: f32) -> bool {
-    (p.x - c.x).powi(2) + (p.y - c.y).powi(2) <= r * r
 }
 
 pub fn apply_fluids(w: &mut World) {
@@ -43,16 +94,26 @@ pub fn apply_fluids(w: &mut World) {
         let mut on_ice = false;
         let mut on_banana = false;
         let br = w.units[i].radius;
-        for tr in &w.terrains {
-            match tr.kind {
-                TerrainKind::Water if in_circle(p, tr.pos, tr.radius) => on_water = true,
-                TerrainKind::Ice if in_circle(p, tr.pos, tr.radius) => on_ice = true,
-                TerrainKind::Banana if in_circle(p, tr.pos, tr.radius + br) => on_banana = true,
-                _ => {}
+        // A body in the air is above every fluid (`c3e6031.pretty.js:17051`,
+        // `12252`).
+        let airborne = w.units[i].airborne();
+        if !airborne {
+            for tr in &w.terrains {
+                match tr.kind {
+                    TerrainKind::Water if tr.contains(p) => on_water = true,
+                    TerrainKind::Ice if tr.contains(p) => on_ice = true,
+                    TerrainKind::Banana if tr.contains_inflated(p, br) => on_banana = true,
+                    _ => {}
+                }
             }
         }
         if on_water {
-            w.units[i].water_pace = WATER_PACE;
+            // Extracted `wade` (`c3e6031.pretty.js:12135-12141`): a unit that
+            // declares its own `waterPace` uses it, and only a unit that does
+            // not falls through to the size-based wade. Every unit in
+            // `unit-stats.json` that the bundle gives a pace now carries one, so
+            // the per-unit table replaces the old single global 0.6.
+            w.units[i].water_pace = wade_pace(w.units[i].def, w.units[i].radius);
         } else {
             w.units[i].water_pace = 1.0;
         }
@@ -68,76 +129,10 @@ pub fn apply_fluids(w: &mut World) {
     }
 }
 
-pub fn apply_barrels(w: &mut World) {
-    let mut exploded: Vec<usize> = Vec::new();
-    let mut changed = true;
-    while changed {
-        changed = false;
-        for ti in 0..w.terrains.len() {
-            if w.terrains[ti].kind != TerrainKind::Barrel || exploded.contains(&ti) {
-                continue;
-            }
-            let c = w.terrains[ti].pos;
-            let mut trigger = w
-                .units
-                .iter()
-                .any(|u| u.alive && in_circle(u.pos, c, w.terrains[ti].radius + 8.0));
-            if !trigger {
-                // Chained: a barrel inside another's blast goes up too.
-                trigger = exploded
-                    .iter()
-                    .any(|&ei| in_circle(c, w.terrains[ei].pos, specials::BARREL_BLAST_RADIUS));
-            }
-            if trigger {
-                exploded.push(ti);
-                // The extracted barrel blast: radius 70, damage 110, with the
-                // 0.2 falloff floor (`c3e6031.pretty.js:11137`, `18086-18095`).
-                specials_apply::barrel_death(w, c);
-                changed = true;
-            }
-        }
-    }
-    let mut idxs = exploded;
-    idxs.sort();
-    idxs.reverse();
-    for &ti in &idxs {
-        w.terrains.remove(ti);
-    }
-}
-
-pub fn apply_mines(w: &mut World) {
-    let mut to_remove: Vec<usize> = Vec::new();
-    for (ti, tr) in w.terrains.iter().enumerate() {
-        if tr.kind != TerrainKind::Mines {
-            continue;
-        }
-        let c = tr.pos;
-        if !w
-            .units
-            .iter()
-            .any(|u| u.alive && in_circle(u.pos, c, MINE_RADIUS))
-        {
-            continue;
-        }
-        to_remove.push(ti);
-    }
-    for &ti in &to_remove {
-        let c = w.terrains[ti].pos;
-        for k in 0..w.units.len() {
-            if w.units[k].alive && in_circle(w.units[k].pos, c, MINE_RADIUS) {
-                damage::apply(w, k, MINE_DAMAGE, -1);
-            }
-        }
-    }
-    for &ti in to_remove.iter().rev() {
-        w.terrains.remove(ti);
-    }
-}
-
 /// All terrain effects in one pass.
 pub fn apply(w: &mut World) {
     apply_solids(w);
     apply_fluids(w);
-    apply_barrels(w);
-    apply_mines(w);
+    super::blasts::apply_barrels(w);
+    super::blasts::apply_mines(w);
 }

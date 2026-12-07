@@ -56,14 +56,6 @@ pub struct Drawing {
     pub strokes: Vec<Stroke>,
 }
 
-#[derive(Clone, Debug)]
-pub struct BudgetCheck {
-    pub ok: bool,
-    pub used: f32,
-    pub cap: f32,
-    pub reason: Option<String>,
-}
-
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Screen {
     Editor,

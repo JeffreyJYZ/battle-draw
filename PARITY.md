@@ -22,7 +22,8 @@ Counts are 49 rows total. Two rows are app-side additions with no reference coun
 | 29 brush catalogue (names/categories) | implemented | src/data.rs BRUSHES (29); tests twenty_nine_brushes, counts_per_category | none |
 | Per-unit base stats (hp/dmg/cd/range/speeds/radius/spacing) | implemented | assets/data/unit-stats.json -> src/sim/defs.rs UnitDef; consumed by spawn/attack/step | advanced fields (projectile, shield, morale, AI) still absent |
 | Advanced unit stats (projectile, shield, morale, AI, colony) | partial | shield arcs done (src/sim/damage.rs shield_block); morale field exists as a value only | projectile spread/magazine/reload, AI sight/reaction, colony stats unmodelled |
-| Brush silhouettes (22 units + 7 terrain) | implemented | assets/data/unit-geometry.json included at src/visuals/mod.rs:43; src/battle/view.rs:87,120 call draw_terrain/draw_unit; palette chips use silhouette (src/ui/chip.rs) | fidelity is `route=approximated`, not traced |
+| Brush silhouettes (22 units + 7 terrain) | implemented | assets/data/unit-geometry.json included at src/visuals/store.rs; src/battle/view.rs:87,120 call draw_terrain/draw_unit; palette chips use silhouette (src/ui/chip.rs) | fidelity is `route=approximated`, not traced |
+| Pose-dependent silhouettes (Zombie jaw, Sniper prone, Ape hang, Snake agape, Roman romanV 0..4) | implemented | src/visuals/silhouette_pose(brush, Pose) + draw_silhouette_pose; each pose marched from the shader branch's SDF in tools/geom/poses.ts (line-cited), checked within 1% by tests/pose.rs every_pose_matches_its_branch_sdf | not yet wired into a per-unit renderer (out of this lane's scope) |
 | Freehand draw (left drag) | implemented | src/editor/pointer.rs on_drag Phase::Down/Move/Up | none |
 | Erase (right drag) | implemented | src/editor/pointer.rs erasing branch | none |
 | Brush resize (scroll) | implemented | src/editor/mod.rs on_wheel; keys.rs '[' | none |
@@ -43,9 +44,9 @@ Counts are 49 rows total. Two rows are app-side additions with no reference coun
 | Combat specials (explode, heal, slow, toss, infect, split, summon) | implemented | src/sim/specials.rs map + src/sim/specials_apply.rs: Zombie infect/raise, Slime split, Boar toss+slow+water heal, Cavalry toss+slow, Barrel death blast, Grenadier death drop; Necromancer summon + Grenadier splash in attack.rs | toss has no z axis (stun stands in); see SIM.md specials table for what the data does not specify |
 | Morale / flee / panic | implemented | src/sim/morale.rs per-unit block + break/rally; wired through state::decide_full in src/sim/step.rs; tests in battle_tests_morale.rs | bravery/casualty/fear terms are simplified (no groups/fields) |
 | Colonies / ants | partial | src/sim/colony.rs try_spawn/tick (spawn, worker/soldier split, MAX_ALIVE); wired at src/sim/battle.rs:83 | demo has no colony; no forage/return/carry states |
-| Wall terrain | implemented | src/sim/terrain_hazards.rs apply_solids pushes units out; terrain::blocks | none beyond terrain creation (see below) |
-| Water terrain | implemented | src/sim/terrain_hazards.rs apply_fluids sets water_pace; damage.rs wet() water_armor | none |
-| Ice terrain | implemented | src/sim/terrain_hazards.rs apply_fluids applies ice friction | none |
+| Wall terrain | implemented | src/sim/terrain_hazards.rs apply_solids pushes units out; terrain::blocks. Drawn as the walls-mask ridge (walls.frag: WALL_HEIGHT 7 face, WALL_SHADOW 4), 2.5:1 aspect (tools/geom/masks.ts, test the_wall_mask_is_the_ridge_aspect) | none beyond terrain creation (see below) |
+| Water terrain | implemented | src/sim/terrain_hazards.rs apply_fluids sets water_pace; damage.rs wet() water_armor. Drawn as the water-mask surface band (water.frag: coverage/depth band + crest) | none |
+| Ice terrain | implemented | src/sim/terrain_hazards.rs apply_fluids applies ice friction. Drawn as the ice-mask sheet (ice.frag: land/lake sheet with cracks) | none |
 | Mines | implemented | src/sim/terrain_hazards.rs apply_mines (radius + blast) | none |
 | Banana peel | implemented | src/sim/terrain_hazards.rs apply_fluids slip | none |
 | Barrel (destructible prop) | implemented | src/sim/terrain_hazards.rs apply_barrels (hp + blast) | none |
@@ -82,7 +83,7 @@ Counts are 49 rows total. Two rows are app-side additions with no reference coun
 2. No speed controls. (Undo and the brush cursor are app-side additions: the reference has neither, and undo is stroke-level rather than a reference feature.)
 3. A z axis is absent, so `toss`/`tossUp` and the thrown-body arc are approximated by stun time (SIM.md).
 4. Morale's fear and casualty terms read 0: the port has no group cohort or fear field.
-5. Terrain stamps are circles; the extracted silhouettes (wall 2.5× wide, tree canopy) are not.
+5. Terrain *spawn* stamps are circles (src/sim/spawn.rs), though the drawn silhouettes now are not (the wall ridge is 2.5:1, tools/geom/masks.ts).
 6. Perf: 3.17 s release against a 6 s budget after this pass.
 
 ## Could not judge
