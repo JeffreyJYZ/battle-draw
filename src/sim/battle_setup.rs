@@ -30,6 +30,12 @@ impl Battle {
         // midline split does not apply: a drawn wall or pool is the field.
         w.terrains.extend(super::spawn::spawn_terrain(left));
         w.terrains.extend(super::spawn::spawn_terrain(right));
+        // The water and ice fields are the union of that paint: build them once
+        // it has landed, before any tick reads them.
+        w.rebuild_water();
+        // The battle's water surface runs a ripple from the start, so a wake or
+        // a splash has somewhere to land; every later rebuild keeps it.
+        w.attach_ripple();
         // One cohort per team (`c3e6031.pretty.js:6876`, `createGroup`): the
         // reference signals each drawn army as a group, and a group's casualty
         // ratio lowers its living members' morale (`2867`, `6107`).

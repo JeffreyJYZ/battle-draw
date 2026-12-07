@@ -105,6 +105,9 @@ pub(super) fn raise(w: &mut World, i: usize, slot: usize) {
         };
         let mut z = mk_unit(0, team, z_def, pos);
         z.id = w.units.len() as u32;
+        // Extracted `u.skeleton[f] = 1` (`c3e6031.pretty.js:18439`): a raised
+        // body is a skeleton, whatever brush it was.
+        z.skeleton = true;
         z.facing = if facing > 0.0 {
             0.0
         } else {

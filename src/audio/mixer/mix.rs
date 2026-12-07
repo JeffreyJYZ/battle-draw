@@ -15,6 +15,11 @@ impl Mixer {
         for v in self.voices.iter_mut().filter(|v| v.live) {
             let clip = &clips[v.clip as usize];
             for f in 0..frames {
+                // A delayed layer holds its slot but is silent until its start time.
+                if v.wait > 0.0 {
+                    v.wait -= 1.0;
+                    continue;
+                }
                 if v.pos as usize >= clip.len() {
                     v.live = false;
                     break;

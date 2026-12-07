@@ -3,13 +3,13 @@
 //! Split from the pool itself so both files stay under the repo's per-file cap.
 
 use super::super::catalog::Event;
-use super::super::presets::Preset;
+use super::super::route::Layer;
 use super::super::source::Who;
 use super::super::synth::lcg;
 use super::super::{Sfx, VOICE_PEAK};
 use super::pan::gains;
 use super::pan_at;
-use super::{Mixer, SPECS, VARIANTS, VOICES, Voice, attenuation};
+use super::{Mixer, SPECS, VARIANTS, VOICES, Voice, attenuation, thins};
 
 impl Mixer {
     /// Ask for a sound at the reference's default gain and centre.
@@ -36,10 +36,10 @@ impl Mixer {
     }
 
     /// One reference event from `who`, with the ring's stored `random` draw.
-    /// Mirrors the reference's order: the brush switch (`:7452-7698`), demand
-    /// thinning (`:8238-8239`), the per-sound rate window scaled by demand
-    /// (`:8240`), then the 20-voice cap with lowest-priority eviction
-    /// (`:8515-8527`) for every voice the arm named.
+    /// Mirrors the reference's order: the brush switch (`:7452-7698`), the `asked`
+    /// count (`:8201-8213`), the 8-per-frame cap, the per-second budget, recent-start
+    /// thinning and the per-sound window (`:8221-8242`), then the 20-voice cap with
+    /// lowest-priority eviction (`:8515-8527`) for every layer the arm named.
     pub(crate) fn play_event_from(
         &mut self,
         event: Event,
@@ -55,35 +55,53 @@ impl Mixer {
         // measure here. One value per event, shared by all its voices.
         let r = ((self.live() as f32 - 8.0) / 22.0).clamp(0.0, 1.0);
         let route = event.route(who, size, random, r);
-        for &preset in route.voices() {
-            self.start_voice(preset, size, x, width, r);
+        // `asked` counts every requested voice before any gate sees it (`:8201-8213`).
+        for layer in route.voices() {
+            if SPECS[layer.preset as usize].per_second.is_some() {
+                self.gates.asked_add(layer.preset as usize, self.clock);
+            }
+        }
+        for &layer in route.voices() {
+            self.start_voice(layer, size, x, width, r);
         }
     }
 
-    /// One named voice of an event through the gates, the window and the cap.
-    fn start_voice(&mut self, preset: Preset, size: f32, x: f32, width: f32, r: f32) {
-        let idx = preset as usize;
+    /// One named layer of an event through the gates and the cap.
+    fn start_voice(&mut self, layer: Layer, size: f32, x: f32, width: f32, r: f32) {
+        let idx = layer.preset as usize;
+        let spec = &SPECS[idx];
         let now = self.clock;
-        let recent = self.gates.recent(idx, now);
-        // Extracted thinning (`:8238-8239`): a recently-started sound is randomly
-        // dropped, the chance rising with `l` and demand.
-        if recent > 0 && lcg(&mut self.state) * (1.0 + 0.6 * recent as f32 * r) >= 1.0 {
+        // The 8-per-frame cap, exempt for `always` and `burst` (`:8221-8224`).
+        if !self.gates.frame_open(now, spec.always || spec.burst) {
             return;
         }
-        let spec = &SPECS[idx];
+        // The per-second budget (`:8227-8237`); no flag exempts it.
+        if let Some(per_second) = spec.per_second {
+            let draw = lcg(&mut self.state);
+            if !self.gates.per_second_allows(idx, per_second, draw) {
+                return;
+            }
+        }
+        let recent = self.gates.recent(idx, now);
+        // Recent-start thinning (`:8238-8239`).
+        if thins(recent, r, lcg(&mut self.state), spec.burst) {
+            return;
+        }
+        // The per-sound window, `max * (2 - r)` starts per 0.1 s (`:8240`, `:7704-7722`).
         if !self
             .gates
             .allow(idx, spec.max_window as f32 * (2.0 - r), now)
         {
             return;
         }
+        self.gates.note_frame(now);
         // Extracted variation (`:8529-8535`): a take, a rate jitter, a gain jitter.
         let take = (lcg(&mut self.state) * VARIANTS as f32) as usize % VARIANTS;
-        let step = 1.0 + (2.0 * lcg(&mut self.state) - 1.0) * spec.jitter;
+        let step = layer.rate * (1.0 + (2.0 * lcg(&mut self.state) - 1.0) * spec.jitter);
         let jitter = 0.85 + 0.3 * lcg(&mut self.state);
         // Extracted recent-start attenuation `n` (`:8242`): `1 / sqrt(1 + 0.35 l)`.
         let near = attenuation(recent);
-        let gain = (spec.volume * size.max(0.0) * jitter * near).min(VOICE_PEAK);
+        let gain = (spec.volume * layer.gain * size.max(0.0) * jitter * near).min(VOICE_PEAK);
         let (left, right) = gains(pan_at(x, width));
         let priority = spec.priority;
         let clip = (idx * VARIANTS + take) as u16;
@@ -106,6 +124,7 @@ impl Mixer {
                 victim
             }
         };
+        let rate = super::super::SAMPLE_RATE as f32;
         self.voices[slot] = Voice {
             clip,
             pos: 0.0,
@@ -115,9 +134,10 @@ impl Mixer {
             right,
             priority,
             started: now,
-            ends: now
-                + self.clips[clip as usize].len() as f32
-                    / (super::super::SAMPLE_RATE as f32 * step),
+            // `d.start(currentTime + t.delay)` (`:8550`): the slot is held now, silent
+            // until the delay has elapsed.
+            wait: layer.delay * rate,
+            ends: now + layer.delay + self.clips[clip as usize].len() as f32 / (rate * step),
             live: true,
         };
         self.played += 1;

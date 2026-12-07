@@ -41,6 +41,7 @@ fn ice_keeps_a_unit_sliding() {
         Vec2 { x: 100.0, y: 100.0 },
         60.0,
     ));
+    w.rebuild_water();
     let wet_speed = |w: &mut world::World| {
         terrain_hazards::apply(w);
         (w.units[0].vel.x.powi(2) + w.units[0].vel.y.powi(2)).sqrt()

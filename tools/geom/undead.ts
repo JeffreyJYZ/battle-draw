@@ -4,66 +4,40 @@
 // darker patch over the body it already filled, so each is a Paint here (an overlay layer), never
 // part of the silhouette the SDF is marched from.
 //
-// - Boar: ribs through the flank, `base * 0.55`, clipped to its torso shrunk 0.15.
-// - Rat: ribs, `base * 0.6`, torso shrunk 0.12.
-// - Alligator: ribs, `base * 0.55`, torso shrunk 0.12.
+// - Boar, Rat, Alligator, Cheetah: ribs through the flank, `base * 0.55` (a rat's `0.6`), clipped
+//   to the brush's torso shrunk by 0.12-0.15.
+// - Giant: rot, `base * 0.65`, two lobes clipped to its bulk, and, instead of its club, a bare
+//   forearm `inked()` in its own colour.
+// - Frog: rot, `base * 0.62`, two lobes clipped to its body. This port has no Frog brush (the
+//   reference draws it as an unpaintable prop, `faction: Props`, and nothing in `src/data.rs`
+//   spawns one), so the entry is the transcription only: it applies the day a Frog is added.
 // - Every bean: a blotch of rot, `base * 0.72`, two ellipses low on the body, inside its inked
 //   edge (`max(rot1, body + OL)`, `bean()`).
 //
-// The shader's rib distance is a triangular wave; a stripe of half-width `w` is the same zero set as
-// `|x - centre| - w`, so each stripe is the band that meets the lens `|y| < reach - taper * |x|`.
-// That intersection is transcribed exactly below: a box with the lens read at the stripe's centre
-// would be `2 * w * taper` wrong at the stripe's own corners.
+// The rot's clip is baked at `OL_MAX`, the widest ink a unit can carry (see `ink.ts`), so the
+// patch never exceeds the inked body at any radius; `OL_BASE` alone was narrower than a small
+// unit's rim.
 
-import { STAGE } from "./accents.ts";
-import { OL_BASE } from "./ink.ts";
+import { OL_MAX } from "./ink.ts";
 import type { Paint } from "./paints.ts";
 import type { Prim } from "./prims.ts";
-import { BOAR_TORSO, E, GATOR_TORSO, RAT_TORSO } from "./shapes.ts";
+import { ribs, tone } from "./ribs.ts";
+import {
+	BEAN_BODY,
+	BOAR_TORSO,
+	C,
+	CHEETAH_TORSO,
+	E,
+	GATOR_TORSO,
+	GIANT_BULK,
+	RAT_TORSO,
+	S,
+	T,
+} from "./shapes.ts";
 
-const WHITE: [number, number, number] = [1, 1, 1];
-
-/** A part in the unit's own colour, darkened: the shader's `base * mul`. */
-const tone = (mul: number) => ({
-	color: WHITE,
-	blend: 1,
-	mul,
-	stage: STAGE.overlay,
-});
-
-/**
- * One rib stripe: the band `|x - s| <= half` cut by the lens `|y| <= reach - taper * |x|`, as its
- * exact polygon. The lens is two slants meeting at `x` 0, so a band spanning it keeps that vertex;
- * away from it the stripe is a trapezoid. `null` when the band is past the lens's tip: nothing
- * there.
- */
-function lens(
-	s: number,
-	half: number,
-	reach: number,
-	taper: number,
-): Prim | null {
-	const x0 = s - half;
-	const x1 = s + half;
-	const tip = reach / taper;
-	const lo = Math.max(x0, -tip);
-	const hi = Math.min(x1, tip);
-	if (hi - lo < 1e-4) return null;
-	const y = (x: number) => reach - taper * Math.abs(x);
-	const pts: [number, number][] = [[lo, y(lo)]];
-	if (lo < 0 && hi > 0) pts.push([0, reach]);
-	pts.push([hi, y(hi)], [hi, -y(hi)]);
-	if (lo < 0 && hi > 0) pts.push([0, -reach]);
-	pts.push([lo, -y(lo)]);
-	return { k: "p", pts };
-}
-
-/**
- * The shader's rib mask: three stripes either side of `c`, `half` wide and a period apart, each cut
- * by the lens `|y| < reach - taper * |x|` as the real intersection (see `lens`), then the brush's
- * torso shrunk by `shrink`.
- */
-function ribs(
+/** One rib overlay: `mul` of the body's colour, the mask from `ribs`. */
+function ribbed(
+	mul: number,
 	c: [number, number],
 	period: number,
 	half: number,
@@ -71,111 +45,76 @@ function ribs(
 	taper: number,
 	torso: Prim,
 	shrink: number,
-): Prim {
-	const parts: Prim[] = [];
-	for (let k = -1; k <= 1; k++) {
-		const stripe = lens(k / period, half, reach, taper);
-		if (stripe) parts.push({ k: "tr", d: c, p: stripe });
-	}
+): Paint {
 	return {
-		k: "max",
-		parts: [
-			{ k: "min", parts },
-			{ k: "off", by: shrink, p: torso },
-		],
+		tag: "ribs",
+		accent: tone(mul),
+		ops: [{ op: "u", tag: "ribs", p: ribs(c, period, half, reach, taper, torso, shrink) }],
+		undead: true,
 	};
 }
 
+/** One rot overlay: `mul` of the body's colour, two lobes clipped to the inked body. */
+function rotted(mul: number, lobes: Prim, body: Prim): Paint {
+	return {
+		tag: "rot",
+		accent: tone(mul),
+		ops: [
+			{
+				op: "u",
+				tag: "rot",
+				p: { k: "max", parts: [lobes, { k: "off", by: OL_MAX, p: body }] },
+			},
+		],
+		undead: true,
+	};
+}
+
+/** The two rot lobes `min()` of a blob's risen patch. */
+const lobes = (a: [number, number, number, number], b: [number, number, number, number]): Prim => ({
+	k: "min",
+	parts: [E([a[0], a[1]], [a[2], a[3]]), E([b[0], b[1]], [b[2], b[3]])],
+});
+
 /**
- * `bean()`'s risen blotch: `min(sdEllipse(...), sdEllipse(...))` over the body, inside its inked
- * edge: `paint(acc, max(rot1, sdEllipse(g - bodyC, bodyR) + OL), ...)`. The lobes are `bodyC`'s
- * offsets (`-0.45, 0.45`) and (`0.2, 0.75`), and `OL` is baked at its base width `OL_BASE` (the
- * unit's `INKW` scaling is a runtime value).
+ * `frogBean`'s body at rest, the clip of its rot: body, head and haunch smin'd, then the two eye
+ * bumps. `inside` in the shader is this plus `OL`.
  */
-const ROT: Prim = {
-	k: "max",
-	parts: [
-		{ k: "min", parts: [E([-0.45, -0.895], [0.28, 0.2]), E([0.2, -0.595], [0.2, 0.13])] },
-		{ k: "off", by: OL_BASE, p: E([0, -1.345], [1.02, 1.125]) },
-	],
-};
+const FROG_BODY: Prim = S(
+	0.12,
+	S(
+		0.1,
+		S(
+			0.25,
+			S(0.25, E([-0.1, -0.54], [0.86, 0.5]), E([0.56, -0.84], [0.48, 0.32])),
+			{ k: "rot", ang: 0.35, c: [-0.5, -0.42], p: E([-0.5, -0.42], [0.42, 0.3]) },
+		),
+		C([0.36, -1.12], 0.21),
+	),
+	C([0.7, -1.09], 0.23),
+);
 
 /** The paint each brush adds when risen, in the shader's paint order. */
 export const UNDEAD_PAINTS: Record<string, Paint[]> = {
-	Boar: [
+	Boar: [ribbed(0.55, [-0.3, -1.0], 2.6, 0.035, 0.32, 0.1, BOAR_TORSO, 0.15)],
+	Rat: [ribbed(0.6, [-0.25, -0.8], 3.0, 0.04, 0.26, 0.1, RAT_TORSO, 0.12)],
+	Alligator: [ribbed(0.55, [-0.15, -0.68], 2.6, 0.045, 0.28, 0.08, GATOR_TORSO, 0.12)],
+	Cheetah: [ribbed(0.55, [0.2, -1.3], 2.8, 0.03, 0.25, 0.1, CHEETAH_TORSO, 0.12)],
+	Giant: [
+		rotted(0.65, lobes([-0.45, -1.4, 0.3, 0.2], [-0.2, -2.25, 0.18, 0.12]), GIANT_BULK),
 		{
-			tag: "ribs",
-			accent: tone(0.55),
-			ops: [
-				{
-					op: "u",
-					tag: "ribs",
-					p: ribs(
-						[-0.3, -1.0],
-						2.6,
-						0.035,
-						0.32,
-						0.1,
-						BOAR_TORSO,
-						0.15,
-					),
-				},
-			],
+			// Its risen arm replaces the club: `inked(acc, sdTaper(g, shoulder, (1.3,-1.32),
+			// 0.32, 0.26), base, OL_BASE, aa)`, shoulder at (0.36,-1.22).
+			tag: "arm.risen",
+			accent: tone(1.0),
+			ops: [{ op: "u", tag: "arm.risen", p: T([0.36, -1.22], [1.3, -1.32], 0.32, 0.26) }],
 			undead: true,
 		},
 	],
-	Rat: [
-		{
-			tag: "ribs",
-			accent: tone(0.6),
-			ops: [
-				{
-					op: "u",
-					tag: "ribs",
-					p: ribs(
-						[-0.25, -0.8],
-						3.0,
-						0.04,
-						0.26,
-						0.1,
-						RAT_TORSO,
-						0.12,
-					),
-				},
-			],
-			undead: true,
-		},
-	],
-	Alligator: [
-		{
-			tag: "ribs",
-			accent: tone(0.55),
-			ops: [
-				{
-					op: "u",
-					tag: "ribs",
-					p: ribs(
-						[-0.15, -0.68],
-						2.6,
-						0.045,
-						0.28,
-						0.08,
-						GATOR_TORSO,
-						0.12,
-					),
-				},
-			],
-			undead: true,
-		},
-	],
+	Frog: [rotted(0.62, lobes([-0.3, -0.85, 0.22, 0.14], [0.35, -0.45, 0.15, 0.1]), FROG_BODY)],
 };
 
 /** The rot every bean body paints when risen, keyed by its brush name. */
 export function beanRot(): Paint {
-	return {
-		tag: "rot",
-		accent: tone(0.72),
-		ops: [{ op: "u", tag: "rot", p: ROT }],
-		undead: true,
-	};
+	return rotted(0.72, lobes([-0.45, -0.895, 0.28, 0.2], [0.2, -0.595, 0.2, 0.13]), BEAN_BODY);
 }

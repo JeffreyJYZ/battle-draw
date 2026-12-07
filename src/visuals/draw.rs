@@ -53,7 +53,7 @@ fn part_of(brush: BrushId, layer: &LayerDesc, m: &Motion) -> Part {
     // A risen boar's pupil is the shader's small undead one, `0.06075` against `0.10935`.
     if brush.0 == motion::BRUSH_BOAR && m.undead && layer.tag == "eye.pupil" {
         return Part {
-            scale: Some((motion::BOAR_PUPIL_AT, motion::BOAR_UNDEAD_PUPIL)),
+            scale: Some((motion::BOAR_PUPIL_AT, [motion::BOAR_UNDEAD_PUPIL; 2])),
             ..Part::STILL
         };
     }

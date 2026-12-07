@@ -1,139 +1,129 @@
-//! The sound switch's combat arms: Strike (`c3e6031.pretty.js:7560-7619`),
-//! Trample (`:7622-7632`) and Death (`:7634-7661`). Each returns every named
-//! voice, so a strike plus its animal call is two presets in one event.
+//! The sound switch's combat arms: Strike (`c3e6031.pretty.js:7560-7619`) and
+//! Trample (`:7622-7632`). Each returns every named voice, so a strike plus its
+//! animal call is two presets in one event. Death lives in `death`.
 
 use super::super::presets::Preset;
 use super::super::source::{Brush, Who};
 use super::super::voice::Voice;
-use super::{Named, Route};
+use super::layer::size_rate;
+use super::{Layer, Named, Route};
 
 /// `:7560-7619`: one arm per brush, with the `zombie` extra `t && n < 0.2`
-/// (`:7562`) and each arm's own size-gated call.
+/// (`:7562`) and each arm's own size-gated call. Params are the arm table's own,
+/// e.g. `ape-smash` 1.2 / 0.75 (`:7577`) and `giant` delayed 0.1 (`:7579`).
 pub(super) fn strike(who: Who, size: f32) -> Route {
     let undead = who.is_undead();
     let extra = undead && size < 0.2;
     if undead && (who.brush == Brush::Zombie || who.people()) {
-        let mut n = Named::new(Voice::ZombieBite);
+        let mut n = Named::new(Layer::new(Voice::ZombieBite));
         if extra {
-            n.push(&[Voice::Zombie]);
+            n.push(&[Layer::new(Voice::Zombie).gain(0.8).delay(0.05)]);
         }
         return n.route(who);
     }
     let mut n = match who.brush {
-        Brush::Roman | Brush::Cavalry | Brush::Ninja => Named::new(Voice::Spear),
-        Brush::Knight => Named::new(Voice::Blade),
-        Brush::Cheetah => Named::new(Voice::CheetahBite),
+        Brush::Roman | Brush::Cavalry => Named::new(Layer::new(Voice::Spear)),
+        Brush::Ninja => Named::new(Layer::new(Voice::Spear).gain(0.9).rate(1.1)),
+        Brush::Knight => Named::new(Layer::new(Voice::Blade)),
+        Brush::Cheetah => {
+            return Named::new(Layer::new(Voice::CheetahBite)).route(who);
+        }
         Brush::Giant => {
-            let mut n = Named::new(Voice::ApeSmash);
-            n.push(&[Voice::Club]);
-            // `n < 0.15` (`:7579`).
+            let mut n = Named::new(Layer::new(Voice::ApeSmash).gain(1.2).rate(0.75));
+            n.push(&[Layer::new(Voice::Club)]);
             if size < 0.15 {
-                n.push(&[Voice::Giant]);
+                n.push(&[Layer::new(Voice::Giant).gain(0.8).delay(0.1)]);
             }
             return n.route(who);
         }
         Brush::Ape => {
-            let mut n = Named::new(Voice::ApeSmash);
+            let mut n = Named::new(Layer::new(Voice::ApeSmash));
             if size < 0.3 {
-                n.push(&[Voice::Gorilla]);
+                n.push(&[Layer::new(Voice::Gorilla).gain(0.8).delay(0.05)]);
             }
             n
         }
         Brush::Boar => {
-            let mut n = Named::new(Voice::Punch);
+            let mut n = Named::new(Layer::new(Voice::Punch).rate(0.85));
             if size < 0.45 {
-                n.push(&[Voice::Boar]);
+                n.push(&[Layer::new(Voice::Boar)]);
             }
             n
         }
         Brush::Rat => {
-            let mut n = Named::new(Voice::RatBite);
+            let mut n = Named::new(Layer::new(Voice::RatBite));
             if size < 0.5 {
-                n.push(&[Voice::Rat]);
+                n.push(&[Layer::new(Voice::Rat)]);
             }
-            n
+            return n.route(who);
         }
-        Brush::Ant | Brush::SoldierAnt => Named::new(Voice::BiteSmall),
+        Brush::Ant | Brush::SoldierAnt => {
+            return Named::new(Layer::new(Voice::BiteSmall).gain(0.7).rate(1.4)).route(who);
+        }
         Brush::Alligator => {
-            let mut n = Named::new(Voice::GatorBite);
+            let mut n = Named::new(Layer::new(Voice::GatorBite).delay(0.13));
             if size < 0.25 {
-                n.push(&[Voice::Gator]);
+                n.push(&[Layer::new(Voice::Gator).gain(0.7).delay(0.1)]);
             }
-            n
+            return n.route(who);
         }
-        Brush::Piranha => Named::new(Voice::PiranhaBite),
+        Brush::Piranha => {
+            return Named::new(Layer::new(Voice::PiranhaBite)).route(who);
+        }
         Brush::Snake => {
-            let mut n = Named::new(Voice::SnakeBite);
-            n.push(&[Voice::SnakeSnap]);
-            n
+            let gain = (0.8 + 0.2 * size).min(1.3);
+            let rate = size_rate(size);
+            let mut n = Named::new(Layer::new(Voice::SnakeBite).gain(gain).rate(rate));
+            n.push(&[Layer::new(Voice::SnakeSnap)
+                .gain(gain)
+                .rate(rate)
+                .delay(0.09)]);
+            return n.route(who);
         }
-        Brush::Frog => Named::new(Voice::BiteSmall),
-        Brush::Slime => Named::new(Voice::Slime),
+        Brush::Frog => {
+            return Named::new(Layer::new(Voice::BiteSmall).gain(0.7).rate(1.2)).route(who);
+        }
+        Brush::Slime => {
+            let layer = Layer::new(Voice::Slime)
+                .gain((0.6 + 0.4 * size).min(1.3))
+                .rate(size_rate(size));
+            return Named::new(layer).route(who);
+        }
         Brush::Dragon => {
-            let mut n = Named::new(Voice::BiteBig);
-            n.push(&[Voice::Smash]);
-            n
+            let mut n = Named::new(Layer::new(Voice::BiteBig).gain(1.3).rate(0.7));
+            n.push(&[Layer::new(Voice::Smash).gain(0.7).rate(0.8)]);
+            return n.route(who);
         }
-        _ => Named::new(Voice::Punch),
+        _ => Named::new(Layer::new(Voice::Punch)),
     };
     if extra {
-        n.push(&[Voice::Zombie]);
+        n.push(&[Layer::new(Voice::Zombie).gain(0.8).delay(0.05)]);
     }
     n.route(who)
 }
 
 /// `:7622-7632`: a Dragon's trample is `dragon-tail` + `smash` under `n < 2.8`;
 /// everyone else gets `trample`, plus `boar` on `o < 0.4` or `horse` on
-/// `o < 0.15` by brush.
+/// `o < 0.15` by brush, each layer with its own gain and rate.
 pub(super) fn trample(who: Who, size: f32, random: f32) -> Route {
     if who.brush == Brush::Dragon {
         if size >= 2.8 {
             return Route::silent(Preset::Heavy);
         }
-        let mut n = Named::new(Voice::DragonTail);
-        n.push(&[Voice::Smash]);
+        let mut n = Named::new(Layer::new(Voice::DragonTail));
+        n.push(&[Layer::new(Voice::Smash).gain(0.8).rate(0.8)]);
         return n.route(who);
     }
-    let mut n = Named::new(Voice::Trample);
+    let mut n = Named::new(
+        Layer::new(Voice::Trample)
+            .gain((0.5 + 0.5 * size).min(1.4))
+            .rate(size_rate(size)),
+    );
     if who.brush == Brush::Boar && random < 0.4 {
-        n.push(&[Voice::Boar]);
+        n.push(&[Layer::new(Voice::Boar).gain(0.9)]);
     }
     if matches!(who.brush, Brush::Cavalry | Brush::Horse | Brush::ApeCavalry) && random < 0.15 {
-        n.push(&[Voice::Horse]);
-    }
-    n.route(who)
-}
-
-/// `:7634-7661`: props name nothing; Giant (`smash` + `giant`) and Slime
-/// (`slime`) name only empty voices, so both are silent; everyone else gets
-/// `death`, with an animal call on the arm's own random gate.
-pub(super) fn death(who: Who, random: f32) -> Route {
-    if who.prop {
-        return Route::silent(Preset::Thud);
-    }
-    match who.brush {
-        Brush::Giant => {
-            let mut n = Named::new(Voice::Smash);
-            n.push(&[Voice::Giant]);
-            n.route(who)
-        }
-        Brush::Slime => Named::new(Voice::Slime).route(who),
-        Brush::Boar => call(who, random, 0.5, Voice::Boar),
-        Brush::Ape => call(who, random, 0.4, Voice::Gorilla),
-        Brush::Cavalry | Brush::Horse | Brush::ApeCavalry => call(who, random, 0.3, Voice::Horse),
-        Brush::Alligator => call(who, random, 0.3, Voice::Gator),
-        Brush::Rat | Brush::Piranha | Brush::Ant => Named::new(Voice::Death).route(who),
-        // The default arm: `t && n < 0.25` adds the zombie call (`:7660`).
-        _ if who.is_undead() => call(who, random, 0.25, Voice::Zombie),
-        _ => Named::new(Voice::Death).route(who),
-    }
-}
-
-/// `death` plus its animal call when the random draw is under `gate`.
-fn call(who: Who, random: f32, gate: f32, voice: Voice) -> Route {
-    let mut n = Named::new(Voice::Death);
-    if random < gate {
-        n.push(&[voice]);
+        n.push(&[Layer::new(Voice::Horse).gain(0.8)]);
     }
     n.route(who)
 }

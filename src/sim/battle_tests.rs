@@ -28,6 +28,9 @@ pub fn two_unit_world(str_a: f32, str_b: f32) -> (world::World, usize, usize) {
 #[path = "battle_tests_alarm.rs"]
 mod alarm_tests;
 #[cfg(test)]
+#[path = "battle_tests_arming.rs"]
+mod arming_tests;
+#[cfg(test)]
 #[path = "battle_tests_bands_ratio.rs"]
 mod bands_ratio_tests;
 #[cfg(test)]
@@ -46,8 +49,14 @@ mod corpse_tests;
 #[path = "battle_tests_damage.rs"]
 mod damage_tests;
 #[cfg(test)]
+#[path = "battle_tests_flame.rs"]
+mod flame_tests;
+#[cfg(test)]
 #[path = "battle_tests_foe.rs"]
 mod foe_tests;
+#[cfg(test)]
+#[path = "battle_tests_haulers.rs"]
+mod hauler_tests;
 #[cfg(test)]
 #[path = "battle_tests_hill_death.rs"]
 mod hill_death_tests;

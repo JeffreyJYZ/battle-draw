@@ -27,6 +27,7 @@ fn cells() -> WaterCells {
         level,
         wet,
         deep,
+        ripple: None,
     }
 }
 
@@ -79,23 +80,24 @@ fn near(a: rune::Color, b: (f32, f32, f32)) -> bool {
     (a.r - b.0).abs() < 0.02 && (a.g - b.1).abs() < 0.02 && (a.b - b.2).abs() < 0.02
 }
 
+/// A channel value in its quantised band, the middle of the run it batches to.
+fn band(v: f32) -> f32 {
+    (v * MIX_BANDS as f32).round().min(MIX_BANDS as f32) / MIX_BANDS as f32
+}
+
 #[test]
 fn the_drawn_ramp_follows_the_published_cells() {
     let f = cells();
     let sh = rendered(pond(Some(f.clone())), 0.0);
     let depth = |c: rune::Color| (WATER_BAND.0 - c.r) / (WATER_BAND.0 - WATER_DEEP.0);
-    // The depth each published cell should draw at: its level, in its quantised band.
-    let published: Vec<f32> = f
-        .level
-        .iter()
-        .map(|l| (l * LEVEL_BANDS as f32).round().min(LEVEL_BANDS as f32) / LEVEL_BANDS as f32)
-        .collect();
+    // The mix each published cell should draw at: its deep channel, in its quantised band.
+    let published: Vec<f32> = f.deep.iter().map(|&g| band(g)).collect();
     let mut drawn: Vec<i32> = Vec::new();
     for (c, p) in fills(&sh) {
         let d = depth(c);
         assert!(
             published.iter().any(|q| (q - d).abs() < 0.02),
-            "a fill at depth {d:.3} is not a published level"
+            "a fill at depth {d:.3} is not a published deep band"
         );
         drawn.push((d * 100.0).round() as i32);
         // Every run stays on the published lattice, never off in the field.
@@ -114,6 +116,34 @@ fn the_drawn_ramp_follows_the_published_cells() {
     assert!(
         drawn.len() > 2,
         "the drawn ramp has {} distinct depths, not more than two",
+        drawn.len()
+    );
+}
+
+#[test]
+fn the_band_mix_follows_the_deep_channel_not_the_level() {
+    // `water.frag` mixes band to deep by `m.g`, the softened deep mask. A field whose raw
+    // level is uniformly deep but whose deep channel falls off must still draw the deep
+    // channel's ramp: keyed to `level` it would be one flat colour.
+    let mut f = cells();
+    f.level.iter_mut().for_each(|l| *l = 1.0);
+    let bands: Vec<f32> = f.deep.iter().map(|&g| band(g)).collect();
+    let mut drawn: Vec<i32> = fills(&rendered(pond(Some(f)), 0.0))
+        .iter()
+        .map(|(c, _)| {
+            let d = (WATER_BAND.0 - c.r) / (WATER_BAND.0 - WATER_DEEP.0);
+            assert!(
+                bands.iter().any(|q| (q - d).abs() < 0.02),
+                "a fill at {d:.3} is not a deep-channel band"
+            );
+            (d * 100.0).round() as i32
+        })
+        .collect();
+    drawn.sort_unstable();
+    drawn.dedup();
+    assert!(
+        drawn.len() > 2,
+        "the deep channel drew {} distinct mixes",
         drawn.len()
     );
 }

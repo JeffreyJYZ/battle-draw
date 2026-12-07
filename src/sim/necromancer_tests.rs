@@ -161,3 +161,29 @@ fn the_raise_shocks_morale() {
     assert!(risen(&b) >= 1);
     assert!(b.world.units[near].morale < before, "no morale shock");
 }
+
+/// A raised body publishes the extracted skeleton bit (`c3e6031.pretty.js:18439`)
+/// on the snapshot's motion row, so the renderer can draw a rib cage.
+#[test]
+fn a_raised_unit_reports_the_skeleton_flag() {
+    let mut b = battle();
+    add(&mut b, 0, "Necromancer", 200.0, 300.0);
+    let victim = add(&mut b, 0, "Soldier", 210.0, 300.0);
+    kill(&mut b, victim);
+    quiet(&mut b);
+    run(&mut b, 90);
+    let z = index_of("Zombie");
+    let body = b
+        .world
+        .units
+        .iter()
+        .find(|u| u.alive && u.def == z)
+        .expect("nothing rose");
+    assert!(body.skeleton, "a raised body carries no skeleton flag");
+    let mut s = crate::sim::snapshot::Snapshot::default();
+    s.rebuild(&b.world);
+    assert!(
+        s.motion.iter().any(|m| m.skeleton),
+        "the flag never reached the motion row"
+    );
+}

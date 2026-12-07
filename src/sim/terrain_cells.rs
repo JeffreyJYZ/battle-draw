@@ -4,48 +4,8 @@
 //! Split from [`super::terrain_mask`] and [`super::terrain_ice`] so each file
 //! keeps one responsibility and stays under the repo's line cap.
 
-use crate::types::Vec2;
-
 /// The bundle's fluid tile, 8 px (`c3e6031.pretty.js:11952`, module 461 `c`).
 pub const TILE: f32 = 8.0;
-
-/// A footprint's cell lattice: the bundle's tile 8 anchored at the world
-/// origin, exactly as `resize` anchors it (`:11982-11985`).
-pub struct Grid {
-    x0: i32,
-    y0: i32,
-    pub cols: usize,
-    pub rows: usize,
-}
-
-impl Grid {
-    /// The lattice over the bounding box of a disc.
-    pub fn over(pos: Vec2, radius: f32) -> Self {
-        let tile = |v: f32| (v / TILE).floor() as i32;
-        let x0 = tile(pos.x - radius);
-        let y0 = tile(pos.y - radius);
-        Self {
-            x0,
-            y0,
-            cols: (tile(pos.x + radius) - x0 + 1) as usize,
-            rows: (tile(pos.y + radius) - y0 + 1) as usize,
-        }
-    }
-
-    pub fn cells(&self) -> usize {
-        self.cols * self.rows
-    }
-
-    /// The centre of cell `i`, in world px.
-    pub fn at(&self, i: usize) -> Vec2 {
-        let c = (i % self.cols) as i32;
-        let r = (i / self.cols) as i32;
-        Vec2 {
-            x: (self.x0 + c) as f32 * TILE + TILE * 0.5,
-            y: (self.y0 + r) as f32 * TILE + TILE * 0.5,
-        }
-    }
-}
 
 /// The bundle's two-pass chamfer distance to the nearest dry cell, in place
 /// (`shelve`'s own loops, `:12104-12127`): 8-connected steps of one, and the

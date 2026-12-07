@@ -89,6 +89,9 @@ const fn spec(
         priority,
         max_window,
         jitter,
+        per_second: None,
+        burst: false,
+        always: false,
         hz0: hz.0,
         hz1: hz.1,
         attack: env.0,
@@ -97,10 +100,35 @@ const fn spec(
     }
 }
 
+/// A row with a `perSecond` budget (`:8227-8237`).
+const fn budgeted(mut s: Spec, per_second: f32) -> Spec {
+    s.per_second = Some(per_second);
+    s
+}
+
+/// A row carrying the reference's `burst` flag (`:7242`).
+const fn burst(mut s: Spec) -> Spec {
+    s.burst = true;
+    s
+}
+
+/// A row carrying the reference's `always` flag (`:7250-7251`).
+const fn always(mut s: Spec) -> Spec {
+    s.always = true;
+    s
+}
+
 /// Extracted `volume / priority / max / jitter` from each group's representative, with
 /// its waveform rebuilt to sit under the reference's 20-voice, 8-per-frame budget. The
 /// comments quote the reference in its own argument order, `volume / max / priority /
 /// jitter` (`v()` at `:7194-7204`), which is not the order this builder takes.
+///
+/// `perSecond`, `burst` and `always` are per reference sound name (`:7205-7356`), and a
+/// preset is a group of names, so each flag comes from the same representative as the
+/// rest of the row: `splash` budgets 6/s (`:7280`), `roman-charge` is `always`
+/// (`:7250-7251`), and `lightning-water` is the bundle's only `burst` sound (`:7242`),
+/// which groups into Spell through `from: "lightning"` (`:7239-7243`). A member with a
+/// flag its representative lacks does not raise the whole group's.
 pub(super) const PRESETS: [Spec; COUNT] = [
     // Hit: punch 0.25 / 2 / 3 / 0.1 (`:7265`); blade `:7247`, spear `:7248`, club `:7266`.
     spec(0.25, 3, 2, 0.10, (190.0, 92.0), (0.002, 0.085), 0.35),
@@ -117,7 +145,11 @@ pub(super) const PRESETS: [Spec; COUNT] = [
     // Blast: explosion 0.484 / 2 / 10 / 0.1 (`:7234`).
     spec(0.484, 10, 2, 0.10, (90.0, 35.0), (0.002, 0.320), 0.70),
     // Splash: splash 0.22 / 2 / 1 / 0.15 (`:7280`); splash-big `:7281`, steam `:7225`, ice-break `:7305`.
-    spec(0.22, 1, 2, 0.15, (400.0, 120.0), (0.004, 0.160), 0.80),
+    // `perSecond` 6 is splash's own (`:7280`).
+    budgeted(
+        spec(0.22, 1, 2, 0.15, (400.0, 120.0), (0.004, 0.160), 0.80),
+        6.0,
+    ),
     // Step: footstep 0.0714 / 99 / 0 / 0.12 (`:7254`); wade `:7255`, gallop `:7258`, hoof `:7261`.
     spec(0.0714, 0, 99, 0.12, (120.0, 70.0), (0.002, 0.060), 0.30),
     // Roar: dragon-roar 0.5 / 1 / 10 / 0.05 (`:7297`); gorilla `:7285`, boar `:7287`, gator-hiss `:7277`.
@@ -125,13 +157,23 @@ pub(super) const PRESETS: [Spec; COUNT] = [
     // Fire: dragon-breath 0.45 / 1 / 9 / 0.05 (`:7298`); flame `:7235` and ignite `:7236` are empty.
     spec(0.45, 9, 1, 0.05, (500.0, 250.0), (0.005, 0.220), 0.75),
     // Spell: spell 0.3 / 1 / 5 / 0.08 (`:7245`); raise `:7217`, teleport `:7218`, lightning `:7238`.
-    spec(0.30, 5, 1, 0.08, (523.0, 1046.0), (0.008, 0.380), 0.10),
+    // `burst` is lightning-water's (`:7239-7243`), the bundle's only one.
+    burst(spec(
+        0.30,
+        5,
+        1,
+        0.08,
+        (523.0, 1046.0),
+        (0.008, 0.380),
+        0.10,
+    )),
     // Slime: slime-hit 0.14 / 2 / 3 / 0.12 (`:7229`); slime-hop `:7226`, slime-split `:7227`.
     spec(0.14, 3, 2, 0.12, (220.0, 110.0), (0.005, 0.120), 0.60),
     // Voice: grunt 0.055 / 1 / 3 / 0.08 (`:7252`); cough `:7253`, scream `:7237`.
     spec(0.055, 3, 1, 0.08, (200.0, 150.0), (0.008, 0.150), 0.25),
     // Charge: roman-charge 0.3 / 1 / 8 / 0.04 (`:7250`); roman-charge-crowd `:7251`.
-    spec(0.30, 8, 1, 0.04, (80.0, 120.0), (0.010, 0.300), 0.50),
+    // Both are `always` (`:7250-7251`).
+    always(spec(0.30, 8, 1, 0.04, (80.0, 120.0), (0.010, 0.300), 0.50)),
     // Mine: mine-beep 0.22 / 3 / 6 / 0.03 (`:7219`); mine-ping `:7221`.
     spec(0.22, 6, 3, 0.03, (1200.0, 1200.0), (0.001, 0.080), 0.05),
     // Place: place-soldier 0.1 / 99 / 10 / 0 (`:7306`), and its five siblings `:7307-7311`.

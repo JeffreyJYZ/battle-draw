@@ -27,6 +27,7 @@ pub mod explosion;
 pub mod fear;
 pub mod fire;
 pub mod flock;
+pub mod grid;
 pub mod hill;
 pub mod hill_death;
 pub mod kill_log;

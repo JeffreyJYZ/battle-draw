@@ -27,3 +27,5 @@ mod layers_walk;
 mod motion;
 #[path = "parts.rs"]
 mod parts;
+#[path = "undead.rs"]
+mod undead;

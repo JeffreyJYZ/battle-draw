@@ -63,6 +63,7 @@ pub fn mk_unit(id: u32, team: u8, def: usize, pos: Vec2) -> Unit {
         corpse: crate::sim::unit::Corpse::default(),
         haul: None,
         necro: crate::sim::necromancer_state::Necro::default(),
+        skeleton: false,
         anim: crate::sim::anim::Anim::seeded(id),
         generation: 0,
     }

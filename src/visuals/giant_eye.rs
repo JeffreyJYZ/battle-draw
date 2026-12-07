@@ -99,7 +99,7 @@ pub fn pupil_part(m: &Motion) -> Part {
             (REST_LOOK.1 - ly) * super::giant::GIANT_HEAD,
         ),
         turn: None,
-        scale: (k != 1.0).then_some((PUPIL_AT, k)),
+        scale: (k != 1.0).then_some((PUPIL_AT, [k, k])),
     }
 }
 
@@ -108,7 +108,7 @@ pub fn pupil_part(m: &Motion) -> Part {
 pub fn disc_part(m: &Motion) -> Part {
     let k = (EYE_DISC + EYE_GROW * m.meal()) / EYE_DISC;
     Part {
-        scale: (m.eat > 0.0).then_some((EYE_DISC_AT, k)),
+        scale: (m.eat > 0.0).then_some((EYE_DISC_AT, [k, k])),
         ..Part::STILL
     }
 }

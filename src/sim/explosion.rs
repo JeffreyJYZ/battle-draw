@@ -17,7 +17,7 @@ use super::damage;
 use super::kill_log::CAUSE_BLAST;
 use super::motion;
 use super::terrain::TerrainKind;
-use super::terrain_ice::{ICE_BLAST_DAMAGE, ICE_BLAST_MIN, ICE_BLAST_REACH, harm_ice};
+use super::terrain_ice::{ICE_BLAST_DAMAGE, ICE_BLAST_MIN, ICE_BLAST_REACH};
 use super::world::World;
 use crate::types::Vec2;
 
@@ -78,16 +78,13 @@ pub fn explode(w: &mut World, center: Vec2, b: &Blast) {
             .splat_noise(center.x, center.y, BLAST_NOISE, b.noise_radius);
     }
     // Extracted `t.ice.harm(e, n, l.radius * V, Z, J)` (`c3e6031.pretty.js:11122`):
-    // a blast cracks the ice sheet it covers.
-    for tr in w.terrains.iter_mut() {
-        harm_ice(
-            tr,
-            center,
-            b.radius * ICE_BLAST_REACH,
-            ICE_BLAST_DAMAGE,
-            ICE_BLAST_MIN,
-        );
-    }
+    // a blast cracks the ice sheet it covers, cell by cell.
+    w.ice.harm(
+        center,
+        b.radius * ICE_BLAST_REACH,
+        ICE_BLAST_DAMAGE,
+        ICE_BLAST_MIN,
+    );
     for k in 0..w.units.len() {
         if !w.units[k].alive {
             continue;

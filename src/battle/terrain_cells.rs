@@ -117,8 +117,11 @@ impl Run {
         self.key
     }
 
-    /// The depth this run samples, 0..1: the middle of its band.
-    pub fn level(&self, bands: u32) -> f32 {
+    /// The deep-channel mix this run samples, 0..1: the middle of its band.
+    /// `water.frag` mixes the shore band to the deep colour by `m.g`, the
+    /// softened deep mask (`c3e6031.pretty.js:22220`), so this is that channel,
+    /// not the raw level.
+    pub fn depth(&self, bands: u32) -> f32 {
         ((self.key & 0xff) as f32 / bands.max(1) as f32).clamp(0.0, 1.0)
     }
 
@@ -128,11 +131,12 @@ impl Run {
     }
 }
 
-/// The band key of cell `i` at `bands` depth steps.
+/// The band key of cell `i` at `bands` deep-channel steps: the shader's green
+/// mix in the low byte, its red coverage in the high one.
 fn key_of(f: &WaterCells, i: usize, bands: u32) -> u32 {
-    let l = (f.level_at(i).clamp(0.0, 1.0) * bands as f32).round() as u32;
+    let g = (f.deep_at(i).clamp(0.0, 1.0) * bands as f32).round() as u32;
     let w = (cover(f, i) * WET_BANDS as f32) as u32;
-    l.min(bands) | (w.min(WET_BANDS - 1) << 8)
+    g.min(bands) | (w.min(WET_BANDS - 1) << 8)
 }
 
 /// The field's wet cells batched: horizontal runs sharing a key, merged down the rows while
@@ -145,7 +149,9 @@ pub fn runs(f: &WaterCells, lat: &Lattice, bands: u32) -> Vec<Run> {
         let mut next: Vec<Run> = Vec::new();
         let mut c = 0;
         while c < lat.cols {
-            if f.level_at(r * lat.cols + c) <= 0.0 {
+            // The shader discards where its coverage channel is zero, so a dry cell is
+            // never a run, whatever depth the softened mask carries there.
+            if cover(f, r * lat.cols + c) <= 0.0 {
                 c += 1;
                 continue;
             }
@@ -153,7 +159,7 @@ pub fn runs(f: &WaterCells, lat: &Lattice, bands: u32) -> Vec<Run> {
             let start = c;
             c += 1;
             while c < lat.cols
-                && f.level_at(r * lat.cols + c) > 0.0
+                && cover(f, r * lat.cols + c) > 0.0
                 && key_of(f, r * lat.cols + c, bands) == key
             {
                 c += 1;

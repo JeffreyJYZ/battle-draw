@@ -41,4 +41,8 @@ pub enum Sfx {
     Hop,
     /// `Cough` (`:7489-7490`): the people set only.
     Cough,
+    /// `Raise` (`:7556-7557`): a Necromancer's wind-up over a corpse.
+    Raise,
+    /// `Teleport` (`:7558-7559`): a Necromancer's hop landing.
+    Teleport,
 }

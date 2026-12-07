@@ -54,7 +54,7 @@ const sub = (p: Prim, tag: string): Op => ({ op: "s", p, tag });
 export { E, C, B, T, U, S, Y, add, sub };
 
 /** `beanBody`: `BODY_C (0,-1.345)`, `BODY_R (1.02,1.125)`. */
-const BODY = E([0, -1.345], [1.02, 1.125]);
+export const BEAN_BODY = E([0, -1.345], [1.02, 1.125]);
 /** `beanFeet`: r (0.33,0.2) at (-0.42,-0.18) and (0.42,-0.18). */
 const FEET = U(E([-0.42, -0.18], [0.33, 0.2]), E([0.42, -0.18], [0.33, 0.2]));
 /** `beanFace` eyes: `ex` 0.28, `c.x` +/-0.38, r 0.3, at `EYE_Y` -1.66. */
@@ -94,7 +94,7 @@ const SASH = Y([0, -1.345], [1.02, 1.125], -0.19);
 const NINJA_BAND: Prim = {
   k: "min",
   parts: [
-    BODY,
+    BEAN_BODY,
     { k: "t", a: [-1.4, -1.99], b: [1.4, -1.79], ra: 0.12, rb: 0.12 },
   ],
 };
@@ -107,7 +107,7 @@ function bean(kit: Op[] = [], comp = "bean"): Shape {
     comp,
     ops: [
       add(FEET, "feet"),
-      add(BODY, "body"),
+      add(BEAN_BODY, "body"),
       ...kit,
       add(EYE_L, "eye"),
       add(EYE_R, "eye"),
@@ -150,6 +150,14 @@ export const GATOR_TORSO = S(
   S(0.25, E([-0.1, -0.68], [1.15, 0.5]), T([-1.1, -0.6], [-2.4, -0.3], 0.48, 0.06)),
   T([-0.1, -0.16], [1.28, -0.05], 0.4, 0.17),
 );
+/** `cheetahBean`'s torso: chest, waist and rump smin'd, the clip its undead ribs paint inside. */
+export const CHEETAH_TORSO = S(
+  0.25,
+  S(0.25, E([0.45, -1.32], [0.6, 0.48]), E([-0.25, -1.4], [0.8, 0.3])),
+  E([-0.8, -1.4], [0.45, 0.4]),
+);
+/** `giantBean`'s bulk: its bean smin'd with its gut, the clip its undead rot paints inside. */
+export const GIANT_BULK = S(0.3, E([0.02, -1.62], [1.12, 1.16]), E([0.18, -1.0], [0.92, 0.56]));
 
 export const SHAPES: Shape[] = [
   {
@@ -394,7 +402,7 @@ export const SHAPES: Shape[] = [
     comp: "cat",
     note: "SHAPE_48 is cheetahBean: chest/waist/rump torso, a neck taper, a skull and muzzle, four legs and a two-stretch tail.",
     ops: [
-      add(S(0.25, S(0.25, E([0.45, -1.32], [0.6, 0.48]), E([-0.25, -1.4], [0.8, 0.3])), E([-0.8, -1.4], [0.45, 0.4])), "torso"),
+      add(CHEETAH_TORSO, "torso"),
       add(S(0.15, T([0.75, -1.45], [1.0, -1.95], 0.32, 0.24), E([1.1, -2.05], [0.36, 0.31])), "head"),
       add(E([1.4, -1.95], [0.2, 0.15]), "muzzle"),
       add(
@@ -436,7 +444,7 @@ export const SHAPES: Shape[] = [
     comp: "giant",
     note: "SHAPE_25 is giantBean: a bean (1.12,1.16) at (0.02,-1.62) smin'd with a gut ellipse, so it is NOT the shared bean. Its arms are sdTaper'd clubs and its legs two tapers.",
     ops: [
-      add(S(0.3, E([0.02, -1.62], [1.12, 1.16]), E([0.18, -1.0], [0.92, 0.56])), "body"),
+      add(GIANT_BULK, "body"),
       add(E([0.18, -1.0], [0.92, 0.56]), "gut"),
       add(T([-0.5, -1.55], [-0.55, -0.3], 0.3, 0.24), "arm.far"),
       add(T([0.55, -1.5], [0.62, -0.3], 0.28, 0.22), "arm.near"),

@@ -87,7 +87,7 @@ pub fn attack(w: &mut World, i: usize, target: Option<usize>) {
             );
             w.sounds.emit_source(
                 crate::audio::Sfx::Trample,
-                1.0,
+                1.6,
                 x,
                 w.w,
                 super::voices::who(&w.units[i]),
@@ -110,6 +110,14 @@ pub fn attack(w: &mut World, i: usize, target: Option<usize>) {
     if matches!(w.units[i].kind, UnitKind::Ant | UnitKind::SoldierAnt) {
         damage::strike(w, i, t, false);
         return;
+    }
+    // Extracted Dragon breath (`c3e6031.pretty.js:1855`): the melee breath
+    // emits `Flame` at magnitude 3 as the blow starts, the same event its dive
+    // carries (`:1639`). No other melee brush names it.
+    if name == "Dragon" {
+        let (x, who) = (w.units[i].pos.x, super::voices::who(&w.units[i]));
+        w.sounds
+            .emit_source(crate::audio::Sfx::Flame, 3.0, x, w.w, who);
     }
     damage::apply(w, t, base, i as i32);
     w.units[i].cooldown = cd;

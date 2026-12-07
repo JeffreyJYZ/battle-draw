@@ -74,8 +74,8 @@ impl Events {
     }
 
     /// Queue one event centred, as a caller with no position (battle effects, tests).
-    /// `size` is the reference's event magnitude (`0..~1.5`): it scales gain, so a
-    /// heavy hit is louder than a scrape.
+    /// `size` is the reference's event magnitude: it scales gain (clamped there),
+    /// so a heavy hit is louder than a scrape.
     pub fn emit(&mut self, sfx: Sfx, size: f32) {
         self.emit_at(sfx, size, 0.5, 1.0);
     }
@@ -96,7 +96,11 @@ impl Events {
     pub(super) fn emit_event(&mut self, event: Event, who: Who, size: f32, x: f32, width: f32) {
         let slot = (self.written % CAPACITY as u64) as usize;
         self.kind[slot] = event;
-        self.size[slot] = size.clamp(0.0, VOICE_SIZE_MAX);
+        // The raw reference magnitude (`:11673` stores `o` untouched): gain is
+        // what clamps, in the mixer (`VOICE_PEAK`), not the ring. Routing reads
+        // this value first (a Charge at `n >= 3`, `:7518`), so capping it here
+        // would change which voices an event names.
+        self.size[slot] = size.max(0.0);
         self.x[slot] = x;
         self.width[slot] = width;
         self.who[slot] = who;
@@ -148,34 +152,6 @@ impl Events {
         self.written.saturating_sub(cursor).min(CAPACITY as u64)
     }
 
-    /// The source position stored for sequence `seq`, while the ring still holds it.
-    #[cfg(test)]
-    pub(super) fn position(&self, seq: u64) -> Option<(f32, f32)> {
-        let slot = self.slot(seq)?;
-        Some((self.x[slot], self.width[slot]))
-    }
-
-    /// The routing draw stored for sequence `seq`, while the ring still holds it.
-    #[cfg(test)]
-    pub(crate) fn random(&self, seq: u64) -> Option<f32> {
-        Some(self.random[self.slot(seq)?])
-    }
-
-    /// The reference event stored for `seq`, by its name, while the ring still
-    /// holds it: lets a sim test say which event its emitter queued.
-    #[cfg(test)]
-    pub(crate) fn kind_name(&self, seq: u64) -> Option<String> {
-        Some(format!("{:?}", self.kind[self.slot(seq)?]))
-    }
-
-    #[cfg(test)]
-    fn slot(&self, seq: u64) -> Option<usize> {
-        if seq >= self.written || self.written - seq > CAPACITY as u64 {
-            return None;
-        }
-        Some((seq % CAPACITY as u64) as usize)
-    }
-
     /// The loudest event written since `cursor`, `0` when none. Flash and shake read this
     /// so a light hit and a killing blow are told apart without re-deriving damage.
     pub fn peak_size_since(&self, cursor: u64) -> f32 {
@@ -192,6 +168,6 @@ impl Events {
     }
 }
 
-/// Extracted: `Math.min(1.5, ...)` on a voice's gain (`c3e6031.pretty.js:8535`), which is
-/// also the ceiling an event's `size` may push it to.
-const VOICE_SIZE_MAX: f32 = 1.5;
+#[cfg(test)]
+#[path = "events_probe.rs"]
+mod probe;

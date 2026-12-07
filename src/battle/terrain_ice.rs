@@ -7,9 +7,11 @@
 //! sheet's crack and lake channels come from `IceSheet`, and the per-cell roll is the net's own
 //! edge hash.
 
+use super::terrain_cells::{Lattice, runs};
 use super::terrain_detail::{alpha, bbox, clip_segment, line, mask, mix, rgba, smoothstep};
 use super::terrain_net::voronoi_edges;
 use crate::sim::snapshot::SnapTerrain;
+use crate::sim::terrain_mask::WaterCells;
 use crate::types::{BrushId, Vec2};
 use crate::visuals;
 use rune::Shape;
@@ -44,19 +46,24 @@ pub fn draw(sh: &mut Shape, brush: BrushId, t: &SnapTerrain, quad: f32) {
     );
     // The sheet carries its own chip as a hole in the mask, so one fill is the shape.
     visuals::draw_terrain(sh, brush, t.pos, quad, rgba(base));
-    // Over water it reads bluer: with only the published lake flag, the underlay is the same
-    // sheet inset, drawn only where water lies under it.
-    if sheet.lake {
-        visuals::draw_terrain(
-            sh,
-            brush,
-            Vec2 {
-                x: t.pos.x,
-                y: t.pos.y + quad * 0.03,
-            },
-            quad * 0.8,
-            rgba(ICE_LAKE),
-        );
+    // Over water it reads bluer: the blue channel is the water's softened deep mask under the
+    // sheet (`c3:24708`), drawn per cell when the row carries that field. A row without it falls
+    // back to the one inset sheet the lake flag asks for.
+    match &t.water {
+        Some(under) => lake_tint(sh, t, under),
+        None if sheet.lake => {
+            visuals::draw_terrain(
+                sh,
+                brush,
+                Vec2 {
+                    x: t.pos.x,
+                    y: t.pos.y + quad * 0.03,
+                },
+                quad * 0.8,
+                rgba(ICE_LAKE),
+            );
+        }
+        None => {}
     }
     // Glossy streaks: the bright diagonals of the sheen field, clipped to the sheet and anchored
     // on its middle so a shallow sheet is actually crossed.
@@ -90,6 +97,38 @@ pub fn draw(sh: &mut Shape, brush: BrushId, t: &SnapTerrain, quad: f32) {
     }
     if let Some(outer) = loops.first() {
         line(sh, outer, 1.0, alpha(RIM, 0.75));
+    }
+}
+
+/// Depth bands the lake underlay is batched to: one fill per run of like cells.
+pub const ICE_TINT_BANDS: u32 = 8;
+
+/// The lake tint per cell: the water's softened deep mask under the sheet, each run
+/// filled at that mask's alpha, so the blue follows the deep water instead of the whole sheet.
+fn lake_tint(sh: &mut Shape, t: &SnapTerrain, under: &WaterCells) {
+    if under.is_empty() {
+        return;
+    }
+    let lat = Lattice::of(under, t.pos, t.radius);
+    let mut rs = runs(under, &lat, ICE_TINT_BANDS);
+    rs.sort_by_key(|r| r.key());
+    let mut i = 0;
+    while i < rs.len() {
+        let band = rs[i];
+        let d = band.depth(ICE_TINT_BANDS);
+        let mut path = rune::shape::Path::new();
+        while i < rs.len() && rs[i].key() == band.key() {
+            let [x0, y0, x1, y1] = rs[i].rect;
+            path = path.polygon(vec![[x0, y0], [x1, y0], [x1, y1], [x0, y1]]);
+            i += 1;
+        }
+        if d > 0.0 {
+            *sh = std::mem::take(sh).fill_path_with(
+                &path,
+                rune::shape::FillRule::NonZero,
+                alpha(ICE_LAKE, d * 0.9),
+            );
+        }
     }
 }
 

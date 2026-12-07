@@ -82,6 +82,47 @@ fn a_lake_sheet_tints_differently_from_a_land_sheet() {
 }
 
 #[test]
+fn a_lake_sheet_tints_from_the_deep_mask() {
+    use crate::sim::terrain_mask::WaterCells;
+    // An ice row carrying the water window under it: the deep mask covers the left half.
+    let n = 31u16;
+    let (mut level, mut wet, mut deep) = (Vec::new(), Vec::new(), Vec::new());
+    for _r in 0..n {
+        for c in 0..n {
+            level.push(1.0);
+            wet.push(1.0);
+            deep.push(if c < n / 2 { 1.0 } else { 0.0 });
+        }
+    }
+    let mut t = sheet(0.0, false);
+    t.water = Some(WaterCells {
+        cols: n,
+        rows: n,
+        cell: 8.0,
+        level,
+        wet,
+        deep,
+        ripple: None,
+    });
+    let sh = rendered(t);
+    // Every lake-tinted fill sits on the deep half, left of the sheet's middle.
+    let mut tinted = 0;
+    for op in &sh.ops {
+        if let Op::FillCompound {
+            contours, color, ..
+        } = op
+            && near(*color, ICE_LAKE)
+        {
+            tinted += 1;
+            let xs: Vec<f32> = contours.iter().flatten().map(|p| p[0]).collect();
+            let mid = xs.iter().sum::<f32>() / xs.len() as f32;
+            assert!(mid < 401.0, "a lake tint at x={mid} is off the deep mask");
+        }
+    }
+    assert!(tinted > 0, "the deep mask drew no lake tint");
+}
+
+#[test]
 fn ice_draws_cracks_and_a_sheen() {
     let sh = rendered(sheet(0.6, false));
     assert!(cracks(0.6) >= 1, "ice drew no crack lines");

@@ -5,7 +5,8 @@
 use super::super::presets::Preset;
 use super::super::source::{Brush, Who};
 use super::super::voice::Voice;
-use super::{Named, Route};
+use super::layer::size_rate;
+use super::{Layer, Named, Route};
 
 /// Extracted `x` (`:7369`): the chance an igniting person also screams.
 pub(super) const SCREAM_CHANCE: f32 = 1.0 / 3.0;
@@ -29,16 +30,20 @@ pub(super) fn step(who: Who) -> Route {
 /// `:7489-7490`: `cough` only for the people set.
 pub(super) fn cough(who: Who) -> Route {
     if who.people() || !who.known() {
-        Named::new(Voice::Cough).route(who)
+        Named::new(Layer::new(Voice::Cough)).route(who)
     } else {
         Route::silent(Preset::Voice)
     }
 }
 
-/// `:7491-7494`: `slime-hop` for a Slime, nothing else.
-pub(super) fn hop(who: Who) -> Route {
+/// `:7491-7494`: `slime-hop` for a Slime, nothing else. Its gain is
+/// `min(1.3, 0.6 + 0.4n)` and its rate `R(n)` (`:7493`).
+pub(super) fn hop(who: Who, size: f32) -> Route {
     if who.slime() || !who.known() {
-        Named::new(Voice::SlimeHop).route(who)
+        let layer = Layer::new(Voice::SlimeHop)
+            .gain((0.6 + 0.4 * size).min(1.3))
+            .rate(size_rate(size));
+        Named::new(layer).route(who)
     } else {
         Route::silent(Preset::Slime)
     }
@@ -46,7 +51,8 @@ pub(super) fn hop(who: Who) -> Route {
 
 /// `:7499-7515`: `grunt` for people, `slime-hit`, then Boar/Cheetah/Giant `-hit`
 /// unless undead; every other brush names no voice. A hit under `n = 0.4` is
-/// dropped on a random draw (`:7512`): `o >= 0.2 + 0.8 * (1 - r)`.
+/// dropped on a random draw (`:7512`): `o >= 0.2 + 0.8 * (1 - r)`. Its gain is
+/// `min(1.2, 0.7 + 2n)` (`:7514`).
 pub(super) fn hurt(who: Who, size: f32, random: f32, demand: f32) -> Route {
     let voice = if who.people() || !who.known() {
         Voice::Grunt
@@ -64,19 +70,20 @@ pub(super) fn hurt(who: Who, size: f32, random: f32, demand: f32) -> Route {
     if size < 0.4 && random >= 0.2 + 0.8 * (1.0 - demand) {
         return Route::silent(voice.preset());
     }
-    Named::new(voice).route(who)
+    Named::new(Layer::new(voice).gain((0.7 + 2.0 * size).min(1.2))).route(who)
 }
 
 /// `:7516-7524`: `gator-hiss` for an Alligator; `roman-charge` only for a Roman
-/// with `n >= 3`, plus the crowd layer at `n >= 11`; otherwise nothing.
+/// with `n >= 3`, plus the crowd layer at `n >= 11`; otherwise nothing. The
+/// crowd is gain 1, rate 0.93, delay 0.18 (`:7521`).
 pub(super) fn charge(who: Who, size: f32) -> Route {
     if who.brush == Brush::Alligator || !who.known() {
-        return Named::new(Voice::GatorHiss).route(who);
+        return Named::new(Layer::new(Voice::GatorHiss)).route(who);
     }
     if who.brush == Brush::Roman && size >= 3.0 {
-        let mut n = Named::new(Voice::RomanCharge);
+        let mut n = Named::new(Layer::new(Voice::RomanCharge));
         if size >= 11.0 {
-            n.push(&[Voice::RomanChargeCrowd]);
+            n.push(&[Layer::new(Voice::RomanChargeCrowd).rate(0.93).delay(0.18)]);
         }
         return n.route(who);
     }
@@ -87,25 +94,31 @@ pub(super) fn charge(who: Who, size: f32) -> Route {
 /// loop is a bed), and `flame` for anyone else, which is empty upstream.
 pub(super) fn flame(who: Who) -> Route {
     match who.brush {
-        Brush::Dragon => Named::new(Voice::DragonBreath).route(who),
+        Brush::Dragon => Named::new(Layer::new(Voice::DragonBreath)).route(who),
         Brush::Flamethrower => Route::silent(Preset::Fire),
-        _ if !who.known() => Named::new(Voice::DragonBreath).route(who),
-        _ => Named::new(Voice::Flame).route(who),
+        _ if !who.known() => Named::new(Layer::new(Voice::DragonBreath)).route(who),
+        _ => Named::new(Layer::new(Voice::Flame)).route(who),
     }
 }
 
 /// `:7542-7549`: `ignite`, plus `boar-hit` for a Boar or `scream` for a person
 /// on `o < 1/3`. `ignite` is empty upstream, so a person's ignite is audible
-/// only when the scream passes its gate.
-pub(super) fn ignite(who: Who, random: f32) -> Route {
+/// only when the scream passes its gate. Its gain is `min(1.2, 0.6 + 0.4n)`
+/// and its rate `R(n)` (`:7543`).
+pub(super) fn ignite(who: Who, size: f32, random: f32) -> Route {
+    let ignite = || {
+        Layer::new(Voice::Ignite)
+            .gain((0.6 + 0.4 * size).min(1.2))
+            .rate(size_rate(size))
+    };
     if who.brush == Brush::Boar && !who.is_undead() {
-        let mut n = Named::new(Voice::Ignite);
-        n.push(&[Voice::BoarHit]);
+        let mut n = Named::new(ignite());
+        n.push(&[Layer::new(Voice::BoarHit)]);
         return n.route(who);
     }
-    let mut n = Named::new(Voice::Ignite);
+    let mut n = Named::new(ignite());
     if who.people() && random < SCREAM_CHANCE {
-        n.push(&[Voice::Scream]);
+        n.push(&[Layer::new(Voice::Scream)]);
     }
     n.route(who)
 }

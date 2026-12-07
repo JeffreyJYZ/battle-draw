@@ -91,6 +91,15 @@ fn bank(w: &mut World, colony: &mut Colony, corpse: usize, ant: usize) {
     colony.bank_corpse(mass, burning);
     w.units[corpse].corpse.eaten = true;
     w.units[corpse].corpse.claimed_by = 0;
+    // Every other ant hauling this body is done too: it no longer exists, so
+    // no ant may still carry it (the extracted ghost is marked eaten at
+    // `c3e6031.pretty.js:4425`, and the claim loop drops the rest).
+    for &(c, a) in &colony.hauls {
+        if c == corpse {
+            w.units[a].haul = None;
+            w.units[a].sub_state = state::ANT_HOME;
+        }
+    }
     if burning {
         super::fire::kindle(w, ant, super::fire::IGNITE_SECONDS);
     }
@@ -108,6 +117,18 @@ fn dist(a: Vec2, b: Vec2) -> f32 {
 pub fn worth(mass: f32, burning: bool) -> f32 {
     let scale = if burning { CORPSE_BURNED } else { 1.0 };
     CORPSE_FOOD * mass * scale
+}
+
+/// How many `Carrying` ants one corpse wants, the extracted `ae`
+/// (`c3e6031.pretty.js:4414-4418`): a body under `0.7` mass takes one, anything
+/// heavier takes `min(8, ceil(2 * sqrt(mass)))`, so a Giant's seven and a
+/// Dragon's eight haul the same body in parallel.
+pub fn hauler_count(mass: f32) -> u32 {
+    if mass < 0.7 {
+        1
+    } else {
+        (2.0 * mass.sqrt()).ceil().min(8.0) as u32
+    }
 }
 
 #[cfg(test)]

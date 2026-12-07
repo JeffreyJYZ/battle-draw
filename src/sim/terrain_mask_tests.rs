@@ -1,11 +1,10 @@
-//! The fluid masks: the water depth ramp, the ice crack level, the lake tint,
-//! their determinism, and a bench.
+//! The water mask: the depth ramp, its determinism, and a bench.
 
 use super::*;
 use crate::sim::snapshot::Snapshot;
 use crate::sim::terrain::{Shape, Terrain, TerrainKind};
 use crate::sim::terrain_consts::ICE_HP;
-use crate::sim::terrain_ice::{ICE_BLAST_DAMAGE, ICE_BLAST_MIN, harm_ice, ice_sheet};
+use crate::sim::terrain_ice::{ICE_BLAST_DAMAGE, ICE_BLAST_MIN, harm_ice};
 use crate::sim::world::World;
 use crate::types::Vec2;
 use std::time::Instant;
@@ -69,6 +68,7 @@ fn the_depth_field_is_deterministic_from_the_seed() {
     let run = || {
         let mut w = World::new(1280.0, 720.0, 42);
         w.terrains.push(water(Vec2 { x: 300.0, y: 260.0 }, 60.0));
+        w.rebuild_water();
         let mut s = Snapshot::default();
         s.rebuild(&w);
         s.terrains[0].water.clone()
@@ -90,67 +90,48 @@ fn only_the_fluid_kinds_carry_a_mask() {
 }
 
 #[test]
-fn a_disturbed_ice_sheet_reports_a_higher_crack_level_than_a_fresh_one() {
+fn an_ice_blast_still_reaches_through_the_aggregate_harm() {
     let mut sheet = ice(Vec2 { x: 200.0, y: 200.0 }, ICE_HP);
-    let fresh = sheet.ice_sheet(&[]).expect("ice must expose a sheet");
-    assert_eq!(fresh.crack, 0.0, "a fresh sheet is uncracked");
-    // A blast reaching the sheet's edge, off centre so it survives with damage.
-    let at = Vec2 {
-        x: 200.0 + 20.0 + 40.0,
-        y: 200.0,
-    };
+    let at = Vec2 { x: 230.0, y: 200.0 };
     assert!(harm_ice(
         &mut sheet,
         at,
-        44.0,
+        40.0,
         ICE_BLAST_DAMAGE,
         ICE_BLAST_MIN
     ));
-    assert!(sheet.hp > 0.0 && sheet.hp < ICE_HP, "hp {}", sheet.hp);
-    let hurt = sheet.ice_sheet(&[]).expect("ice must expose a sheet");
-    assert!(
-        hurt.crack > fresh.crack + 0.1,
-        "crack {} is not above {}",
-        hurt.crack,
-        fresh.crack
-    );
+    assert!(sheet.hp < ICE_HP);
+    assert!(!harm_ice(
+        &mut sheet,
+        Vec2 { x: 0.0, y: 0.0 },
+        4.0,
+        1.0,
+        0.0
+    ));
 }
 
 #[test]
-fn the_underlay_flag_follows_the_terrain_composition() {
-    let sheet = ice(Vec2 { x: 200.0, y: 200.0 }, ICE_HP);
-    let dry = ice_sheet(&sheet, &[sheet.clone()]).expect("ice must expose a sheet");
-    assert!(!dry.lake, "ice alone is not a lake");
-    let under = water(Vec2 { x: 215.0, y: 200.0 }, 20.0);
-    assert!(
-        ice_sheet(&sheet, &[sheet.clone(), under])
-            .expect("ice must expose a sheet")
-            .lake,
-        "an overlapping water footprint is under the sheet"
-    );
-    let away = water(Vec2 { x: 900.0, y: 200.0 }, 20.0);
-    assert!(
-        !ice_sheet(&sheet, &[sheet.clone(), away])
-            .expect("ice must expose a sheet")
-            .lake,
-        "distant water is not under the sheet"
-    );
-}
-
-#[test]
-fn the_snapshot_publishes_the_ice_crack_and_lake() {
-    let mut w = World::new(400.0, 400.0, 7);
-    w.terrains
-        .push(ice(Vec2 { x: 200.0, y: 200.0 }, ICE_HP * 0.5));
-    w.terrains.push(water(Vec2 { x: 210.0, y: 200.0 }, 20.0));
-    let mut s = Snapshot::default();
-    s.rebuild(&w);
-    let sheet = s.terrains[0].ice.expect("the snapshot dropped the ice");
-    assert!(sheet.crack > 0.0, "a half-hp sheet is uncracked");
-    assert!(sheet.lake, "the water under it was dropped");
-    assert!(
-        s.terrains[1].water.is_some(),
-        "the water row lost its depth"
+fn a_rebuild_keeps_the_water_ripple_running() {
+    let mut w = World::new(256.0, 256.0, 1);
+    w.terrains.push(water(Vec2 { x: 100.0, y: 100.0 }, 24.0));
+    w.rebuild_water();
+    w.water = std::mem::take(&mut w.water).with_ripple(256.0, 256.0);
+    w.water.splat(Vec2 { x: 100.0, y: 100.0 }, 8.0, 1.0);
+    w.water.step_ripple(0.0);
+    let peak = w
+        .water
+        .ripple()
+        .expect("the ripple was not attached")
+        .peak();
+    assert!(peak > 0.0, "the splat did not land");
+    w.rebuild_water();
+    assert_eq!(
+        w.water
+            .ripple()
+            .expect("the rebuild dropped the ripple")
+            .peak(),
+        peak,
+        "the rebuild reset the ripple"
     );
 }
 

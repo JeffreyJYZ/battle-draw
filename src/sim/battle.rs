@@ -120,6 +120,9 @@ impl Battle {
         super::fire::tick(w, dt);
         super::plague::tick(w, dt);
         super::terrain_hazards::apply(w);
+        // The water surface's height field steps on the battle clock, after the
+        // fluid pass has queued this tick's splats.
+        w.water.step_ripple(dt);
         super::projectile_step::projectile_hits(w, dt);
         self.lifecycle(dt);
         self.sample(dt);

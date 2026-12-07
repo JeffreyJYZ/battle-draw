@@ -70,16 +70,33 @@ pub(super) fn evade_hop(w: &mut World, i: usize, enemy: usize) -> bool {
 /// The extracted `P(t, i, x, y, r)` (`c3:18611-18630`): a hop only lands with
 /// the body's clearance `clr` inside the field and off a solid wall. It drops
 /// the velocity and restamps `hopStart`, so the 6 s gap starts at the landing.
+/// Both ends of the hop raise the extracted six-puff ring (`I`, `:18631-18634`)
+/// and the landing plays the `Teleport` voice (`:18627`).
 fn teleport(w: &mut World, i: usize, x: f32, y: f32, clr: f32) -> bool {
     if x < clr || y < clr || x > w.w - clr || y > w.h - clr || solid_at(w, x, y) {
         return false;
     }
     let now = w.time;
+    puffs(w, w.units[i].pos);
     let u = &mut w.units[i];
     u.pos = Vec2 { x, y };
     u.vel = Vec2 { x: 0.0, y: 0.0 };
     u.necro.hop_start = now;
+    puffs(w, Vec2 { x, y });
+    let who = super::super::voices::who(&w.units[i]);
+    w.sounds
+        .emit_source(crate::audio::Sfx::Teleport, 1.0, x, w.w, who);
     true
+}
+
+/// The extracted `I(t, e, n)` (`c3:18631-18634`): six puffs round a point, one
+/// per sixth of a turn, size `0.7`.
+fn puffs(w: &mut World, at: Vec2) {
+    use super::super::dust::DustKind;
+    for k in 0..6u8 {
+        let angle = f32::from(k) / 6.0 * std::f32::consts::TAU;
+        w.dust.add(at.x, at.y, angle, 0.7, DustKind::Dust);
+    }
 }
 
 /// The extracted `walls.isSolidAt(x, y)` (`c3:18619`): a point inside a wall.

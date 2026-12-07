@@ -85,7 +85,8 @@ pub(super) fn pour_alarm(w: &mut World, colony: &mut Colony) {
 
 /// The extracted corpse claim (`c3e6031.pretty.js:4670-4677`): a colony with a
 /// claimed corpse and room under the live cap pours one ant aimed at it, in the
-/// `Carrying` sub-state, and records the haul.
+/// `Carrying` sub-state, and records the haul. It keeps pouring until the body
+/// has the `ae` haulers it wants (`:4414-4418`, `:4612-4620`).
 ///
 /// Returns true when an ant was poured for a corpse.
 pub(crate) fn pour_corpse_claim(w: &mut World, colony: &mut Colony) -> bool {
@@ -99,9 +100,17 @@ pub(crate) fn pour_corpse_claim(w: &mut World, colony: &mut Colony) -> bool {
     let Some(soldier) = colony.pick(false) else {
         return false;
     };
-    let Some(corpse) = claim_target(w, colony) else {
-        colony.absorb(soldier);
-        return false;
+    // A body this colony already claims keeps receiving ants until it has its
+    // extracted hauler count; otherwise scan for a fresh one.
+    let corpse = match haul::understaffed(w, colony) {
+        Some(c) => c,
+        None => match claim_target(w, colony) {
+            Some(c) => c,
+            None => {
+                colony.absorb(soldier);
+                return false;
+            }
+        },
     };
     let Some(idx) = ant::spawn_ant(w, colony, soldier, state::ANT_CARRYING) else {
         colony.absorb(soldier);
@@ -118,6 +127,9 @@ pub(crate) fn pour_corpse_claim(w: &mut World, colony: &mut Colony) -> bool {
     colony.next_spawn = w.time + CARRY_POUR * jitter;
     true
 }
+
+#[path = "colony_haul.rs"]
+mod haul;
 
 /// The corpse this colony may claim right now: a dead, uneaten body within
 /// [`CORPSE_RADIUS`] that no colony already holds, the extracted claim scan

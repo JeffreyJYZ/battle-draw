@@ -72,6 +72,11 @@ pub struct Motion {
     /// cheetah) is then drawn towards `NAKED_SKIN` (`:22213`). The snapshot does not publish it
     /// yet, so the field draws false; see `shade::naked_tone` for the mix it would drive.
     pub naked: bool,
+    /// Whether the unit is risen and its bones show, the shader's `skeletal`
+    /// (`(v_shape & 262144) != 0`, `:22213`). The sim does not publish it yet: it belongs
+    /// on the `SnapMotion` row beside `undead` (see PARITY.md), so it draws false and
+    /// the rib cage stays undrawn.
+    pub skeletal: bool,
     /// World time in seconds, the clock a darting pupil reads.
     pub time: f32,
     /// The eye-dart seed, so each Giant's pupil is on its own beat.
@@ -89,6 +94,7 @@ impl Motion {
         eat: 0.0,
         undead: false,
         naked: false,
+        skeletal: false,
         time: 0.0,
         dart_seed: 0.0,
     };
@@ -149,7 +155,7 @@ impl Motion {
                 let j = GUT_JIGGLE * (2.0 * self.walk_phase - 0.6).sin() * self.stride.min(1.0);
                 Part {
                     shift: (-0.06 * self.sway, 0.05 * j),
-                    scale: Some((pivot, 1.0 - 0.25 * j)),
+                    scale: Some((pivot, [1.0 + 0.5 * j, 1.0 - j])),
                     ..Part::STILL
                 }
             }
@@ -175,8 +181,8 @@ pub struct Part {
     pub shift: (f32, f32),
     /// A turn of `angle` radians about `pivot`, the shader's `rot`.
     pub turn: Option<([f32; 2], f32)>,
-    /// A scale by `factor` about `pivot`, for a part that shrinks in place.
-    pub scale: Option<([f32; 2], f32)>,
+    /// A scale by `(kx, ky)` about `pivot`, for a part that changes shape in place.
+    pub scale: Option<([f32; 2], [f32; 2])>,
 }
 
 impl Part {

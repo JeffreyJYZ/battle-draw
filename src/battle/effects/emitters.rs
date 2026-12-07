@@ -110,10 +110,12 @@ fn a_vanished_barrel_throws_splash_puffs_and_no_shake() {
         hp: 1.0,
         shape: crate::sim::terrain::Shape::Circle,
     });
+    w.rebuild_water();
     let sounds = crate::audio::Events::new();
     e.update(&w, &sounds); // prime: the barrel is the previous frame's spot
 
     w.terrains.clear();
+    w.rebuild_water();
     w.time += 1.0 / 60.0;
     e.update(&w, &sounds);
     assert!(e.particles.len() > 0, "a blast threw nothing");
@@ -149,6 +151,7 @@ fn terrain_puffs_follow_the_sims_own_terrains() {
         hp: 1.0,
         shape: crate::sim::terrain::Shape::Circle,
     });
+    w.rebuild_water();
     w.tick = 12;
     e.update(&w, &sounds);
     assert!(
@@ -159,6 +162,7 @@ fn terrain_puffs_follow_the_sims_own_terrains() {
     // Ice steams, never frosts.
     e.particles.step(1.0);
     w.terrains[0].kind = TerrainKind::Ice;
+    w.rebuild_water();
     w.tick = 12;
     e.update(&w, &sounds);
     assert!(

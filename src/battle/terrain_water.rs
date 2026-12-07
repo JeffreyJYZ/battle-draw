@@ -8,7 +8,7 @@
 //! rebuilt as moving bands.
 
 use super::terrain_cells::{Lattice, outline, runs};
-use super::terrain_contour::iso_lines;
+use super::terrain_contour::{iso_lines, ripple_lines};
 use super::terrain_detail::{Poly, bbox, line, mix, spans_x, spans_y};
 use crate::sim::snapshot::SnapTerrain;
 use crate::sim::terrain_mask::WaterCells;
@@ -19,8 +19,9 @@ use rune::Shape;
 /// `water.frag` (`fbb34fa.js`): the shallow band at the shore, and the deep it steps to.
 pub const WATER_BAND: (f32, f32, f32) = (0.56, 0.85, 0.88);
 pub const WATER_DEEP: (f32, f32, f32) = (0.34, 0.68, 0.87);
-/// Depth bands the per-cell ramp is quantised to for batching: each run of cells is one band.
-pub const LEVEL_BANDS: u32 = 16;
+/// Depth bands the per-cell ramp is quantised to for batching: each run of cells is one band
+/// of the shader's deep-channel mix.
+pub const MIX_BANDS: u32 = 16;
 /// The thin darker line along the half-depth contour, `vec3(0.16, 0.42, 0.55)` at 0.8.
 const RIM: (f32, f32, f32) = (0.16, 0.42, 0.55);
 /// The ripple crest's colour, `vec3(0.95, 0.99, 1.0)`.
@@ -73,7 +74,11 @@ pub fn draw(sh: &mut Shape, brush: BrushId, t: &SnapTerrain, quad: f32, time: f3
     }
     shore(sh, &rim, time);
     waves(sh, &rim, time);
-    crests(sh, &rim, time);
+    // Ripples are a height field lit by its slope; without one, the crest arcs stand in.
+    match &cells.ripple {
+        Some(v) => ripple_lines(sh, &rim, v),
+        None => crests(sh, &rim, time),
+    }
     // The half-depth line, `drop = 1 - smoothstep(0, 1.4*fw.y, |t.y - 0.5|)`: the 0.5 contour
     // of the depth channel, in the shader's own `deep * 0.8`.
     for l in iso_lines(&cells.deep, &lat, 0.5) {
@@ -81,10 +86,10 @@ pub fn draw(sh: &mut Shape, brush: BrushId, t: &SnapTerrain, quad: f32, time: f3
     }
 }
 
-/// The depth ramp: one compound fill per band, each run at `mix(band, deep, level)` with the
+/// The depth ramp: one compound fill per band, each run at `mix(band, deep, m.g)` with the
 /// shader's alpha from the coverage channel. Shallow bands paint first, deep over them.
 fn draw_depth(sh: &mut Shape, f: &WaterCells, lat: &Lattice) {
-    let mut rs = runs(f, lat, LEVEL_BANDS);
+    let mut rs = runs(f, lat, MIX_BANDS);
     rs.sort_by_key(|r| r.key());
     let mut i = 0;
     while i < rs.len() {
@@ -95,7 +100,7 @@ fn draw_depth(sh: &mut Shape, f: &WaterCells, lat: &Lattice) {
             path = path.polygon(vec![[x0, y0], [x1, y0], [x1, y1], [x0, y1]]);
             i += 1;
         }
-        let c = mix(WATER_BAND, WATER_DEEP, band.level(LEVEL_BANDS));
+        let c = mix(WATER_BAND, WATER_DEEP, band.depth(MIX_BANDS));
         *sh = std::mem::take(sh).fill_path_with(
             &path,
             rune::shape::FillRule::NonZero,
