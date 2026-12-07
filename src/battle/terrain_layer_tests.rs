@@ -3,7 +3,7 @@
 use super::*;
 use crate::battle::field;
 use crate::battle::terrain_ice::{ICE_LAKE, ICE_LAND};
-use crate::battle::terrain_water::{DEPTH_STEPS, WATER_DEEP};
+use crate::battle::terrain_water::WATER_BAND;
 use crate::sim::snapshot::Snapshot;
 use crate::types::Vec2;
 use rune::Color;
@@ -56,28 +56,29 @@ fn a_wall_draws_a_shadow_a_face_and_a_top() {
 }
 
 #[test]
-fn water_draws_the_depth_ramp_from_band_to_deep() {
+fn water_without_a_published_field_still_draws_its_band() {
     let f = fills(&rendered(vec![terrain(KIND_WATER, 100.0, 20.0)]));
-    assert_eq!(f.len(), DEPTH_STEPS, "water drew {} fills", f.len());
-    // The shader's `mix(band, deep, m.g)`, sampled once per step: each later fill is deeper, and
-    // the last is exactly the shader's deep colour.
-    for w in f.windows(2) {
-        assert!(w[1].0.r < w[0].0.r, "the ramp did not deepen: {w:?}");
-    }
-    let deep = f[DEPTH_STEPS - 1].0;
-    assert!(deep.b >= f[0].0.b * 0.9, "the deep lost its blue");
+    assert_eq!(f.len(), 1, "water drew {} fills", f.len());
     assert!(
-        (deep.g - WATER_DEEP.1).abs() < 1e-3,
-        "the deep is not the shader's own deep colour"
+        (f[0].0.r - WATER_BAND.0).abs() < 1e-3,
+        "the fallback is not the shader's band colour"
     );
 }
 
 #[test]
 fn ice_draws_its_sheet_over_lake_colour() {
-    let f = fills(&rendered(vec![terrain(KIND_ICE, 100.0, 20.0)]));
-    assert_eq!(f.len(), 2, "ice drew {} fills", f.len());
+    let mut t = terrain(KIND_ICE, 100.0, 20.0);
+    t.ice = Some(crate::sim::terrain_ice::IceSheet {
+        crack: 0.3,
+        lake: true,
+    });
+    let f = fills(&rendered(vec![t]));
+    assert!(f.len() >= 2, "ice drew {} fills", f.len());
     assert!((f[0].0.r - ICE_LAND.0).abs() < 1e-3, "not the frost colour");
-    assert!((f[1].0.r - ICE_LAKE.0).abs() < 1e-3, "not the lake colour");
+    assert!(
+        f.iter().any(|(c, _)| (c.r - ICE_LAKE.0).abs() < 1e-3),
+        "not the lake colour"
+    );
     // The sheet carries its chip as a hole, so the first fill is a compound of two contours.
     assert_eq!(f[0].1, 2, "the ice sheet lost its chipped hole");
 }

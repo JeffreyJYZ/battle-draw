@@ -1,40 +1,32 @@
 //! Ice: the frost sheet, its lake tint, the Voronoi crack net and the glossy sheen.
 //!
-//! `ice.frag` (`c3e6031.pretty.js:22224`) mixes a land frost to a lake blue by the water under it,
-//! lays long diagonal sheens over that, and draws the edges of a jittered Voronoi net as thin dark
-//! lines, more of them the more cracked the sheet is. The net is a real polygon net, so it is
-//! rebuilt exactly (`terrain_net.rs`); the sheen is a sine product, drawn as its bright diagonals;
-//! the per-cell crack roll is a hash, kept as the net's own edge hash.
+//! `ice.frag` (`fbb34fa.js`) mixes a land frost to a lake blue by the water under it, lays long
+//! diagonal sheens over that, darkens the sheet as it cracks, and draws the edges of a jittered
+//! Voronoi net as thin dark lines, each cell showing by its own hash roll against the sheet's
+//! crack level. The net is a real polygon net, so it is rebuilt exactly (`terrain_net.rs`); the
+//! sheet's crack and lake channels come from `IceSheet`, and the per-cell roll is the net's own
+//! edge hash.
 
-use super::terrain_detail::{alpha, bbox, clip_segment, line, mask};
+use super::terrain_detail::{alpha, bbox, clip_segment, line, mask, mix, rgba, smoothstep};
 use super::terrain_net::voronoi_edges;
 use crate::sim::snapshot::SnapTerrain;
 use crate::types::{BrushId, Vec2};
 use crate::visuals;
 use rune::Shape;
 
-/// `ice.frag` (`:22224`): pale frost on land, bluer and glassier over water.
+/// `ice.frag` (`fbb34fa.js`): pale frost on land, bluer and glassier over water.
 pub const ICE_LAND: (f32, f32, f32) = (0.87, 0.94, 0.98);
 pub const ICE_LAKE: (f32, f32, f32) = (0.66, 0.84, 0.94);
-/// The crack net's cell, px (`ice.frag:36` `px / 16.0`), its line colour and how much of it shows.
+/// The crack net's cell, px (`ice.frag` `px / 16.0`), its line colour and how much of it shows.
 pub const ICE_CELL: f32 = 16.0;
 const CRACK_INK: (f32, f32, f32) = (0.42, 0.6, 0.72);
-/// How cracked the sheet draws: the shader reads the mask's green channel, which this port has no
-/// source for (the sim publishes no crack level), so a sheet shows the net as a mostly-cracked one.
-const CRACK_LEVEL: f32 = 0.6;
+/// How far a cell's hash roll reaches against the sheet's crack level: `step(hash, crack*1.3)`
+/// (`ice.frag`), so a more cracked sheet shows more of the net.
+pub const ICE_SHOW: f32 = 1.3;
 /// The thin bluer line along the sheet's edge, `vec3(0.5, 0.7, 0.84)` at 0.75.
 const RIM: (f32, f32, f32) = (0.5, 0.7, 0.84);
 
-fn rgb(c: (f32, f32, f32), k: f32) -> rune::Color {
-    rune::Color {
-        r: (c.0 * k).min(1.0),
-        g: (c.1 * k).min(1.0),
-        b: (c.2 * k).min(1.0),
-        a: 1.0,
-    }
-}
-
-/// The shader's sheen field, `ice.frag:30`: two crossed sines along the diagonals.
+/// The shader's sheen field (`ice.frag`): two crossed sines along the diagonals.
 pub fn sheen(x: f32, y: f32) -> f32 {
     ((x - y * 0.6) * 0.045).sin() * ((x * 0.4 + y) * 0.013).sin()
 }
@@ -42,20 +34,30 @@ pub fn sheen(x: f32, y: f32) -> f32 {
 /// Draw one ice sheet: frost, lake tint, sheen streaks, crack net and edge line.
 pub fn draw(sh: &mut Shape, brush: BrushId, t: &SnapTerrain, quad: f32) {
     let loops = mask(brush, t.pos, quad);
-    // The sheet carries its own chip as a hole in the mask, so one fill is the shape.
-    visuals::draw_terrain(sh, brush, t.pos, quad, rgb(ICE_LAND, 1.0));
-    // Over water it reads bluer: the snapshot has no water underlay, so the lake tint is a
-    // smaller sheet inside the same outline.
-    visuals::draw_terrain(
-        sh,
-        brush,
-        Vec2 {
-            x: t.pos.x,
-            y: t.pos.y + quad * 0.03,
-        },
-        quad * 0.8,
-        rgb(ICE_LAKE, 1.0),
+    let sheet = t.ice.unwrap_or_default();
+    // The sheet darkens as it cracks: `mix(c, c*(0.82, 0.9, 0.95), 0.6*smoothstep(0.5, 1, crack))`.
+    let wear = 0.6 * smoothstep(0.5, 1.0, sheet.crack);
+    let base = mix(
+        ICE_LAND,
+        (ICE_LAND.0 * 0.82, ICE_LAND.1 * 0.9, ICE_LAND.2 * 0.95),
+        wear,
     );
+    // The sheet carries its own chip as a hole in the mask, so one fill is the shape.
+    visuals::draw_terrain(sh, brush, t.pos, quad, rgba(base));
+    // Over water it reads bluer: with only the published lake flag, the underlay is the same
+    // sheet inset, drawn only where water lies under it.
+    if sheet.lake {
+        visuals::draw_terrain(
+            sh,
+            brush,
+            Vec2 {
+                x: t.pos.x,
+                y: t.pos.y + quad * 0.03,
+            },
+            quad * 0.8,
+            rgba(ICE_LAKE),
+        );
+    }
     // Glossy streaks: the bright diagonals of the sheen field, clipped to the sheet and anchored
     // on its middle so a shallow sheet is actually crossed.
     let (x0, y0, x1, y1) = bbox(&loops);
@@ -78,10 +80,12 @@ pub fn draw(sh: &mut Shape, brush: BrushId, t: &SnapTerrain, quad: f32) {
             line(sh, &seg, 2.5, alpha((1.0, 1.0, 1.0), 0.3));
         }
     }
-    // Cracks: the net's edges, each showing by its own roll.
-    for (roll, edge) in voronoi_edges(&loops, ICE_CELL) {
-        if roll <= CRACK_LEVEL {
-            line(sh, &edge, 1.0, alpha(CRACK_INK, 0.85));
+    // Cracks: the net's edges, each cell showing by its own roll against the sheet's level.
+    if sheet.crack > 0.0 {
+        for (roll, edge) in voronoi_edges(&loops, ICE_CELL) {
+            if roll <= sheet.crack * ICE_SHOW {
+                line(sh, &edge, 1.0, alpha(CRACK_INK, 0.85));
+            }
         }
     }
     if let Some(outer) = loops.first() {
