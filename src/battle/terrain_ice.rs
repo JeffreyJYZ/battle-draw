@@ -33,8 +33,15 @@ pub fn sheen(x: f32, y: f32) -> f32 {
     ((x - y * 0.6) * 0.045).sin() * ((x * 0.4 + y) * 0.013).sin()
 }
 
-/// Draw one ice sheet: frost, lake tint, sheen streaks, crack net and edge line.
-pub fn draw(sh: &mut Shape, brush: BrushId, t: &SnapTerrain, quad: f32) {
+/// Draw one ice sheet: frost, lake tint, sheen streaks, crack net and edge line. `under` is the
+/// per-cell water under it when the row itself carries none (`underlay`).
+pub fn draw(
+    sh: &mut Shape,
+    brush: BrushId,
+    t: &SnapTerrain,
+    quad: f32,
+    under: Option<&WaterCells>,
+) {
     let loops = mask(brush, t.pos, quad);
     let sheet = t.ice.unwrap_or_default();
     // The sheet darkens as it cracks: `mix(c, c*(0.82, 0.9, 0.95), 0.6*smoothstep(0.5, 1, crack))`.
@@ -47,9 +54,9 @@ pub fn draw(sh: &mut Shape, brush: BrushId, t: &SnapTerrain, quad: f32) {
     // The sheet carries its own chip as a hole in the mask, so one fill is the shape.
     visuals::draw_terrain(sh, brush, t.pos, quad, rgba(base));
     // Over water it reads bluer: the blue channel is the water's softened deep mask under the
-    // sheet (`c3:24708`), drawn per cell when the row carries that field. A row without it falls
-    // back to the one inset sheet the lake flag asks for.
-    match &t.water {
+    // sheet (`c3:24708`), drawn per cell when the row carries that field or a water row under it
+    // does. Without either, the one inset sheet the lake flag asks for stands in.
+    match under.or(t.water.as_ref()) {
         Some(under) => lake_tint(sh, t, under),
         None if sheet.lake => {
             visuals::draw_terrain(
@@ -131,6 +138,10 @@ fn lake_tint(sh: &mut Shape, t: &SnapTerrain, under: &WaterCells) {
         }
     }
 }
+
+#[path = "terrain_ice_under.rs"]
+mod under;
+pub use under::{DeepGrid, deep_grid, underlay};
 
 #[cfg(test)]
 #[path = "terrain_ice_tests.rs"]

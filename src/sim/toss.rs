@@ -30,6 +30,7 @@
 //! `6217`, `8412`, `22873`).
 
 use super::damage;
+use super::defs::UNIT_DEFS;
 use super::world::World;
 
 /// Extracted gravity `lt` = 900 px/s² (`c3e6031.pretty.js:11269`).
@@ -91,26 +92,38 @@ pub fn integrate(w: &mut World, i: usize, dt: f32) -> f32 {
         let dmg = FALL_DAMAGE * impact / FALL_REF_SPEED;
         let pos = u.pos;
         let radius = u.radius;
+        // `depthAt >= d` (`:11361`): the live water field, gated by the live ice
+        // field, so a broken ice cell reads wet again and a whole one reads dry.
+        let deep = w.depth_at(pos) >= super::terrain_mask::DEEP_LEVEL;
         if dmg > 0.0 {
             // The bundle applies the fall through `T` and then stamps Thrown
             // (`c3e6031.pretty.js:11434-11435`), so the death is a throw.
             damage::apply_cause(w, i, dmg, -1, super::kill_log::CAUSE_THROWN);
         }
+        // Extracted landing sound (`c3e6031.pretty.js:11362-11374`): an aquatic
+        // body splashes or flops, anyone else splashes or lands, at
+        // `min(2, impact/400) * radius/9` (`v.b = 9`, `:11647`).
+        let aquatic = UNIT_DEFS[w.units[i].def].name == "Piranha";
+        let sfx = match (aquatic, deep) {
+            (true, true) | (false, true) => crate::audio::Sfx::Splash,
+            (true, false) => crate::audio::Sfx::Flop,
+            (false, false) => crate::audio::Sfx::Land,
+        };
+        let size = impact.min(2.0 * FALL_REF_SPEED) / FALL_REF_SPEED * (radius / 9.0);
+        let who = super::voices::who(&w.units[i]);
+        w.sounds.emit_source(sfx, size, pos.x, w.w, who);
         // Extracted landing puff (`_t`, `c3e6031.pretty.js:11384-11391`): one entry,
         // dust on dry ground, splash when the body comes down in water. The wet
         // test is `depthAt >= d && !frozenAt` (`:11361`; `d` is module 461's
         // deep threshold, `:11955`): shallow water is dry, and a frozen surface
-        // is not a splash.
-        let deep = w
-            .terrains
-            .iter()
-            .any(|t| t.kind == super::terrain::TerrainKind::Water)
-            && {
-                let water = super::terrain_mask::WaterField::over(&w.terrains, w.w, w.h);
-                water.depth_at(pos) >= super::terrain_mask::DEEP_LEVEL
-                    && !super::terrain_ice::IceField::over(&w.terrains, w.w, w.h).frozen_at(pos)
-            };
+        // is not a splash. Both fields are the world's live ones, so a cell a
+        // blast has broken is wet again and a whole one is dry.
         super::dust::landing(&mut w.dust, pos.x, pos.y, radius, deep);
+        if deep {
+            // The Splash puff feeds the ripple (`makeRipples`, `:28028-28035`):
+            // `4 * (0.6 + size)` over `-1.2 * size`.
+            super::water_fx::splash(w, pos, 0.5 + radius / 16.0);
+        }
         return impact;
     }
     0.0

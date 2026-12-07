@@ -59,6 +59,7 @@ pub mod state;
 pub mod step;
 pub mod step_move;
 pub mod step_sound;
+pub mod stomp;
 pub mod sway;
 pub mod terrain;
 pub mod terrain_cells;
@@ -70,6 +71,7 @@ pub mod terrain_shape;
 pub mod toss;
 pub mod unit;
 pub mod voices;
+pub mod water_fx;
 pub mod world;
 
 pub use defs::UNIT_DEFS;

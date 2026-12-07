@@ -115,15 +115,18 @@ impl Events {
         (self.written - self.read).min(CAPACITY as u64)
     }
 
-    /// Hand everything new to `mixer`. Overflow is dropped silently: the ring keeps the
-    /// newest entries, which is the behaviour the reference's reader has.
+    /// Hand everything new to `mixer` as ONE frame. Overflow is dropped silently: the
+    /// ring keeps the newest entries, which is the behaviour the reference's reader has.
+    /// Every event is routed before any gate runs, so demand and `asked` see the whole
+    /// drained frame (`c3e6031.pretty.js:8198-8214`).
     pub fn drain_into(&mut self, mixer: &mut Mixer) {
         if self.written - self.read > CAPACITY as u64 {
             self.read = self.written - CAPACITY as u64;
         }
+        mixer.begin_frame();
         while self.read < self.written {
             let slot = (self.read % CAPACITY as u64) as usize;
-            mixer.play_event_from(
+            mixer.queue_event_from(
                 self.kind[slot],
                 self.who[slot],
                 self.size[slot],
@@ -133,6 +136,7 @@ impl Events {
             );
             self.read += 1;
         }
+        mixer.finish_frame();
     }
 
     /// Forget everything queued, e.g. when a battle ends and a new one starts.

@@ -4,7 +4,7 @@
 use super::catalog::Event;
 use super::events::Events;
 use super::mixer::Mixer;
-use super::presets::{PRESETS, Preset};
+use super::presets::Preset;
 use super::source::Who;
 use super::*;
 
@@ -69,38 +69,55 @@ fn the_water_shock_layers_stagger_with_the_reference_ranges() {
     assert_eq!(again.voices(), layers);
 }
 
-/// All layers of one event pass the same gates: Spell's `max * (2 - r)`
-/// window allows two starts at rest, whatever the count, and the pool holds.
+/// All layers of one event pass: `lightning-water`'s own row allows 12 starts
+/// per 0.1 s (`:7239-7243`), so a whole shock fits, and the pool holds.
 #[test]
 fn every_started_water_shock_layer_passes_the_same_caps() {
+    let count = Event::WaterShock
+        .route(Who::NONE, 1.0, 0.37, 0.0)
+        .voices()
+        .len() as u64;
     let mut m = Mixer::new();
-    m.play_event(Event::WaterShock, 1.0, 50.0, 100.0);
-    assert_eq!(m.played(), 2, "the per-sound window did not hold");
+    m.play_event_from(Event::WaterShock, Who::NONE, 1.0, 50.0, 100.0, 0.37);
+    assert_eq!(m.played(), count, "lightning-water's max did not hold");
     assert!(m.live_voices() <= VOICES);
 }
 
-/// At a full frame cap WaterShock still starts only what the remaining caps
-/// allow: `burst` skips the frame cap (`:8221`), the per-sound window does not.
+/// At a full frame cap `burst` skips the cap (`:8221`) and the name's own max 12
+/// still admits the whole shock.
 #[test]
-fn a_water_shock_at_the_frame_cap_starts_only_what_the_caps_allow() {
+fn a_water_shock_at_the_frame_cap_starts_every_layer() {
+    let count = Event::WaterShock
+        .route(Who::NONE, 1.0, 0.37, 0.0)
+        .voices()
+        .len() as u64;
     let mut m = Mixer::new();
     for _ in 0..FRAME_STARTS {
         m.play(Sfx::Spawn); // Place: no frame exemption
     }
     assert_eq!(m.played(), FRAME_STARTS as u64);
     let before = m.played();
-    m.play_event(Event::WaterShock, 1.0, 50.0, 100.0);
-    assert_eq!(m.played(), before + 2, "the Spell window did not hold");
+    m.play_event_from(Event::WaterShock, Who::NONE, 1.0, 50.0, 100.0, 0.37);
+    assert_eq!(m.played(), before + count, "an exempt layer was refused");
 }
 
 /// A full pool of louder voices refuses every WaterShock layer, even though the
-/// window let them through (`:8515-8527`).
+/// window let them through (`:8515-8527`): `lightning-water`'s priority is 7.
 #[test]
 fn a_full_pool_of_louder_voices_refuses_the_water_shock() {
     let mut m = Mixer::new();
-    m.fill_for_test_at(PRESETS[Preset::Spell as usize].priority + 1);
+    let priority = super::names::GATES[super::names::Id::LightningWater as usize]
+        .row
+        .as_ref()
+        .expect("lightning-water row")
+        .priority;
+    m.fill_for_test_at(priority + 1);
     let before = m.played();
     m.play_event(Event::WaterShock, 1.0, 50.0, 100.0);
-    assert_eq!(m.played(), before, "a Spell layer evicted a louder voice");
+    assert_eq!(
+        m.played(),
+        before,
+        "a lightning-water layer evicted a louder voice"
+    );
     assert_eq!(m.live_voices(), VOICES);
 }

@@ -109,6 +109,9 @@ impl Sfx {
             Sfx::Cough => Event::Cough,
             Sfx::Raise => Event::Raise,
             Sfx::Teleport => Event::Teleport,
+            Sfx::Land => Event::Land,
+            Sfx::Flop => Event::Flop,
+            Sfx::Splash => Event::Splash,
         }
     }
 }

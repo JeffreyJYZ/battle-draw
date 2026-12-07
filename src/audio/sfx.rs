@@ -45,4 +45,10 @@ pub enum Sfx {
     Raise,
     /// `Teleport` (`:7558-7559`): a Necromancer's hop landing.
     Teleport,
+    /// A body landing on dry ground (`_t`, `:11362-11374`): `land`.
+    Land,
+    /// An aquatic body landing out of water (`:11362-11367`): `flop`.
+    Flop,
+    /// A body landing in water (`:11361-11369`): `splash`.
+    Splash,
 }

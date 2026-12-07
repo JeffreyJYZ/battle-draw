@@ -105,8 +105,23 @@ fn a_silenced_brush_starts_no_voice() {
     assert_eq!(m.played(), 1, "Soldier death started nothing");
 }
 
+/// Whether this event's voices carry a per-second budget. A budgeted name may
+/// lose its first draw: `gator-hiss` is 0.3 starts/s (`:7277`), so asked 1
+/// passes only 30% of draws (`:8228-8237`).
+fn budgeted(sfx: Sfx) -> bool {
+    sfx.event()
+        .route(Who::NONE, 1.0, 0.0, 0.0)
+        .voices()
+        .iter()
+        .any(|l| {
+            l.voice
+                .and_then(super::voice::Voice::gate)
+                .is_some_and(|g| super::names::GATES[g as usize].per_second.is_some())
+        })
+}
+
 /// Every sound the sim can emit resolves to an event that plays for an unknown
-/// source, and starts.
+/// source, and starts (budgeted names at most once, and maybe not this draw).
 #[test]
 fn every_sfx_the_sim_can_emit_plays() {
     for sfx in [
@@ -121,6 +136,9 @@ fn every_sfx_the_sim_can_emit_plays() {
         Sfx::Flame,
         Sfx::Hop,
         Sfx::Cough,
+        Sfx::Land,
+        Sfx::Flop,
+        Sfx::Splash,
     ] {
         assert!(
             sfx.event().route(Who::NONE, 1.0, 0.0, 0.0).audible,
@@ -128,7 +146,11 @@ fn every_sfx_the_sim_can_emit_plays() {
         );
         let mut m = Mixer::new();
         m.play(sfx);
-        assert_eq!(m.played(), 1, "{sfx:?} started nothing");
+        if budgeted(sfx) {
+            assert!(m.played() <= 1, "{sfx:?} started more than one voice");
+        } else {
+            assert_eq!(m.played(), 1, "{sfx:?} started nothing");
+        }
     }
 }
 

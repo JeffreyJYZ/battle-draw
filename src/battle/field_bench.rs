@@ -8,10 +8,14 @@
 
 use super::field;
 use crate::sim::pose;
-use crate::sim::snapshot::{SnapMotion, SnapTerrain, SnapUnit, Snapshot};
+use crate::sim::snapshot::{SnapMotion, SnapUnit, Snapshot};
 use crate::types::{BrushId, Vec2};
 use crate::ui::theme as t;
 use std::time::Instant;
+
+#[path = "field_bench_terrain.rs"]
+mod terrain_rows;
+use terrain_rows::terrains;
 
 /// Units in the benchmark field: the audit's own crowding figure.
 const UNITS: usize = 5000;
@@ -73,40 +77,6 @@ fn motion(i: usize) -> SnapMotion {
     }
 }
 
-fn terrain(i: usize) -> SnapTerrain {
-    // All seven kinds, so the bench measures every layer's full shading, the tree's canopy
-    // included, not just the three ground shaders.
-    let kind = (i % 7) as u8;
-    let pos = Vec2 {
-        x: (i as f32 * 57.0) % t::CANVAS_W,
-        y: (i as f32 * 41.0) % t::CANVAS_H,
-    };
-    let radius = 16.0;
-    let mut t = SnapTerrain {
-        kind,
-        pos,
-        radius,
-        canopy: if kind == 6 { 16.0 * 3.2 } else { 0.0 },
-        ..SnapTerrain::default()
-    };
-    // The fluid rows carry the channels a live snapshot publishes, so the per-cell water and
-    // ice paths are measured too, not just their base fills.
-    use crate::sim::terrain::{Shape as Foot, Terrain, TerrainKind};
-    let foot = |kind| Terrain {
-        kind,
-        pos,
-        radius,
-        hp: 0.4,
-        shape: Foot::Circle,
-    };
-    if kind == 1 {
-        t.water = foot(TerrainKind::Water).water_cells();
-    } else if kind == 2 {
-        t.ice = foot(TerrainKind::Ice).ice_sheet(&[]);
-    }
-    t
-}
-
 fn field_units(n: usize) -> (Snapshot, Vec<usize>) {
     let s = Snapshot {
         units: (0..n).map(unit).collect(),
@@ -147,14 +117,14 @@ fn field_bench() {
 
     // Terrain alone, for attribution: how much of the frame the layer pass is.
     let ts = Snapshot {
-        terrains: (0..TERRAIN).map(terrain).collect(),
+        terrains: terrains(TERRAIN),
         ..Snapshot::default()
     };
     let terrain_only = cost_of(&ts, &[]);
 
     // Both together: the frame the brief's budget is about.
     let (mut both, border) = field_units(UNITS);
-    both.terrains = (0..TERRAIN).map(terrain).collect();
+    both.terrains = terrains(TERRAIN);
     let combined = cost_of(&both, &border);
 
     println!(

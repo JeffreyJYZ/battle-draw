@@ -10,9 +10,8 @@
 //! - on dry ground: angle `0`, size `radius / 8.63`, `Dust`;
 //! - in water: angle `-PI/2`, size `0.5 + radius / 16`, `Splash`.
 //!
-//! The trample request is one `Dust` at angle `0`, size `1.6`, at the point
-//! `(x + cos(heading) * radius * 0.7, y + sin(heading) * radius * 0.25)`
-//! (`:21502`, with that point from `:21975-21982`).
+//! The trample request is one `Dust` at angle `0`, size `1.6`, at the point the
+//! stomp lands on (`:21502`, the point from `:21975-21982`).
 
 /// What one recorded request draws.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -113,15 +112,12 @@ pub fn landing(dust: &mut Dust, x: f32, y: f32, radius: f32, wet: bool) {
     }
 }
 
-/// Trample request at the point ahead of the trampler (`:21502`, `:21975-21982`).
-pub fn trample(dust: &mut Dust, x: f32, y: f32, heading: f32, radius: f32) {
-    dust.add(
-        x + heading.cos() * radius * 0.7,
-        y + heading.sin() * radius * 0.25,
-        0.0,
-        1.6,
-        DustKind::Dust,
-    );
+/// The trample/stomp puff's size (`:21502`).
+pub const TRAMPLE_SIZE: f32 = 1.6;
+
+/// Trample request at the point the stomp lands on (`:21502`).
+pub fn trample(dust: &mut Dust, x: f32, y: f32) {
+    dust.add(x, y, 0.0, TRAMPLE_SIZE, DustKind::Dust);
 }
 
 #[cfg(test)]

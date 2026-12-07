@@ -57,6 +57,11 @@ pub enum Voice {
     // Hop and Cough (`:7489-7494`).
     SlimeHop,
     Cough,
+    // Names whose own row or gate the mixer reads (`:7205-7356`).
+    Steam,
+    Splash,
+    SlimeSplit,
+    LightningWater,
 }
 
 impl Voice {
@@ -71,11 +76,13 @@ impl Voice {
             Spear | Club | Blade | Punch => Preset::Hit,
             Boar | Horse | Gorilla | Gator | Zombie | Rat | Giant | BoarHit | CheetahHit
             | GiantHit | GatorHiss => Preset::Roar,
-            Slime | SlimeHit | SlimeHop => Preset::Slime,
+            Slime | SlimeHit | SlimeHop | SlimeSplit => Preset::Slime,
             Grunt | Cough | Scream => Preset::Voice,
             DragonBreath | Flame | Ignite => Preset::Fire,
             RomanCharge | RomanChargeCrowd => Preset::Charge,
             Death => Preset::Thud,
+            Steam | Splash => Preset::Splash,
+            LightningWater => Preset::Spell,
         }
     }
 

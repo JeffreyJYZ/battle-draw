@@ -52,4 +52,15 @@ impl World {
             self.water = water.with_ripple(self.w, self.h);
         }
     }
+
+    /// The bundle's `depthAt` (`c3e6031.pretty.js:12002-12009`): the water's
+    /// level at a point, zero where a live ice cell covers it. The ice field is
+    /// the live per-cell one, so a cell a blast has broken reads as water again.
+    pub fn depth_at(&self, p: crate::types::Vec2) -> f32 {
+        if self.ice.frozen_at(p) {
+            0.0
+        } else {
+            self.water.depth_at(p)
+        }
+    }
 }

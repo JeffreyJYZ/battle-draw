@@ -15,6 +15,7 @@
 use super::catalog::Event;
 use super::presets::Preset;
 use super::source::Who;
+use super::voice::Voice;
 
 mod arms;
 mod arms_combat;
@@ -145,14 +146,25 @@ impl Event {
             Bow | BowDraw | ArrowHit | Throw | HatOff | Bounce => Route::plays(Preset::Arrow),
             WaterShock => shock::water_shock(random),
             Lightning | Spell | Raise | Teleport => Route::plays(Preset::Spell),
-            Steam | IceCrack | IceBreak | Splash => Route::plays(Preset::Splash),
+            // `:7663-7670`: `splash-big` over `n = 1.2`, `splash` under it (`:7280-7281`).
+            Splash => {
+                if size > 1.2 {
+                    Route::plays(Preset::Splash)
+                } else {
+                    Named::new(Layer::new(Voice::Splash)).route(who)
+                }
+            }
+            // `steam` (`:7225`), `ice-crack` (`:7304`) and `ice-break` (`:7305`).
+            Steam => Named::new(Layer::new(Voice::Steam)).route(who),
+            IceCrack | IceBreak => Route::plays(Preset::Splash),
             Explosion => Route::plays(Preset::Blast),
             MineArm => Route::plays(Preset::Mine),
             Tongue => Route::plays(Preset::Bite),
             ChestBeat | Roar | Descend => Route::plays(Preset::Roar),
             TreeUproot | Flop | Land => Route::plays(Preset::Thud),
             Slip => Route::plays(Preset::Voice),
-            Split => Route::plays(Preset::Slime),
+            // `slime-split` (`:7683-7684`).
+            Split => Named::new(Layer::new(Voice::SlimeSplit)).route(who),
             Place => Route::plays(Preset::Place),
             Ui => Route::plays(Preset::Ui),
             Win => Route::plays(Preset::Win),

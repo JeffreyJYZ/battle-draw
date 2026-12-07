@@ -108,6 +108,8 @@ pub fn shape(snap: &Snapshot, order: &[usize], w: f32, h: f32) -> Shape {
                 skeletal: m.skeleton,
                 time: m.time,
                 dart_seed: m.dart_seed,
+                // The Slime's leap height (`:24300-24305`): the body is drawn this far up.
+                hop_lift: m.hop_lift,
             };
             // Extracted: a unit's quad spans ±3 body radii, so its drawn width is `3 * radius`.
             let quad = 3.0 * u.radius;
@@ -121,3 +123,7 @@ pub fn shape(snap: &Snapshot, order: &[usize], w: f32, h: f32) -> Shape {
     canopy_front::draw(&mut sh, snap, order);
     sh
 }
+
+#[cfg(test)]
+#[path = "field_hop_tests.rs"]
+mod hop_tests;

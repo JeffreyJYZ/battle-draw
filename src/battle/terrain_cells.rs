@@ -13,6 +13,11 @@ use crate::types::Vec2;
 /// Coverage bands a run is quantised to for its alpha.
 pub const WET_BANDS: u32 = 4;
 
+/// The shore is cut this much past half coverage: the water shader adds it to
+/// the red channel before its half-way test (`t.r += 0.1`, `c3e6031.pretty.js:22220`),
+/// so the two box blurs do not shrink a small dab.
+pub const EDGE_OFFSET: f32 = 0.1;
+
 /// The lattice a field sits on, in world points. The sim anchors it at the world origin
 /// (`terrain_cells::Grid::over`: `floor((pos - radius) / cell)`), so the renderer recovers the
 /// same lattice from the footprint the field was built for.
@@ -59,14 +64,16 @@ fn cover(f: &WaterCells, i: usize) -> f32 {
 }
 
 /// The 0.5 coverage crossing on one side of row `r`'s run, interpolated between cell centres.
+/// The cut sits at `0.5 - EDGE_OFFSET` of the raw wet channel, as the shader's `t.r += 0.1` does.
 fn span_edge(f: &WaterCells, lat: &Lattice, r: usize, c: usize, right: bool) -> [f32; 2] {
     let w = cover(f, r * lat.cols + c);
     let centre = lat.left(c) + lat.cell * 0.5;
     let has = if right { c + 1 < lat.cols } else { c > 0 };
     let n = if right { c + 1 } else { c.saturating_sub(1) };
     let nw = if has { cover(f, r * lat.cols + n) } else { 0.0 };
+    let cut = 0.5 - EDGE_OFFSET;
     let t = if (w - nw).abs() > 1e-6 {
-        (w - 0.5) / (w - nw)
+        (w - cut) / (w - nw)
     } else {
         // Two equal cells give no crossing direction: the edge is half a cell out, the shared
         // boundary of the pair.
@@ -186,3 +193,7 @@ pub fn runs(f: &WaterCells, lat: &Lattice, bands: u32) -> Vec<Run> {
     done.append(&mut open);
     done
 }
+
+#[cfg(test)]
+#[path = "terrain_cells_tests.rs"]
+mod tests;

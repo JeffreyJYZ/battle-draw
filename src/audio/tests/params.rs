@@ -1,19 +1,40 @@
-//! Per-layer parameters and the preset flags: gain, rate and delay from the arm
-//! table (`c3e6031.pretty.js:7452-7698`), and `burst` / `always` at the pool.
+//! Per-layer parameters and the name-level gates: gain, rate and delay from the
+//! arm table (`c3e6031.pretty.js:7452-7698`), and `perSecond` / `burst` / `always`
+//! keyed by reference sound name (`:7205-7356`).
 
 use super::catalog::Event;
 use super::mixer::Mixer;
-use super::presets::{PRESETS, Preset};
+use super::presets::Preset;
 use super::source::{Brush, Who};
 use super::*;
 
-/// The preset rows carry the reference's flags and budget (`:7242`, `:7250`, `:7280`).
+/// Starts go in rank order, not arm order (`:8164-8177`, `:8214`): an Ape's
+/// strike names ape-smash (Heavy) before gorilla (Roar), but Roar's priority
+/// ranks it first.
 #[test]
-fn the_preset_table_carries_the_reference_flags() {
-    assert_eq!(PRESETS[Preset::Splash as usize].per_second, Some(6.0));
-    assert!(PRESETS[Preset::Charge as usize].always);
-    assert!(PRESETS[Preset::Spell as usize].burst);
-    assert_eq!(PRESETS[Preset::Hit as usize].per_second, None);
+fn starts_are_rank_sorted_not_arm_ordered() {
+    let mut m = Mixer::new();
+    m.play_event_from(Event::Strike, Who::new(Brush::Ape), 0.2, 50.0, 100.0, 0.0);
+    assert_eq!(
+        m.live_priorities(),
+        vec![
+            super::presets::PRESETS[Preset::Roar as usize].priority,
+            super::presets::PRESETS[Preset::Heavy as usize].priority,
+        ],
+        "the arm's first layer took the first slot"
+    );
+}
+
+/// A landing is one of the three reference sounds (`_t`, `:11362-11374`): dry
+/// ground is `land`, water is `splash`, and an aquatic body out of water is
+/// `flop`. All three route and start.
+#[test]
+fn a_landing_plays_its_sound() {
+    for sfx in [Sfx::Land, Sfx::Flop, Sfx::Splash] {
+        let mut m = Mixer::new();
+        m.play(sfx);
+        assert_eq!(m.played(), 1, "{sfx:?} started nothing");
+    }
 }
 
 /// Two layers of one event carry the arm table's own gain and rate (`:7639`,
@@ -63,27 +84,49 @@ fn a_delayed_layer_starts_late_by_its_own_delay() {
     assert!(after[1].pos > 0.0, "the delayed layer never started");
 }
 
-/// `burst` skips the full 8-per-frame cap (`:8221`); a plain sound does not.
+/// `burst` skips the full 8-per-frame cap (`:8221`) on `lightning-water` only
+/// (`:7242`): its Spell neighbours, `raise` and `teleport` included, do not.
 #[test]
-fn a_burst_sound_skips_a_full_frame_cap() {
+fn only_the_burst_name_skips_a_full_frame_cap() {
     let mut m = Mixer::new();
     for _ in 0..FRAME_STARTS {
         m.play(Sfx::Spawn); // Place: max 99, no flags
     }
     assert_eq!(m.played(), FRAME_STARTS as u64);
     let before = m.played();
-    m.play_event(Event::Lightning, 1.0, 50.0, 100.0); // Spell: burst
+    m.play_event(Event::Lightning, 1.0, 50.0, 100.0); // Spell: not burst
     assert_eq!(
         m.played(),
-        before + 1,
-        "burst sound refused by the frame cap"
+        before,
+        "a non-burst Spell leaked the preset's burst"
     );
-    m.play_event(Event::Splash, 1.0, 50.0, 100.0); // Splash: plain
-    assert_eq!(
-        m.played(),
-        before + 1,
-        "plain sound passed a full frame cap"
+    m.play_event(Event::Raise, 1.0, 50.0, 100.0); // Spell: not burst either
+    assert_eq!(m.played(), before, "raise leaked the preset's burst");
+    m.play_event(Event::WaterShock, 1.0, 50.0, 100.0); // lightning-water: burst
+    assert!(
+        m.played() > before,
+        "the burst name was refused by the frame cap"
     );
+}
+
+/// `always` belongs to the two Roman charge names (`:7250-7251`), not to the
+/// Charge preset: a gator-hiss is refused by a full frame cap.
+#[test]
+fn only_the_roman_charge_names_are_always() {
+    let mut m = Mixer::new();
+    for _ in 0..FRAME_STARTS {
+        m.play(Sfx::Spawn);
+    }
+    let before = m.played();
+    m.play_event_from(
+        Event::Charge,
+        Who::new(Brush::Alligator),
+        1.0,
+        50.0,
+        100.0,
+        0.0,
+    );
+    assert_eq!(m.played(), before, "gator-hiss leaked the preset's always");
 }
 
 /// `always` skips the frame cap too (`:8221-8224`), as the Roman charge does.

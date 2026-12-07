@@ -3,8 +3,11 @@
 use super::VOICES;
 use super::gates::Gates;
 use super::master::Bus;
+use super::names::{GATES, Row};
 use super::presets::{COUNT, PRESETS as SPECS};
+use super::route::Layer;
 use super::synth::{VARIANTS, synth, variant};
+use frame::{MAX_STAGED, Staged};
 
 /// One clip per take of every preset, flattened: `preset * VARIANTS + take`.
 const CLIPS: usize = COUNT * VARIANTS;
@@ -38,6 +41,14 @@ pub struct Mixer {
     clips: [Box<[f32]>; CLIPS],
     voices: [Voice; VOICES],
     gates: Gates,
+    /// Voices the drained frame requested, waiting for its gates in rank order.
+    /// Allocated once at startup; a frame never grows it past its capacity.
+    stage: Vec<Staged>,
+    /// The reference's `r` for this frame, read before demand was counted (`:8150`).
+    frame_r: f32,
+    /// Insertion counter: the stable tie-break for equal ranks, as JS's sort keeps
+    /// insertion order.
+    seq: u32,
     muted: bool,
     master: f32,
     clock: f32,
@@ -62,6 +73,9 @@ impl Mixer {
             }),
             voices: [Voice::default(); VOICES],
             gates: Gates::new(),
+            stage: Vec::with_capacity(MAX_STAGED),
+            frame_r: 0.0,
+            seq: 0,
             muted: false,
             master: super::MASTER_GAIN,
             clock: 0.0,
@@ -86,6 +100,24 @@ impl Mixer {
     /// Sounds handed to a voice since startup: the reference's `played` (`:8551`).
     pub fn played(&self) -> u64 {
         self.played
+    }
+
+    /// The row a layer is voiced and gated by: the name's own when the reference
+    /// gives it one (`:7239-7243`), else its preset's representative (`:7205-7356`).
+    pub(super) fn row(&self, layer: Layer) -> Row {
+        layer
+            .voice
+            .and_then(super::voice::Voice::gate)
+            .and_then(|g| GATES[g as usize].row)
+            .unwrap_or_else(|| {
+                let spec = &SPECS[layer.preset as usize];
+                Row {
+                    volume: spec.volume,
+                    priority: spec.priority,
+                    max_window: spec.max_window,
+                    jitter: spec.jitter,
+                }
+            })
     }
 
     /// Move the clock forward without rendering: what `--no-audio` needs to reopen the
@@ -113,6 +145,7 @@ pub(super) fn thins(recent: u8, demand: f32, random: f32, burst: bool) -> bool {
     !burst && recent > 0 && random * (1.0 + 0.6 * recent as f32 * demand) >= 1.0
 }
 
+mod frame;
 mod mix;
 mod pan;
 mod play;

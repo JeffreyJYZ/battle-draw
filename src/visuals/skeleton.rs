@@ -9,11 +9,29 @@
 
 use super::desc::LayerDesc;
 use super::frame::{Frame, layer_path};
-use super::motion::Part;
+use super::motion::{Motion, Part};
 use rune::shape::Path;
 
 /// The tag the generator gives the cage: its loops are the body's contour with the gaps cut out.
 pub(crate) const CAGE_TAG: &str = "skeleton";
+
+/// The socket a skeleton's eye is drawn in, `SOCKET` (`:22213`).
+pub(crate) const SOCKET: (f32, f32, f32) = (0.1, 0.06, 0.12);
+/// The pinprick of light deep in a skeleton's socket, `NECRO_EYE` (`:22213`).
+pub(crate) const NECRO_EYE: (f32, f32, f32) = (0.72, 0.42, 1.0);
+
+/// The colour a skeleton's eye parts take (`:22213`), or `None` for a living unit or a
+/// non-eye layer: its eye white is the dark `SOCKET`, its pupil a pinprick of `NECRO_EYE`.
+pub(crate) fn eye_colour(m: &Motion, tag: &str) -> Option<(f32, f32, f32)> {
+    if !m.skeletal {
+        return None;
+    }
+    match tag {
+        "eye" | "eye.disc" => Some(SOCKET),
+        "pupil" | "eye.pupil" => Some(NECRO_EYE),
+        _ => None,
+    }
+}
 
 /// The tag of `beanBody`'s lit-from-above wash, which follows the body and so follows the cage.
 pub(crate) const SHADE_TAG: &str = "body.shade";

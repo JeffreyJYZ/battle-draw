@@ -19,7 +19,7 @@
 //! it from `n`; nothing in this port emits WaterShock with a magnitude yet, so
 //! the draw is the only count there is.
 
-use super::super::presets::Preset;
+use super::super::voice::Voice;
 use super::{Layer, MAX_LAYERS, Route};
 
 /// Park–Miller modulus, the bundle's `2147483647`.
@@ -45,7 +45,7 @@ pub(super) fn water_shock(random: f32) -> Route {
     // the cast spans 0..5 and the clamp only guards a stray 1.0.
     let count = (3 + (random.max(0.0) * 6.0) as usize).clamp(3, MAX_LAYERS);
     let mut stream = ParkMiller(1e4 * random as f64 + 1.0);
-    let mut layers = [Layer::of_preset(Preset::Spell); MAX_LAYERS];
+    let mut layers = [Layer::new(Voice::LightningWater); MAX_LAYERS];
     for (i, layer) in layers.iter_mut().take(count).enumerate() {
         let gain = 0.6 + 0.4 * stream.next();
         let rate = 0.85 + 0.35 * stream.next();

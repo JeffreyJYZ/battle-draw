@@ -135,6 +135,22 @@ fn a_false_skeleton_flag_changes_nothing() {
 }
 
 #[test]
+fn a_skeleton_eye_is_a_socket_and_a_living_one_is_not() {
+    let exact = |f: &[(rune::Color, Vec<Vec<[f32; 2]>>)], c: (f32, f32, f32)| {
+        f.iter().any(|(x, _)| {
+            (x.r - c.0).abs() < 1e-3 && (x.g - c.1).abs() < 1e-3 && (x.b - c.2).abs() < 1e-3
+        })
+    };
+    let socket = (0.1, 0.06, 0.12);
+    let pinprick = (0.72, 0.42, 1.0);
+    let skel = compounds(&draw_moved(0, AT, 26.0, Step::Left, skeleton()));
+    assert!(exact(&skel, socket), "a skeleton drew no socket");
+    assert!(exact(&skel, pinprick), "a skeleton drew no pinprick");
+    let live = compounds(&draw_moved(0, AT, 26.0, Step::Left, Motion::REST));
+    assert!(!exact(&live, socket), "a living unit drew a socket");
+}
+
+#[test]
 fn drawing_5000_skeletons_stays_cheap() {
     use std::time::Instant;
     // The worst unit the file carries, with its bones showing: a risen Roman, its cage and ink
