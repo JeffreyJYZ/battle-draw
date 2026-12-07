@@ -1,0 +1,9 @@
+[
+  {"terrain":"Wall","effect":"blocks movement and LOS; indestructible; height obstacle","constants":{},"notes":"no numeric constant found in extracted data"},
+  {"terrain":"Water","effect":"wets units; slows pace (waterPace factor per unit, e.g. 0.5-1.5); swimming state; reduces armor","constants":{"waterPace":"per-unit waterPace field"},"notes":"waterPace values in unit-stats"},
+  {"terrain":"Ice","effect":"slippery; reduced friction/slide","constants":{},"notes":"no numeric constant found in extracted data"},
+  {"terrain":"Mines","effect":"explodes on trigger; blast radius MINE_SIZE 9.45, plate 5.46; damage from grenade-like blast","constants":{"MINE_SIZE":9.45,"MINE_PLATE_R":5.46,"MINE_GLOW":4.2},"notes":"from shader constants; trigger radius not extracted"},
+  {"terrain":"Banana Peel","effect":"slip; peel spin; afloat on water","constants":{"PEEL_HALF":16.0,"PEEL_AFLOAT":20.0,"PEEL_SINK":3.5,"PEEL_BOB":0.6},"notes":"from shader constants"},
+  {"terrain":"Barrel","effect":"destructible prop; physics prop","constants":{},"notes":"no numeric constant found in extracted data"},
+  {"terrain":"Tree","effect":"prop; sniper perch (PERCH_HEIGHT); ape hang; leaves","constants":{},"notes":"PERCH constants in shader but not extracted"}
+]

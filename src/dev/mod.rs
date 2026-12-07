@@ -1,0 +1,14 @@
+//! Development-only helpers: headless capture without stealing focus.
+//!
+//! Battle Draw's UI is reviewed through Rune's headless renderer, not by
+//! activating the app. `RUNE_OPEN_INACTIVE=1` keeps the process an accessory
+//! at launch (no Dock bounce, no focus steal), and `--snap PATH` renders the
+//! first settled frame to a PNG without ever opening a window.
+//!
+//! Entry point for agents:
+//!   tools/capture.sh [out.png]
+//!
+//! It records the frontmost app before and after and fails if they differ.
+
+/// Default capture output name.
+pub const DEFAULT_CAPTURE: &str = "capture.png";

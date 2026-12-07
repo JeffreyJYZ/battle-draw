@@ -34,6 +34,11 @@ pub enum BrushCategory {
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub struct BrushId(pub u32);
+impl Default for BrushId {
+    fn default() -> Self {
+        BrushId(0)
+    }
+}
 
 #[derive(Clone, Debug)]
 pub struct Brush {

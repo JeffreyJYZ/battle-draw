@@ -1,0 +1,47 @@
+//! Shared test helpers and the module wiring for the split test files.
+
+use crate::sim::{battle, colony, damage, defs, state, terrain, world};
+use crate::types::{Drawing, Stroke, Vec2};
+
+pub fn line(brush: u32) -> Drawing {
+    Drawing {
+        strokes: vec![Stroke {
+            points: vec![Vec2 { x: 0.0, y: 0.0 }, Vec2 { x: 200.0, y: 0.0 }],
+            width: 12.0,
+            brush,
+        }],
+    }
+}
+
+pub fn two_unit_world(str_a: f32, str_b: f32) -> (world::World, usize, usize) {
+    let mut w = world::World::new(400.0, 400.0, 1);
+    let mut a = world::mk_unit(0, 0, defs::index_of("Soldier"), Vec2 { x: 100.0, y: 100.0 });
+    a.strength = str_a;
+    let mut b = world::mk_unit(1, 1, defs::index_of("Soldier"), Vec2 { x: 120.0, y: 100.0 });
+    b.strength = str_b;
+    w.units.push(a);
+    w.units.push(b);
+    (w, 0, 1)
+}
+
+#[cfg(test)]
+#[path = "battle_tests_damage.rs"]
+mod damage_tests;
+#[cfg(test)]
+#[path = "battle_tests_morale.rs"]
+mod morale_tests;
+#[cfg(test)]
+#[path = "battle_tests_motion.rs"]
+mod motion_tests;
+#[cfg(test)]
+#[path = "battle_tests_sim.rs"]
+mod sim_tests;
+#[cfg(test)]
+#[path = "battle_tests_state.rs"]
+mod state_tests;
+#[cfg(test)]
+#[path = "battle_tests_terrain_kinds.rs"]
+mod terrain_kinds_tests;
+#[cfg(test)]
+#[path = "battle_tests_terrain.rs"]
+mod terrain_tests;

@@ -1,11 +1,27 @@
-//! Drawing editor: canvas surface, freehand draw, erase, brush size.
+//! Drawing editor: white canvas, freehand draw, erase, brush size, undo, saved drawings.
 
-use crate::budget::check_budget;
 use crate::data::BRUSHES;
-use crate::types::{Drawing, Screen, Stroke, Vec2};
+use crate::types::{Drawing, Screen, Stroke};
 use crate::ui::theme;
-use rune::{Color, Cx, El, Shape, canvas, col, row, text};
+use rune::{Cx, El, canvas, col};
 
+mod canvas;
+mod chrome;
+mod count;
+mod cursor;
+mod history;
+mod keys;
+mod library;
+mod library_view;
+mod pointer;
+
+pub use count::drawing_unit_count;
+pub use cursor::BrushCursor;
+pub use history::History;
+pub use keys::on_key;
+pub use library::Library;
+
+/// Everything the editor screen holds.
 pub struct EditorState {
     pub drawing: Drawing,
     pub selected_brush: usize,
@@ -14,6 +30,20 @@ pub struct EditorState {
     pub erasing: bool,
     pub screen: Screen,
     pub tab_index: usize,
+    /// `Team battle` toggle.
+    pub team_battle: bool,
+    /// Stroke-level undo/redo. App-side only: the reference has none.
+    pub history: History,
+    /// Saved drawings on disk and the picker's state.
+    pub library: Library,
+    /// The ring drawn at the pointer.
+    pub cursor: BrushCursor,
+}
+
+impl Default for EditorState {
+    fn default() -> Self {
+        Self::new()
+    }
 }
 
 impl EditorState {
@@ -26,265 +56,176 @@ impl EditorState {
             erasing: false,
             screen: Screen::Editor,
             tab_index: 0,
+            team_battle: false,
+            history: History::new(),
+            library: Library::new(),
+            cursor: BrushCursor::hidden(),
         }
     }
 
-    pub fn cycle_category(&mut self) {
-        self.tab_index = (self.tab_index + 1) % 4;
+    /// The tab the selected brush lives on, so selecting a brush elsewhere reveals its row.
+    pub fn tab_for_selected(&self) -> usize {
+        let id = BRUSHES
+            .get(self.selected_brush)
+            .map(|b| b.category)
+            .unwrap_or(crate::types::BrushCategory::Army);
+        crate::ui::palette::CATEGORIES
+            .iter()
+            .position(|c| *c == id)
+            .unwrap_or(0)
     }
 
+    /// Jump the panel to the tab holding the selected brush.
+    pub fn show_selected_brush(&mut self) {
+        self.tab_index = self.tab_for_selected();
+    }
+
+    pub fn cycle_category(&mut self) {
+        self.tab_index = (self.tab_index + 1) % crate::ui::palette::TAB_LABELS.len();
+    }
+
+    /// Selects the next brush on the active tab, wrapping to the first.
+    pub fn cycle_brush(&mut self) {
+        let brushes = crate::ui::palette::brushes_for_tab(self.tab_index);
+        if brushes.is_empty() {
+            return;
+        }
+        let next = brushes
+            .iter()
+            .position(|b| b.id.0 as usize == self.selected_brush)
+            .map(|i| (i + 1) % brushes.len())
+            .unwrap_or(0);
+        self.selected_brush = brushes[next].id.0 as usize;
+    }
+
+    /// Empties the canvas as one undoable step.
     pub fn clear(&mut self) {
-        self.drawing.strokes.clear();
+        self.history.clear(&mut self.drawing);
         self.current_stroke = None;
     }
 
-    pub fn budget(&self) -> crate::types::BudgetCheck {
-        check_budget(&self.drawing)
+    /// Appends `stroke` to the drawing as a recorded, undoable step. The real path is the
+    /// drag commit in [`pointer::on_drag`]; tests use this to build a drawing the same way.
+    #[cfg(test)]
+    pub fn plan_push(&mut self, stroke: Stroke) {
+        self.history.push(&mut self.drawing, stroke);
+    }
+
+    /// Reverses the last drawing action; false when there is nothing to undo.
+    pub fn undo(&mut self) -> bool {
+        let changed = self.history.undo(&mut self.drawing);
+        if changed {
+            self.current_stroke = None;
+        }
+        changed
+    }
+
+    /// Reapplies the last undone action; false when there is nothing to redo.
+    pub fn redo(&mut self) -> bool {
+        let changed = self.history.redo(&mut self.drawing);
+        if changed {
+            self.current_stroke = None;
+        }
+        changed
+    }
+
+    /// Saves the drawing into a new slot, or over the selected one when `overwrite` is set.
+    pub fn save(&mut self, overwrite: bool) -> Option<String> {
+        self.library.save(&self.drawing, overwrite)
+    }
+
+    /// Shows or hides the saved-drawings panel, reading the disk once on open.
+    pub fn toggle_library(&mut self) {
+        self.library.open = !self.library.open;
+        if self.library.open {
+            self.library.refresh();
+            if self.library.sel.is_none() && !self.library.names.is_empty() {
+                self.library.sel = Some(0);
+            }
+        }
+    }
+
+    /// Loads the selected slot, replacing the drawing and resetting history.
+    pub fn load_selected(&mut self) -> bool {
+        let Some(name) = self.library.selected_name().map(str::to_string) else {
+            return false;
+        };
+        if !self.library.load(&mut self.drawing, &name) {
+            return false;
+        }
+        self.history.reset();
+        true
+    }
+
+    /// Deletes the selected slot from disk.
+    pub fn delete_selected(&mut self) {
+        if let Some(name) = self.library.selected_name().map(str::to_string) {
+            self.library.delete(&name);
+            if self.library.names.is_empty() {
+                self.library.open = false;
+            }
+        }
+    }
+
+    /// Units this drawing would spawn, counted the way the sim stamps them.
+    pub fn unit_count(&self) -> u32 {
+        crate::editor::drawing_unit_count(&self.drawing)
+    }
+
+    /// Whether any unit would appear from the current drawing. The reference only shows the
+    /// unit-count pill when its predicate holds, so the caller hides it when this is false.
+    pub fn has_units(&self) -> bool {
+        self.unit_count() > 0
+    }
+
+    pub fn brush_name(&self) -> &'static str {
+        BRUSHES
+            .get(self.selected_brush)
+            .map(|b| b.name)
+            .unwrap_or("?")
     }
 }
 
-pub fn view(s: &EditorState, _cx: &mut Cx<EditorState>) -> El {
-    let w = theme::CANVAS_W;
-    let h = theme::CANVAS_H;
-    let mut sh = Shape::new().view_box(w, h);
-    // background
-    sh = sh.clone().rect(
-        [0.0, 0.0, w, h],
-        Color {
-            r: theme::BG_COLOR.0,
-            g: theme::BG_COLOR.1,
-            b: theme::BG_COLOR.2,
-            a: 1.0,
-        },
-    );
-    // grid
-    let gs = theme::GRID_SPACING;
-    let mut x = 0.0;
-    while x <= w {
-        sh = sh.clone().line(
-            [x, 0.0],
-            [x, h],
-            1.0,
-            rune::LineCap::Butt,
-            Color {
-                r: theme::GRID_COLOR.0,
-                g: theme::GRID_COLOR.1,
-                b: theme::GRID_COLOR.2,
-                a: 1.0,
-            },
-        );
-        x += gs;
-    }
-    let mut y = 0.0;
-    while y <= h {
-        sh = sh.clone().line(
-            [0.0, y],
-            [w, y],
-            1.0,
-            rune::LineCap::Butt,
-            Color {
-                r: theme::GRID_COLOR.0,
-                g: theme::GRID_COLOR.1,
-                b: theme::GRID_COLOR.2,
-                a: 1.0,
-            },
-        );
-        y += gs;
-    }
-    // strokes
-    for st in &s.drawing.strokes {
-        draw_stroke(&mut sh, st);
-    }
-    if let Some(st) = &s.current_stroke {
-        draw_stroke(&mut sh, st);
-    }
+/// The editor screen: white canvas under a full-window chrome layer.
+pub fn view(s: &EditorState, cx: &mut Cx<EditorState>) -> El {
+    let viewport = cx.window_size();
+    let w = viewport.0.max(1.0);
+    let h = viewport.1.max(1.0);
+    let shape = canvas::canvas_shape(&s.drawing.strokes, s.current_stroke.as_ref(), w, h);
+    let ring = cursor::cursor_shape(s.cursor, s.brush_size, s.erasing);
 
-    col()
+    let mut root = col()
         .key("root")
         .w_full()
         .h_full()
         .child(
-            canvas(sh)
+            canvas(shape)
                 .key("canvas")
                 .w_full()
                 .h_full()
                 .absolute(0.0, 0.0)
                 .pointer_buttons([rune::PointerButton::Secondary])
-                .on_drag(move |st: &mut EditorState, d: &mut rune::Drag, tx| {
-                    if d.phase == rune::Phase::Down {
-                        if tx.button() == rune::PointerButton::Secondary {
-                            st.erasing = true;
-                        } else {
-                            st.erasing = false;
-                            let brush = st.selected_brush as u32;
-                            st.current_stroke = Some(Stroke {
-                                points: vec![Vec2 { x: d.x, y: d.y }],
-                                width: st.brush_size,
-                                brush,
-                            });
-                        }
-                        tx.live_only();
-                    } else if d.phase == rune::Phase::Move {
-                        if st.erasing {
-                            // erase strokes near pointer
-                            st.drawing.strokes.retain(|stroke| {
-                                !stroke.points.iter().any(|p| {
-                                    let dx = p.x - d.x;
-                                    let dy = p.y - d.y;
-                                    (dx * dx + dy * dy).sqrt() < st.brush_size * 2.0
-                                })
-                            });
-                        } else if let Some(cs) = &mut st.current_stroke {
-                            cs.points.push(Vec2 { x: d.x, y: d.y });
-                        }
-                        tx.live_only();
-                    } else if d.phase == rune::Phase::Up {
-                        if !st.erasing
-                            && let Some(cs) = st.current_stroke.take()
-                        {
-                            st.drawing.strokes.push(cs);
-                        }
-                        st.erasing = false;
-                        tx.live_only();
-                    }
-                })
-                .on_wheel(move |st: &mut EditorState, ev: rune::WheelEvent, tx| {
-                    let delta = if ev.dy > 0.0 {
-                        -theme::BRUSH_SCROLL_STEP
-                    } else {
-                        theme::BRUSH_SCROLL_STEP
-                    };
-                    st.brush_size =
-                        (st.brush_size + delta).clamp(theme::MIN_BRUSH_SIZE, theme::MAX_BRUSH_SIZE);
-                    tx.live_only();
-                    true
+                .cursor(rune::Cursor::Hidden)
+                .on_drag(pointer::on_drag)
+                .on_pointer_move_local(pointer::on_move)
+                .on_hover_change(pointer::on_hover_change)
+                .on_wheel(|st: &mut EditorState, ev: rune::WheelEvent, tx| {
+                    pointer::on_wheel(st, ev.dy, tx)
                 }),
         )
-        .child(hud(s))
-}
-
-fn draw_stroke(sh: &mut Shape, st: &Stroke) {
-    if st.points.len() < 2 {
-        if let Some(p) = st.points.first() {
-            let b = BRUSHES.get(st.brush as usize);
-            let (r, g, bcol) = b.map(|br| br.color).unwrap_or((1.0, 1.0, 1.0));
-            let col = Color {
-                r,
-                g,
-                b: bcol,
-                a: 1.0,
-            };
-            *sh = sh.clone().rect(
-                [
-                    p.x - st.width / 2.0,
-                    p.y - st.width / 2.0,
-                    st.width,
-                    st.width,
-                ],
-                col,
-            );
-        }
-        return;
+        .child(
+            canvas(ring)
+                .key("brush-cursor")
+                .w_full()
+                .h_full()
+                .absolute(0.0, 0.0),
+        )
+        .child(chrome::layer(s, viewport));
+    if let Some(panel) = library_view::panel(viewport, s) {
+        root = root.child(panel);
     }
-    let b = BRUSHES.get(st.brush as usize);
-    let (r, g, bcol) = b.map(|br| br.color).unwrap_or((1.0, 1.0, 1.0));
-    let col = Color {
-        r,
-        g,
-        b: bcol,
-        a: 1.0,
-    };
-    for w in st.points.windows(2) {
-        *sh = sh.clone().line(
-            [w[0].x, w[0].y],
-            [w[1].x, w[1].y],
-            st.width,
-            rune::LineCap::Round,
-            col,
-        );
-    }
-}
-
-fn hud(s: &EditorState) -> El {
-    row().key("hud").absolute(10.0, 10.0).gap(8.0).child(
-        text(format!(
-            "brush {}  size {:.0}  strokes {}",
-            BRUSHES.get(s.selected_brush).map(|b| b.name).unwrap_or("?"),
-            s.brush_size,
-            s.drawing.strokes.len()
-        ))
-        .key("info")
-        .font(rune::TextStyle::new(12.0, 500.0))
-        .color(Color {
-            r: 0.9,
-            g: 0.9,
-            b: 0.95,
-            a: 1.0,
-        }),
-    )
-}
-
-pub fn on_key(s: &mut EditorState, ev: &rune::KeyEvent, _tx: &mut rune::Tx) -> bool {
-    use rune::Key;
-    match &ev.key {
-        Key::Text(t) if t == "\t" => {
-            s.cycle_category();
-            true
-        }
-        Key::Text(t) if t == " " => {
-            // Space: no-op placeholder (pause in original)
-            true
-        }
-        Key::Text(t) if t == "m" || t == "M" => {
-            // mute placeholder
-            true
-        }
-        Key::Text(t) if t == "c" || t == "C" => {
-            s.clear();
-            true
-        }
-        _ => false,
-    }
+    root
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn editor_state_defaults() {
-        let e = EditorState::new();
-        assert_eq!(e.brush_size, theme::DEFAULT_BRUSH_SIZE);
-        assert!(e.drawing.strokes.is_empty());
-        assert_eq!(e.screen, Screen::Editor);
-    }
-
-    #[test]
-    fn clear_removes_strokes() {
-        let mut e = EditorState::new();
-        e.drawing.strokes.push(Stroke {
-            points: vec![Vec2 { x: 0.0, y: 0.0 }],
-            width: 4.0,
-            brush: 0,
-        });
-        e.clear();
-        assert!(e.drawing.strokes.is_empty());
-    }
-
-    #[test]
-    fn cycle_category_wraps() {
-        let mut e = EditorState::new();
-        e.cycle_category();
-        assert_eq!(e.tab_index, 1);
-        for _ in 0..3 {
-            e.cycle_category();
-        }
-        assert_eq!(e.tab_index, 0);
-    }
-
-    #[test]
-    fn budget_empty_ok() {
-        let e = EditorState::new();
-        assert!(e.budget().ok);
-    }
-}
+mod tests;

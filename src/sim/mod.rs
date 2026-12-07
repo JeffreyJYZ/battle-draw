@@ -1,0 +1,21 @@
+pub mod attack;
+pub mod battle;
+pub mod clock;
+pub mod colony;
+pub mod combat;
+pub mod damage;
+pub mod defs;
+pub mod morale;
+pub mod motion;
+pub mod rng;
+pub mod snapshot;
+pub mod spawn;
+pub mod specials;
+pub mod specials_apply;
+pub mod state;
+pub mod step;
+pub mod terrain;
+pub mod terrain_hazards;
+pub mod world;
+
+pub use defs::UNIT_DEFS;

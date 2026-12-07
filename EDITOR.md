@@ -31,3 +31,22 @@ Coordinates: canvas device pixels (0..1280, 0..720).
 ## Budget hook
 
 Placeholder: `used = sum of stroke areas` (circle area for first point + 2*d*distance per segment), `cap = 10_000.0`, `ok = used <= cap`. Real per-pixel cost unknown (REPORT.md Unknowns). Later lane replaces `BUDGET_CAP` and possibly the area formula.
+## Save / load and undo (app-side additions)
+
+The reference has no save/load (report §1: state in memory, `localStorage` only holds
+`battle-draw:muted`) and no undo (0 `undo`/`redo`/`ctrlKey`/`metaKey` occurrences in
+`c3e6031.pretty.js`). Both are app-side, added only because the lane brief asked for a
+reachable `persist` API and a decision on undo.
+
+- `src/editor/library.rs` — `Library` holds the slot names, selection, the temp-dir override
+  used by tests, and the last one-line note. Save writes a new slot; an overwrite writes the
+  selected one. `load_selected` replaces the drawing and resets history.
+- `src/editor/library_view.rs` — the picker panel, on the drawing area's top-left margin,
+  opened by the top bar's `menu` icon (the reference has the button but no documented
+  behaviour) or `O`/`L`.
+- `src/editor/history.rs` — `History` is a capped (`UNDO_LIMIT`) stack of `Change::{Push,
+  Remove, Clear}`. Clear is one step; an erase sweep records each removed stroke.
+- `src/editor/cursor.rs` — the brush ring, one brush diameter across.
+
+Files stay under 200 lines; tests live beside each module (`*_tests.rs`) and in
+`src/ui/tests_library.rs` for the rendered panel.

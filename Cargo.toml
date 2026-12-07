@@ -5,8 +5,22 @@ edition = "2024"
 license = "MIT"
 publish = false
 
+[features]
+# No output device at all: `cargo test --features null-audio`. Tests already take this
+# path on their own; the feature exists so a device-free build can be checked by hand.
+null-audio = []
+
+[profile.dev]
+opt-level = 3
+
+[profile.test]
+opt-level = 3
+
 [dependencies]
+cpal = "0.18.2"
 rune = { path = "../../experiments/rune-dev-snapshot/crates/rune" }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
 
 [patch.crates-io]
 wgpu-hal = { path = "../../experiments/rune-dev-snapshot/vendor/wgpu-hal" }

@@ -1,2 +1,8 @@
 /target
 .DS_Store
+
+# editors
+.vscode/
+.idea/
+*.swp
+*~

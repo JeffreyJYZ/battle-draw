@@ -1,0 +1,124 @@
+//! Six-state AI machine, ported from the extracted state enum.
+//!
+//! States and thresholds come from `SIM-EXTRACTION.md` §2:
+//! `Idle, Advance, Engage, Alert, Charge, Flee`. The extract gives the enum and
+//! the guards it reads but not every timer, so the timers below are marked as
+//! reconstructed rather than extracted.
+
+pub const IDLE: u8 = 0;
+pub const ADVANCE: u8 = 1;
+pub const ENGAGE: u8 = 2;
+pub const ALERT: u8 = 3;
+pub const CHARGE: u8 = 4;
+pub const FLEE: u8 = 5;
+
+/// Extracted: `u.hp[t] < 0.5 * u.maxHp[t]` starts flee behaviour (§2).
+/// Kept as one constant: the morale module owns it (`c3e6031.pretty.js:4319`).
+pub use super::morale::FLEE_HP_RATIO;
+
+/// Reconstructed: how long Alert is held before committing to Advance.
+pub const ALERT_HOLD: f32 = 0.4;
+
+/// Reconstructed: Charge hold after a strike. The extract shows
+/// `u.timer[i] = t.time + 0.95` next to `subState = 2`, so 0.95 is taken.
+pub const CHARGE_HOLD: f32 = 0.95;
+
+/// Reconstructed: disengage hysteresis multiplier over engage range.
+pub const DISENGAGE: f32 = 1.5;
+
+pub struct Ctx {
+    pub hp_ratio: f32,
+    pub dist: Option<f32>,
+    pub engage_range: f32,
+    pub alert_range: f32,
+}
+
+/// Pure decision function: current state + context -> next state.
+/// Returns the next state; the caller owns timers.
+pub fn decide(current: u8, ctx: &Ctx, now: f32, timer: f32) -> u8 {
+    if ctx.hp_ratio < FLEE_HP_RATIO {
+        return FLEE;
+    }
+    // A unit that has recovered is pulled back to Idle, which then re-decides.
+    let current = if current == FLEE { IDLE } else { current };
+    if current == CHARGE {
+        return if now < timer { CHARGE } else { ENGAGE };
+    }
+    let dist = match ctx.dist {
+        Some(d) => d,
+        None => return IDLE,
+    };
+    match current {
+        IDLE => {
+            if dist <= ctx.engage_range {
+                ENGAGE
+            } else if dist <= ctx.alert_range {
+                ALERT
+            } else {
+                ADVANCE
+            }
+        }
+        ALERT => {
+            if dist <= ctx.engage_range {
+                ENGAGE
+            } else if now >= timer {
+                ADVANCE
+            } else {
+                ALERT
+            }
+        }
+        ADVANCE => {
+            if dist <= ctx.engage_range {
+                ENGAGE
+            } else {
+                ADVANCE
+            }
+        }
+        ENGAGE => {
+            if dist > ctx.engage_range * DISENGAGE {
+                ADVANCE
+            } else {
+                ENGAGE
+            }
+        }
+        _ => IDLE,
+    }
+}
+
+/// The extracted decision, with the morale pass folded in.
+///
+/// Order matches the extraction: the morale system runs before movement and
+/// breaks a unit that has lost its nerve (`c3e6031.pretty.js:6123`); a unit
+/// already in Flee stays there until it rallies (`6141-6142`), never returning
+/// straight to Engage. Below half HP it flees regardless of morale (`4319`).
+pub fn decide_full(
+    current: u8,
+    ctx: &Ctx,
+    now: f32,
+    timer: f32,
+    block: &super::morale::Morale,
+    morale: f32,
+    state_time: f32,
+) -> u8 {
+    if ctx.hp_ratio < FLEE_HP_RATIO || super::morale::breaks(block, morale) {
+        return FLEE;
+    }
+    if current == FLEE {
+        // Regaining control: rally to Idle and decide again next tick.
+        return if super::morale::rallies(block, morale, state_time) {
+            IDLE
+        } else {
+            FLEE
+        };
+    }
+    decide(current, ctx, now, timer)
+}
+
+/// State entry timer. Only Alert and Charge read it.
+pub fn entry_timer(next: u8, now: f32) -> f32 {
+    match next {
+        ALERT => now + ALERT_HOLD,
+        CHARGE => now + CHARGE_HOLD,
+        _ => now,
+    }
+}
