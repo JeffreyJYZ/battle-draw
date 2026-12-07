@@ -81,6 +81,9 @@ pub(super) struct GeoLayer {
     /// Drawn only for a risen unit: the shader's `if (undead)` blocks (`:22213`).
     #[serde(default)]
     pub(super) undead: bool,
+    /// Drawn only when the skeleton bit is set: the rib cage and its ink (`:22213`).
+    #[serde(default)]
+    pub(super) skeletal: bool,
     pub(super) loops: Vec<GeoLoop>,
 }
 

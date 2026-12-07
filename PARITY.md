@@ -114,7 +114,7 @@ Bundle paths are relative to `research/assets/`; `c3` = `c3e6031.pretty.js`, `1b
 | 81 | Kill ring 50 000 | match | `src/sim/kill_log.rs:16-24`, `136-167` | `c3:14307` | FIFO ring, oldest overwritten, allocation deferred to the first record |
 | 82 | Layer geometry cache | match | `src/visuals/store.rs:19-25`, `97-169`, `src/visuals/tests/layers_walk.rs:69-92`, `src/visuals/tests/layers_budget.rs:74-132` | renderer detail (`c3:22209` header: precompiled per-shape programs) | parsed once behind a `OnceLock`, every lookup a static slice, zero allocation per draw after it; the per-frame cost is the Shape op list, measured under the 16.7 ms budget for 5000 units |
 | 83 | Hill sprite (mound with size, top hole, cap, grains, entrances turned by wander, charred when burning) | match | `src/visuals/hill.rs:91-184`, `hill_mound.rs`, `hill_shade.rs` | `m527:468-478` (`K`), `c3:22213` `antHillBean`, `c3:26339` | height `0.1 + 0.72*s` with `s = aimX/3`, spread 0.62, `PI/2 + wander`; approximations: vector fills with hard AA edges, a capped grain budget, and the wander angle from a per-index hash rather than the shared rng stream (so a cosmetic roll cannot shift the battle's rng) |
-| 84 | Skeleton rib cage over a raised body | missing | none | `c3:22213` `SKELETON_*` block, `c3:18439` `u.skeleton[f]=1`, `c3:26286` `v_shape` bit 262144 | every raised body is a skeleton in the bundle: its eye sockets get a pinprick and a see-through rib cage is cut out of its kit; we draw the living brush with a milky eye. The sim must publish `SnapMotion.skeletal: bool` (the row parallel to `units`, beside `undead`), and the cage's erase needs a mask `rune::Shape` does not have |
+| 84 | Skeleton rib cage over a raised body | differs | `src/visuals/skeleton.rs`, `src/visuals/draw.rs`, `tools/geom/skeleton.ts`, `src/visuals/tests/skeleton.rs` | `c3:22213` `SKELETON_*` block, `c3:18439` `u.skeleton[f]=1`, `c3:26286` `v_shape` bit 262144 | `SnapMotion.skeleton` is published and the body's fill is the shader's contour with its rib gaps as even-odd holes, plus the 0.05 ink band beside each; the eye is still the milky risen one rather than a socket with a pinprick, and `rune::Shape` has no erase op, so a gap shows what is under the body rather than the background |
 
 ## Last-wave claims, re-verified
 
@@ -213,10 +213,12 @@ would touch.
   tests whether any water footprint contains the point (`src/sim/toss.rs:101-105`).
 - **Skeleton rib cage**: every raise sets `u.skeleton[f] = 1` (`c3:18439`), the renderer packs it
   as `v_shape` bit 262144 (`c3:26286`) and the shader paints the see-through cage (`c3:22213`,
-  `SKELETON_*`). The sim must publish it as `SnapMotion.skeletal: bool`, on the motion row beside
-  `undead`; `SnapUnit`'s field set is frozen by exhaustive literals in `src/battle` and `src/ui`.
-  The cage also erases what was painted under it (`acc *= 1.0 - hole`), which `rune::Shape`'s
-  fill/stroke ops cannot express, so the renderer needs a mask path as well.
+  `SKELETON_*`). The sim publishes it as `SnapMotion.skeleton`, and `Motion::skeletal` carries it
+  to the renderer: the body fills the shader's contour with the rib gaps as even-odd holes, and
+  the 0.05 ink band is drawn beside them (`src/visuals/skeleton.rs`, `tools/geom/skeleton.ts`).
+  The shader also erases what was painted under the cage (`acc *= 1.0 - hole`), which
+  `rune::Shape`'s fill/stroke ops cannot express: a gap shows what is under the body, and an
+  exact see-through needs a mask or an erase op the renderer does not have.
 
 ## Blocked on unpublished state
 
@@ -234,7 +236,6 @@ them.
 | `v_spring.z` | the waterline drawn across a standing unit, and the ripple where it meets it | `c3:22213` (`waterG = v_spring.z / v_radius`, the in-water block) |
 | `v_spring.w` | a unit's swimming pose | `c3:22213` (`swimming = v_spring.w`) |
 | the naked / hatless bit | a Boar's or Cheetah's burnt-fur skin mix `mix(NAKED_SKIN, base, undead ? 0.45 : 0)`; `Motion.naked` is hard false | `c3:22213` `boarBean`/`cheetahBean` |
-| `SnapMotion.skeletal` (the skeleton bit, `v_shape & 262144`) | a raised body's see-through rib cage and its socket eyes; it belongs on the motion row beside `undead`, never `SnapUnit` | `c3:26286` (packed from `u.skeleton[i]`), `c3:22213` (`SKELETON_*`), set at `c3:18439` |
 | the water taint channel `t.b` | the plague's murk in water, its swirling edge | `c3:22220` `water.frag` (`t.b`), fed by `WaterField.taintAt` (`c3:12191+`) |
 
 ## Inherently absent
@@ -250,9 +251,9 @@ them.
 1. **Water and ice shading are still approximate** (rows 56-57): the ramp is keyed to the wrong
    channel, water is per-dab instead of one field, ice has one crack level per sheet, and the lake
    tint is a boolean inset.
-2. **Risen bodies are only partly undead** (rows 35, 84): no skeleton cage (the sim publishes no
-   skeleton bit and the cage needs an erasing draw), the Frog's overlays are unreachable (no Frog
-   brush), and the naked mix has no published flag.
+2. **Risen bodies are only partly undead** (rows 35, 84): the cage draws with holes but cannot
+   erase what is under it (no mask path), the eye is not yet a socket with a pinprick, the Frog's
+   overlays are unreachable (no Frog brush), and the naked mix has no published flag.
 3. **Beast joint motion stops at the base pose** (row 36): the Cheetah's crouch, the Ape's arm
    smash and the Giant's stomp are correct formulas nobody can reach.
 4. **The audio gate set is incomplete** (row 79): no `perSecond` budget, no `burst`/`always`

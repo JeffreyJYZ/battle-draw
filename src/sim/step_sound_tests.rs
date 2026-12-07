@@ -3,7 +3,7 @@
 
 use crate::sim::defs::index_of;
 use crate::sim::world::{self, World};
-use crate::sim::{step_sound, sway};
+use crate::sim::{slime, step_sound, sway};
 use crate::types::Vec2;
 
 fn world_with(name: &str) -> World {
@@ -62,13 +62,33 @@ fn run_named(w: &mut World, speed: f32, ticks: usize) -> Vec<String> {
     names(w, start)
 }
 
-/// A slime's footfall never queues Hop: that sound is its leap landing
-/// (`src/sim/slime.rs`), not the step cadence.
+/// A slime's Hop is its leap landing (`src/sim/slime.rs`), never its footfall:
+/// 10 s of the step cadence emits none, and one forced leap landing emits exactly
+/// one, so the two sources stay distinguishable.
 #[test]
-fn a_slime_footfall_never_emits_hop() {
+fn a_slime_hop_comes_from_the_leap_not_the_footfall() {
     let mut w = world_with("Slime");
-    let all = run_named(&mut w, 120.0, 600);
-    assert!(all.iter().all(|n| n != "Hop"), "a slime hopped: {all:?}");
+    let step_start = w.sounds.written();
+    for _ in 0..600 {
+        w.units[0].vel.x = 120.0;
+        sway::step(&mut w.units[0], 1.0 / 60.0);
+        step_sound::tick(&mut w, 1.0 / 60.0);
+    }
+    let footfall_hops = (step_start..w.sounds.written())
+        .filter(|&s| w.sounds.kind_name(s).as_deref() == Some("Hop"))
+        .count();
+    assert_eq!(footfall_hops, 0, "the footfall cadence emitted Hop");
+    // One forced leap: the landing is the only Hop after it.
+    w.units[0].slime.next_hop = 0.0;
+    let leap_start = w.sounds.written();
+    for _ in 0..40 {
+        w.time += 1.0 / 60.0;
+        slime::tick(&mut w, 0, None);
+    }
+    let landing_hops = (leap_start..w.sounds.written())
+        .filter(|&s| w.sounds.kind_name(s).as_deref() == Some("Hop"))
+        .count();
+    assert_eq!(landing_hops, 1, "a leap landing must emit exactly one Hop");
 }
 
 /// Only the Slime names `slime-hop` (`:7491-7494`); a Soldier still steps.

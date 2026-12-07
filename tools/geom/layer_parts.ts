@@ -42,6 +42,7 @@ export function eyeLayers(eyes: Op[]): Layer[] {
 			shade: 0,
 			pivot: [0, 0],
 			undead: false,
+			skeletal: false,
 		},
 		{
 			tag: "pupil",
@@ -52,6 +53,7 @@ export function eyeLayers(eyes: Op[]): Layer[] {
 			shade: 0,
 			pivot: [0, 0],
 			undead: false,
+			skeletal: false,
 		},
 	];
 }

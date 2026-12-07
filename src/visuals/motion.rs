@@ -73,9 +73,9 @@ pub struct Motion {
     /// yet, so the field draws false; see `shade::naked_tone` for the mix it would drive.
     pub naked: bool,
     /// Whether the unit is risen and its bones show, the shader's `skeletal`
-    /// (`(v_shape & 262144) != 0`, `:22213`). The sim does not publish it yet: it belongs
-    /// on the `SnapMotion` row beside `undead` (see PARITY.md), so it draws false and
-    /// the rib cage stays undrawn.
+    /// (`(v_shape & 262144) != 0`, `:22213`): the cage replaces the body's fill and its ink
+    /// band is drawn beside the ribs. Published as `SnapMotion::skeleton`
+    /// (`c3e6031.pretty.js:18439`).
     pub skeletal: bool,
     /// World time in seconds, the clock a darting pupil reads.
     pub time: f32,

@@ -42,6 +42,8 @@ export type Layer = {
 	pivot: [number, number];
 	/** Drawn only for a risen unit: the shader's `if (undead)` blocks (`:22213`). */
 	undead: boolean;
+	/** Drawn only when the skeleton bit is set (`skeletal`, `:22213`): the rib cage. */
+	skeletal: boolean;
 };
 
 /** The tags whose `min()` parts are limbs the shader steps one at a time. */
@@ -97,6 +99,7 @@ export function layersOf(name: string, ops: Op[], paints: Paint[] = []): Layer[]
 					shade: 0,
 					pivot: [0, 0],
 					undead: false,
+					skeletal: false,
 				});
 			});
 			continue;
@@ -113,6 +116,7 @@ export function layersOf(name: string, ops: Op[], paints: Paint[] = []): Layer[]
 				shade: 0,
 				pivot: pivotOf(o.tag, prim),
 				undead: false,
+				skeletal: false,
 			});
 		else body.push(o);
 	}
@@ -126,6 +130,7 @@ export function layersOf(name: string, ops: Op[], paints: Paint[] = []): Layer[]
 			shade: 0,
 			pivot: [0, 0],
 			undead: false,
+			skeletal: false,
 		});
 	out.push(...eyeLayers(eyes));
 	// The `paint()` calls over an existing part, which the silhouette never contains.
@@ -139,6 +144,7 @@ export function layersOf(name: string, ops: Op[], paints: Paint[] = []): Layer[]
 			shade: p.tag === SHADE_TAG ? BODY_SHADE : 0,
 			pivot: p.ops[0] ? pivotOf(p.tag, p.ops[0].p as Prim) : [0, 0],
 			undead: p.undead ?? false,
+			skeletal: false,
 		})),
 	);
 	// The shader's own order, so the renderer never sorts at draw time.

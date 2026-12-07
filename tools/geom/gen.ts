@@ -14,12 +14,14 @@
 import { writeFileSync } from "node:fs";
 import { EYES } from "./eyes.ts";
 import { BODY, layersOf } from "./layers.ts";
+import type { Layer } from "./layers.ts";
 import { areaOf, contours, type Loop, round } from "./march.ts";
 import { MASKS } from "./masks.ts";
 import { bodyShade, PAINTS, POSE_PAINTS, type Paint } from "./paints.ts";
 import { POSES } from "./poses.ts";
 import { evalPrim } from "./prims.ts";
 import { SHAPES, type Shape } from "./shapes.ts";
+import { skeletonLayers } from "./skeleton.ts";
 import { UNDEAD_PAINTS, beanRot } from "./undead.ts";
 import {
 	footStep,
@@ -71,10 +73,26 @@ function layerEntry(layer: ReturnType<typeof layersOf>[number]) {
 		pivot: layer.pivot.map(round),
 		/* Drawn only for a risen unit: the shader's `if (undead)` blocks. */
 		undead: layer.undead,
+		/* Drawn only when the skeleton bit is set: the rib cage and its ink. */
+		skeletal: layer.skeletal,
 		sdf: ops.map((o) => ({ op: o.op, tag: o.tag, prim: o.p })),
 		loops,
 		area: round(areaOf(loops)),
 	};
+}
+
+/**
+ * The rib cage a skeleton shows, spliced in where the shader draws it: the cage fill right after
+ * the body (it repaints the body's own colour, its gap holes cut), its ink at the end. A brush
+ * whose gaps miss its body marches the cage to nothing, so an empty pair is left out.
+ */
+function withSkeleton(name: string, ls: Layer[]): Layer[] {
+	const body = ls.find((l) => l.tag === "body");
+	if (!body) return ls;
+	const sk = skeletonLayers(name, body.ops);
+	if (sk.length === 0) return ls;
+	const at = ls.indexOf(body) + 1;
+	return [...ls.slice(0, at), sk[0], ...ls.slice(at), sk[1]];
 }
 
 const out = SHAPES.map((shape) => {
@@ -99,19 +117,25 @@ const out = SHAPES.map((shape) => {
 		return {
 			name: p.name,
 			...entry(posed),
-			layers: layersOf(drawn.name, posed.ops, [
-				...shade(drawn.name, p.ops),
-				...(POSE_PAINTS[`${drawn.name}/${p.name}`] ?? []),
-				...undead(),
-			]).map(layerEntry),
+			layers: withSkeleton(
+				drawn.name,
+				layersOf(drawn.name, posed.ops, [
+					...shade(drawn.name, p.ops),
+					...(POSE_PAINTS[`${drawn.name}/${p.name}`] ?? []),
+					...undead(),
+				]),
+			).map(layerEntry),
 		};
 	});
 	const rest = { ...drawn, ops: withEyes(drawn.ops) };
-	const layers = layersOf(drawn.name, rest.ops, [
-		...shade(drawn.name, drawn.ops),
-		...(PAINTS[drawn.name] ?? []),
-		...undead(),
-	]).map(layerEntry);
+	const layers = withSkeleton(
+		drawn.name,
+		layersOf(drawn.name, rest.ops, [
+			...shade(drawn.name, drawn.ops),
+			...(PAINTS[drawn.name] ?? []),
+			...undead(),
+		]),
+	).map(layerEntry);
 	return {
 		name: drawn.name,
 		body: drawn.body,

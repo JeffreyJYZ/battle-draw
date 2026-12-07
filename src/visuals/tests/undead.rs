@@ -132,8 +132,8 @@ fn the_guts_x_and_y_scales_follow_the_shaders_ratio() {
 
 #[test]
 fn a_false_skeleton_flag_changes_nothing() {
-    // The sim never publishes the skeleton bit, so the renderer draws no rib cage: a false flag is
-    // the identity, and a true one changes nothing until the field exists (see PARITY.md).
+    // The flag is the identity when false: the cage is drawn only when the sim publishes the
+    // skeleton bit (see `tests/skeleton.rs` for the true case and the cage itself).
     let plain = drawn(0, Motion::REST);
     assert_eq!(
         plain,
@@ -141,16 +141,6 @@ fn a_false_skeleton_flag_changes_nothing() {
             0,
             Motion {
                 skeletal: false,
-                ..Motion::REST
-            }
-        )
-    );
-    assert_eq!(
-        plain,
-        drawn(
-            0,
-            Motion {
-                skeletal: true,
                 ..Motion::REST
             }
         )

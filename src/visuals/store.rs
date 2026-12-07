@@ -90,6 +90,7 @@ fn leak_layers(raw: Vec<GeoLayer>) -> &'static [LayerDesc] {
             shade: l.shade,
             pivot: l.pivot,
             undead: l.undead,
+            skeletal: l.skeletal,
             loops,
         });
     }

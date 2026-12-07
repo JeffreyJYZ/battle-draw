@@ -44,6 +44,8 @@ pub use giant_eye::*;
 mod draw;
 pub use draw::*;
 
+mod skeleton;
+
 mod silhouette;
 pub use silhouette::*;
 
