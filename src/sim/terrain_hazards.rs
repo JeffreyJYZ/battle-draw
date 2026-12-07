@@ -35,7 +35,8 @@ pub const SWIM_DEPTH: f32 = 0.5;
 
 pub fn apply_solids(w: &mut World) {
     for i in 0..w.units.len() {
-        if !w.units[i].alive {
+        // A prop is planted where it was placed; nothing pushes a hill around.
+        if !w.units[i].alive || w.units[i].is_prop() {
             continue;
         }
         // A body in the air clears the wall (`c3e6031.pretty.js:17062`: wall

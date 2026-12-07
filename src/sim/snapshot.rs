@@ -68,6 +68,25 @@ pub struct SnapTerrain {
 pub struct SnapProjectile {
     pub pos: Vec2,
     pub kind: u8,
+    /// Extracted tracer trail length in px (`c3e6031.pretty.js:11466`, Sniper
+    /// 140), 0 when untraced. The renderer owns the drawing.
+    pub trail: f32,
+}
+
+/// One ant hill, the extracted `Y.e.AntHill` body (`module527.txt:407-467`).
+///
+/// The hill is a unit in the sim but not a *combatant*, so it is published on its
+/// own list: [`SnapUnit`] carries a palette brush and the HUD groups by brush, and
+/// a hill has neither. `hp_ratio` is what a renderer needs to show a hill being
+/// worn down, and `burning` to show it alight.
+#[derive(Clone, Debug, Default)]
+pub struct SnapHill {
+    pub pos: Vec2,
+    pub radius: f32,
+    pub hp_ratio: f32,
+    pub team: u8,
+    pub alive: bool,
+    pub burning: bool,
 }
 
 #[derive(Clone, Debug, Default)]
@@ -75,9 +94,14 @@ pub struct Snapshot {
     pub units: Vec<SnapUnit>,
     pub terrains: Vec<SnapTerrain>,
     pub projectiles: Vec<SnapProjectile>,
+    /// Every colony's hill body, drawn as scenery rather than as a unit.
+    pub hills: Vec<SnapHill>,
     pub samples: Vec<(f32, u32, u32)>,
     pub left_alive: u32,
     pub right_alive: u32,
+    /// The kill list, oldest first: empty unless the world's log is enabled
+    /// (`c3e6031.pretty.js:14298`; the report card's highlight tiles read it).
+    pub kills: Vec<super::kill_log::Kill>,
 }
 
 impl Snapshot {
@@ -85,7 +109,27 @@ impl Snapshot {
         self.units.clear();
         self.terrains.clear();
         self.projectiles.clear();
+        self.hills.clear();
+        self.kills.clear();
+        if w.records.kills.enabled {
+            self.kills.extend(w.records.kills.iter().copied());
+        }
         for u in &w.units {
+            // A prop is not a unit on the field: the hill is published on
+            // `hills` so the renderer draws it as scenery, not as a brush body.
+            if u.is_prop() {
+                if super::hill::is_hill(u) {
+                    self.hills.push(SnapHill {
+                        pos: u.pos,
+                        radius: u.radius,
+                        hp_ratio: u.hp_ratio(),
+                        team: u.team,
+                        alive: u.alive,
+                        burning: u.burning > 0.0,
+                    });
+                }
+                continue;
+            }
             let (pose, pose_variant) = super::pose::pose_for(u);
             self.units.push(SnapUnit {
                 pos: u.pos,
@@ -133,25 +177,24 @@ impl Snapshot {
                 self.projectiles.push(SnapProjectile {
                     pos: p.pos,
                     kind: 0,
+                    trail: p.trail,
                 });
             }
         }
         self.samples = w.samples.clone();
-        self.left_alive = w.units.iter().filter(|u| u.alive && u.team == 0).count() as u32;
-        self.right_alive = w.units.iter().filter(|u| u.alive && u.team == 1).count() as u32;
+        self.left_alive = w
+            .units
+            .iter()
+            .filter(|u| u.alive && u.team == 0 && !u.is_prop())
+            .count() as u32;
+        self.right_alive = w
+            .units
+            .iter()
+            .filter(|u| u.alive && u.team == 1 && !u.is_prop())
+            .count() as u32;
     }
 }
 
 #[cfg(test)]
-mod tests {
-    use super::super::world::World;
-    use super::*;
-
-    #[test]
-    fn rebuild_empty() {
-        let w = World::new(10.0, 10.0, 1);
-        let mut s = Snapshot::default();
-        s.rebuild(&w);
-        assert!(s.units.is_empty());
-    }
-}
+#[path = "snapshot_tests.rs"]
+mod tests;

@@ -46,6 +46,9 @@ pub struct RowLayer {
     pub accent: [f32; 3],
     pub blend: f32,
     pub mul: f32,
+    /// The rim width the part is inked at, 0 for a `paint()`-only part.
+    #[serde(default)]
+    pub ink: f32,
     pub loops: Vec<RowLoop>,
 }
 

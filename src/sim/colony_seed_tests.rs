@@ -62,9 +62,10 @@ fn a_drawn_ant_cluster_becomes_one_colony_with_a_reserve() {
         drawn,
         "the drawn ants did not all reach the reserve"
     );
-    // And they leave the field: a consumed ant is not a corpse.
+    // And they leave the field: a consumed ant is not a corpse. The hill body
+    // the colony emitted stays alive — it is scenery, not a reserve member.
     assert!(
-        w.units.iter().all(|u| !u.alive),
+        w.units.iter().all(|u| !u.alive || u.is_prop()),
         "an absorbed ant is still on the field"
     );
 }

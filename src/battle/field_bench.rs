@@ -31,7 +31,7 @@ fn unit(i: usize) -> SnapUnit {
             y: (i as f32 * 23.0) % t::CANVAS_H,
         },
         z: 0.0,
-        facing: (i as f32 * 0.7) % 6.28,
+        facing: (i as f32 * 0.7) % std::f32::consts::TAU,
         hp_ratio: 1.0,
         team: (i % 2) as u8,
         alive: true,
@@ -49,13 +49,17 @@ fn unit(i: usize) -> SnapUnit {
 }
 
 fn terrain(i: usize) -> SnapTerrain {
+    // All seven kinds, so the bench measures every layer's full shading, the tree's canopy
+    // included, not just the three ground shaders.
+    let kind = (i % 7) as u8;
     SnapTerrain {
-        kind: (i % 3) as u8,
+        kind,
         pos: Vec2 {
             x: (i as f32 * 57.0) % t::CANVAS_W,
             y: (i as f32 * 41.0) % t::CANVAS_H,
         },
         radius: 16.0,
+        canopy: if kind == 6 { 16.0 * 3.2 } else { 0.0 },
         ..SnapTerrain::default()
     }
 }

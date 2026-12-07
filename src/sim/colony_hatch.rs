@@ -5,7 +5,9 @@
 //! decision stay separate responsibilities.
 
 use super::colony::Colony;
-use super::colony_consts::{EGG_CAP, FOOD_PER_EGG, HATCH_INTERVAL, SOLDIER_FROM, SOLDIER_SHARE};
+use super::colony_consts::{
+    CORPSE_BURNED, CORPSE_FOOD, EGG_CAP, FOOD_PER_EGG, HATCH_INTERVAL, SOLDIER_FROM, SOLDIER_SHARE,
+};
 
 impl Colony {
     /// Extracted hatch step (`c3e6031.pretty.js:4579-4589`): spend food on eggs,
@@ -44,5 +46,23 @@ impl Colony {
             self.workers += 1;
             Some(false)
         }
+    }
+
+    /// The extracted HP-delta alarm (`c3e6031.pretty.js:4639-4641`):
+    /// `y = col.hillHp[e] - u.hp[hill]; col.hillHp[e] = u.hp[hill];
+    /// y > 0.5 && (col.alarmUntil[e] = time + N)`. This is the bundle's own
+    /// per-tick damage detection, and it is what raises the alarm here.
+    pub fn watch_hill_hp(&mut self, hp: f32, time: f32) {
+        if self.hill_hp - hp > 0.5 {
+            self.alarm_until = time + super::hill::ALARM_ON_DAMAGE;
+        }
+        self.hill_hp = hp;
+    }
+
+    /// The extracted `se` bank (`c3e6031.pretty.js:4419-4428`): one corpse is
+    /// eaten for `Yt.g * mass`, halved when it is burning.
+    pub fn bank_corpse(&mut self, mass: f32, burning: bool) {
+        let scale = if burning { CORPSE_BURNED } else { 1.0 };
+        self.food += CORPSE_FOOD * mass * scale;
     }
 }

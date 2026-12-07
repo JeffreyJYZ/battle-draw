@@ -65,7 +65,13 @@ pub fn apply_mines(w: &mut World) {
     for &ti in &to_remove {
         for k in 0..w.units.len() {
             if w.units[k].alive && w.terrains[ti].contains_inflated(w.units[k].pos, MINE_RADIUS) {
-                damage::apply(w, k, super::terrain::MINE_DAMAGE, -1);
+                damage::apply_cause(
+                    w,
+                    k,
+                    super::terrain::MINE_DAMAGE,
+                    -1,
+                    super::kill_log::CAUSE_BLAST,
+                );
             }
         }
     }

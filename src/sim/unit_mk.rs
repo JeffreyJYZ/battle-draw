@@ -22,6 +22,8 @@ pub fn mk_unit(id: u32, team: u8, def: usize, pos: Vec2) -> Unit {
         max_hp: d.hp,
         alive: true,
         cooldown: 0.0,
+        ammo: d.projectile.as_ref().map_or(0.0, |p| p.magazine()),
+        reload: 0.0,
         radius: d.radius,
         strength: d.strength.unwrap_or(1.0),
         water_pace: 1.0,
@@ -32,6 +34,7 @@ pub fn mk_unit(id: u32, team: u8, def: usize, pos: Vec2) -> Unit {
         morale: crate::sim::morale::for_unit(&d.name).baseline,
         bravery: 1.0,
         fear: 0.0,
+        noise: 0.0,
         flash: 1.0,
         hit_at: -1.0,
         stun: 0.0,
@@ -55,5 +58,8 @@ pub fn mk_unit(id: u32, team: u8, def: usize, pos: Vec2) -> Unit {
         next_think: 0,
         last_think: 0,
         stance: crate::sim::stance::Stance::default(),
+        corpse: crate::sim::unit::Corpse::default(),
+        haul: None,
+        necro: crate::sim::necromancer_state::Necro::default(),
     }
 }

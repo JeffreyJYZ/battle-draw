@@ -4,6 +4,7 @@ use super::*;
 use crate::app::{AppState, stroke};
 use crate::ui::dump::{dump, row_with_key};
 use crate::ui::theme as t;
+use rune::{Key, KeyEvent};
 
 const SIZE: (f32, f32) = (t::CANVAS_W, t::CANVAS_H);
 

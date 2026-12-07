@@ -114,7 +114,7 @@ impl TeamReport {
     }
 }
 
-/// The outcome: who won, the alive series, the duration, and the band.
+/// The outcome: who won, the alive series, the duration, the band, and the kill list.
 #[derive(Clone, Debug)]
 pub struct Outcome {
     pub winner: Option<TeamId>,
@@ -123,6 +123,9 @@ pub struct Outcome {
     /// The extracted outcome band (`c3e6031.pretty.js:9938-9947`), computed by
     /// `sim::battle_watch::Battle::band()` and read here.
     pub band: crate::sim::battle::Band,
+    /// The battle's kill ring, oldest first (`KillLog`): the report card's highlight
+    /// tiles read it (`c3e6031.pretty.js:8993-9398`). Empty unless the log was enabled.
+    pub kills: Vec<crate::sim::kill_log::KillRecord>,
 }
 
 #[cfg(test)]

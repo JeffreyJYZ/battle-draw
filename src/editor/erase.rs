@@ -79,14 +79,6 @@ pub fn cut(stroke: &Stroke, x: f32, y: f32, reach: f32) -> Vec<Stroke> {
     pieces
 }
 
-/// Whether `cut` would change the stroke at all, so a miss records no undo step.
-pub fn touches(stroke: &Stroke, x: f32, y: f32, reach: f32) -> bool {
-    let reach = reach.max(0.5);
-    resample(&stroke.points, reach * SAMPLE_FRACTION)
-        .iter()
-        .any(|p| inside(*p, x, y, reach))
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -133,12 +125,6 @@ mod tests {
     #[test]
     fn a_circle_over_the_whole_stroke_leaves_nothing() {
         assert!(cut(&line(0.0, 10.0), 5.0, 0.0, 100.0).is_empty());
-    }
-
-    #[test]
-    fn a_miss_records_nothing() {
-        assert!(!touches(&line(0.0, 300.0), 400.0, 400.0, 20.0));
-        assert!(touches(&line(0.0, 300.0), 150.0, 0.0, 20.0));
     }
 
     #[test]

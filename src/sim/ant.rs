@@ -11,9 +11,12 @@ use super::state;
 use super::world::{Unit, World, mk_unit};
 use crate::types::Vec2;
 
-/// True when a unit belongs to `colony` (match by spawn slot).
+/// True when a unit belongs to `colony` (match by spawn slot). A hill body
+/// carries the same owner stamp as its ants (`c3e6031.pretty.js:4503`) but is
+/// scenery, so it is never one of them: the bundle skips `AntHill` in every
+/// colony count (`:6740`).
 pub fn owns(u: &Unit, colony: &Colony) -> bool {
-    u.colony == colony.spawning && u.team == colony.team
+    u.colony == colony.spawning && u.team == colony.team && !u.is_prop()
 }
 
 /// Spawn one ant at `colony.hill` in `sub_state`, headed away from the hill.
@@ -58,10 +61,13 @@ pub fn spawn_ant(
     u.colony_state = colony.state;
     let cohort = colony.cohort;
     let faction = u.team;
-    let slot = w
-        .units
-        .iter()
-        .position(|o| !o.alive && o.colony == colony.spawning);
+    let slot = w.units.iter().position(|o| {
+        // The extracted free list (`:6907`) is one shared pool, not one per
+        // colony: a body whose corpse has already been eaten is free for anyone,
+        // while a body still waiting to be eaten is not.
+        let recyclable = o.colony == colony.spawning || o.corpse.eaten || o.corpse.gone;
+        !o.alive && !o.is_prop() && recyclable && o.corpse.claimed_by == 0
+    });
     let idx = match slot {
         Some(i) => {
             u.id = w.units[i].id;
@@ -107,7 +113,7 @@ pub fn try_spawn(w: &mut World, colony: &mut Colony) -> Option<usize> {
 pub fn live_ants(w: &World, colony: &Colony) -> u32 {
     w.units
         .iter()
-        .filter(|u| u.alive && u.colony == colony.spawning)
+        .filter(|u| u.alive && u.colony == colony.spawning && !u.is_prop())
         .count() as u32
 }
 
@@ -118,6 +124,7 @@ pub fn out_foraging(w: &World, colony: &Colony) -> u32 {
         .filter(|u| {
             u.alive
                 && u.colony == colony.spawning
+                && !u.is_prop()
                 && matches!(u.sub_state, state::ANT_FORAGING | state::ANT_RETURNING)
         })
         .count() as u32

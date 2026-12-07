@@ -1,10 +1,11 @@
 //! Drawing editor: white canvas, freehand draw, radius erase, brush size, undo.
 
 use crate::data::BRUSHES;
-use crate::types::{Drawing, Screen, Stroke};
+use crate::types::{Drawing, Screen, Stroke, Vec2};
 use crate::ui::theme;
 use rune::{Cx, El, canvas, col};
 
+mod brush_pick;
 mod canvas;
 mod chrome;
 mod count;
@@ -14,6 +15,7 @@ mod hint;
 mod history;
 mod keys;
 mod pointer;
+pub mod sweep;
 
 pub use count::drawing_unit_count;
 pub use cursor::BrushCursor;
@@ -39,6 +41,12 @@ pub struct EditorState {
     pub history: History,
     /// The ring drawn at the pointer.
     pub cursor: BrushCursor,
+    /// Where the last erase stroke ended, so one drag sweeps the segment between two pointer
+    /// events instead of stamping a circle at each end (`c3e6031.pretty.js:9663-9681`).
+    pub last_erase: Option<Vec2>,
+    /// The `#stats` debug block `Backquote` toggles (`1ba73cf.js` `toggleStats`). It carries the
+    /// loop metres the reference reads off its own loop, so it lives on the always-present state.
+    pub debug_stats: crate::ui::stats::Stats,
 }
 
 impl Default for EditorState {
@@ -61,6 +69,8 @@ impl EditorState {
             team_battle: false,
             history: History::new(),
             cursor: BrushCursor::hidden(),
+            last_erase: None,
+            debug_stats: crate::ui::stats::Stats::new(),
         }
     }
 
@@ -88,11 +98,6 @@ impl EditorState {
             .unwrap_or(0)
     }
 
-    /// Jump the panel to the tab holding the selected brush.
-    pub fn show_selected_brush(&mut self) {
-        self.tab_index = self.tab_for_selected();
-    }
-
     pub fn cycle_category(&mut self) {
         self.tab_index = (self.tab_index + 1) % crate::ui::palette::TAB_LABELS.len();
     }
@@ -101,6 +106,7 @@ impl EditorState {
     pub fn clear(&mut self) {
         self.history.clear(&mut self.drawing);
         self.current_stroke = None;
+        self.last_erase = None;
     }
 
     /// Appends `stroke` to the drawing as a recorded, undoable step. The real path is the
@@ -137,13 +143,6 @@ impl EditorState {
     /// unit-count pill when its predicate holds, so the caller hides it when this is false.
     pub fn has_units(&self) -> bool {
         self.unit_count() > 0
-    }
-
-    pub fn brush_name(&self) -> &'static str {
-        BRUSHES
-            .get(self.selected_brush)
-            .map(|b| b.name)
-            .unwrap_or("?")
     }
 }
 

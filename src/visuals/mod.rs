@@ -30,14 +30,24 @@ mod tests;
 mod palette;
 pub use palette::*;
 
+mod shade;
+pub use shade::*;
+
 mod draw;
 pub use draw::*;
 
 mod silhouette;
 pub use silhouette::*;
 
+mod canopy;
+pub use canopy::*;
+
 mod walk;
 pub use walk::*;
+
+mod hill;
+pub use hill::*;
+mod hill_mound;
 
 mod catalogue;
 mod desc;

@@ -108,6 +108,9 @@ mod bench;
 #[path = "body_tests.rs"]
 mod body_tests;
 #[cfg(test)]
+#[path = "colour_tests.rs"]
+mod colour_tests;
+#[cfg(test)]
 #[path = "emitters.rs"]
 mod emitters;
 #[cfg(test)]

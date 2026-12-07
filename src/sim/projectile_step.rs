@@ -1,0 +1,171 @@
+//! Per-tick projectile travel: wall bounces, body hits with penetration,
+//! plasma bursts and expiry.
+//!
+//! The bundle runs three projectile paths: `ct` for bullets, flames and plasma
+//! (`c3e6031.pretty.js:3565-3670`), `lt` for grenades (`:3671-3819`) and `ft`
+//! for arrows (`:3822-3920`). This port shares one step and reads the
+//! projectile's own fields to choose the path.
+
+use super::damage;
+use super::explosion::{self, Blast};
+use super::kill_log::CAUSE_BLOW;
+use super::projectile::{
+    BOUNCE_LIFE_FRACTION, BOUNCE_MIN_LIFE, BOUNCE_SCALE, BOUNCE_SCATTER, ICE_BOUNCE_SCALE,
+    ICE_BOUNCE_SCATTER, WALL_RESTITUTION,
+};
+use super::projectile_hit::{first_hit, shield_density};
+use super::terrain::TerrainKind;
+use super::world::{Projectile, World};
+use crate::types::Vec2;
+
+/// A body's extracted default density (`density ?? 1`, `c3:6358`). The port
+/// does not carry per-unit density, so every body is 1.
+pub const DEFAULT_DENSITY: f32 = 1.0;
+
+/// Move every live projectile one tick and resolve what it meets.
+pub fn projectile_hits(w: &mut World, dt: f32) {
+    let mut i = 0;
+    while i < w.projectiles.len() {
+        if w.projectiles[i].alive {
+            step_one(w, i, dt);
+        }
+        i += 1;
+    }
+    w.projectiles.retain(|p| p.alive);
+}
+
+fn step_one(w: &mut World, i: usize, dt: f32) {
+    let p = w.projectiles[i];
+    let from = p.pos;
+    let to = Vec2 {
+        x: from.x + p.vel.x * dt,
+        y: from.y + p.vel.y * dt,
+    };
+    // A solid wall stops a shot, bursts a plasma bolt, and turns a lobbed
+    // grenade back at half speed (`c3:3663`, `:6341`, `:3712-3722`).
+    if wall_at(w, to) {
+        if p.plasma {
+            burst(w, i, to);
+        } else if p.lobbed() {
+            w.projectiles[i].vel.x *= -WALL_RESTITUTION;
+            w.projectiles[i].vel.y *= -WALL_RESTITUTION;
+            w.projectiles[i].life -= dt;
+            if w.projectiles[i].life <= 0.0 {
+                expire(w, i);
+            }
+        } else {
+            w.projectiles[i].alive = false;
+        }
+        return;
+    }
+    if !p.lobbed()
+        && let Some((j, at)) = first_hit(w, &p, from, to)
+    {
+        if p.plasma {
+            burst(w, i, at);
+            return;
+        }
+        let owner = owner_of(w, &p);
+        // The hit body takes the full damage before any penetration is spent
+        // (`c3:6386-6389`), then `ot` scales what is left (`c3:3542-3543`).
+        damage::apply_cause(w, j, p.damage, owner, CAUSE_BLOW);
+        let density = DEFAULT_DENSITY + shield_density(w, j, p.pos);
+        if p.penetration > density {
+            let pen = p.penetration;
+            w.projectiles[i].damage *= (pen - density) / pen;
+            w.projectiles[i].penetration = pen - density;
+            w.projectiles[i].passed = j as i32;
+        } else {
+            w.projectiles[i].alive = false;
+            return;
+        }
+    }
+    w.projectiles[i].pos = to;
+    w.projectiles[i].life -= dt;
+    if w.projectiles[i].life <= 0.0 {
+        expire(w, i);
+    }
+}
+
+/// The extracted expiry (`c3:3771-3818`): water kills the relights, ice grants
+/// one, and a grenade with relights left scatters and flies again instead of
+/// detonating.
+fn expire(w: &mut World, i: usize) {
+    let mut p = w.projectiles[i];
+    let wet = at_kind(w, p.pos, TerrainKind::Water);
+    let ice = at_kind(w, p.pos, TerrainKind::Ice);
+    if wet {
+        p.bounces = 0;
+    }
+    if ice && p.scale < 2.0 {
+        p.scale = 2.0;
+        p.bounces = p.bounces.saturating_add(1);
+    }
+    if p.bounces > 0 {
+        p.bounces -= 1;
+        let scatter = if ice {
+            ICE_BOUNCE_SCATTER
+        } else {
+            BOUNCE_SCATTER
+        };
+        let a = scatter * w.rng.signed();
+        let scale = if ice { ICE_BOUNCE_SCALE } else { BOUNCE_SCALE };
+        let (sin, cos) = a.sin_cos();
+        p.vel = Vec2 {
+            x: (p.vel.x * cos - p.vel.y * sin) * scale,
+            y: (p.vel.x * sin + p.vel.y * cos) * scale,
+        };
+        p.life = (BOUNCE_LIFE_FRACTION * p.max_life).max(BOUNCE_MIN_LIFE);
+        p.max_life = p.life;
+        p.trail = -1.0;
+        w.projectiles[i] = p;
+        return;
+    }
+    if p.blast > 0.0 {
+        burst(w, i, p.pos);
+    } else {
+        w.projectiles[i].alive = false;
+    }
+}
+
+fn burst(w: &mut World, i: usize, at: Vec2) {
+    let p = w.projectiles[i];
+    let b = Blast {
+        radius: p.blast,
+        min_falloff: p.min_falloff,
+        damage: p.damage,
+        push: p.push,
+        stun: p.stun,
+        noise_radius: p.noise_radius,
+        plasma: p.plasma,
+        owner: owner_of(w, &p),
+    };
+    explosion::explode(w, at, &b);
+    w.projectiles[i].alive = false;
+}
+
+fn wall_at(w: &World, p: Vec2) -> bool {
+    w.terrains
+        .iter()
+        .any(|t| t.kind == TerrainKind::Wall && t.contains(p))
+}
+
+fn at_kind(w: &World, p: Vec2, kind: TerrainKind) -> bool {
+    w.terrains.iter().any(|t| t.kind == kind && t.contains(p))
+}
+
+/// The owner a projectile's hit or blast credits: the extracted
+/// `isCurrent(owner, ownerGen)` check (`c3e6031.pretty.js:3615-3616`,
+/// `3696-3697`). A unit slot is never reused here, so being alive is the whole
+/// test; a grenade dropped by a dying body therefore credits nobody.
+pub fn owner_of(w: &World, p: &Projectile) -> i32 {
+    if p.owner >= 0 && (p.owner as usize) < w.units.len() && w.units[p.owner as usize].alive {
+        p.owner
+    } else {
+        -1
+    }
+}
+
+#[cfg(test)]
+#[path = "projectile_step_tests.rs"]
+mod tests;

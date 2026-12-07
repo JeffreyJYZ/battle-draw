@@ -21,6 +21,9 @@ pub struct Morale {
     /// Extracted `deathFear` (`e.g. 12394`): the fear splat radius-weighted onto
     /// the field when this unit dies.
     pub death_fear: f32,
+    /// Extracted `panicFear` (`e.g. 12405`): the fear splatted when this unit's
+    /// morale breaks and it flees (`c3e6031.pretty.js:6133-6138`).
+    pub panic_fear: f32,
 }
 
 /// Never breaks and never rallies: the extracted default for a unit with no
@@ -38,7 +41,10 @@ pub const STEADY: Morale = Morale {
     min_flee_time: 0.0,
     drop_rate: 1.0,
     recover_rate: 1.0,
+    // The shared base block's fear weights were not extracted, so an
+    // unlisted body splats nothing.
     death_fear: 0.0,
+    panic_fear: 0.0,
 };
 
 /// Per-unit morale block. A table row, not a twelve-argument call site.
@@ -56,6 +62,7 @@ const fn m(
     drop: f32,
     recover: f32,
     death_fear: f32,
+    panic_fear: f32,
 ) -> Morale {
     Morale {
         baseline,
@@ -71,6 +78,7 @@ const fn m(
         drop_rate: drop,
         recover_rate: recover,
         death_fear,
+        panic_fear,
     }
 }
 
@@ -82,31 +90,53 @@ pub fn for_unit(name: &str) -> Morale {
     match name {
         // module466.txt:68-84
         "Soldier" => m(
-            0.82, 0.55, 0.0, 0.0, 0.0, 0.0, 0.22, 0.55, 2.5, 3.2, 0.2, 1.0,
+            0.82, 0.55, 0.0, 0.0, 0.0, 0.0, 0.22, 0.55, 2.5, 3.2, 0.2, 1.0, 0.5,
         ),
         // c3e6031.pretty.js:5564
-        "Roman" => m(0.92, 0.4, 0.0, 0.0, 0.0, 0.0, 0.2, 0.5, 2.0, 2.5, 0.35, 0.5),
+        "Roman" => m(
+            0.92, 0.4, 0.0, 0.0, 0.0, 0.0, 0.2, 0.5, 2.0, 2.5, 0.35, 0.5, 0.3,
+        ),
         // c3e6031.pretty.js:17284
         "Ape" => m(
-            0.85, 0.25, 0.06, 0.15, 0.35, 0.03, 0.12, 0.45, 3.0, 2.5, 0.12, 0.35,
+            0.85, 0.25, 0.06, 0.15, 0.35, 0.03, 0.12, 0.45, 3.0, 2.5, 0.12, 0.35, 0.25,
         ),
         // c3e6031.pretty.js:23160
         "Cheetah" => m(
-            0.85, 0.45, 0.05, 0.1, 0.25, 0.03, 0.3, 0.45, 2.5, 3.0, 0.35, 0.2,
+            0.85, 0.45, 0.05, 0.1, 0.25, 0.03, 0.3, 0.45, 2.5, 3.0, 0.35, 0.2, 0.1,
         ),
         // c3e6031.pretty.js:15588 (`morale: I`, the mounted block)
         "Cavalry" => m(
-            0.9, 0.25, 0.05, 0.3, 0.3, 0.02, 0.18, 0.5, 2.5, 2.0, 0.3, 0.5,
+            0.9, 0.25, 0.05, 0.3, 0.3, 0.02, 0.18, 0.5, 2.5, 2.0, 0.3, 0.5, 0.3,
         ),
         // c3e6031.pretty.js:13877
         "Rat" => m(
-            0.85, 0.08, 0.05, 0.04, 0.0, 0.03, 0.15, 0.5, 1.0, 4.0, 0.5, 0.4,
+            0.85, 0.08, 0.05, 0.04, 0.0, 0.03, 0.15, 0.5, 1.0, 4.0, 0.5, 0.4, 0.3,
         ),
         // c3e6031.pretty.js:22826 lists breakAt 0.12 and oddsWeight 0.3; the
         // rest is the shared block.
         "Ninja" => m(
-            0.9, 0.3, 0.02, 0.02, 0.2, 0.02, 0.12, 0.5, 2.0, 3.0, 0.3, 0.2,
+            0.9, 0.3, 0.02, 0.02, 0.2, 0.02, 0.12, 0.5, 2.0, 3.0, 0.3, 0.2, 0.0,
         ),
         _ => STEADY,
+    }
+}
+
+/// The fear a body splats when it dies and when it panics, `(deathFear,
+/// panicFear)` (`c3e6031.pretty.js:6613`, `:6133`). The morale table above
+/// carries the units that can break; the blocks of the others are listed here
+/// as far as the extraction states them. A unit whose block does not state
+/// them splats nothing rather than a guessed number.
+pub fn fear_weights(name: &str) -> (f32, f32) {
+    let m = for_unit(name);
+    if m.can_break {
+        return (m.death_fear, m.panic_fear);
+    }
+    match name {
+        "Alligator" => (0.2, 0.2), // c3:2145-2157
+        "Boar" => (0.4, 0.2),
+        "Snake" => (0.2, 0.2), // c3:20833-20835
+        // Read as zero: the Piranha and the Zombie declare 0 for both.
+        "Piranha" | "Zombie" => (0.0, 0.0),
+        _ => (0.0, 0.0),
     }
 }

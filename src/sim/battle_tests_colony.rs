@@ -6,8 +6,7 @@
 //! fields, because the audit's finding was that the loop was inert *in play*:
 //! unit-level hatch tests all passed while `food` stayed 0 for the whole battle.
 
-use crate::sim::colony_hill;
-use crate::sim::{battle, defs, state};
+use crate::sim::{battle, defs};
 use crate::types::{Drawing, Stroke, Vec2};
 
 /// A drawing with ants along a short stroke, the way a player draws a hill.
@@ -81,12 +80,22 @@ fn the_gettysburg_of_ants_is_stable() {
     assert_eq!(b.colonies.len(), 2, "a hill per side");
     let units_at_start = b.world.units.len();
     run(&mut b, 1800);
-    // The extracted loop never leaks units: an absorb frees one and the pour
-    // spends the worker it added, so the count stays put.
-    assert_eq!(
-        b.world.units.len(),
-        units_at_start,
-        "the colony loop churned its own ant list"
+    // The extracted loop never leaks: an absorb frees one and the pour spends the
+    // worker it added, so the count stays put — plus, at most, the bodies the
+    // dead still hold. A body is only recyclable once it has been eaten or
+    // absorbed (`u.free`, `module527.txt:351`), because until then it is food
+    // (`c3e6031.pretty.js:4419-4428`) and recycling it would destroy the haul.
+    let held = b
+        .world
+        .units
+        .iter()
+        .filter(|u| !u.alive && !u.corpse.gone && !u.corpse.eaten)
+        .count();
+    assert!(
+        b.world.units.len() <= units_at_start + held,
+        "the colony loop churned its own ant list: {} units from {units_at_start} \
+         with {held} un-eaten bodies",
+        b.world.units.len()
     );
     assert!(b.colonies.iter().any(|c| c.food > 0.0 || c.eggs > 0));
 }

@@ -104,12 +104,21 @@ pub(super) fn deaths(e: &mut Effects, w: &crate::sim::world::World, emit: bool) 
             u.pos.y,
             u.facing,
             u.radius * 2.0,
-            u.team,
+            look_color(u.def),
             phase,
             u.def as u32,
             u.burning > 0.0,
         );
     }
+}
+
+/// The colour a dead unit draws in: its own `look.color`, the same catalogue entry the living
+/// body uses (`sim::snapshot` maps `BrushId(def)` through `BRUSHES` the same way). A def past
+/// the catalogue is grey, never a panic.
+fn look_color(def: usize) -> (f32, f32, f32) {
+    crate::data::BRUSHES
+        .get(def)
+        .map_or((0.5, 0.5, 0.5), |b| b.color)
 }
 
 /// Which units dropped health this frame, and how hard they flash.

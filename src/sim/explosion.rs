@@ -1,0 +1,107 @@
+//! One explosion, the extracted `Q` (`c3e6031.pretty.js:11103-11205`).
+//!
+//! ```text
+//! if deep water and not plasma: damage *= 0.4, push *= 0.4
+//! noise splat 1.2 over noiseRadius
+//! for each body inside radius + its own radius:
+//!   falloff = max(minFalloff, 1 - dist / (radius + bodyRadius))
+//!   m = T(body, damage*falloff)                 // shield multiplier
+//!   push  body by dir * push*falloff*m / max(0.25, mass)
+//!   stun  body to max(stun, stun*falloff*m)
+//! ```
+//!
+//! Split from [`super::specials_apply`] so the blast stays one applier for a
+//! grenade, a barrel and a plasma bolt, and under the repo's per-file cap.
+
+use super::damage;
+use super::kill_log::CAUSE_BLAST;
+use super::motion;
+use super::terrain::TerrainKind;
+use super::world::World;
+use crate::types::Vec2;
+
+/// Extracted water damping for a non-plasma blast (`c3:11112`, `:11116`):
+/// damage and push are cut to 0.4 in deep water.
+pub const WATER_DAMAGE: f32 = 0.4;
+pub const WATER_PUSH: f32 = 0.4;
+/// Extracted blast noise splat (`c3:11183`): amount 1.2 over the noise radius.
+pub const BLAST_NOISE: f32 = 1.2;
+
+/// Everything one blast needs, read off the projectile block or the constants
+/// of a barrel/grenade.
+#[derive(Clone, Copy, Debug)]
+pub struct Blast {
+    pub radius: f32,
+    pub min_falloff: f32,
+    pub damage: f32,
+    pub push: f32,
+    pub stun: f32,
+    pub noise_radius: f32,
+    pub plasma: bool,
+    pub owner: i32,
+}
+
+/// True when `p` lies in a water body. The bundle asks `isDeepAt`; the port has
+/// no separate depth map, so any water cell counts, the same test
+/// [`super::damage::wet`] uses.
+pub fn in_water(w: &World, p: Vec2) -> bool {
+    w.terrains
+        .iter()
+        .any(|t| t.kind == TerrainKind::Water && t.contains(p))
+}
+
+/// Extracted `et` (`c3:11236-11243`): knock a body by `push / max(0.25, mass)`
+/// along the unit direction, and raise its stun to `stun`.
+pub fn knockback(w: &mut World, i: usize, dir: Vec2, push: f32, stun: f32) {
+    let mass = motion::motion_for(w.units[i].def).mass.max(0.25);
+    let l = push / mass;
+    w.units[i].vel.x += dir.x * l;
+    w.units[i].vel.y += dir.y * l;
+    if stun > w.units[i].stun {
+        w.units[i].stun = stun;
+    }
+}
+
+/// Apply one blast at `center`.
+pub fn explode(w: &mut World, center: Vec2, b: &Blast) {
+    let wet = !b.plasma && in_water(w, center);
+    let damage = if wet {
+        b.damage * WATER_DAMAGE
+    } else {
+        b.damage
+    };
+    let push = if wet { b.push * WATER_PUSH } else { b.push };
+    if b.noise_radius > 0.0 {
+        w.records
+            .fear
+            .splat_noise(center.x, center.y, BLAST_NOISE, b.noise_radius);
+    }
+    for k in 0..w.units.len() {
+        if !w.units[k].alive {
+            continue;
+        }
+        let pos = w.units[k].pos;
+        let dx = pos.x - center.x;
+        let dy = pos.y - center.y;
+        let d = (dx * dx + dy * dy).sqrt();
+        let reach = b.radius + w.units[k].radius;
+        if d > reach {
+            continue;
+        }
+        let fall = (1.0 - d / reach).max(b.min_falloff);
+        let m = damage::apply_cause(w, k, damage * fall, b.owner, CAUSE_BLAST);
+        let dir = if d > 0.001 {
+            Vec2 {
+                x: dx / d,
+                y: dy / d,
+            }
+        } else {
+            let a = w.rng.next_f32() * std::f32::consts::TAU;
+            Vec2 {
+                x: a.cos(),
+                y: a.sin(),
+            }
+        };
+        knockback(w, k, dir, push * fall * m, b.stun * fall * m);
+    }
+}

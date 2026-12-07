@@ -13,7 +13,7 @@ use rune::{El, TextCase, col, el, row, text};
 
 /// `.report-card`: white, 580 wide, 16 pt radius, its own header.
 pub fn card(outcome: &Outcome, report: &Report) -> El {
-    col()
+    let mut card = col()
         .key("report-card")
         .role("dialog")
         .label(super::result::title_text(outcome.winner))
@@ -26,7 +26,12 @@ pub fn card(outcome: &Outcome, report: &Report) -> El {
         .shadow(12.0, 40.0, rt::card_shadow())
         .child(head(outcome))
         .child(chart_panel(outcome))
-        .child(super::result_teams::team_panels(outcome, report))
+        .child(super::result_teams::team_panels(outcome, report));
+    // `.report-highlights` comes after the team panels (`1ba73cf.js`, module 2201).
+    if let Some(tiles) = super::result_highlight_view::tiles(outcome, report) {
+        card = card.child(tiles);
+    }
+    card
 }
 
 /// `.report-head`: the title, and the band-plus-clock sub line under it.

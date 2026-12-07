@@ -69,6 +69,12 @@ pub(super) struct GeoLayer {
     pub(super) blend: f32,
     #[serde(default = "one")]
     pub(super) mul: f32,
+    /// `inked()`'s rim width, body radii before the unit's `INKW`; 0 for a `paint()`-only part.
+    #[serde(default)]
+    pub(super) ink: f32,
+    /// How far the top of the part lifts towards white (`beanBody`'s shading); 0 for none.
+    #[serde(default)]
+    pub(super) shade: f32,
     pub(super) loops: Vec<GeoLoop>,
 }
 

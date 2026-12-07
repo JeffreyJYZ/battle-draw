@@ -53,6 +53,47 @@ pub const FORAGE_OUT_CAP: u32 = 4;
 /// (`c3e6031.pretty.js:4695`).
 pub const POUR_INTERVAL: f32 = 1.6;
 
+/// Extracted alarm pour cadence, `col.nextPour[e] = v + 0.08` (`:4657`).
+pub const ALARM_POUR: f32 = 0.08;
+
+/// Extracted alarm window, `col.alarmUntil[e] = time + N` with `N = 5`
+/// (`module527.txt:375`, `:449`, `:369`).
+pub const ALARM_HOLD: f32 = 5.0;
+
+/// Extracted corpse claim radius: the `nt` claim scan takes a body within 300 px
+/// of the hill, or 600 px for the colony that already owns it
+/// (`c3e6031.pretty.js:4723-4724`).
+pub const CORPSE_RADIUS: f32 = 300.0;
+
+/// Extracted corpse claim drop: a claim older than 90 s is released
+/// (`c3e6031.pretty.js:4604`, `time - col.claimedAt[q] > 90`).
+pub const CLAIM_HOLD: f32 = 90.0;
+
+/// Extracted bank for one corpse, `Yt.g * mass` (`c3e6031.pretty.js:4424`).
+/// `Yt.g` is module 527's export `g` (`module527.txt:12-13`), which resolves to
+/// `j = 3` (`:74`). A burning corpse banks half (`:4424`, `c ? 0.5 : 1`).
+pub const CORPSE_FOOD: f32 = 3.0;
+
+/// Extracted burning-corpse bank multiplier (`c3e6031.pretty.js:4424`).
+pub const CORPSE_BURNED: f32 = 0.5;
+
+/// Extracted `mass` fallback when a corpse's definition is missing: `:4422`
+/// reads `r ? r.mass : 1`.
+pub const CORPSE_MASS_FALLBACK: f32 = 1.0;
+
+/// Extracted corpse-pour cadence, `col.nextOut[e] = v + 0.15` after the colony
+/// pours a `Carrying` ant (`c3e6031.pretty.js:4675`).
+pub const CARRY_POUR: f32 = 0.15;
+
+/// Extracted reach at which a `Carrying` ant banks its corpse,
+/// `v < 0.5 * size[s] + 6` (`c3e6031.pretty.js:4627`); 6 is the floor for a
+/// corpse of no size.
+pub const CARRY_REACH: f32 = 6.0;
+
+/// Extracted claim staleness: `time - col.claimedAt[q] > 90` drops the claim and
+/// releases the corpse (`c3e6031.pretty.js:4604-4610`).
+pub const CLAIM_DROP: f32 = 90.0;
+
 /// Extracted forager travel budget, `u.timer[i] = v + 14` (`:4694`).
 pub const FORAGE_BUDGET: f32 = 14.0;
 

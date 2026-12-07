@@ -10,7 +10,6 @@
 use super::body;
 use super::{Effects, Puff, ghost, headgear, puffs};
 use crate::types::BrushId;
-use crate::ui::theme as t;
 use crate::visuals;
 use rune::{Color, Shape};
 
@@ -118,11 +117,9 @@ const PUFF_STEPS: usize = 40;
 
 /// One death: its body, then its ghost, in the bundle's order (`:27212-27221`).
 fn paint_death(sh: &mut Shape, pop: &crate::battle::effects::Pop, now: f32) {
-    let tint = if pop.team == 0 {
-        t::TEAM_RED
-    } else {
-        t::TEAM_BLUE
-    };
+    // The unit's own colour, never its team's: the reference stores `n.look.color` on the ghost
+    // (`:15788`) and paints both the body and the ghost with it (`:27238`, `:27680`).
+    let tint = pop.color;
     let facing = if pop.facing.cos() >= 0.0 { 1.0 } else { -1.0 };
     let radius = pop.scale / 6.0;
     // The body: the brush's own silhouette for its `1.1 s` window (`:27206`).

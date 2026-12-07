@@ -1,12 +1,23 @@
-//! The layers the shader paints: separate fills, their own colours, and a walk that steps.
+//! The layers the shader paints: separate fills, their own colours, a rim round each part, the
+//! paints made inside one, and a walk that steps.
 //!
 //! The defect this replaces drew each unit as one even-odd silhouette: the eyes were holes, the kit
-//! was the body colour, and nothing moved. Each test file here holds one half of the fix, reading the
-//! built `Shape` back rather than the data that fed it.
+//! was the body colour, every part met with no edge, and nothing moved. Each test file here holds
+//! one half of the fix, reading the built `Shape` back rather than the data that fed it.
 
+#[path = "layers_beast.rs"]
+mod layers_beast;
+#[path = "layers_budget.rs"]
+mod layers_budget;
 #[path = "layers_colour.rs"]
 mod layers_colour;
 #[path = "layers_fixture.rs"]
 mod layers_fixture;
+#[path = "layers_ink.rs"]
+mod layers_ink;
+#[path = "layers_paint.rs"]
+mod layers_paint;
+#[path = "layers_shade.rs"]
+mod layers_shade;
 #[path = "layers_walk.rs"]
 mod layers_walk;

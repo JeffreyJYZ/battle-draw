@@ -14,8 +14,8 @@ impl Battle {
         w.sample_timer += dt;
         if w.sample_timer >= 0.25 {
             w.sample_timer = 0.0;
-            let left = w.units.iter().filter(|u| u.alive && u.team == 0).count() as u32;
-            let right = w.units.iter().filter(|u| u.alive && u.team == 1).count() as u32;
+            let left = w.alive_of(0);
+            let right = w.alive_of(1);
             let t = self.duration;
             w.samples.push((t, left, right));
         }
@@ -28,18 +28,8 @@ impl Battle {
         if !self.started {
             return;
         }
-        let left = self
-            .world
-            .units
-            .iter()
-            .filter(|u| u.alive && u.team == 0)
-            .count();
-        let right = self
-            .world
-            .units
-            .iter()
-            .filter(|u| u.alive && u.team == 1)
-            .count();
+        let left = self.world.alive_of(0) as usize;
+        let right = self.world.alive_of(1) as usize;
         if left > 0 {
             self.fielded[0] = true;
         }
@@ -72,12 +62,7 @@ impl Battle {
         if start == 0 {
             return 0.0;
         }
-        let alive = self
-            .world
-            .units
-            .iter()
-            .filter(|u| u.alive && u.team == side)
-            .count() as u32;
+        let alive = self.world.alive_of(side) as u32;
         alive as f32 / start as f32
     }
 
@@ -95,19 +80,7 @@ impl Battle {
 
     /// The live count per side, for the result screen and the tests.
     pub fn result_metric(&self) -> (u32, u32) {
-        let l = self
-            .world
-            .units
-            .iter()
-            .filter(|u| u.alive && u.team == 0)
-            .count() as u32;
-        let r = self
-            .world
-            .units
-            .iter()
-            .filter(|u| u.alive && u.team == 1)
-            .count() as u32;
-        (l, r)
+        (self.world.alive_of(0), self.world.alive_of(1))
     }
 
     /// Force one tick past the holding gate and the win latch, for tests and the

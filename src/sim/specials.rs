@@ -55,6 +55,11 @@ pub const BARREL_BLAST_RADIUS: f32 = 70.0;
 pub const GRENADE_BLAST_RADIUS: f32 = 50.0;
 pub const GRENADE_BLAST_DAMAGE: f32 = 125.0;
 pub const GRENADE_MIN_FALLOFF: f32 = 0.2;
+/// `Ee.push` / `Ee.stun` / `Ee.noiseRadius` (`c3:4885-4887`): the knockback,
+/// stun and noise a grenade blast carries.
+pub const GRENADE_PUSH: f32 = 220.0;
+pub const GRENADE_STUN: f32 = 0.5;
+pub const GRENADE_NOISE_RADIUS: f32 = 380.0;
 /// Extracted Grenadier drop fuse `n = 0.9 * rng.range(0.85, 1.15)`
 /// (`c3e6031.pretty.js:5098`) and drop chance 0.25 (`5094`).
 pub const GRENADE_FUSE: f32 = 0.9;

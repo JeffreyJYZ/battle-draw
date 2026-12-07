@@ -88,6 +88,8 @@ impl AppState {
         });
         if let Some(b) = self.battle.as_mut() {
             b.world.sounds.clear();
+            // The report card's highlight tiles read the kill list, so a real battle keeps it.
+            b.world.records.kills.enabled = true;
             // Drawing is the trigger in normal mode: nothing holds the units back.
             b.started = !teams;
         }
@@ -127,6 +129,7 @@ impl AppState {
             series: b.world.samples.clone(),
             duration: b.duration,
             band: b.band(),
+            kills: b.world.records.kills.iter_records().copied().collect(),
         });
         self.audio.play(Sfx::Victory);
         self.screen = Screen::Result;
@@ -166,7 +169,12 @@ pub fn view(s: &AppState, cx: &mut Cx<AppState>) -> El {
             e
         }
         Screen::Battle => match &s.battle {
-            Some(b) => battle_view::render(b, s.paused, s.muted, viewport),
+            Some(b) => crate::ui::battle_debug::decorate(
+                battle_view::render(b, s.paused, s.muted, viewport),
+                b,
+                s,
+                viewport,
+            ),
             None => text("no battle").key("none"),
         },
         Screen::Result => match (&s.outcome, &s.report) {

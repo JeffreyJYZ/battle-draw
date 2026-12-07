@@ -2,8 +2,11 @@
 
 use super::*;
 use crate::battle::field;
+use crate::battle::terrain_ice::{ICE_LAKE, ICE_LAND};
+use crate::battle::terrain_water::WATER_DEEP;
 use crate::sim::snapshot::Snapshot;
 use crate::types::Vec2;
+use rune::Color;
 use rune::shape::Op;
 
 fn terrain(kind: u8, x: f32, radius: f32) -> SnapTerrain {

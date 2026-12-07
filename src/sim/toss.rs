@@ -90,7 +90,9 @@ pub fn integrate(w: &mut World, i: usize, dt: f32) -> f32 {
         u.stun = u.stun.max(LAND_STUN);
         let dmg = FALL_DAMAGE * impact / FALL_REF_SPEED;
         if dmg > 0.0 {
-            damage::apply(w, i, dmg, -1);
+            // The bundle applies the fall through `T` and then stamps Thrown
+            // (`c3e6031.pretty.js:11434-11435`), so the death is a throw.
+            damage::apply_cause(w, i, dmg, -1, super::kill_log::CAUSE_THROWN);
         }
         return impact;
     }

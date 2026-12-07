@@ -7,23 +7,8 @@ use super::rng::Rng;
 use super::terrain::Terrain;
 use crate::types::Vec2;
 
+pub use super::projectile::Projectile;
 pub use super::unit::{Unit, UnitKind, kind_of, mk_unit};
-
-#[derive(Clone, Copy, Debug)]
-pub struct Projectile {
-    pub pos: Vec2,
-    pub vel: Vec2,
-    pub damage: f32,
-    pub team: u8,
-    pub alive: bool,
-    pub life: f32,
-    /// Blast radius on expiry (0 = no blast). Extracted grenade `Ee.radius` 50.
-    pub blast: f32,
-    /// Extracted `minFalloff` floor (0.2 on a grenade blast).
-    pub min_falloff: f32,
-    /// Extracted `bounces` count (a grenade scatters on expiry).
-    pub bounces: u8,
-}
 
 pub struct World {
     pub units: Vec<Unit>,
@@ -45,6 +30,7 @@ pub struct World {
     /// total ever enrolled, `alive` the current size. A `casualtyRatio` is
     /// `1 - alive/joined`.
     pub cohorts: Vec<Cohort>,
+    pub records: super::records::Records,
 }
 
 /// One extracted cohort (`groups`). `size` is the live count, `joined` the total
@@ -55,7 +41,6 @@ pub struct Cohort {
     pub size: u32,
     pub faction: u8,
 }
-
 impl Cohort {
     /// Extracted `casualtyRatio(g)` (`c3e6031:2867`): `1 - size/joined`.
     pub fn casualty_ratio(&self) -> f32 {
@@ -86,6 +71,7 @@ impl World {
             right_strength: 0.0,
             sounds: crate::audio::Events::new(),
             cohorts: Vec::new(),
+            records: super::records::Records::new(w, h),
         }
     }
 
@@ -160,7 +146,8 @@ impl World {
         let mut sy = 0.0;
         let mut n = 0u32;
         for u in &self.units {
-            if u.alive && u.team == team {
+            // A prop is scenery at a fixed spot: it never pulls a centroid.
+            if u.alive && u.team == team && !u.is_prop() {
                 sx += u.pos.x;
                 sy += u.pos.y;
                 n += 1;
@@ -175,20 +162,23 @@ impl World {
             })
         }
     }
-}
 
-/// A terrain entry, for tests and hazard wiring.
-#[cfg(test)]
-pub fn mk_terrain(kind: super::terrain::TerrainKind, pos: Vec2, radius: f32) -> Terrain {
-    Terrain {
-        kind,
-        pos,
-        radius,
-        hp: super::terrain::max_hp(kind),
-        shape: super::terrain::shape_for(kind, 0.0),
+    /// Living combatants on `team`. The extracted count counts only
+    /// `TeamLeft`/`TeamRight` (`c3e6031:14224-14234`), so a hill never keeps a
+    /// side alive.
+    pub fn alive_of(&self, team: u8) -> u32 {
+        self.units
+            .iter()
+            .filter(|u| u.alive && u.team == team && !u.is_prop())
+            .count() as u32
     }
 }
 
+#[cfg(test)]
+#[path = "world_test_util.rs"]
+mod test_util;
+#[cfg(test)]
+pub use test_util::mk_terrain;
 #[cfg(test)]
 #[path = "retreat_cohort_tests.rs"]
 mod retreat_cohort_tests;

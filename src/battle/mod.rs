@@ -7,6 +7,17 @@ pub mod hud;
 pub mod terrain_layer;
 pub mod view;
 
+mod terrain_chips;
+mod terrain_detail;
+mod terrain_ice;
+mod terrain_net;
+mod terrain_wall;
+mod terrain_water;
+
+mod perch;
+
+pub mod canopy_front;
+
 #[cfg(test)]
 #[path = "field_fixture.rs"]
 mod field_fixture;
@@ -14,6 +25,10 @@ mod field_fixture;
 #[cfg(test)]
 #[path = "field_unit_tests.rs"]
 mod field_unit_tests;
+
+#[cfg(test)]
+#[path = "field_hill_tests.rs"]
+mod field_hill_tests;
 
 #[cfg(test)]
 #[path = "field_bench.rs"]

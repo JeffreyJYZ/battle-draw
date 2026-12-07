@@ -97,11 +97,15 @@ fn a_hill_past_sixteen_indoors_hatches_soldiers_at_the_twenty_percent_share() {
         at > first_sixteen.unwrap(),
         "a soldier hatched before the sixteen-indoor gate"
     );
-    // The extracted share is `soldiers < 0.2 * (n + 1)`, so the colony sits at
-    // or under 20% soldiers.
+    // The extracted gate is `soldiers < 0.2 * (n + 1)` (`c3e6031.pretty.js:4588`),
+    // evaluated **before** the hatch. A hatch therefore leaves the reserve at
+    // `ceil(0.2 * (n + 1))` soldiers, not at `0.2 * (n + 1)`: with 42 indoors and
+    // 8 soldiers the gate is 8 < 8.6 and the colony then holds 9. So the share
+    // bound is the ceiling of the gate, which is what the reserve can reach.
+    let bound = (SOLDIER_SHARE * (indoors as f32 + 1.0)).ceil();
     assert!(
-        (c.soldiers as f32) <= SOLDIER_SHARE * (indoors as f32 + 1.0),
-        "{} soldiers of {indoors} indoors is over the {} share",
+        (c.soldiers as f32) <= bound,
+        "{} soldiers of {indoors} indoors is over the {} share (bound {bound})",
         c.soldiers,
         SOLDIER_SHARE
     );

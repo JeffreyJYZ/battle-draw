@@ -2,10 +2,11 @@
 //! mode, wheel resizes.
 //!
 //! The brush ring follows the pointer whether or not a button is down, and tints for erase while
-//! the secondary button drags or erase mode is on, as the reference's `#brush` does. Erase cuts
-//! a circle out of the drawn field (see [`super::erase`]), so a stroke it crosses is split.
+//! the secondary button drags or erase mode is on, as the reference's `#brush` does. Erase sweeps
+//! the circle along the drag (see [`super::sweep`]), so a stroke it crosses is split and every
+//! unit it covers leaves the field.
 
-use super::{BrushCursor, EditorState, erase};
+use super::{BrushCursor, EditorState, sweep};
 use crate::types::{Stroke, Vec2};
 use crate::ui::theme;
 
@@ -42,8 +43,10 @@ pub fn on_drag(st: &mut EditorState, d: &mut rune::Drag, tx: &mut rune::Tx) {
             {
                 st.history.push(&mut st.drawing, cs);
             }
-            // Erase mode persists across strokes; only the press-and-erase state clears.
+            // Erase mode persists across strokes; only the press-and-erase state clears, and the
+            // sweep forgets where the last drag ended so the next press starts a fresh circle.
             st.erasing = st.erase_mode;
+            st.last_erase = None;
             tx.live_only();
         }
     }
@@ -67,26 +70,14 @@ pub fn set_cursor(st: &mut EditorState, x: f32, y: f32, tx: &mut rune::Tx) {
     tx.live_only();
 }
 
-/// Cuts the erase circle at `(x, y)` out of every stroke, as one undoable step.
+/// Sweeps the erase circle from the drag's last point to `(x, y)`, as one undoable step.
 ///
-/// The circle's radius is the brush radius, matching the ring the pointer shows, so the erase
-/// removes exactly what fills the visible circle. A stroke the circle crosses is split into the
-/// runs that survive (see [`erase::cut`]); a miss records nothing.
+/// The circle's radius is the brush radius, matching the ring the pointer shows, and the sweep
+/// covers the whole segment since the previous event, so a fast drag leaves no strand behind
+/// (`c3e6031.pretty.js:9669-9680`). A stroke the circle crosses is split into the runs that
+/// survive (see [`sweep::erase_drawing`] and [`super::erase::cut`]).
 pub fn erase_near(st: &mut EditorState, x: f32, y: f32) {
-    let reach = st.brush_size * 0.5;
-    if !st
-        .drawing
-        .strokes
-        .iter()
-        .any(|s| erase::touches(s, x, y, reach))
-    {
-        return;
-    }
-    let mut next: Vec<Stroke> = Vec::with_capacity(st.drawing.strokes.len());
-    for stroke in &st.drawing.strokes {
-        next.extend(erase::cut(stroke, x, y, reach));
-    }
-    st.history.replace(&mut st.drawing, next);
+    sweep::erase_drawing(st, x, y);
 }
 
 /// Wheel over the canvas resizes the brush by one step.

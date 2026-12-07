@@ -9,7 +9,7 @@
 
 import type { Prim } from "./prims.ts";
 
-export type Op = { op: "u" | "s"; p: Prim; tag: string };
+export type Op = { op: "u" | "s"; p: Prim; tag: string; ink?: number };
 export type Shape = {
   name: string;
   /** The SDF family the reference draws this brush with. */
@@ -46,7 +46,7 @@ const Y = (c: [number, number], r: [number, number], v: number): Prim => ({
   r,
   cut: { kind: "y", v },
 });
-const add = (p: Prim, tag: string): Op => ({ op: "u", p, tag });
+const add = (p: Prim, tag: string, ink?: number): Op => ({ op: "u", p, tag, ink });
 /** A hole in the fill: the ice sheet's chip. Eyes are `add` now, not holes (see `layers.ts`). */
 const sub = (p: Prim, tag: string): Op => ({ op: "s", p, tag });
 

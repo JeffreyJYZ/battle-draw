@@ -28,7 +28,10 @@ pub fn seed_world(w: &mut World) -> Vec<Colony> {
             // Claim the cluster: the extracted `init` walks the same radius and
             // stamps `u.colony[i] = e + 1` (`:151`).
             for (i, u) in w.units.iter_mut().enumerate() {
-                if claimed[i] || u.team != team || !colony_hill::is_ant(u.def) {
+                if claimed.get(i).copied().unwrap_or(true)
+                    || u.team != team
+                    || !colony_hill::is_ant(u.def)
+                {
                     continue;
                 }
                 let (dx, dy) = (u.pos.x - s.hill.x, u.pos.y - s.hill.y);
@@ -45,6 +48,11 @@ pub fn seed_world(w: &mut World) -> Vec<Colony> {
             let mut col = Colony::seeded(team, s.hill, slot, cohort);
             col.workers = s.workers;
             col.soldiers = s.soldiers;
+            // The colony emits its own hill body (`c3e6031.pretty.js:4501`), a real
+            // unit that can be shot and burned and whose death stops the colony
+            // (`:4562`). `col.hill[i]` is its index, `col.hillHp` its max.
+            let hi = super::hill::spawn_hill(w, s.hill, team, slot);
+            col.hill_unit = Some(hi);
             colonies.push(col);
         }
     }
@@ -52,8 +60,10 @@ pub fn seed_world(w: &mut World) -> Vec<Colony> {
     // next pour (the extracted free list, `c3e6031.pretty.js:6907`), so nothing is
     // lost and no live body is ever freed underneath the death pass.
     for (i, u) in w.units.iter_mut().enumerate() {
-        if claimed[i] {
+        if claimed.get(i).copied().unwrap_or(false) && !u.is_prop() {
             u.alive = false;
+            // Absorbed, not killed: nothing is left for another colony to eat.
+            u.corpse.gone = true;
         }
     }
     colonies

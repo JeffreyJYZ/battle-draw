@@ -101,7 +101,7 @@ impl Pops {
         y: f32,
         facing: f32,
         scale: f32,
-        team: u8,
+        color: (f32, f32, f32),
         phase: f32,
         brush: u32,
         burning: bool,
@@ -111,7 +111,7 @@ impl Pops {
             y,
             facing,
             scale,
-            team,
+            color,
             phase,
             age: 0.0,
             // The ghost outlives the body: its own window is `0.35 + 1.2 = 1.55 s`
