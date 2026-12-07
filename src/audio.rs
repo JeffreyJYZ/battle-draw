@@ -77,13 +77,19 @@ pub struct Engine {
 }
 
 impl Engine {
-    /// Build from argv: `--no-audio` disables the device and keeps the mixer.
-    pub fn from_args() -> Self {
-        Self::new(!std::env::args().any(|a| a == "--no-audio"))
+    /// [`Self::from_args_muted`] with the saved flag applied: `--no-audio` disables the
+    /// device and keeps the mixer, and an already-saved mute makes the stream's very first
+    /// render silent, as the reference's `master.gain.value = this.muted ? 0 : 0.8`
+    /// (`c3e6031.pretty.js:7913`) does.
+    pub fn from_args_muted(muted: bool) -> Self {
+        Self::new_muted(!std::env::args().any(|a| a == "--no-audio"), muted)
     }
 
-    pub fn new(enabled: bool) -> Self {
-        let mixer = Arc::new(Mutex::new(Mixer::new()));
+    /// A device on or off, muted at construction: `false`/`false` is the test and demo shape.
+    pub fn new_muted(enabled: bool, muted: bool) -> Self {
+        let mut mixer = Mixer::new();
+        mixer.set_muted(muted);
+        let mixer = Arc::new(Mutex::new(mixer));
         #[cfg(any(test, feature = "null-audio"))]
         let stream = None;
         #[cfg(all(not(test), not(feature = "null-audio")))]

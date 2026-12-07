@@ -1,8 +1,9 @@
 //! App state machine: Editor -> Battle -> Result, and the view for each screen.
 
-use crate::audio::{Engine, Sfx};
+use crate::audio::Sfx;
 use crate::battle::view as battle_view;
 use crate::editor;
+use crate::prefs::MutePref;
 use crate::sim::battle::Battle;
 use crate::sim::clock::Clock;
 use crate::types::Screen;
@@ -24,6 +25,8 @@ pub struct AppState {
     pub seed: u64,
     pub ticks: u64,
     pub audio: crate::audio::Engine,
+    /// The persisted mute flag: read once here, written only on a toggle.
+    pub mute_pref: MutePref,
     /// The team-mode value the field was last built for. The switch lives in the
     /// editor, so the app watches the edge here and applies the bundle's rule once.
     pub team_applied: bool,
@@ -36,33 +39,6 @@ impl Default for AppState {
 }
 
 impl AppState {
-    pub fn new() -> Self {
-        Self::with_audio(Engine::from_args())
-    }
-
-    /// The demo and any headless path build with the device off: `--no-audio` behaviour
-    /// without reading argv, so a test binary or CI never opens an output device.
-    pub fn headless() -> Self {
-        Self::with_audio(Engine::new(false))
-    }
-
-    fn with_audio(audio: Engine) -> Self {
-        Self {
-            screen: Screen::Editor,
-            editor: editor::EditorState::new(),
-            battle: None,
-            outcome: None,
-            clock: Clock::new(),
-            last_time: None,
-            paused: false,
-            muted: false,
-            seed: 1,
-            ticks: 0,
-            audio,
-            team_applied: false,
-        }
-    }
-
     /// The extracted `startRound()` (`c3e6031.pretty.js:10427-10432`): release the
     /// holding gate so the sim begins ticking, clearing pause and playing the click.
     /// The Start button, and `Enter` on the battle screen, both call this.
@@ -144,10 +120,13 @@ impl AppState {
         self.screen = Screen::Result;
     }
 
-    /// The mute toggle: `m` flips the flag and hands it to the engine.
+    /// The mute toggle: `m` flips the flag, hands it to the engine, and writes it once
+    /// — the reference's `toggleMute` (`c3e6031.pretty.js:7982-7997`), whose
+    /// `localStorage.setItem` runs on every toggle and only then.
     pub fn toggle_mute(&mut self) {
         self.muted = !self.muted;
         self.audio.set_muted(self.muted);
+        self.mute_pref.store(self.muted);
     }
 
     pub fn rematch(&mut self) {
