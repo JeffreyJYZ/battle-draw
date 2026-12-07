@@ -15,6 +15,11 @@ pub(super) fn move_by_state(
     goal: Option<Vec2>,
     dt: f32,
 ) {
+    // The Slime's leap owns the body while airborne: the extracted brain returns
+    // before it steers (`c3e6031.pretty.js:18757-18758`).
+    if super::slime::steers(w, i, dt) {
+        return;
+    }
     let st = w.units[i].state;
     // A goal produced by the state, before flock and standoff are layered on.
     let seek = |w: &mut World, want: Vec2, dt: f32| {

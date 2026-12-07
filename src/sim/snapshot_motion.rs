@@ -43,6 +43,10 @@ pub struct SnapMotion {
     /// The eye-dart seed, `(0.618034 * index) % 1` (`:26375`): each Giant's pupil
     /// is on its own beat.
     pub dart_seed: f32,
+    /// The Slime's leap height in px, the renderer's `lift` (`:24300-24305`):
+    /// `4 * 0.9 * radius * n * (1 - n)` through the 0.32 s hop. 0 for every other
+    /// brush and while grounded.
+    pub hop_lift: f32,
 }
 
 /// How grown one hill is, parallel to `Snapshot::hills`.

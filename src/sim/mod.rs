@@ -48,6 +48,7 @@ pub mod projectile_step;
 pub mod records;
 pub mod result;
 pub mod rng;
+pub mod slime;
 pub mod snapshot;
 pub mod spawn;
 pub mod spawn_unit;

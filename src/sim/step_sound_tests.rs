@@ -62,21 +62,13 @@ fn run_named(w: &mut World, speed: f32, ticks: usize) -> Vec<String> {
     names(w, start)
 }
 
-/// A slime's locomotion cycle queues Hop; a still slime never reaches it.
+/// A slime's footfall never queues Hop: that sound is its leap landing
+/// (`src/sim/slime.rs`), not the step cadence.
 #[test]
-fn a_hopping_slime_emits_hop_and_a_still_one_does_not() {
+fn a_slime_footfall_never_emits_hop() {
     let mut w = world_with("Slime");
-    let moving = run_named(&mut w, 120.0, 600);
-    assert!(!moving.is_empty(), "a moving slime never hopped");
-    assert!(
-        moving.iter().all(|n| n == "Hop"),
-        "a slime emitted {moving:?}"
-    );
-    let mut still = world_with("Slime");
-    assert!(
-        run_named(&mut still, 0.0, 600).is_empty(),
-        "a still slime hopped"
-    );
+    let all = run_named(&mut w, 120.0, 600);
+    assert!(all.iter().all(|n| n != "Hop"), "a slime hopped: {all:?}");
 }
 
 /// Only the Slime names `slime-hop` (`:7491-7494`); a Soldier still steps.

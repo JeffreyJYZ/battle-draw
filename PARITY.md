@@ -130,7 +130,7 @@ the claim is in the code and the rest is not.
 | Layered audio voices | match | one event starts every named voice, up to four (`route.rs:25-128`, `mixer/play.rs:56-61`), tested in `audio/tests/route.rs:14-51` |
 | Seeded gates | partial | the ring's routing stream is seeded from the battle seed (`events.rs:65-74`, `world.rs:77`) and the 8/frame + 0.1 s windows are ported (`gates.rs`); the `perSecond` budget and `burst`/`always` exemptions are not (`c3:8201-8237`) |
 | Flame emission site | differs | the Dragon emits Flame at size 3 from its attack branch (`c3:1639`, `c3:1855`) and the Flamethrower size 1 beside its projectile (`c3:4868`); we emit size 1 for both beside the projectile (`attack_fire.rs:102-105`) |
-| Hop emission site | differs | the Slime emits Hop when a leap lands (`c3:18760-18766`); we emit it on the footfall phase because the port has no leap state (`step_sound.rs:62-78`) |
+| Hop emission site | match | the Slime emits Hop when a leap lands (`c3:18760-18766`) and the leap state is ported (`src/sim/slime.rs`); no other brush emits it |
 | Cough emission site | match | past onset, 0.8 s wait, 0.22/s roll, person-only routing (`plague_cough.rs:18-32`, `c3:12510-12520`, `c3:7489-7490`) |
 | Rib lenses | match | Boar/Rat/Alligator/Cheetah rib stripes are the exact band∩lens polygon (`tools/geom/ribs.ts`) and draw only when risen (`draw.rs:119-122`); a Giant's rot and its risen arm draw too, and the Frog's rot is transcribed but has no Frog brush to draw on |
 | Rot clip | match | a risen body's rot is clipped to its inked body at the widest ink a unit can carry (`OL_MAX`, `tools/geom/ink.ts`), so it stays inside the runtime rim `OL_BASE · INKW` at every radius |
@@ -199,8 +199,6 @@ would touch.
   size 1 for both beside the projectile (`src/sim/attack_fire.rs:45-47`, `102-105`).
 - **Trample sound size**: the bundle emits `Trample` at size 1.6 (`c3:21505`); we pass 1.0
   (`src/sim/attack.rs:88-94`).
-- **Slime Hop trigger**: the bundle emits it when a leap lands (`c3:18760-18766`); we emit it on
-  the footfall phase (`src/sim/step_sound.rs:62-78`).
 - **Necromancer teleport puffs**: `I()` adds six puffs of size 0.7 at the landing
   (`c3:18611-18630`); `teleport` adds none (`src/sim/necromancer_seek.rs:70-83`).
 - **Teleport and Raise sounds**: the bundle emits both (`c3:18611-18630` for the teleport,

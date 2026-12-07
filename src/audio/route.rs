@@ -20,12 +20,14 @@ mod arms;
 mod arms_combat;
 mod death;
 mod layer;
+mod shock;
 
 pub(crate) use layer::Layer;
 
-/// The most voices one arm names in this port: a Giant strike or a trample
-/// names three, a charge two. Bounded so a route stays a fixed array.
-pub(crate) const MAX_LAYERS: usize = 4;
+/// The most voices one arm names in this port: a WaterShock names up to eight
+/// (`:7468`), a Giant strike or a trample three, a charge two. Bounded so a
+/// route stays a fixed array.
+pub(crate) const MAX_LAYERS: usize = 8;
 
 /// What one event resolves to: the named layers in the reference's order (only
 /// the first `len` are live), and whether any of them has samples.
@@ -141,7 +143,8 @@ impl Event {
             Shot => Route::plays(Preset::Shot),
             BulletHit | Ricochet => Route::plays(Preset::Hit),
             Bow | BowDraw | ArrowHit | Throw | HatOff | Bounce => Route::plays(Preset::Arrow),
-            WaterShock | Lightning | Spell | Raise | Teleport => Route::plays(Preset::Spell),
+            WaterShock => shock::water_shock(random),
+            Lightning | Spell | Raise | Teleport => Route::plays(Preset::Spell),
             Steam | IceCrack | IceBreak | Splash => Route::plays(Preset::Splash),
             Explosion => Route::plays(Preset::Blast),
             MineArm => Route::plays(Preset::Mine),

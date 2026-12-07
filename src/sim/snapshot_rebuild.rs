@@ -78,6 +78,7 @@ impl Snapshot {
                 skeleton: u.skeleton,
                 time: w.time,
                 dart_seed: (DART_SPREAD * i as f32) % 1.0,
+                hop_lift: u.slime.lift,
             });
         }
         for t in &w.terrains {

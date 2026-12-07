@@ -68,6 +68,7 @@ pub fn push_unit(
         corpse: super::unit::Corpse::default(),
         haul: None,
         necro: super::necromancer_state::Necro::default(),
+        slime: super::slime::Slime::default(),
         skeleton: false,
         anim: super::anim::Anim::seeded(*id),
         generation: 0,

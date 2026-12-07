@@ -48,6 +48,12 @@ impl Mixer {
 
     /// Fill the pool without the gates, so eviction policy is tested on its own.
     pub(crate) fn fill_for_test(&mut self) {
+        self.fill_for_test_at(PRESETS[Preset::Thud as usize].priority);
+    }
+
+    /// [`Self::fill_for_test`] with every slot at `priority`, so a refusal can be
+    /// tested against a pool nothing new outranks.
+    pub(crate) fn fill_for_test_at(&mut self, priority: u8) {
         let spec = &PRESETS[Preset::Thud as usize];
         for slot in 0..VOICES {
             let started = self.clock - slot as f32 * 0.001;
@@ -58,7 +64,7 @@ impl Mixer {
                 gain: spec.volume,
                 left: 1.0,
                 right: 1.0,
-                priority: spec.priority,
+                priority,
                 started,
                 wait: 0.0,
                 ends: started + 1.0,

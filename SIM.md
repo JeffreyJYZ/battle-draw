@@ -18,6 +18,7 @@ reconstructed bundle `c3e6031.pretty.js`.
 - `attack.rs` targeting dispatch, projectiles, splash, summoning, specials.
 - `specials.rs` the unit → special map and its extracted constants.
 - `specials_apply.rs` the special effects themselves.
+- `slime.rs` the Slime's leap: hop state, arc and landing Hop (`18751-18924`).
 - `combat.rs` targeting, projectile travel.
 - `terrain.rs` kinds, constants, brush↔kind mapping.
 - `terrain_hazards.rs` solids, fluids, barrels, mines.

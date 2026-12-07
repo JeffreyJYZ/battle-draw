@@ -5,6 +5,9 @@
 //! [`super::anim::Anim::footfall`] by [`super::sway`]) and turns the list into one
 //! step voice per unit, throttled by a smoothed rate `stepsDue` (`:8394-8400`,
 //! `:8494-8496`) capped at 24 starts a second (`:8398`).
+//!
+//! The Slime's `Hop` is not a footstep: it is the landing of its leap, emitted by
+//! [`super::slime`] (`:18760-18766`).
 
 use super::defs::UNIT_DEFS;
 use super::world::{Unit, World};
@@ -59,28 +62,6 @@ pub fn tick(w: &mut World, dt: f32) {
         let width = w.w;
         w.sounds.emit_source(Sfx::Step, loud * crowd, x, width, who);
     }
-    // Slime hop: the reference's Slime brain emits Hop when a leap lands
-    // (`c3e6031.pretty.js:18760-18766`). This port has no leap state, so the
-    // slime's locomotion cycle, the same footfall phase footsteps read, is the
-    // cadence; its size is the radius ratio the reference passes (`:18764`).
-    for i in 0..w.units.len() {
-        if !w.units[i].anim.footfall || !hop_eligible(&w.units[i]) {
-            continue;
-        }
-        let size = w.units[i].radius / UNIT_DEFS[w.units[i].def].radius.max(1e-6);
-        w.sounds.emit_source(
-            Sfx::Hop,
-            size,
-            w.units[i].pos.x,
-            w.w,
-            super::voices::who(&w.units[i]),
-        );
-    }
-}
-
-/// A living slime on the ground: only the Slime names `slime-hop` (`:7491-7494`).
-fn hop_eligible(u: &Unit) -> bool {
-    u.alive && u.z <= 0.0 && Brush::from_name(&UNIT_DEFS[u.def].name) == Brush::Slime
 }
 
 /// Extracted eligibility (`:8402-8414`): a living body on the ground whose brush

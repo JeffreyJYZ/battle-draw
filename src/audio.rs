@@ -178,3 +178,7 @@ mod gate_tests;
 #[cfg(test)]
 #[path = "audio/tests/params.rs"]
 mod params;
+
+#[cfg(test)]
+#[path = "audio/tests/shock.rs"]
+mod shock;
