@@ -9,6 +9,7 @@
 //! shows in the midline and the labels, never in the body. Nothing scales a unit by its health:
 //! a wounded body is the same size and only its flash and its wear differ.
 
+use crate::battle::canopy_front;
 use crate::battle::effects;
 use crate::battle::terrain_layer;
 use crate::sim::snapshot::Snapshot;
@@ -21,6 +22,25 @@ pub fn shape(snap: &Snapshot, order: &[usize], w: f32, h: f32) -> Shape {
     let mut sh = Shape::new().view_box(w, h).rect([0.0, 0.0, w, h], p.canvas);
 
     terrain_layer::draw(&mut sh, snap);
+    // Hills are scenery under everyone: a mound the ants stand on and walk past, drawn from the
+    // snapshot's own hill list (`Snapshot::hills`), before any unit can cover it.
+    for h in &snap.hills {
+        if !h.alive {
+            continue;
+        }
+        // The snapshot carries no colony size (the extracted `more.x` is the hill unit's
+        // `aim.x / 3`, and `SnapHill` publishes neither), so the mound is drawn at the hill's
+        // remaining life: a full hill is the tall heap, a worn one lower.
+        visuals::draw_hill(
+            &mut sh,
+            h.pos,
+            h.radius,
+            visuals::HillLook {
+                size: h.hp_ratio.clamp(0.0, 1.0),
+                burning: h.burning,
+            },
+        );
+    }
     // Puffs and death ghosts sit over the ground and under the living.
     effects::frame(|e| effects::draw::behind_units(&mut sh, e));
     for proj in &snap.projectiles {
@@ -58,5 +78,8 @@ pub fn shape(snap: &Snapshot, order: &[usize], w: f32, h: f32) -> Shape {
             visuals::draw_unit_pose(&mut sh, u.brush, pose, u.pos, u.facing, quad, tint, step);
         }
     });
+    // The canopy's front pass: the leaves a unit behind a tree is under, cut where a perched or
+    // hanging unit sits among them.
+    canopy_front::draw(&mut sh, snap, order);
     sh
 }

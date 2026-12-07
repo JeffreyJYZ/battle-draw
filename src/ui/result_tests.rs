@@ -12,6 +12,7 @@ fn outcome(winner: Option<TeamId>, band: Band) -> Outcome {
         series: vec![(0.0, 6, 6), (0.5, 4, 2), (1.0, 3, 0)],
         duration: 1.0,
         band,
+        kills: vec![],
     }
 }
 

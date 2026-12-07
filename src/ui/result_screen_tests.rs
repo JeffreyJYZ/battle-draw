@@ -13,6 +13,7 @@ fn outcome() -> Outcome {
         series: vec![(0.0, 9, 7), (0.5, 6, 4), (1.0, 4, 0)],
         duration: 1.0,
         band: Band::Decisive,
+        kills: vec![],
     }
 }
 
@@ -25,6 +26,9 @@ fn report() -> Report {
 /// `from → to`, `<band> in <time>`, a tick (`2.5`, `45s`, `1:05`) or a bare count.
 fn is_reference_copy(s: &str) -> bool {
     if copy::all().contains(&s) {
+        return true;
+    }
+    if crate::ui::result_highlight_text::is_form(s) {
         return true;
     }
     if BRUSHES.iter().any(|b| b.name == s) {

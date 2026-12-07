@@ -1,0 +1,103 @@
+//! Corpse hauling: the extracted `V` walk and the `se` bank
+//! (`module527.txt:263-266`, `480-519`; `c3e6031.pretty.js:4419-4428`).
+//!
+//! A colony that wants a body pours a `Carrying` ant aimed at it (`:4670-4677`).
+//! That ant then walks to the corpse at `runSpeed`, slowing to `min(runSpeed,
+//! 8 * gap)` once close (`module527.txt:504`, `:510`), and once it is within
+//! `0.5 * size + 6` the corpse is banked for `Yt.g * mass` food.
+//!
+//! Split from `colony_forage.rs` so a food run and a body haul stay separate
+//! paths: the first banks `0.3` on arrival at the hill, the second banks `3 * mass`
+//! at the body itself.
+//!
+//! `Yt.g` is module 527's export `g` (`module527.txt:12-13`), which resolves to
+//! `j = 3` (`:74`).
+
+use super::colony::Colony;
+use super::colony_consts::{CARRY_REACH, CORPSE_BURNED, CORPSE_FOOD, CORPSE_MASS_FALLBACK};
+use super::defs::UNIT_DEFS;
+use super::motion;
+use super::state;
+use super::step_move;
+use super::world::World;
+use crate::types::Vec2;
+
+/// Step every corpse haul this colony has in flight: walk the ant to the body,
+/// and bank it on arrival. A haul whose ant or body is gone is dropped.
+pub(super) fn step(w: &mut World, colony: &mut Colony) {
+    let mut done: Vec<(usize, usize)> = Vec::new();
+    for k in 0..colony.hauls.len() {
+        let (corpse, ant) = colony.hauls[k];
+        if corpse >= w.units.len()
+            || ant >= w.units.len()
+            || !w.units[ant].alive
+            || w.units[corpse].corpse.eaten
+        {
+            done.push((corpse, ant));
+            continue;
+        }
+        let gap = dist(w.units[corpse].pos, w.units[ant].pos);
+        let reach = 0.5 * w.units[corpse].radius + CARRY_REACH;
+        if gap <= reach {
+            bank(w, colony, corpse);
+            // The extracted `V` returns false once the body is eaten, and the ant
+            // goes back to `Home` (`module527.txt:265`, `:263-266`).
+            w.units[ant].sub_state = state::ANT_HOME;
+            w.units[ant].haul = None;
+            done.push((corpse, ant));
+            continue;
+        }
+        haul(w, ant, corpse);
+    }
+    if !done.is_empty() {
+        colony.hauls.retain(|pair| !done.contains(pair));
+    }
+}
+
+/// Walk one ant toward its body, the extracted `V` (`module527.txt:480-519`):
+/// `runSpeed` while far, `min(runSpeed, 8 * gap)` close in.
+fn haul(w: &mut World, ant: usize, corpse: usize) {
+    let from = w.units[ant].pos;
+    let to = w.units[corpse].pos;
+    let dx = to.x - from.x;
+    let dy = to.y - from.y;
+    let gap = (dx * dx + dy * dy).sqrt().max(1e-6);
+    let run = UNIT_DEFS[w.units[ant].def].run_speed.unwrap_or(100.0);
+    let want = gap.min(run);
+    let goal = Vec2 {
+        x: dx / gap * want,
+        y: dy / gap * want,
+    };
+    w.units[ant].facing = dy.atan2(dx);
+    motion::apply(w, ant, goal, 1.0 / 60.0);
+    step_move::integrate(w, ant, 1.0 / 60.0);
+}
+
+/// The extracted `se` bank (`c3e6031.pretty.js:4419-4428): one corpse is eaten,
+/// its mass decides the food, and a burning body is worth half.
+fn bank(w: &mut World, colony: &mut Colony, corpse: usize) {
+    let u = &w.units[corpse];
+    let mass = UNIT_DEFS
+        .get(u.def)
+        .and_then(|d| d.mass)
+        .unwrap_or(CORPSE_MASS_FALLBACK);
+    let burning = u.burning > 0.0;
+    colony.bank_corpse(mass, burning);
+    w.units[corpse].corpse.eaten = true;
+    w.units[corpse].corpse.claimed_by = 0;
+}
+
+fn dist(a: Vec2, b: Vec2) -> f32 {
+    (a.x - b.x).hypot(a.y - b.y)
+}
+
+/// The food one corpse is worth, the extracted `Yt.g * mass * (burning ? 0.5 : 1)`
+/// (`c3e6031.pretty.js:4424`).
+pub fn worth(mass: f32, burning: bool) -> f32 {
+    let scale = if burning { CORPSE_BURNED } else { 1.0 };
+    CORPSE_FOOD * mass * scale
+}
+
+#[cfg(test)]
+#[path = "colony_carry_tests.rs"]
+mod tests;

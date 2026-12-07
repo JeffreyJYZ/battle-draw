@@ -4,7 +4,7 @@ use super::attack;
 use super::combat;
 use super::defs::UNIT_DEFS;
 use super::state;
-use super::world::{Unit, World};
+use super::world::{Unit, UnitKind, World};
 use crate::types::Vec2;
 
 /// Attack range plus body radius: the reach at which Engage is entered.
@@ -14,6 +14,14 @@ pub fn engage_range(u: &Unit) -> f32 {
 }
 
 pub fn step(w: &mut World, i: usize, target: Option<usize>, goal: Option<Vec2>, dt: f32) {
+    // A prop is scenery: the extracted hill's brain only zeroes its goal and
+    // holds it `Idle` (`module527.txt:439-444`), so it is never steered and never
+    // fights, though it can be hit and burned.
+    if w.units[i].is_prop() {
+        w.units[i].state = state::IDLE;
+        return;
+    }
+    attack::tick_reload(w, i, dt);
     w.units[i].state_time += dt;
     // Integrate the z axis every tick, land, and take the extracted fall damage
     // (`c3e6031.pretty.js:17029-17034`, `11434`). Landing also updates the stun.
@@ -56,13 +64,19 @@ pub fn step(w: &mut World, i: usize, target: Option<usize>, goal: Option<Vec2>, 
     };
     let block = super::morale::for_unit(&UNIT_DEFS[w.units[i].def].name);
     let casualty = w.casualty_ratio(w.units[i].cohort);
-    let fear = w.units[i].fear;
+    // Extracted perception sample (`c3e6031.pretty.js:6092`): the fear field at
+    // the unit's feet, in its own team's layer, feeds the morale target.
+    let team = w.units[i].team;
+    let at = w.units[i].pos;
+    let fear = w.records.fear.sample(team, at.x, at.y);
+    w.units[i].fear = fear;
+    w.units[i].noise = w.records.fear.sample_noise(at.x, at.y);
     let bravery = w.units[i].bravery;
     let target_morale = super::morale::target(
         &block,
         bravery,
         hp_ratio,
-        odds(w, i, target),
+        super::ai::odds(w, i, target),
         fear,
         casualty,
     );
@@ -76,6 +90,18 @@ pub fn step(w: &mut World, i: usize, target: Option<usize>, goal: Option<Vec2>, 
         w.units[i].state_time,
     );
     w.units[i].morale = super::morale::step(w.units[i].morale, target_morale, &block, dt);
+    // Extracted panic splat (`c3e6031.pretty.js:6133-6138`): the moment morale
+    // breaks, the unit's `panicFear` lands in its own team's layer over 70 px.
+    if next == state::FLEE
+        && cur != state::FLEE
+        && hp_ratio >= super::morale::FLEE_HP_RATIO
+        && super::morale::breaks(&block, w.units[i].morale)
+    {
+        let (panic, _) = super::morale_table::fear_weights(&UNIT_DEFS[w.units[i].def].name);
+        w.records
+            .fear
+            .splat(team, at.x, at.y, panic, super::fear::PANIC_RADIUS);
+    }
     // Extracted `:12898-12901`: a holds-ground unit with a target outside its weapon range goes to
     // `Alert` and holds there — it does not walk its target down. It still needs `Advance` to reach
     // its own `sightRange` in the first place, which is the `targetless` arm of `move_by_state`.
@@ -89,12 +115,25 @@ pub fn step(w: &mut World, i: usize, target: Option<usize>, goal: Option<Vec2>, 
         next
     };
 
+    // Extracted Boar brain (`c3e6031.pretty.js:22582`): a heard shot can snap it
+    // to Alert before it walks on.
+    let (next, alert_timer) = state::boar_alert(
+        next,
+        w.units[i].kind == UnitKind::Boar,
+        w.units[i].noise,
+        w.units[i].bravery,
+        &mut w.rng,
+    );
+
     if next != cur {
         w.units[i].state = next;
         w.units[i].state_time = 0.0;
-        w.units[i].timer = state::entry_timer(next, w.time);
+        w.units[i].timer = match alert_timer {
+            Some(t) => w.time + t,
+            None => state::entry_timer(next, w.time),
+        };
     }
-    face_enemy(w, i, target);
+    super::ai::face_enemy(w, i, target);
     // The brain's reaction pause (`c3e6031.pretty.js:6175-6177`): a unit that
     // has only just noticed a target stands where it is for `reactionTime` and
     // does not close or swing. A unit already fleeing ignores it, because its
@@ -115,38 +154,26 @@ pub fn step(w: &mut World, i: usize, target: Option<usize>, goal: Option<Vec2>, 
         && dist.is_some_and(|d| d < engage)
     {
         w.units[i].sub_state = state::ANT_DEFENDING;
-    }
-    // A colony-owned ant still out for food is moved by its colony
+    } // A colony-owned ant still out for food is moved by its colony
     // (`colony::tick`), not by the combat brain: the extracted brain has one
     // path that branches into the colony sub-states (`module527.txt:167-355`),
-    // so the two never fight over its velocity.
+    // so the two never fight over its velocity. A `Carrying` hauler is driven by
+    // `colony_carry::step` for the same reason.
     if matches!(
         w.units[i].sub_state,
-        state::ANT_FORAGING | state::ANT_RETURNING
+        state::ANT_FORAGING | state::ANT_RETURNING | state::ANT_CARRYING
     ) {
+        return;
+    }
+    // A Necromancer's brain is corpse-driven (`c3e6031.pretty.js:18240-18620`)
+    // and steers its own body, so it replaces the generic movement and attack.
+    if matches!(w.units[i].kind, UnitKind::Necromancer) {
+        super::necromancer::brain(w, i, target, goal, dt);
         return;
     }
     super::step_move::move_by_state(w, i, target, goal, dt);
     if w.units[i].state == state::ENGAGE {
         attack::attack(w, i, target);
-    }
-}
-
-/// Enemy-to-self strength ratio inside sight, the extracted `odds` (`u.odds[i]`)
-/// that the morale formula reads (`c3e6031.pretty.js:6090`). 1.0 when nothing
-/// is nearby, so a quiet field carries no morale penalty.
-fn odds(w: &World, i: usize, target: Option<usize>) -> f32 {
-    let Some(t) = target else { return 1.0 };
-    let me = w.units[i].strength.max(0.1);
-    (w.units[t].strength / me).max(0.0)
-}
-
-fn face_enemy(w: &mut World, i: usize, target: Option<usize>) {
-    let Some(t) = target else { return };
-    let dx = w.units[t].pos.x - w.units[i].pos.x;
-    let dy = w.units[t].pos.y - w.units[i].pos.y;
-    if dx.abs() > 1e-3 || dy.abs() > 1e-3 {
-        w.units[i].facing = dy.atan2(dx);
     }
 }
 

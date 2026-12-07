@@ -1,12 +1,12 @@
-//! Attack dispatch: melee push, projectiles, splash, summoning, and the
-//! per-unit specials that the extraction routes through `onDamaged`/attack.
+//! Attack dispatch: melee push, the ranged shot every projectile block drives,
+//! and the per-unit specials that the extraction routes through `onDamaged`.
 
+use super::attack_fire::fire;
 use super::damage;
-use super::defs::{Idx, UNIT_DEFS};
+use super::defs::UNIT_DEFS;
 use super::specials::{Special, special_for};
 use super::specials_apply;
-use super::world::{Projectile, World, mk_unit};
-use crate::types::Vec2;
+use super::world::{UnitKind, World};
 
 pub fn attack(w: &mut World, i: usize, target: Option<usize>) {
     if w.units[i].cooldown > 0.0 || w.units[i].stun > 0.0 {
@@ -83,25 +83,13 @@ pub fn attack(w: &mut World, i: usize, target: Option<usize>) {
         _ => {}
     }
 
-    if def_idx == Idx::of("Necromancer") {
-        let z = mk_unit(0, w.units[i].team, Idx::of("Zombie"), w.units[t].pos);
-        let mut z = z;
-        z.id = w.units.len() as u32;
-        w.units.push(z);
-        w.units[i].cooldown = 0.5;
+    // A brush whose JSON carries a projectile block fights at range with it:
+    // the block, not a hardcoded arrow, is the weapon.
+    if let Some(p) = UNIT_DEFS[def_idx].projectile.as_ref() {
+        fire(w, i, t, p, cd);
         return;
     }
-    if def_idx == Idx::of("Archer") {
-        spawn_arrow(w, i, t);
-        w.units[i].cooldown = cd;
-        return;
-    }
-    if def_idx == Idx::of("Grenadier") {
-        splash(w, i, t, base);
-        w.units[i].cooldown = cd;
-        return;
-    }
-    if def_idx == Idx::of("Ant") || def_idx == Idx::of("SoldierAnt") {
+    if matches!(w.units[i].kind, UnitKind::Ant | UnitKind::SoldierAnt) {
         damage::strike(w, i, t, false);
         return;
     }
@@ -109,41 +97,22 @@ pub fn attack(w: &mut World, i: usize, target: Option<usize>) {
     w.units[i].cooldown = cd;
 }
 
-fn spawn_arrow(w: &mut World, i: usize, t: usize) {
-    let from = w.units[i].pos;
-    let to = w.units[t].pos;
-    let dx = to.x - from.x;
-    let dy = to.y - from.y;
-    let len = (dx * dx + dy * dy).sqrt().max(1e-6);
-    let jitter = (w.rng.next_f32() * 2.0 - 1.0) * 6.0;
-    w.projectiles.push(Projectile {
-        pos: from,
-        vel: Vec2 {
-            x: dx / len * 400.0,
-            y: dy / len * 400.0,
-        },
-        damage: 45.0 + jitter,
-        team: w.units[i].team,
-        alive: true,
-        life: 1.0,
-        blast: 0.0,
-        min_falloff: 0.0,
-        bounces: 0,
-    });
-    w.sounds.emit(crate::audio::Sfx::Launch, 1.0);
-}
-
-fn splash(w: &mut World, i: usize, t: usize, base: f32) {
-    let tp = w.units[t].pos;
-    let team = w.units[i].team;
-    for k in 0..w.units.len() {
-        if !w.units[k].alive || w.units[k].team == team {
-            continue;
-        }
-        let dx = w.units[k].pos.x - tp.x;
-        let dy = w.units[k].pos.y - tp.y;
-        if dx * dx + dy * dy <= 50.0 * 50.0 {
-            damage::apply(w, k, base * 0.5, -1);
-        }
+/// The reload pass (`c3e6031.pretty.js:12870-12878`): a reloading unit counts
+/// its timer down and is refilled when it ends.
+pub fn tick_reload(w: &mut World, i: usize, dt: f32) {
+    if w.units[i].reload <= 0.0 {
+        return;
+    }
+    w.units[i].reload -= dt;
+    if w.units[i].reload <= 0.0 {
+        w.units[i].reload = 0.0;
+        w.units[i].ammo = UNIT_DEFS[w.units[i].def]
+            .projectile
+            .as_ref()
+            .map_or(0.0, |p| p.magazine());
     }
 }
+
+#[cfg(test)]
+#[path = "projectile_tests.rs"]
+mod projectile_tests;

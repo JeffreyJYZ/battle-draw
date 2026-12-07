@@ -49,6 +49,48 @@ pub fn draw_silhouette_pose(
     *shape = std::mem::take(shape).fill_path_with(&path, FillRule::EvenOdd, color);
 }
 
+/// The frame a terrain prop's mask is drawn in: centred on `pos` (a footprint's centre, not a
+/// unit's feet), its own vertical middle on `pos`, `scale / 6` points per mask radius.
+pub(crate) fn terrain_frame(brush: BrushId, pos: Vec2, scale: f32) -> Frame {
+    let d = super::desc(brush);
+    let r = scale.max(0.5) / 6.0;
+    let (mut top, mut bottom) = (f32::MAX, f32::MIN);
+    for l in d.loops {
+        for &(_, y) in l.pts {
+            top = top.min(y);
+            bottom = bottom.max(y);
+        }
+    }
+    let mid = if top <= bottom {
+        (top + bottom) * 0.5
+    } else {
+        0.0
+    };
+    Frame::new(
+        Vec2 {
+            x: pos.x,
+            y: pos.y - mid * r,
+        },
+        0.0,
+        scale,
+    )
+}
+
+/// The mask's loops in field points: what [`draw_terrain`] fills, for a caller that has to clip
+/// its own shading to the same outline. It walks the same frame as the fill, so the two cannot
+/// drift.
+pub fn terrain_outline(brush: BrushId, pos: Vec2, scale: f32) -> Vec<Vec<[f32; 2]>> {
+    let d = super::desc(brush);
+    if d.loops.is_empty() {
+        return Vec::new();
+    }
+    let f = terrain_frame(brush, pos, scale);
+    d.loops
+        .iter()
+        .map(|l| l.pts.iter().map(|&(x, y)| f.at(x, y)).collect())
+        .collect()
+}
+
 /// Draw a terrain prop: centred on `pos` (a footprint's centre, not a unit's feet), `quad` points
 /// across, in the layer's own colour.
 ///
@@ -62,25 +104,33 @@ pub fn draw_terrain(shape: &mut rune::Shape, brush: BrushId, pos: Vec2, scale: f
     if d.loops.is_empty() {
         return;
     }
-    let r = scale.max(0.5) / 6.0;
-    // Centre the shape on the footprint: its own vertical middle, not its feet.
-    let (mut top, mut bottom) = (f32::MAX, f32::MIN);
-    for l in d.loops {
-        for &(_, y) in l.pts {
-            top = top.min(y);
-            bottom = bottom.max(y);
-        }
-    }
-    let mid = (top + bottom) * 0.5;
-    let f = Frame::new(
-        Vec2 {
-            x: pos.x,
-            y: pos.y - mid * r,
-        },
-        0.0,
-        scale,
-    );
+    let f = terrain_frame(brush, pos, scale);
     let mut path = Path::new();
     layer_path(&mut path, d.loops, &f, (0.0, 0.0));
+    *shape = std::mem::take(shape).fill_path_with(&path, FillRule::EvenOdd, color);
+}
+
+/// Draw a terrain prop with extra contours folded into the same even-odd fill, so each one cuts
+/// a hole where it lies inside the mask (a damaged wall's knocked-out chips).
+pub fn draw_terrain_cut(
+    shape: &mut rune::Shape,
+    brush: BrushId,
+    pos: Vec2,
+    scale: f32,
+    color: Color,
+    holes: &[Vec<[f32; 2]>],
+) {
+    let d = super::desc(brush);
+    if d.loops.is_empty() {
+        return;
+    }
+    let f = terrain_frame(brush, pos, scale);
+    let mut path = Path::new();
+    layer_path(&mut path, d.loops, &f, (0.0, 0.0));
+    for hole in holes {
+        if hole.len() >= 3 {
+            path = std::mem::take(&mut path).polygon(hole.clone());
+        }
+    }
     *shape = std::mem::take(shape).fill_path_with(&path, FillRule::EvenOdd, color);
 }

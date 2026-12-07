@@ -34,6 +34,14 @@ export const STAGE = {
 	weapon: 7,
 } as const;
 
+/**
+ * Paint order for a beast's eye parts. The shader paints them at the end of its own beast
+ * function, over the body and the kit (`boarBean`, `giantBean`, `:22213`), so they sit after every
+ * `STAGE`, in the order the shader draws them: the eye, its iris, the pupil, a glint, then the brow
+ * and the lid over all of it.
+ */
+// (The eye parts' colours and this order live together in `eye_accents.ts`.)
+
 const A = (
 	color: [number, number, number],
 	stage: number,

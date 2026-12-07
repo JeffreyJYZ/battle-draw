@@ -1,93 +1,12 @@
-//! Frame loop, key routing and the headless run: what drives [`AppState`] forward.
+//! Frame loop and the headless run: what drives [`AppState`] forward.
 
 use crate::app::AppState;
-use crate::editor;
 use crate::types::Screen;
-use rune::{Key, KeyEvent, Tx};
+use rune::Tx;
 
-/// `Enter` or `Numpad Enter`, as the reference's `"Enter" | "NumpadEnter"` (`1ba73cf.js`).
-fn is_enter(ev: &KeyEvent) -> bool {
-    match &ev.key {
-        Key::Enter => true,
-        Key::Text(t) => matches!(t.as_str(), "\r" | "\n"),
-        _ => false,
-    }
-}
-
-/// `Escape` arrives as its own key variant, so a text match never sees it.
-fn is_escape(ev: &KeyEvent) -> bool {
-    matches!(ev.key, Key::Escape)
-}
-
-/// Keys for the screen showing. Returns whether the key was consumed.
-pub fn on_key(s: &mut AppState, ev: &KeyEvent, tx: &mut Tx) -> bool {
-    let key = match &ev.key {
-        Key::Text(t) => t.as_str(),
-        _ => "",
-    };
-    match s.screen {
-        Screen::Editor => {
-            if editor::on_key(&mut s.editor, ev, tx) {
-                s.sync_team_mode();
-                return true;
-            }
-            if is_enter(ev) {
-                // The first Enter builds the battle the toggle selects. Team mode holds
-                // it (`setTeams` → `setHolding(true)`, `c3e6031.pretty.js:10414`), so its
-                // Start pill shows and nothing ticks; normal mode is never held
-                // (`holding` starts `false`, `:6803`), so it fights at once.
-                s.start_battle();
-                return true;
-            }
-            false
-        }
-        Screen::Battle => {
-            if is_enter(ev) {
-                // Extracted `onKey`: `Enter` while `holding` calls `startRound()`
-                // (`1ba73cf.js`), the same call the Start button makes.
-                s.start_round();
-                return true;
-            }
-            match key {
-                " " => {
-                    s.paused = !s.paused;
-                    true
-                }
-                "m" | "M" => {
-                    s.toggle_mute();
-                    true
-                }
-                _ if is_escape(ev) => {
-                    s.back_to_editor();
-                    true
-                }
-                _ => false,
-            }
-        }
-        Screen::Result => {
-            // The two labels carry their own keys: `New battle (Enter)` and `Close (Esc)`.
-            if is_enter(ev) {
-                s.rematch();
-                return true;
-            }
-            if is_escape(ev) {
-                s.back_to_editor();
-                return true;
-            }
-            match key {
-                "r" | "R" => {
-                    s.rematch();
-                    true
-                }
-                "e" | "E" => {
-                    s.back_to_editor();
-                    true
-                }
-                _ => false,
-            }
-        }
-    }
-}
+#[path = "run_keys.rs"]
+mod keys;
+pub use keys::{erase_field, on_field_drag, on_key, step_once};
 
 /// One frame: fixed 1/60 s ticks, capped at 4 per frame, then one render.
 pub fn poll(s: &mut AppState, now: f64, tx: &mut Tx) -> bool {
@@ -99,6 +18,9 @@ pub fn poll(s: &mut AppState, now: f64, tx: &mut Tx) -> bool {
         None => 0.0,
     };
     s.last_time = Some(now);
+    if frame_dt > 0.0 {
+        s.editor.debug_stats.sample_frame(frame_dt);
+    }
     if s.screen != Screen::Battle {
         return false;
     }
@@ -127,11 +49,16 @@ pub fn poll(s: &mut AppState, now: f64, tx: &mut Tx) -> bool {
     }
     let ticks = s.clock.advance(frame_dt).min(4);
     s.ticks += u64::from(ticks);
+    let tick_started = std::time::Instant::now();
     for _ in 0..ticks {
         match s.battle.as_mut() {
             Some(b) if !b.done => b.tick(1.0 / 60.0),
             _ => break,
         }
+    }
+    if ticks > 0 {
+        let ms = tick_started.elapsed().as_secs_f32() * 1e3 / f32::from(ticks as u16);
+        s.editor.debug_stats.sample_tick(ms);
     }
     // Every tick's new events go out once, after the ticks and before the next frame is asked
     // for: a burst is bounded by the ring, so 5000 hits in one tick is not 5000 voices.
@@ -165,3 +92,7 @@ pub fn run_to_result(s: &mut AppState, max_frames: u32, start_now: bool) -> bool
 #[cfg(test)]
 #[path = "run_tests.rs"]
 mod tests;
+
+#[cfg(test)]
+#[path = "run_tests_keys.rs"]
+mod key_tests;

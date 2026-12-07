@@ -59,7 +59,12 @@ pub fn past_onset(w: &World, i: usize) -> bool {
 pub fn infectable(w: &World, i: usize) -> bool {
     let u = &w.units[i];
     let def = &UNIT_DEFS[u.def];
-    u.plague <= 0.0 && !u.plague_free && !def.plague_carrier && !u.extracted_undead()
+    // The extracted immunity list names props directly (`:12466-12473`).
+    u.plague <= 0.0
+        && !u.plague_free
+        && !def.plague_carrier
+        && !u.extracted_undead()
+        && !u.is_prop()
 }
 
 /// Extracted `L(u, i)`: start an infection, `4 + 24 * rng.range(0.7, 1.3)`
@@ -110,6 +115,9 @@ pub fn tick(w: &mut World, dt: f32) {
             if w.units[i].hp <= 0.0 {
                 w.units[i].alive = false;
                 w.units[i].hp = 0.0;
+                // The infection drain is a death source of its own: the bundle
+                // stamps `Plague` before lifecycle records it (`c3:12507`).
+                super::records::record_death(w, i, super::kill_log::CAUSE_PLAGUE, -1);
             }
         }
         let rate = if onset {

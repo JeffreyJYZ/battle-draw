@@ -30,6 +30,11 @@ impl Rng {
     pub fn signed(&mut self) -> f32 {
         2.0 * self.next_f32() - 1.0
     }
+    /// Extracted `rng.tri()` (`c3e6031.pretty.js:3256`, `next() - next()`): the
+    /// triangular draw the shot spread uses (`:12954`).
+    pub fn tri(&mut self) -> f32 {
+        self.next_f32() - self.next_f32()
+    }
 }
 #[cfg(test)]
 mod tests {

@@ -111,7 +111,7 @@ pub fn pose(age: f32, x: f32, y: f32, radius: f32, facing: f32, brush: u32) -> O
     })
 }
 
-/// Paint a corpse: the brush's own silhouette, filled in the team's tint at `alpha`.
+/// Paint a corpse: the brush's own silhouette, filled in the unit's own tint at `alpha`.
 ///
 /// `loops` is `crate::visuals::silhouette(brush)`, so the corpse *is* the silhouette the living
 /// unit drew rather than a second, hand-kept shape.

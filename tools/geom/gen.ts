@@ -12,9 +12,11 @@
 // The **walk** tables come from `walk.ts`, which transcribes the shader's `footStep` curve.
 
 import { writeFileSync } from "node:fs";
-import { layersOf } from "./layers.ts";
+import { EYES } from "./eyes.ts";
+import { BODY, layersOf } from "./layers.ts";
 import { areaOf, contours, type Loop, round } from "./march.ts";
 import { MASKS } from "./masks.ts";
+import { bodyShade, PAINTS, POSE_PAINTS, type Paint } from "./paints.ts";
 import { POSES } from "./poses.ts";
 import { evalPrim } from "./prims.ts";
 import { SHAPES, type Shape } from "./shapes.ts";
@@ -44,7 +46,7 @@ function entry(shape: Shape) {
 	};
 }
 
-/** One layer: its named part, its own SDF, the loops it marches to, and its colour. */
+/** One layer: its named part, its own SDF, the loops it marches to, its colour and its rim. */
 function layerEntry(layer: ReturnType<typeof layersOf>[number]) {
 	const ops = layer.ops;
 	const d = (p: [number, number]): number => {
@@ -63,6 +65,10 @@ function layerEntry(layer: ReturnType<typeof layersOf>[number]) {
 		accent: layer.accent.color.map(round),
 		blend: layer.accent.blend,
 		mul: layer.accent.mul,
+		/* `inked()`'s rim width in body radii, before the unit's `INKW` scaling; 0 for `paint()`. */
+		ink: round(layer.ink),
+		/* How far the top of this layer lifts towards white, as an overlay; 0 for a flat fill. */
+		shade: round(layer.shade),
 		sdf: ops.map((o) => ({ op: o.op, tag: o.tag, prim: o.p })),
 		loops,
 		area: round(areaOf(loops)),
@@ -72,22 +78,38 @@ function layerEntry(layer: ReturnType<typeof layersOf>[number]) {
 const out = SHAPES.map((shape) => {
 	// A ground layer is drawn as the mask its shader samples, not as its stand-in unit body.
 	const drawn = MASKS[shape.name] ?? shape;
+	// A beast's face is painted on top of its body by the shader's own eye code, so its parts are
+	// appended here rather than mixed into the body SDF: every pose keeps its face.
+	const withEyes = (ops: Op[]): Op[] => [...ops, ...(EYES[drawn.name] ?? [])];
+	// `beanBody` is the only body that shades (`:22213`), and it does so as an overlay over the
+	// body's own flat fill, so the body's ops are handed to it rather than the fill retinted.
+	const shade = (name: string, ops: Op[]): Paint[] =>
+		drawn.body === "bean" && SHAPES.some((s) => s.name === name && s.body === "bean")
+			? [bodyShade(ops.filter((o) => o.tag === "body"))]
+			: [];
 	const poses = (POSES[shape.name] ?? []).map((p) => {
-		const posed = { ...drawn, ops: p.ops };
+		const posed = { ...drawn, ops: withEyes(p.ops) };
 		return {
 			name: p.name,
 			...entry(posed),
-			layers: layersOf(drawn.name, p.ops).map(layerEntry),
+			layers: layersOf(drawn.name, posed.ops, [
+				...shade(drawn.name, p.ops),
+				...(POSE_PAINTS[`${drawn.name}/${p.name}`] ?? []),
+			]).map(layerEntry),
 		};
 	});
-	const layers = layersOf(drawn.name, drawn.ops).map(layerEntry);
+	const rest = { ...drawn, ops: withEyes(drawn.ops) };
+	const layers = layersOf(drawn.name, rest.ops, [
+		...shade(drawn.name, drawn.ops),
+		...(PAINTS[drawn.name] ?? []),
+	]).map(layerEntry);
 	return {
 		name: drawn.name,
 		body: drawn.body,
 		comp: drawn.comp,
 		kit: drawn.kit,
 		note: drawn.note ?? null,
-		...entry(drawn),
+		...entry(rest),
 		layers,
 		poses,
 	};

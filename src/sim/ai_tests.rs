@@ -19,14 +19,14 @@ fn every_unit_carries_the_extracted_ai_fields() {
     // the block per unit; none of them may be absent.
     for d in UNIT_DEFS.iter() {
         assert!(
-            d.sight_range > 0.0 || d.name == "Frog",
+            d.sight_range > 0.0 || matches!(d.name.as_str(), "Frog" | "AntHill"),
             "{} has no sightRange",
             d.name
         );
         assert!(d.reaction_time >= 0.0, "{} has no reactionTime", d.name);
         assert!(d.hunt_range >= 0.0, "{} has no huntRange", d.name);
         assert!(
-            d.flock.is_some(),
+            d.flock.is_some() || d.name == "AntHill",
             "{} carries no flock block (`c3e6031:12376`)",
             d.name
         );

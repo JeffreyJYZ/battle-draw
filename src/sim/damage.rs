@@ -22,7 +22,7 @@
 //! 127): 60 for the carried/grab path and 120 for the direct strike.
 
 use super::defs::UNIT_DEFS;
-use super::state::{self, CHARGE};
+use super::kill_log::{CAUSE_BLOW, CAUSE_OTHER};
 use super::terrain::TerrainKind;
 use super::world::{Unit, World};
 
@@ -33,13 +33,11 @@ pub const STOP_THRESHOLD: f32 = 45.0;
 /// Extracted: `j = 8`, hurt-sound threshold.
 pub const HURT_SOUND_THRESHOLD: f32 = 8.0;
 
-/// Extracted: carried/grab push force.
-pub const PUSH_CARRY: f32 = 60.0;
-/// Extracted: direct strike push force.
-pub const PUSH_STRIKE: f32 = 120.0;
 /// Extracted with `PUSH_STRIKE` as `0.2` (line 126) and `1.25` (line 127).
 pub const PUSH_STRIKE_WEAK: f32 = 0.2;
 pub const PUSH_STRIKE_STRONG: f32 = 1.25;
+
+pub use super::melee::strike;
 
 /// `h.waterArmor` fallback. The bundle applies armour **only** when a unit
 /// declares `waterArmor` (`void 0 !== h.waterArmor && ...`, `c3e6031:11000`),
@@ -76,6 +74,19 @@ pub fn wet(w: &World, i: usize) -> bool {
 
 /// Generic damage applier `T`. Returns the shield multiplier `m` (1 = unblocked).
 pub fn apply(w: &mut World, target: usize, base: f32, attacker: i32) -> f32 {
+    let cause = if attacker < 0 {
+        CAUSE_OTHER
+    } else {
+        CAUSE_BLOW
+    };
+    apply_cause(w, target, base, attacker, cause)
+}
+
+/// [`apply`] with the cause the call site's source carries: the extracted `T`
+/// stamps `Blow` when an attacker is known (`c3:11003`), and a caller that knows
+/// better overwrites it - `Blast` after an explosion (`c3:11139`), `Thrown`
+/// after a tossed body lands (`c3:11435`).
+pub fn apply_cause(w: &mut World, target: usize, base: f32, attacker: i32, cause: u8) -> f32 {
     if w.units[target].hp <= 0.0 {
         return 1.0;
     }
@@ -110,10 +121,27 @@ pub fn apply(w: &mut World, target: usize, base: f32, attacker: i32) -> f32 {
     let lethal = w.units[target].hp <= dmg;
     if lethal {
         w.sounds.emit(crate::audio::Sfx::Death, 1.0);
+        // Extracted lifecycle splat on death (`c3e6031.pretty.js:6613`): the
+        // victim's own faction layer gains its `deathFear` over 90 px.
+        let (team, pos, def) = {
+            let u = &w.units[target];
+            (u.team, u.pos, u.def)
+        };
+        let (death_fear, _) = super::morale_table::fear_weights(&UNIT_DEFS[def].name);
+        w.records
+            .fear
+            .splat(team, pos.x, pos.y, death_fear, super::fear::DEATH_RADIUS);
+        // The optional kill list (`c3:6621`, `kills.record`): a no-op unless on.
+        super::records::record_death(w, target, cause, attacker);
     } else {
         w.sounds.emit(crate::audio::Sfx::MeleeHit, 1.0);
     }
 
+    // Extracted `o >= 0 && M > 0 && (t.lastBlow = t.time)` (`c3:11013`): only a
+    // blow from a known attacker resets the Necromancer's quiet window.
+    if attacker >= 0 && dmg > 0.0 {
+        w.records.last_blow = w.time;
+    }
     let u = &mut w.units[target];
     u.hp -= dmg;
     if u.hp <= 0.0 {
@@ -132,46 +160,4 @@ pub fn apply(w: &mut World, target: usize, base: f32, attacker: i32) -> f32 {
         super::colony::retreat_on_damage(w, target, base * m);
     }
     m
-}
-
-/// Push a unit away from `(from_x, from_y)` by `force` in velocity units.
-/// This is the extracted `r.p` push, scaled to the app's 0..1 velocity budget
-/// so the sim stays bounded. Returns the speed actually applied.
-pub fn push(u: &mut Unit, from_x: f32, from_y: f32, force: f32) -> f32 {
-    let dx = u.pos.x - from_x;
-    let dy = u.pos.y - from_y;
-    let len = (dx * dx + dy * dy).sqrt();
-    if len < 0.001 {
-        return 0.0;
-    }
-    // Force is in the bundle's own units; divide by the strike constant so a
-    // full-strength strike is one body-length of displacement over a second.
-    let speed = force / PUSH_STRIKE * 120.0;
-    u.vel.x += dx / len * speed;
-    u.vel.y += dy / len * speed;
-    speed
-}
-
-/// Ant strike routine `T` (§1 lines 104-133). Pushes, and on a clean hit
-/// enters Charge for `CHARGE_HOLD`. Returns true if the target was reached.
-pub fn strike(w: &mut World, att: usize, target: usize, weak: bool) -> bool {
-    let ax = w.units[att].pos.x;
-    let ay = w.units[att].pos.y;
-    let tx = w.units[target].pos.x;
-    let ty = w.units[target].pos.y;
-    let reach = w.units[att].radius + w.units[target].radius + 6.0;
-    let d = ((tx - ax).powi(2) + (ty - ay).powi(2)).sqrt();
-    if d > reach {
-        return false;
-    }
-    w.units[att].cooldown = 0.3;
-    w.units[att].state = CHARGE;
-    w.units[att].timer = w.time + state::CHARGE_HOLD;
-    if weak {
-        push(&mut w.units[target], ax, ay, PUSH_CARRY);
-    } else {
-        push(&mut w.units[target], ax, ay, PUSH_STRIKE);
-    }
-    // The push itself is the attack; HP loss only where a caller routes it.
-    true
 }

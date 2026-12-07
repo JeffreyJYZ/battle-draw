@@ -145,3 +145,22 @@ pub fn entry_timer(next: u8, now: f32) -> f32 {
         _ => now,
     }
 }
+
+/// Extracted Boar brain (`c3e6031.pretty.js:22582`, `:22733-22738`): a boar in
+/// Advance that hears a shot (the noise layer over 0.5) snaps to Alert with
+/// `N`'s own timer instead of walking on. Returns the state and, when it fired,
+/// the seconds to hold Alert.
+pub fn boar_alert(
+    next: u8,
+    is_boar: bool,
+    noise: f32,
+    bravery: f32,
+    rng: &mut super::rng::Rng,
+) -> (u8, Option<f32>) {
+    if is_boar && next == ADVANCE && noise > 0.5 {
+        let hold = 0.2 + 0.9 * (1.2 - bravery).max(0.0) + 0.35 * rng.next_f32();
+        (ALERT, Some(hold))
+    } else {
+        (next, None)
+    }
+}

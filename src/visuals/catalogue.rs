@@ -10,10 +10,17 @@
 #[cfg_attr(not(test), allow(dead_code))]
 pub const VERTEX_BUDGET: usize = 256;
 
-/// The most fills one unit may add to the frame. The reference paints a bean in at most ten parts
-/// (two feet, the body, two eyes, two pupils, up to three kit parts), so a brush over this is a
-/// generator bug, not a budget question.
-pub const MAX_LAYERS: usize = 10;
+/// The most fills one unit may add to the frame. The reference paints a bean in at most twelve
+/// parts: two feet, the body, `beanBody`'s shading wash, the eye whites, the pupils, and up to five
+/// kit parts — the Roman carries a crest, a helmet, a shield, the shield's painted face and two
+/// spear pieces. So a brush over this is a generator bug, not a budget question.
+pub const MAX_LAYERS: usize = 12;
+
+/// The most draw ops one unit may add: its fills, plus one ink stroke per loop of every part the
+/// shader inks (`inked()`, `c3e6031.pretty.js:22213`). The Roman is the worst at 20 — 12 fills and
+/// 8 inked loops — so this is its own exact cost with no headroom left. The bench in
+/// `tests/layers_ink.rs` reports what that costs at 5000 units.
+pub const MAX_OPS: usize = 20;
 
 /// The brushes the reference draws on the shared bean body. Every one carries kit, because the
 /// shader gives every bean-drawn shape a hat or a body overlay.
@@ -30,5 +37,9 @@ pub const OWN_SHAPE_BRUSHES: &[usize] = &[6, 8, 9, 10, 11, 12, 13, 14, 15, 17, 1
 #[cfg_attr(not(test), allow(dead_code))]
 pub const LAYER_BRUSHES: &[usize] = &[22, 23, 24];
 /// The brushes drawn as standalone props (a mine, a peel, a barrel, a tree).
+///
+/// The ant hill is a prop too, but not a brush: the sim publishes it on `Snapshot::hills` rather
+/// than the unit list, so it has no `BrushId` and no row in the geometry file. `visuals::hill` is
+/// its renderer, drawn from the shader's own `antHillBean` formula.
 #[cfg_attr(not(test), allow(dead_code))]
 pub const PROP_BRUSHES: &[usize] = &[25, 26, 27, 28];

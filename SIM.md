@@ -159,8 +159,44 @@ by unit type, `u.type[n] === Y.e.AntHill` (`:17181`); the hill brush is itself
 `unpaintable` (`module527.txt:414`, palette filter `c3:9737`), so the drawn ant is
 what a hill needs.
 
-Ported in `colony_hill.rs` (cluster seeding) and `colony.rs::seed_world`. A battle
-with no ant drawn has no colony, no foragers and no eggs.
+Ported in `colony_hill.rs` (cluster seeding) and `colony_seed.rs` (`seed_world`). A
+battle with no ant drawn has no colony, no foragers and no eggs.
+
+### The hill body
+
+The hill is a real unit, not a marker: `hill.rs` spawns one `Y.e.AntHill` body at
+the colony site (`c3:4501`), stamps the owner slot (`u.colony[r] = e + 1`, `:4503`)
+and stores its index as `col.hill[e]` (`:4505`). It is `prop: true`
+(`module527.txt:413`), so `Unit::is_prop()` keeps it out of every steering,
+targeting and counting path: `step::step` returns at once, `combat::nearest_enemy`
+skips it, and `World::alive_of` counts only combatants — the extracted
+count-by-team reads `TeamLeft`/`TeamRight` only (`c3:14224-14234`), while a hill's
+faction is `Ants` (`module527.txt:412`).
+
+It is damageable (`c3:3871`, the arrow special case) and burnable: `fire.rs` is the
+extracted burn pass (`c3:13679-13727`), draining `18` HP/s and spreading on
+`4 · dt · flammability`. `hill.rs::tick` reads the HP delta to re-arm the alarm
+(`c3:4639-4641`, `> 0.5` lost) and kills the colony at zero HP (`:4562`,
+`:4524-4561`), which empties the reserve, releases its ants and drops its corpse
+claims. `Snapshot::hills` publishes each hill so the renderer can draw it.
+
+`Yt.g` is module 527's export `g` (`module527.txt:12-13`), which resolves to
+`j = 3` (`:74`). Nothing is guessed.
+
+### Corpse feeding
+
+A dead body is a claim target (`colony_pour.rs`): within 300 px of the hill, not
+already held, not a prop and not a colony's own kind (the extracted `ne`, `c3:4400-4409`).
+The colony pours a `Carrying` ant at it (`c3:4670-4677`), `colony_carry.rs` walks it
+onto the body and banks `Yt.g * mass`, halved when the corpse is burning
+(`c3:4419-4428`). An absorbed ant leaves nothing behind (`u.free`, `module527.txt:351`),
+so its slot is recyclable and it is never eaten.
+
+### The alarm window
+
+`col.alarmUntil` (`c3:4641`) gives a 5 s window (`N = 5`, `module527.txt:375`). While
+`time < alarm_until` the colony pours defenders every `0.08` s (`c3:4649-4659`) and
+returns before the foe or forage arms.
 
 `Colony::pick(defending)` spends a soldier under `Defending`, else a worker; the
 extracted pour stamps the sub-state it spawned for (`:4732`). Caps and cadence are
@@ -197,6 +233,26 @@ The colony loop in play (`battle_tests_colony.rs`, all driven through
 `a_hill_past_sixteen_indoors_hatches_soldiers_at_the_twenty_percent_share`,
 `the_colony_loop_stays_deterministic_in_play`, `the_gettysburg_of_ants_is_stable`.
 
+The hill body and its fire (`battle_tests_hill.rs`, `battle_tests_hill_fire.rs`):
+`a_colony_emits_one_hill_body_at_its_site`,
+`the_snapshot_exposes_the_hill_so_the_renderer_can_draw_it`,
+`a_hill_takes_damage_from_a_shot`, `a_killed_hill_stops_the_pour_and_releases_its_ants`,
+`an_unharmed_hill_keeps_its_colony_pouring`, `the_hill_is_deterministic`,
+`a_living_hill_is_not_a_combatant_for_the_win_watch`,
+`a_hill_is_never_steered_by_the_combat_brain`,
+`a_hill_burns_down_and_its_colony_stops`, `one_fire_plus_one_hit_kills_the_hill`.
+
+Corpse feeding (`battle_tests_corpse.rs`): `the_bank_is_the_extracted_yield_per_mass`,
+`a_corpse_is_claimed_hauled_and_banked`, `a_burning_corpse_banks_half`,
+`a_corpse_beyond_the_claim_radius_is_left_alone`, `a_corpse_is_only_banked_once`,
+`corpse_feeding_is_deterministic_in_play`.
+
+The alarm window (`battle_tests_alarm.rs`):
+`the_extracted_window_and_cadence_are_the_constants`,
+`an_alarm_window_pours_at_its_cadence_and_expires`,
+`a_second_hit_re_arms_a_running_window`, `a_tiny_scrape_does_not_arm_the_window`,
+`the_alarm_returns_before_the_forage_arm`, `the_alarm_is_deterministic`.
+
 Terrain: `a_terrain_brush_in_the_drawing_creates_terrain`,
 `every_terrain_brush_creates_its_kind`, `a_unit_walks_onto_mines_and_takes_damage`,
 `water_slows_a_unit_over_a_tick`, `ice_keeps_a_unit_sliding`,
@@ -220,10 +276,11 @@ Movement: `heavy_unit_accelerates_slower_than_light_over_same_ticks`,
 `heavy_unit_reaches_less_speed_in_the_real_sim`.
 
 ## Bench
-`cargo test --release --lib bench_5000 -- --ignored --nocapture` → **3.16 s**
-for 5000 units × 600 ticks (budget 6 s). The five fidelity items above did not
-regress the baseline 3.17 s. Determinism: `determinism_1000` still passes (same
-seed, 1000 ticks, identical result).
+`cargo test --release --lib bench_5000 -- --ignored --nocapture` → **3.27 s**
+for 5000 units × 600 ticks (budget 6 s). The hill body, the fire pass, corpse
+hauling and the alarm window did not regress the baseline 3.17 s. Determinism:
+`determinism_1000` still passes (same seed, 1000 ticks, identical result), and each
+of the three new systems has its own in-play determinism test.
 
 Demo proof: `--demo --no-audio` prints
 `DEMO terrain terrains=11 mines=6->1 unit_damage=700 result_frame=true`.

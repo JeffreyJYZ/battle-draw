@@ -146,7 +146,10 @@ pub(super) fn step_ants(w: &mut World, colony: &mut Colony) {
     bank(colony, banked);
     for (i, soldier) in home {
         // The extracted absorb: the body rejoins the reserve and the unit frees.
+        // `u.free(i)` (`module527.txt:351`) leaves nothing behind, so the slot is
+        // recyclable and is not a corpse.
         w.units[i].alive = false;
+        w.units[i].corpse.gone = true;
         colony.absorb(soldier);
     }
 }

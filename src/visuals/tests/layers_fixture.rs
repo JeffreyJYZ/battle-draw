@@ -36,7 +36,10 @@ pub fn layers_of<'a>(row: &'a Row, tag: &str) -> Vec<&'a crate::visuals::tests::
     row.layers.iter().filter(|l| l.tag == tag).collect()
 }
 
-/// Every fill in a built shape, in paint order, as `(colour, points)`.
+/// Every flat fill in a built shape, in paint order, as `(colour, points)`.
+///
+/// A gradient fill is reported separately by [`gradients`]: the only one is `beanBody`'s shading
+/// wash, which is an overlay *over* the body rather than the body's own colour.
 pub fn fills(sh: &rune::Shape) -> Vec<(rune::Color, Vec<[f32; 2]>)> {
     let mut out = Vec::new();
     for op in sh.ops.iter().skip(1) {
@@ -50,8 +53,35 @@ pub fn fills(sh: &rune::Shape) -> Vec<(rune::Color, Vec<[f32; 2]>)> {
     out
 }
 
+/// Every gradient fill in a built shape, as `(its stops, points)`: the body's shading wash.
+pub fn gradients(sh: &rune::Shape) -> Vec<(Vec<(f32, rune::Color)>, Vec<[f32; 2]>)> {
+    let mut out = Vec::new();
+    for op in sh.ops.iter() {
+        if let Op::FillCompoundGradient {
+            contours, gradient, ..
+        } = op
+        {
+            out.push((
+                gradient.stops().to_vec(),
+                contours.iter().flatten().copied().collect(),
+            ));
+        }
+    }
+    out
+}
+
+/// Every op in a built shape, including the background rect.
+pub fn ops_of(sh: &rune::Shape) -> Vec<&Op> {
+    sh.ops.iter().collect()
+}
+
 /// Draw one brush at a fixed spot, its feet on `feet`, so two draws differ only in what changes.
 pub fn draw(brush: u32, feet: Vec2, step: crate::visuals::Step) -> rune::Shape {
+    draw_at(brush, feet, 26.0, step)
+}
+
+/// The same draw at a chosen quad width, so the ink rim's radius scaling can be held.
+pub fn draw_at(brush: u32, feet: Vec2, quad: f32, step: crate::visuals::Step) -> rune::Shape {
     let mut sh = rune::Shape::new();
     crate::visuals::draw_unit_pose(
         &mut sh,
@@ -59,7 +89,7 @@ pub fn draw(brush: u32, feet: Vec2, step: crate::visuals::Step) -> rune::Shape {
         crate::visuals::Pose::Rest,
         feet,
         0.0,
-        26.0,
+        quad,
         (0.5, 0.5, 0.5),
         step,
     );

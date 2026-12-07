@@ -5,6 +5,8 @@
 
 use crate::types::Vec2;
 
+pub use super::corpse::Corpse;
+
 #[derive(Clone, Copy, Debug)]
 pub struct Unit {
     pub id: u32,
@@ -22,6 +24,10 @@ pub struct Unit {
     pub max_hp: f32,
     pub alive: bool,
     pub cooldown: f32,
+    /// A ranged weapon's magazine and reload (`c3e6031.pretty.js:12870-12878`):
+    /// while `reload` is positive the unit does not fire. 0 for a melee body.
+    pub ammo: f32,
+    pub reload: f32,
     pub radius: f32,
     pub strength: f32,
     pub water_pace: f32,
@@ -40,6 +46,9 @@ pub struct Unit {
     /// Extracted `fear[i]`, a sample of the fear field at the unit's feet
     /// (`c3e6031:6092`). Feeds `-fear*fearWeight` in the morale target.
     pub fear: f32,
+    /// Extracted `noise[i]`, a sample of the shared noise layer (`c3e6031:6093`),
+    /// read by the Boar brain as an Alert trigger (`:22582`).
+    pub noise: f32,
     pub flash: f32,
     pub hit_at: f32,
     /// Seconds of the extracted `stun` timer; a stunned unit is not steered or
@@ -106,6 +115,16 @@ pub struct Unit {
     /// Extracted body-stance ramps: `prone`, `perch`/`climb` and the attack pose.
     /// [`super::stance`] owns the rules; the pose mapping and the shader read it.
     pub stance: super::stance::Stance,
+    /// Extracted ghost bookkeeping (`c3e6031.pretty.js:4419-4428`): whether this
+    /// corpse has been eaten, and which colony claimed it (`ghosts.colony[s]`,
+    /// `:6729`). Only a dead unit reads as a claimable body.
+    pub corpse: Corpse,
+    /// The body a `Carrying` ant is hauling, the extracted `aimX`/`aimY` pair
+    /// (`module527.txt:4674`) held as the corpse's index. `None` for every other
+    /// ant.
+    pub haul: Option<usize>,
+    /// Extracted Necromancer `role[i]`/`hopStart[i]` (`c3e6031.pretty.js:18361-18362`).
+    pub necro: super::necromancer_state::Necro,
 }
 
 /// Extracted unit kinds this port needs to name. `Y.e` in the bundle is a larger
@@ -114,44 +133,40 @@ pub struct Unit {
 pub enum UnitKind {
     Ant,
     SoldierAnt,
+    /// Extracted `Y.e.AntHill` (`module527.txt:409`): a colony's own hill body.
+    AntHill,
     Boar,
     Cavalry,
     Grenadier,
     Zombie,
+    /// Extracted `Y.e.Necromancer`: its brain raises corpses instead of
+    /// attacking (`c3e6031.pretty.js:18240-18620`).
+    Necromancer,
     Other,
 }
 
-impl Unit {
-    /// Extracted `T(u, i)` immunity test (`c3e6031.pretty.js:12466-12473`): the
-    /// undead, props and declared carriers never catch the plague.
-    pub fn extracted_undead(&self) -> bool {
-        matches!(self.kind, UnitKind::Zombie)
-    }
-
-    pub fn hp_ratio(&self) -> f32 {
-        if self.max_hp > 0.0 {
-            self.hp / self.max_hp
-        } else {
-            0.0
-        }
-    }
-
-    /// Extracted `Et(units, i)` (`c3e6031:11322`): a body is airborne while it is
-    /// above the ground or still rising.
-    pub fn airborne(&self) -> bool {
-        self.z > 0.0 || self.vz > 0.0
+impl UnitKind {
+    /// Extracted `prop`: the hill is one (`module527.txt:413`), so it is a
+    /// scenery body that can be damaged but never steered.
+    pub fn is_prop(self) -> bool {
+        matches!(self, UnitKind::AntHill)
     }
 }
+
+#[path = "unit_impl.rs"]
+mod unit_impl;
 
 /// Resolve a unit kind from its definition name.
 pub fn kind_of(name: &str) -> UnitKind {
     match name {
         "Ant" => UnitKind::Ant,
         "SoldierAnt" => UnitKind::SoldierAnt,
+        "AntHill" => UnitKind::AntHill,
         "Boar" => UnitKind::Boar,
         "Cavalry" => UnitKind::Cavalry,
         "Grenadier" => UnitKind::Grenadier,
         "Zombie" => UnitKind::Zombie,
+        "Necromancer" => UnitKind::Necromancer,
         _ => UnitKind::Other,
     }
 }

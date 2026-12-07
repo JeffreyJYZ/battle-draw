@@ -22,7 +22,8 @@ fn the_particle_pool_holds_its_cap_under_a_burst() {
 fn every_pool_refuses_past_its_cap() {
     let mut e = Effects::new();
     for i in 0..(POPS * 3) {
-        e.pops.spawn(i as f32, 0.0, 0.0, 4.0, 0, 0.0, 0, false);
+        e.pops
+            .spawn(i as f32, 0.0, 0.0, 4.0, (0.5, 0.5, 0.5), 0.0, 0, false);
     }
     assert_eq!(e.pops.len(), POPS);
 }
@@ -37,7 +38,8 @@ fn effects_expire_after_their_lifetime() {
     assert_eq!(e.particles.len(), 0, "outlived its ttl");
 
     // A death now lives for the ghost's own window (`0.35 + 1.2 s`), not the body's `1.1 s`.
-    e.pops.spawn(0.0, 0.0, 0.0, 4.0, 0, 0.0, 0, false);
+    e.pops
+        .spawn(0.0, 0.0, 0.0, 4.0, (0.5, 0.5, 0.5), 0.0, 0, false);
     e.pops.step(POP_TTL - 0.01);
     assert_eq!(e.pops.len(), 1);
     e.pops.step(GHOST_DELAY + GHOST_SPAN);
@@ -97,6 +99,8 @@ fn a_vanishing_projectile_leaves_no_mark_ring() {
         blast: 0.0,
         min_falloff: 0.0,
         bounces: 0,
+        owner: -1,
+        ..Default::default()
     });
     let sounds = crate::audio::Events::new();
     e.update(&w, &sounds);

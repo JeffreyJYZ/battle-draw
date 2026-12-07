@@ -49,6 +49,8 @@ fn effects_bench() {
             blast: 0.0,
             min_falloff: 0.0,
             bounces: 0,
+            owner: -1,
+            ..Default::default()
         });
     }
 

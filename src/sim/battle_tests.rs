@@ -25,6 +25,9 @@ pub fn two_unit_world(str_a: f32, str_b: f32) -> (world::World, usize, usize) {
 }
 
 #[cfg(test)]
+#[path = "battle_tests_alarm.rs"]
+mod alarm_tests;
+#[cfg(test)]
 #[path = "battle_tests_bands_ratio.rs"]
 mod bands_ratio_tests;
 #[cfg(test)]
@@ -37,8 +40,20 @@ mod colony_econ_tests;
 #[path = "battle_tests_colony.rs"]
 mod colony_play_tests;
 #[cfg(test)]
+#[path = "battle_tests_corpse.rs"]
+mod corpse_tests;
+#[cfg(test)]
 #[path = "battle_tests_damage.rs"]
 mod damage_tests;
+#[cfg(test)]
+#[path = "battle_tests_hill_fire.rs"]
+mod hill_fire_tests;
+#[cfg(test)]
+#[path = "battle_tests_hill.rs"]
+mod hill_tests;
+#[cfg(test)]
+#[path = "battle_tests_kills.rs"]
+mod kills_tests;
 #[cfg(test)]
 #[path = "battle_tests_morale.rs"]
 mod morale_tests;

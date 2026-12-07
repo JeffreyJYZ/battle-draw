@@ -84,6 +84,8 @@ fn leak_layers(raw: Vec<GeoLayer>) -> &'static [LayerDesc] {
             mul: l.mul,
             extent: extent_of(loops),
             body,
+            ink: l.ink,
+            shade: l.shade,
             loops,
         });
     }

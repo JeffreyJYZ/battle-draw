@@ -39,6 +39,12 @@ pub struct LayerDesc {
     pub extent: f32,
     /// Whether it is the unit's silhouette. The body is never skipped, however small the unit.
     pub body: bool,
+    /// The width of the rim `inked()` draws around it, in body radii before the unit's `INKW`
+    /// scaling; 0 for a part the shader only ever `paint()`s, which carries no rim.
+    pub ink: f32,
+    /// How far the top of this part lifts towards white: `beanBody`'s `0.16 * (1 - down)`, 0 for a
+    /// part painted flat.
+    pub shade: f32,
     pub loops: &'static [Loop],
 }
 

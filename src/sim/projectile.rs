@@ -1,0 +1,80 @@
+//! A live projectile: the entity a projectile block spawns.
+//!
+//! Split from [`super::world`] so the world container stays under the repo's
+//! per-file cap; the definition the shot is built from is [`super::projectile_def`]
+//! and the per-tick travel is [`super::projectile_step`].
+
+use crate::types::Vec2;
+
+/// Extracted wall restitution (`c3e6031.pretty.js:3721-3722`): a lobbed
+/// projectile that meets a solid wall reverses both velocity components and
+/// keeps half their speed, `vx *= -0.5; vy *= -0.5`.
+pub const WALL_RESTITUTION: f32 = 0.5;
+/// Extracted ground-bounce speed scale (`c3:3788`): `n = 0.5`, or `0.85` on ice.
+pub const BOUNCE_SCALE: f32 = 0.5;
+pub const ICE_BOUNCE_SCALE: f32 = 0.85;
+/// Extracted ground-bounce scatter (`c3:3787`): `a = 0.5 * rng.signed()`, and a
+/// third as much on ice.
+pub const BOUNCE_SCATTER: f32 = 0.5;
+pub const ICE_BOUNCE_SCATTER: f32 = 0.3;
+/// Extracted refill fuse after a bounce (`c3:3793`): `max(0.18, 0.4*maxLife)`.
+pub const BOUNCE_MIN_LIFE: f32 = 0.18;
+pub const BOUNCE_LIFE_FRACTION: f32 = 0.4;
+/// Extracted throw bound `rng.int(4)` (`c3:5078`): a thrown grenade relights
+/// 0 to 3 times; the JSON block's `bounces: 4` is this argument, not a config
+/// field, so the struct no longer carries it.
+pub const GRENADE_BOUNCES: i32 = 4;
+
+#[derive(Clone, Copy, Debug, Default)]
+pub struct Projectile {
+    pub pos: Vec2,
+    pub vel: Vec2,
+    pub damage: f32,
+    pub team: u8,
+    pub alive: bool,
+    pub life: f32,
+    /// Life the projectile had when it was last relit, so a ground bounce can
+    /// reset to a fraction of it (`c3:3793`, `c3:3796`).
+    pub max_life: f32,
+    /// Blast radius on expiry or contact (0 = no blast). A grenade's is
+    /// `Ee.radius` 50, a plasma bolt's `F.radius` 30.
+    pub blast: f32,
+    /// Extracted `minFalloff` floor: 0.2 on a grenade blast (`c3:4884`),
+    /// 0.4 on a magic missile (`c3:19130`).
+    pub min_falloff: f32,
+    /// Blast knockback, the extracted `push` (`c3:11159`).
+    pub push: f32,
+    /// Blast stun seconds, the extracted `stun` (`c3:11159`).
+    pub stun: f32,
+    /// Blast noise radius, the extracted `noiseRadius` (`c3:11183`).
+    pub noise_radius: f32,
+    /// Extracted remaining penetration (`c3:11469`, spent in `ct`/`ot`,
+    /// `c3:3529`, `3543`). 1 by default, 3 for a Sniper.
+    pub penetration: f32,
+    /// The last body it passed through (`passed`, `c3:3530`), so it is not hit
+    /// twice. `-1` when it has passed none.
+    pub passed: i32,
+    /// Ground relights left (`bounces`, `c3:3780`).
+    pub bounces: u8,
+    /// Ice-boost marker: an expiry on ice doubles the drawn scale once and
+    /// grants one more bounce (`c3:3777`).
+    pub scale: f32,
+    /// A plasma bolt (`plasma: true`): it ignores deep water's damping and
+    /// bursts on contact instead of passing (`c3:11109`, `c3:6341`).
+    pub plasma: bool,
+    /// Extracted tracer trail length in px (`c3:11466`), 0 when untraced.
+    /// Drawing only; the sim carries it for the renderer.
+    pub trail: f32,
+    /// The firing unit's index, `-1` for a spawn with no owner
+    /// (`c3e6031.pretty.js:11450-11460`, `owner` with `ownerGen`). A hit only
+    /// credits it while the unit is alive (`isCurrent`, `:3615-3616`).
+    pub owner: i32,
+}
+
+impl Projectile {
+    /// A lobbed projectile (a grenade): it has a blast but is not a plasma
+    /// bolt, so it flies over bodies and bounces off walls (`c3:3721`).
+    pub fn lobbed(&self) -> bool {
+        self.blast > 0.0 && !self.plasma
+    }
+}

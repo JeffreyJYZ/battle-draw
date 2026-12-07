@@ -5,7 +5,6 @@
 //! enemy so two separated teams meet without the renderer repositioning them.
 
 use super::colony::{self, Colony};
-use super::combat;
 use super::specials_apply;
 use super::step;
 use super::world::World;
@@ -58,6 +57,9 @@ impl Battle {
         w.tick += 1;
         w.time += dt;
         w.rebuild_grid();
+        // Extracted field decay (`c3e6031.pretty.js:6844`, `this.fields.decay(w.a)`):
+        // every fear layer halves per 4 s of simulated time.
+        w.records.fear.decay(dt);
 
         // Extracted perception cadence (`c3e6031.pretty.js:6040-6043`): a unit
         // re-scans for a target only when its `nextThink` tick arrives, then
@@ -112,9 +114,10 @@ impl Battle {
         }
         // Extracted plague system pass (`c3e6031.pretty.js:12488`, registered as
         // the `plague` system beside morale and the brains).
+        super::fire::tick(w, dt);
         super::plague::tick(w, dt);
         super::terrain_hazards::apply(w);
-        combat::projectile_hits(w, dt);
+        super::projectile_step::projectile_hits(w, dt);
         self.lifecycle(dt);
         self.sample(dt);
         self.check_win();

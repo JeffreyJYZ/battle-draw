@@ -17,13 +17,10 @@
 //!
 //! # How a colony is fed
 //!
-//! The bundle's colony starts with **nothing** (`c3e6031.pretty.js:22090-22096`
-//! zeroes `workers`, `soldiers`, `food`, `eggs`). It is fed by its own ants
-//! walking home: an ant that comes within 5 px of the hill is absorbed
-//! (`module527.txt:341-352`) and adds one to `workers`, and one that arrives as
-//! `Returning` also banks `0.3` food (`:348`). A colony therefore only ever
-//! grows from ants that exist, which for a fresh battle means the ants the
-//! drawing placed — they attach at `Ant.init` (`:151`) and walk in.
+//! Three sources, all prorported from the bundle: the drawn ants it absorbed at
+//! seeding, a forager's `0.3` per round trip (`module527.txt:348`), and a corpse
+//! hauled home for `Yt.g * mass` (`c3e6031.pretty.js:4419-4428`). The hill body
+//! itself is [`super::hill`].
 
 use super::ant;
 use super::colony_forage;
@@ -40,6 +37,10 @@ use super::state;
 pub struct Colony {
     pub team: u8,
     pub hill: Vec2,
+    /// Index of the hill body in `World::units`, `col.hill[e]` (`c3e6031:4505`).
+    pub hill_unit: Option<usize>,
+    /// Extracted `col.alive[e]` (`:4431`, `:4561`): cleared when the hill dies.
+    pub alive: bool,
     pub state: u8,
     pub workers: u32,
     pub soldiers: u32,
@@ -55,6 +56,17 @@ pub struct Colony {
     pub eggs: u32,
     /// Extracted `col.nextHatch[e]`: the time the next egg hatches (`:4585`).
     pub next_hatch: f32,
+    /// Extracted `col.alarmUntil[e]` (`:4641`, `:4649`): while `time < alarm_until`
+    /// the colony pours defenders every [`ALARM_POUR`] seconds.
+    pub alarm_until: f32,
+    /// Extracted `col.nextPour[e]` (`:4657`): the next alarm pour time.
+    pub next_pour: f32,
+    /// Extracted `col.foe[e]` (`:451`, `:182`): the unit that last hit the hill.
+    pub foe: Option<usize>,
+    /// Extracted `col.hillHp[e]` (`:4509`, `:4640`): last tick's hill HP.
+    pub hill_hp: f32,
+    /// Corpse hauls in flight: `(corpse index, ant index)` pairs.
+    pub hauls: Vec<(usize, usize)>,
 }
 
 impl Colony {
@@ -69,6 +81,8 @@ impl Colony {
         Self {
             team,
             hill,
+            hill_unit: None,
+            alive: true,
             state: DEFENDING,
             workers: 4,
             soldiers: 2,
@@ -79,12 +93,16 @@ impl Colony {
             food: 0.0,
             eggs: 0,
             next_hatch: 0.0,
+            alarm_until: 0.0,
+            next_pour: 0.0,
+            foe: None,
+            hill_hp: crate::sim::defs_table::HILL_HP,
+            hauls: Vec::new(),
         }
     }
 
     /// A colony a drawing seeded: the extracted `col.create`
-    /// (`c3e6031.pretty.js:22075-22110`), which zeroes the whole reserve. The
-    /// drawing's own ants are absorbed into it at setup (see [`seed_world`]).
+    /// (`c3e6031.pretty.js:22075-22110`), which zeroes the reserve.
     pub fn seeded(team: u8, hill: Vec2, slot: i32, cohort: i32) -> Self {
         let mut c = Self::at(team, hill, slot);
         c.cohort = cohort;
@@ -109,9 +127,8 @@ impl Colony {
         }
     }
 
-    /// The extracted pour, `le` (`c3e6031.pretty.js:4710-4742`): a fresh
-    /// `Foraging` ant at the hill, aimed at an extracted forage point. The
-    /// caller has already spent the worker via [`Colony::pick`].
+    /// The extracted pour `le` (`c3e6031.pretty.js:4710-4742`): a fresh
+    /// `Foraging` ant at the hill, aimed at an extracted forage point.
     pub fn pour_forager(&mut self, w: &mut World) -> Option<usize> {
         let point = colony_forage::pick_point(w, self.hill);
         let idx = ant::spawn_ant(w, self, false, state::ANT_FORAGING)?;
@@ -123,9 +140,7 @@ impl Colony {
     }
 
     /// One ant came home: the extracted absorb (`module527.txt:342-352`), which
-    /// adds the body back to the reserve. Kept for the reserve accounting a
-    /// caller may want; the colony loop feeds its reserve from hatches instead
-    /// (see [`tick`]).
+    /// adds the body back to the reserve.
     pub fn absorb(&mut self, soldier: bool) {
         if soldier {
             self.soldiers += 1;
@@ -136,23 +151,36 @@ impl Colony {
 }
 
 /// One colony tick, the extracted pour loop (`c3e6031.pretty.js:4660-4680`):
-///
-/// - under alarm, pour up to `aimY` defenders every 0.08 s;
-/// - with a foe nearby, keep pouring defenders while `Qt < 15`;
-/// - otherwise hatch from the egg backlog, dig up to
-///   `A = min(15, 2 + floor(indoors/3))`, and send foragers out.
+/// hatch, step the ants already out (foragers and corpse hauls), then pour —
+/// under alarm every `0.08` s, with a foe nearby a defender, otherwise a forager.
 ///
 /// The six colony states are all reachable through here: `Home` is the resting
 /// default, `Digging` while an ant is expanding the hill, `Defending` while a
 /// foe is in range, `Foraging` while out gathering, `Returning` while walking
 /// home with food, and `Carrying` while hauling a corpse.
 pub fn tick(w: &mut World, colony: &mut Colony) {
+    // The hill body is stepped first: a burning or dead hill stops the colony
+    // before anything is poured (`c3e6031.pretty.js:4562`, `:4524-4561`).
+    super::hill::tick(w, colony);
+    if !colony.alive {
+        return;
+    }
     let indoors = colony.workers + colony.soldiers;
     // Hatch first: the egg cycle is independent of whether a foe is present.
     colony.hatch(w.time, indoors);
     // The ants already out are stepped before anything new is poured: one that
     // arrives banks its food and goes straight back out.
     colony_forage::step_ants(w, colony);
+    // Corpse hauls walk their ant to the body and bank it on contact
+    // (`module527.txt:263-266`, `c3e6031.pretty.js:4419-4428`).
+    super::colony_carry::step(w, colony);
+    // Extracted alarm window (`c3e6031.pretty.js:4649-4659`): for the five
+    // seconds after the hill is hit the colony pours every `0.08` s, up to its
+    // poured width, and returns before the foe or forage arms.
+    if w.time < colony.alarm_until {
+        super::colony_pour::pour_alarm(w, colony);
+        return;
+    }
     if colony_forage::enemy_near(w, colony) {
         colony.state = DEFENDING;
         try_spawn(w, colony);

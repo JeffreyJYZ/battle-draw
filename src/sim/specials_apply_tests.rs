@@ -163,16 +163,26 @@ fn a_grenade_blasts_on_expiry_not_before() {
         team: 0,
         alive: true,
         life: 0.05,
+        max_life: 0.05,
         blast: super::super::specials::GRENADE_BLAST_RADIUS,
         min_falloff: super::super::specials::GRENADE_MIN_FALLOFF,
+        push: super::super::specials::GRENADE_PUSH,
+        stun: super::super::specials::GRENADE_STUN,
+        noise_radius: super::super::specials::GRENADE_NOISE_RADIUS,
+        penetration: 1.0,
+        passed: -1,
         bounces: 0,
+        scale: 1.0,
+        plasma: false,
+        trail: 0.0,
+        owner: 0,
     });
     let hp0 = w.units[1].hp;
     // One small step: not yet expired, so no damage.
-    super::super::combat::projectile_hits(&mut w, 0.01);
+    super::super::projectile_step::projectile_hits(&mut w, 0.01);
     assert_eq!(w.units[1].hp, hp0, "blast fired before the fuse ran out");
     // Past the fuse: it detonates.
-    super::super::combat::projectile_hits(&mut w, 0.1);
+    super::super::projectile_step::projectile_hits(&mut w, 0.1);
     assert!(w.units[1].hp < hp0, "grenade never detonated");
     assert!(w.projectiles.is_empty(), "spent grenade should be gone");
 }

@@ -1,0 +1,104 @@
+//! The ranged shot itself, split from [`super::attack`] so both stay under the
+//! repo's per-file cap.
+
+use super::defs::UNIT_DEFS;
+use super::projectile_def::ProjectileDef;
+use super::world::{Projectile, World};
+use crate::types::Vec2;
+
+/// One ranged shot: the extracted `Lt` (`c3e6031.pretty.js:11437-11495`)
+/// behind the magazine and aim gates of `N` (`:12939-12958`).
+///
+/// ```text
+/// if reload > 0: hold
+/// if ammo == 0: reload = reloadTime * rng.range(0.9, 1.15)
+/// if |angleDiff(heading, aim)| > aimTolerance: hold
+/// angle = aim + rng.tri() * spread * (1 + 1.2*(1-morale) + speed/walk*movingPenalty)
+/// spawn at pos + dir*radius*1.6, speed along dir, life = 1.3*range/speed
+/// damage = block.damage + rng.signed() * damageJitter
+/// ammo--; cooldown += rng.next() * cooldownJitter
+/// ```
+pub fn fire(w: &mut World, i: usize, t: usize, p: &ProjectileDef, cd: f32) {
+    if w.units[i].reload > 0.0 {
+        return;
+    }
+    if w.units[i].ammo <= 0.0 {
+        let reload = p.reload();
+        if reload > 0.0 {
+            w.units[i].reload = reload * w.rng.range(0.9, 1.15);
+        } else {
+            w.units[i].ammo = p.magazine();
+        }
+        return;
+    }
+    let from = w.units[i].pos;
+    let to = w.units[t].pos;
+    let aim = (to.y - from.y).atan2(to.x - from.x);
+    // Extracted aim gate (`c3:12949`): no shot until the body faces the aim.
+    if angle_diff(w.units[i].facing, aim).abs() > p.aim_tolerance() {
+        return;
+    }
+    let morale = w.units[i].morale;
+    let moving = (w.units[i].vel.x * w.units[i].vel.x + w.units[i].vel.y * w.units[i].vel.y).sqrt();
+    let def = &UNIT_DEFS[w.units[i].def];
+    let walk = def.walk_speed.unwrap_or(0.0);
+    let scale = p.spread_scale(morale, moving, walk);
+    let angle = aim + w.rng.tri() * p.spread() * scale;
+    let dir = Vec2 {
+        x: angle.cos(),
+        y: angle.sin(),
+    };
+    let r = w.units[i].radius;
+    let pos = Vec2 {
+        x: from.x + dir.x * r * 1.6,
+        y: from.y + dir.y * r * 1.6,
+    };
+    let dist = (to.x - from.x).hypot(to.y - from.y);
+    let speed = p.speed_at(dist);
+    let (shot, jitter) =
+        super::projectile_def::shot_damage(&def.name, p, def.damage_per_hit, def.damage_jitter);
+    let damage = shot + w.rng.signed() * jitter;
+    let life = p.life_for(def.attack_range.unwrap_or(200.0), dist);
+    let blast = p.blast();
+    let plasma = p.plasma();
+    let bounces = if blast > 0.0 && !plasma {
+        w.rng
+            .next_i32_range(0, super::projectile::GRENADE_BOUNCES - 1) as u8
+    } else {
+        0
+    };
+    w.projectiles.push(Projectile {
+        pos,
+        vel: Vec2 {
+            x: dir.x * speed,
+            y: dir.y * speed,
+        },
+        damage,
+        team: w.units[i].team,
+        alive: true,
+        life,
+        max_life: life,
+        blast,
+        min_falloff: p.min_falloff(),
+        push: p.push(),
+        stun: p.stun(),
+        noise_radius: p.noise(),
+        penetration: p.penetration(),
+        passed: -1,
+        bounces,
+        scale: 1.0,
+        plasma,
+        trail: p.tracer(),
+        owner: i as i32,
+    });
+    // Extracted shot noise (`c3:11493`): 0.4 into the noise layer at the shooter.
+    w.records.fear.splat_noise(from.x, from.y, 0.4, p.noise());
+    w.sounds.emit(crate::audio::Sfx::Launch, 1.0);
+    w.units[i].ammo -= 1.0;
+    w.units[i].cooldown = cd + w.rng.next_f32() * def.attack_cooldown_jitter.unwrap_or(0.0);
+}
+
+/// The extracted shortest angular difference `r.b` (`c3e6031.pretty.js:380`).
+fn angle_diff(a: f32, b: f32) -> f32 {
+    (a - b + std::f32::consts::PI).rem_euclid(std::f32::consts::TAU) - std::f32::consts::PI
+}

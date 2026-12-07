@@ -101,57 +101,6 @@ pub fn all() -> Vec<&'static str> {
         STATS_TITLE,
     ];
     out.extend(BANDS);
+    out.extend(super::result_highlight_copy::all());
     out
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn the_copy_is_exactly_the_bundles() {
-        let mut got = all();
-        got.sort_unstable();
-        let mut want = vec![
-            "",
-            "Battle report",
-            "Blue team wins",
-            "Blue team wins!",
-            "Close",
-            "Close (Esc)",
-            "Decisive victory",
-            "It's a draw",
-            "It's a draw!",
-            "Mutual destruction",
-            "New battle",
-            "New battle (Enter)",
-            "Ongoing",
-            "Pyrrhic victory",
-            "Red team",
-            "Red team wins",
-            "Red team wins!",
-            "Stats",
-            "The battle's stats",
-            "Total",
-            "Units standing",
-            "Units standing on each team over the battle",
-            "Victory",
-            "Winner",
-            "\u{2192}",
-            "Blue team",
-        ];
-        want.sort_unstable();
-        assert_eq!(got, want, "the copy set drifted from the bundle");
-    }
-
-    #[test]
-    fn in_words_pluralises_like_the_bundle() {
-        assert_eq!(in_words(0.0), "1 second", "Tt clamps to one second");
-        assert_eq!(in_words(1.0), "1 second");
-        assert_eq!(in_words(59.4), "59 seconds");
-        assert_eq!(in_words(60.0), "1 minute");
-        assert_eq!(in_words(61.0), "1 minute 1 second");
-        assert_eq!(in_words(125.0), "2 minutes 5 seconds");
-        assert_eq!(in_words(120.0), "2 minutes");
-    }
 }

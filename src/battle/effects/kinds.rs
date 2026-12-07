@@ -85,7 +85,9 @@ pub struct Pop {
     pub y: f32,
     pub facing: f32,
     pub scale: f32,
-    pub team: u8,
+    /// The dead unit's own `look.color`, the colour it drew in while alive: body and ghost are
+    /// both painted with it (`c3e6031.pretty.js:27238`, `:27680`), never a team tint.
+    pub color: (f32, f32, f32),
     pub phase: f32,
     pub age: f32,
     pub ttl: f32,

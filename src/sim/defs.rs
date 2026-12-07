@@ -7,6 +7,9 @@ use serde::Deserialize;
 use std::sync::LazyLock;
 
 pub use super::defs_table::UNIT_DEFS;
+pub use super::defs_table::{
+    HILL, HILL_BURN_TIME, HILL_FLAMMABILITY, HILL_HP, HILL_MASS, HILL_RADIUS,
+};
 
 #[derive(Clone, Debug, Deserialize)]
 pub struct Shield {
@@ -63,8 +66,15 @@ pub struct UnitDef {
     pub name: String,
     pub hp: f32,
     pub damage_per_hit: Option<f32>,
+    /// `damageJitter`: the shot's `rng.signed()` scatter (`c3e6031.pretty.js:11445`).
+    #[serde(default)]
+    pub damage_jitter: Option<f32>,
+    #[serde(default)]
+    pub projectile: Option<super::projectile_def::ProjectileDef>,
     pub attack_cooldown_s: Option<f32>,
     pub attack_range: Option<f32>,
+    #[serde(default)]
+    pub attack_cooldown_jitter: Option<f32>, // `cooldownJitter`, `c3e6031.pretty.js:12956`
     pub walk_speed: Option<f32>,
     pub run_speed: Option<f32>,
     pub max_speed: Option<f32>,
@@ -112,6 +122,15 @@ pub struct UnitDef {
     /// plague without ever being damaged by it.
     #[serde(default)]
     pub plague_carrier: bool,
+    /// Extracted `flammability` (`module527.txt:421` for the hill, `:108` for an
+    /// ant): the roll `rng.next() < chance * flammability` that kindles a body
+    /// (`c3e6031.pretty.js:11058-11059`).
+    #[serde(skip)]
+    pub flammability: f32,
+    /// Extracted `burnTime` (`module527.txt:422`): how long a kindled body burns,
+    /// jittered by `rng.range(0.5, 1.0)` (`c3e6031.pretty.js:11081`).
+    #[serde(skip)]
+    pub burn_time: f32,
     #[serde(default)]
     pub flock: Option<Flock>,
     #[serde(skip)]

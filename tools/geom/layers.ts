@@ -12,6 +12,10 @@
 // gaps. The eye ops are `u` now, and they leave the body layer for two layers of their own.
 
 import { ACCENTS, type Accent, EYE_WHITE, PUPIL } from "./accents.ts";
+import { EYE_ACCENTS } from "./eye_accents.ts";
+import { inkOf } from "./ink.ts";
+import { BODY_SHADE, SHADE_TAG } from "./paints.ts";
+import type { Paint } from "./paints.ts";
 import type { Op, Prim } from "./shapes.ts";
 
 /** One paintable layer: its own ops and colour, in the shader's paint order. */
@@ -22,6 +26,14 @@ export type Layer = {
 	accent: Accent;
 	/** Which limb of its pair it is (the shader moves the two on opposite phases), -1 if not one. */
 	limb: number;
+	/** The rim `inked()` draws around it, body radii before the unit's `INKW`; 0 for `paint()`. */
+	ink: number;
+	/**
+	 * How far the top of this layer lifts towards white, as an overlay composited *over* the part
+	 * (`beanBody`'s shading); 0 for a flat fill. Kept apart from the fill so the part's own colour
+	 * stays a real fill of that colour.
+	 */
+	shade: number;
 };
 
 /** The tags whose `min()` parts are limbs the shader steps one at a time. */
@@ -58,8 +70,8 @@ function eyeLayers(eyes: Op[]): Layer[] {
 		});
 	}
 	return [
-		{ tag: "eye", ops: whites, accent: EYE_WHITE, limb: -1 },
-		{ tag: "pupil", ops: pupils, accent: PUPIL, limb: -1 },
+		{ tag: "eye", ops: whites, accent: EYE_WHITE, limb: -1, ink: 0, shade: 0 },
+		{ tag: "pupil", ops: pupils, accent: PUPIL, limb: -1, ink: 0, shade: 0 },
 	];
 }
 
@@ -72,8 +84,8 @@ const partOp = (part: Prim, tag: string): Op => ({ op: "u", tag, p: part });
  * A tag the accent table does not name is the unit's own body. A `min()` of legs or feet becomes one
  * layer per part, in the table's order, so the walk can step each foot on its own phase.
  */
-export function layersOf(name: string, ops: Op[]): Layer[] {
-	const table = ACCENTS[name] ?? {};
+export function layersOf(name: string, ops: Op[], paints: Paint[] = []): Layer[] {
+	const table = { ...(ACCENTS[name] ?? {}), ...(EYE_ACCENTS[name] ?? {}) };
 	const out: Layer[] = [];
 	const body: Op[] = [];
 	const eyes: Op[] = [];
@@ -94,16 +106,39 @@ export function layersOf(name: string, ops: Op[]): Layer[] {
 					ops: [partOp(part, tag)],
 					accent: boot,
 					limb: i,
+					ink: inkOf(tag),
+					shade: 0,
 				});
 			});
 			continue;
 		}
-		if (accent) out.push({ tag: o.tag, ops: [o], accent, limb: -1 });
+		if (accent)
+			out.push({
+				tag: o.tag,
+				ops: [o],
+				accent,
+				limb: -1,
+				// An eye part's own `inked()` weight comes from the shader's call site, carried on
+				// the op; every other part takes its tag's.
+				ink: o.ink ?? inkOf(o.tag),
+				shade: 0,
+			});
 		else body.push(o);
 	}
 	if (body.length > 0)
-		out.push({ tag: "body", ops: body, accent: BODY, limb: -1 });
+		out.push({ tag: "body", ops: body, accent: BODY, limb: -1, ink: inkOf("body"), shade: 0 });
 	out.push(...eyeLayers(eyes));
+	// The `paint()` calls over an existing part, which the silhouette never contains.
+	out.push(
+		...paints.map((p) => ({
+			tag: p.tag,
+			ops: p.ops,
+			accent: p.accent,
+			limb: -1,
+			ink: inkOf(p.tag),
+			shade: p.tag === SHADE_TAG ? BODY_SHADE : 0,
+		})),
+	);
 	// The shader's own order, so the renderer never sorts at draw time.
 	out.sort(
 		(a, b) => a.accent.stage - b.accent.stage || a.tag.localeCompare(b.tag),

@@ -4,6 +4,7 @@
 
 use super::damage;
 use super::defs::index_of;
+use super::kill_log::CAUSE_BLAST;
 use super::specials::{self, BOAR_HEAL_BELOW, BOAR_HEAL_RATE, SLIME_MAX_SPLIT, ZOMBIE_INFECT};
 use super::terrain::BANANA_SLIP;
 use super::world::{Projectile, Unit, World, mk_unit};
@@ -124,34 +125,26 @@ pub fn grenadier_death_drop(w: &mut World, i: usize) {
         team,
         alive: true,
         life: fuse,
+        max_life: fuse,
         blast: specials::GRENADE_BLAST_RADIUS,
         min_falloff: specials::GRENADE_MIN_FALLOFF,
+        push: specials::GRENADE_PUSH,
+        stun: specials::GRENADE_STUN,
+        noise_radius: specials::GRENADE_NOISE_RADIUS,
+        penetration: 1.0,
+        passed: -1,
         bounces: 0,
+        scale: 1.0,
+        plasma: false,
+        trail: 0.0,
+        owner: i as i32,
     });
 }
 
-/// One grenade's expiry: the extracted blast, radius 50, damage 125, falloff
-/// floor 0.2, no source unit (`c3e6031.pretty.js:11137-11139`). Called from the
-/// projectile step when a blast-carrying projectile's `life` runs out.
-pub fn grenade_expire(w: &mut World, center: Vec2, damage: f32, min_falloff: f32) {
-    let radius = specials::GRENADE_BLAST_RADIUS;
-    for k in 0..w.units.len() {
-        if !w.units[k].alive {
-            continue;
-        }
-        let dx = w.units[k].pos.x - center.x;
-        let dy = w.units[k].pos.y - center.y;
-        let d = (dx * dx + dy * dy).sqrt();
-        if d <= radius {
-            let fall = (1.0 - d / radius).max(min_falloff);
-            damage::apply(w, k, damage * fall, -1);
-        }
-    }
-}
-
 /// Extracted blast falloff: `max(minFalloff, 1 - d/r)` with the 0.2 floor
-/// (`c3e6031.pretty.js:11137-11139`).
-pub fn blast(w: &mut World, center: Vec2, radius: f32, base: f32) {
+/// (`c3e6031.pretty.js:11137-11139`). `owner` is the unit credited with the
+/// explosion, `-1` for a prop.
+pub fn blast(w: &mut World, center: Vec2, radius: f32, base: f32, owner: i32) {
     for k in 0..w.units.len() {
         if !w.units[k].alive {
             continue;
@@ -161,7 +154,7 @@ pub fn blast(w: &mut World, center: Vec2, radius: f32, base: f32) {
         let d = (dx * dx + dy * dy).sqrt();
         if d <= radius {
             let fall = (1.0 - d / radius).max(0.2);
-            damage::apply(w, k, base * fall, -1);
+            damage::apply_cause(w, k, base * fall, owner, CAUSE_BLAST);
         }
     }
 }
@@ -173,6 +166,7 @@ pub fn barrel_death(w: &mut World, pos: Vec2) {
         pos,
         specials::BARREL_BLAST_RADIUS,
         specials::BARREL_BLAST_DAMAGE,
+        -1,
     );
 }
 

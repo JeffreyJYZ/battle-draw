@@ -106,6 +106,26 @@ pub fn standoff_goal(w: &World, i: usize, target: usize, want: Vec2) -> Vec2 {
     }
 }
 
+/// Enemy-to-self strength ratio inside sight, the extracted `odds` (`u.odds[i]`)
+/// that the morale formula reads (`c3e6031.pretty.js:6090`). 1.0 when nothing
+/// is nearby, so a quiet field carries no morale penalty.
+pub fn odds(w: &World, i: usize, target: Option<usize>) -> f32 {
+    let Some(t) = target else { return 1.0 };
+    let me = w.units[i].strength.max(0.1);
+    (w.units[t].strength / me).max(0.0)
+}
+
+/// Turn a body toward its target (the extracted `face` write the brains do
+/// before a shot, `c3e6031.pretty.js:12900`).
+pub fn face_enemy(w: &mut World, i: usize, target: Option<usize>) {
+    let Some(t) = target else { return };
+    let dx = w.units[t].pos.x - w.units[i].pos.x;
+    let dy = w.units[t].pos.y - w.units[i].pos.y;
+    if dx.abs() > 1e-3 || dy.abs() > 1e-3 {
+        w.units[i].facing = dy.atan2(dx);
+    }
+}
+
 #[cfg(test)]
 #[path = "ai_tests.rs"]
 mod tests;

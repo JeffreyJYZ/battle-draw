@@ -49,10 +49,7 @@ impl Battle {
         // extracted `Ant.init` creates one for a drawn ant and for nothing else
         // (`module527.txt:127-153`), so a battle with no ant drawn has none.
         let colonies = colony_seed::seed_world(&mut w);
-        let start_counts = [
-            w.units.iter().filter(|u| u.alive && u.team == 0).count() as u32,
-            w.units.iter().filter(|u| u.alive && u.team == 1).count() as u32,
-        ];
+        let start_counts = [w.alive_of(0), w.alive_of(1)];
         Self {
             world: w,
             mode: Mode::Normal,
