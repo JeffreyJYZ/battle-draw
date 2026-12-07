@@ -1,0 +1,122 @@
+//! [`Snapshot::rebuild`]: the world projected onto the renderer's rows.
+//!
+//! Split from `snapshot.rs` so the row types stay one readable file and this
+//! pass owns the mapping, including the animation rows beside each unit and the
+//! growth row beside each hill.
+
+use super::super::world::World;
+use super::TerrainKind;
+use super::{
+    SnapHill, SnapHillGrowth, SnapMotion, SnapProjectile, SnapTerrain, SnapUnit, Snapshot,
+};
+use crate::types::BrushId;
+
+/// The extracted eye-dart spread, `0.618034` (`c3e6031.pretty.js:26375`,
+/// `(0.618034 * i) % 1`): each Giant's pupil is on its own beat.
+const DART_SPREAD: f32 = 0.618034;
+
+impl Snapshot {
+    pub fn rebuild(&mut self, w: &World) {
+        self.units.clear();
+        self.terrains.clear();
+        self.projectiles.clear();
+        self.hills.clear();
+        self.motion.clear();
+        self.hill_growth.clear();
+        self.kills.clear();
+        if w.records.kills.enabled {
+            self.kills.extend(w.records.kills.iter().copied());
+        }
+        for (i, u) in w.units.iter().enumerate() {
+            // A prop is not a unit on the field: the hill is published on
+            // `hills` so the renderer draws it as scenery, not as a brush body.
+            if u.is_prop() {
+                if super::super::hill::is_hill(u) {
+                    self.hills.push(SnapHill {
+                        pos: u.pos,
+                        radius: u.radius,
+                        hp_ratio: u.hp_ratio(),
+                        team: u.team,
+                        alive: u.alive,
+                        burning: u.burning > 0.0,
+                    });
+                    self.hill_growth.push(SnapHillGrowth {
+                        size: (u.aim.x / super::super::hill::MAX_SIZE).clamp(0.0, 1.0),
+                        entrances: u.aim.y.clamp(1.0, super::super::hill::MAX_ENTRANCES) as u8,
+                    });
+                }
+                continue;
+            }
+            let (pose, pose_variant) = super::super::pose::pose_for(u);
+            self.units.push(SnapUnit {
+                pos: u.pos,
+                z: u.z,
+                facing: u.facing,
+                hp_ratio: u.hp_ratio(),
+                team: u.team,
+                alive: u.alive,
+                brush: BrushId(u.def as u32),
+                phase: u.anim.walk_phase,
+                state: u.state,
+                morale: u.morale,
+                plague: u.plague > 0.0 && w.time - u.plague_at >= super::super::plague::ONSET,
+                bravery: u.bravery,
+                radius: u.radius,
+                color: super::color_of(BrushId(u.def as u32)),
+                pose,
+                pose_variant,
+            });
+            self.motion.push(SnapMotion {
+                mood: u.anim.mood,
+                angry: super::super::anim::angry(u),
+                sway: u.anim.sway,
+                walk_phase: u.anim.walk_phase,
+                eating: super::super::anim::eating(u),
+                time: w.time,
+                dart_seed: (DART_SPREAD * i as f32) % 1.0,
+            });
+        }
+        for t in &w.terrains {
+            let (aspect, canopy) = match t.shape {
+                super::super::terrain::Shape::Box { aspect } => (aspect, 0.0),
+                super::super::terrain::Shape::Circle => (0.0, t.canopy_radius().unwrap_or(0.0)),
+            };
+            self.terrains.push(SnapTerrain {
+                kind: match t.kind {
+                    TerrainKind::Wall => 0,
+                    TerrainKind::Water => 1,
+                    TerrainKind::Ice => 2,
+                    TerrainKind::Mines => 3,
+                    TerrainKind::Banana => 4,
+                    TerrainKind::Barrel => 5,
+                    TerrainKind::Tree => 6,
+                },
+                pos: t.pos,
+                radius: t.radius,
+                hp: t.hp,
+                aspect,
+                canopy,
+            });
+        }
+        for p in &w.projectiles {
+            if p.alive {
+                self.projectiles.push(SnapProjectile {
+                    pos: p.pos,
+                    kind: 0,
+                    trail: p.trail,
+                });
+            }
+        }
+        self.samples = w.samples.clone();
+        self.left_alive = w
+            .units
+            .iter()
+            .filter(|u| u.alive && u.team == 0 && !u.is_prop())
+            .count() as u32;
+        self.right_alive = w
+            .units
+            .iter()
+            .filter(|u| u.alive && u.team == 1 && !u.is_prop())
+            .count() as u32;
+    }
+}

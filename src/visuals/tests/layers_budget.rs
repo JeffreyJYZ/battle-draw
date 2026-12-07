@@ -95,6 +95,7 @@ fn drawing_5000_units_stays_cheap() {
                 26.0,
                 (0.5, 0.5, 0.5),
                 Step::Left,
+                Motion::REST,
             );
         }
         (sh.ops.len(), t.elapsed().as_secs_f64() * 1000.0)
@@ -115,8 +116,17 @@ fn drawing_5000_units_stays_cheap() {
     // the reference's own crowd size, so this is the worst case, not a normal frame. (It was 17.8 ms
     // when each loop's points were pushed one at a time and the list reallocated as it grew; the
     // loop is now built at its exact length, which is most of the win.)
+    //
+    // A shared CI runner is several times slower than a dev machine and runs the suite's other
+    // tests beside this one, so there the bound is a smoke check against a real regression, not
+    // the 60 Hz target; the local run keeps the strict one.
+    let budget = if std::env::var_os("CI").is_some() {
+        100.0
+    } else {
+        16.7
+    };
     assert!(
-        ms < 16.7,
-        "5000 units took {ms:.1} ms to build, over a 60 Hz frame"
+        ms < budget,
+        "5000 units took {ms:.1} ms to build, over the {budget:.1} ms budget"
     );
 }

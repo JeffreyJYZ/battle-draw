@@ -1,0 +1,114 @@
+//! Per-unit animation state the renderer reads: the mood channel, the sway spring
+//! and the walk phase.
+//!
+//! All three are the bundle's own per-unit draw state, integrated once per sim
+//! tick rather than in the renderer:
+//!
+//! - `mood` is the face channel (`v_walk.w`, `c3e6031.pretty.js:26296`), smoothed
+//!   towards its target at `7/s` (`:24198-24200`). A frightened unit is positive,
+//!   a charging or striking one negative, and the shader's `beanFace` reads
+//!   `angry = max(-mood, 0)` to redden an eye and knit a brow.
+//! - `sway` is `v_spring.x`, the damped spring behind a lagging weapon, ear or
+//!   plume (`:26178-26198`), integrated in [`super::sway`].
+//! - `walk_phase` is `v_walk.x`, the stride phase (`:26293`).
+//!
+//! A unit also carries an eat timer here: a Giant that brings down a small
+//! victim holds its meal for [`EAT_TIME`], which is the port's cut of the
+//! bundle's grab-and-eat carry (`research/data/unit_giant.js` `carry`).
+
+use super::defs::UNIT_DEFS;
+use super::state;
+use super::world::Unit;
+use std::f32::consts::TAU;
+
+/// Extracted mood smoothing rate, `7 * frameDt` clamped to 1
+/// (`c3e6031.pretty.js:24199`).
+pub const MOOD_RATE: f32 = 7.0;
+/// How long a Giant holds its meal after a kill, in seconds. The bundle's eat
+/// runs through its carry sub-state (`carry: function`, `research/data/unit_giant.js`);
+/// this port has no giant carry, so the hold is the render-visible span of it.
+pub const EAT_TIME: f32 = 1.0;
+/// The victim mass a Giant can eat: the bundle's grab test is `mass < 2.5`
+/// (`research/data/unit_giant.js`, `u.mass[e] < 2.5`).
+pub const EAT_MASS: f32 = 2.5;
+
+/// The walk and face state a unit integrates every tick.
+///
+/// Kept as one member of [`Unit`] so the body's own field list stays short and
+/// every consumer reaches it as `u.anim.sway`, never a set of loose floats.
+#[derive(Clone, Copy, Debug, Default)]
+pub struct Anim {
+    /// The smoothed mood channel, `v_walk.w`: > 0 frightened, < 0 angry.
+    pub mood: f32,
+    /// The sway spring's value, `v_spring.x`, clamped to ±[`super::sway::LIMIT`].
+    pub sway: f32,
+    /// The sway spring's velocity.
+    pub sway_v: f32,
+    /// Last tick's velocity x, for the start/stop/turn kick (`:26187`).
+    pub last_vx: f32,
+    /// The walk cycle phase in radians, `v_walk.x`.
+    pub walk_phase: f32,
+    /// Seconds of Giant meal left; 0 for every other body.
+    pub eat: f32,
+}
+
+impl Anim {
+    /// Fresh state with the bundle's per-unit phase seed: `phase[i]` starts at
+    /// `(2.39996 * i) % 2PI` (`c3e6031.pretty.js:23859`), so a crowd is not in
+    /// lockstep.
+    pub fn seeded(id: u32) -> Self {
+        Self {
+            walk_phase: (2.39996 * id as f32) % TAU,
+            ..Self::default()
+        }
+    }
+}
+
+/// Step one unit's animation channels by `dt`.
+pub fn step(u: &mut Unit, dt: f32) {
+    mood_step(u, dt);
+    u.anim.eat = (u.anim.eat - dt).max(0.0);
+    super::sway::step(u, dt);
+}
+
+/// The mood target, the bundle's `Mt` (`c3e6031.pretty.js:24189-24197`):
+/// `Flee` is frightened (1), a positive fear sample is its own value, `Charge`
+/// is -1 and a melee `Engage` -0.6; anything else is neutral.
+pub fn mood_target(u: &Unit) -> f32 {
+    if u.state == state::FLEE {
+        1.0
+    } else if u.fear > 0.0 {
+        u.fear
+    } else if u.state == state::CHARGE {
+        -1.0
+    } else if u.state == state::ENGAGE && UNIT_DEFS[u.def].projectile.is_none() {
+        -0.6
+    } else {
+        0.0
+    }
+}
+
+fn mood_step(u: &mut Unit, dt: f32) {
+    let target = mood_target(u);
+    u.anim.mood += (target - u.anim.mood) * (MOOD_RATE * dt).min(1.0);
+}
+
+/// The angry weight a face reads, `max(-mood, 0)` (`beanFace`, `:22213`).
+pub fn angry(u: &Unit) -> f32 {
+    (-u.anim.mood).max(0.0)
+}
+
+/// How far into its meal a Giant is, 0..1, shaped like the shader's
+/// `eating = smoothstep(0, 0.2, eat)` (`:22213`): 0 when not eating.
+pub fn eating(u: &Unit) -> f32 {
+    if u.anim.eat <= 0.0 {
+        return 0.0;
+    }
+    let done = 1.0 - u.anim.eat / EAT_TIME;
+    let t = (done / 0.2).clamp(0.0, 1.0);
+    t * t * (3.0 - 2.0 * t)
+}
+
+#[cfg(test)]
+#[path = "anim_tests.rs"]
+mod tests;

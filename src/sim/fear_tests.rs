@@ -129,3 +129,71 @@ fn the_step_samples_the_field_into_the_unit() {
     assert!((w.units[0].fear - expect).abs() < 1e-6);
     assert!(w.units[0].fear > 0.0);
 }
+
+/// One nearby death leaves fear at the unit's feet, but a steady unit (full
+/// HP, no casualties, even odds) must not break from it.
+#[test]
+fn a_single_nearby_death_does_not_break_a_steady_unit() {
+    let mut w = World::new(1280.0, 720.0, 3);
+    w.units.push(mk_unit(
+        0,
+        0,
+        index_of("Soldier"),
+        Vec2 { x: 200.0, y: 300.0 },
+    ));
+    w.units.push(mk_unit(
+        1,
+        0,
+        index_of("Cheetah"),
+        Vec2 { x: 240.0, y: 300.0 },
+    ));
+    crate::sim::damage::apply(&mut w, 0, 10_000.0, -1);
+    assert!(!w.units[0].alive);
+    let fear = w.records.fear.sample(0, 240.0, 300.0);
+    assert!(fear > 0.0, "the death left no fear at all");
+    w.units[1].morale = 1.0;
+    for _ in 0..240 {
+        crate::sim::step::step(&mut w, 1, None, None, 1.0 / 60.0);
+        assert_ne!(
+            w.units[1].state,
+            crate::sim::state::FLEE,
+            "one body broke a steady unit"
+        );
+    }
+}
+
+/// A pile of bodies still moves morale measurably, but it must no longer rout:
+/// 25 Soldier deaths at a Cheetah's feet leave it shaken, above its threshold.
+#[test]
+fn a_cluster_of_deaths_moves_morale_but_does_not_rout() {
+    let mut w = World::new(1280.0, 720.0, 3);
+    w.units.push(mk_unit(
+        0,
+        0,
+        index_of("Cheetah"),
+        Vec2 { x: 400.0, y: 300.0 },
+    ));
+    let (death, _) = crate::sim::morale_table::fear_weights("Soldier");
+    for _ in 0..25 {
+        w.records.fear.splat(0, 400.0, 300.0, death, DEATH_RADIUS);
+    }
+    let fear = w.records.fear.sample(0, 400.0, 300.0);
+    assert!(fear > 0.0, "the pile left no field");
+    let block = for_unit("Cheetah");
+    let calm = morale::target(&block, 1.0, 1.0, 1.0, 0.0, 0.0);
+    let shaken = morale::target(&block, 1.0, 1.0, 1.0, fear, 0.0);
+    assert!(
+        shaken < calm - 0.01,
+        "the pile never moved morale: {calm} -> {shaken}"
+    );
+    assert!(
+        !morale::breaks(&block, shaken),
+        "the pile routed it: {shaken} < {}",
+        block.break_at
+    );
+    w.units[0].morale = 1.0;
+    for _ in 0..120 {
+        crate::sim::step::step(&mut w, 0, None, None, 1.0 / 60.0);
+        assert_ne!(w.units[0].state, crate::sim::state::FLEE);
+    }
+}

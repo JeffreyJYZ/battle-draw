@@ -98,6 +98,35 @@ fn death_releases_the_reserve_and_the_ants() {
 }
 
 #[test]
+fn the_hill_grows_with_its_colony() {
+    let mut w = world();
+    let i = spawn_hill(&mut w, Vec2 { x: 100.0, y: 100.0 }, 0, 1);
+    let mut c = super::super::colony::Colony::new(0, Vec2 { x: 100.0, y: 100.0 });
+    c.hill_unit = Some(i);
+    c.workers = 8;
+    c.soldiers = 8;
+    tick(&mut w, &mut c);
+    // `l = 16`, `size = min(3, 16/8) = 2`, `aimY = min(4, 1 + floor(2)) = 3`
+    // (`c3e6031.pretty.js:4568-4578`).
+    assert_eq!(w.units[i].aim.x, 2.0);
+    assert_eq!(w.units[i].aim.y, 3.0);
+    let mut s = super::super::snapshot::Snapshot::default();
+    s.rebuild(&w);
+    // The shader reads `more.x = aimX / 3` and `more.y = aimY` (`:26339`, `:26369`).
+    assert!((s.hill_growth[0].size - 2.0 / 3.0).abs() < 1e-6);
+    assert_eq!(s.hill_growth[0].entrances, 3);
+    // More ants grow it to the cap and never shrink it back.
+    c.workers = 40;
+    tick(&mut w, &mut c);
+    assert_eq!(w.units[i].aim.x, MAX_SIZE);
+    assert_eq!(w.units[i].aim.y, MAX_ENTRANCES);
+    c.workers = 0;
+    c.soldiers = 0;
+    tick(&mut w, &mut c);
+    assert_eq!(w.units[i].aim.x, MAX_SIZE, "the mound shrank");
+}
+
+#[test]
 fn the_hp_watch_arms_the_alarm_only_past_half_a_point() {
     let mut c = super::super::colony::Colony::new(0, Vec2 { x: 0.0, y: 0.0 });
     c.watch_hill_hp(HILL_HP, 10.0);

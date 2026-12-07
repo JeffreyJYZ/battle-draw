@@ -1,0 +1,46 @@
+//! The animation channels that ride beside a snapshot row.
+//!
+//! [`SnapUnit`](super::SnapUnit) and [`SnapHill`](super::SnapHill) keep their
+//! field set: both are built by exhaustive struct literals in `src/battle` and
+//! `src/ui`, which this port may not touch. So the new data is published on
+//! [`Snapshot`](super::Snapshot) as rows parallel to `units` and `hills`
+//! (`Snapshot` is always built with `..Snapshot::default()`), index for index.
+
+/// The render-facing channels of one unit, parallel to `Snapshot::units`.
+///
+/// Each is the bundle's own per-unit draw value, already integrated by the sim:
+/// the mood channel (`v_walk.w`), the sway spring (`v_spring.x`), the stride
+/// phase (`v_walk.x`) and the Giant's meal. `time` is the world clock, so a
+/// renderer with no clock of its own can still animate a darting pupil.
+#[derive(Clone, Copy, Debug, Default)]
+pub struct SnapMotion {
+    /// The extracted mood channel (`c3e6031.pretty.js:26296`): > 0 frightened,
+    /// < 0 angry, smoothed at 7/s (`:24198-24200`).
+    pub mood: f32,
+    /// `max(-mood, 0)`, the weight `beanFace` gives an angry eye and brow
+    /// (`:22213`).
+    pub angry: f32,
+    /// The extracted sway spring, `v_spring.x` (`:26178-26198`), clamped to ±0.9.
+    pub sway: f32,
+    /// The extracted stride phase, `v_walk.x` (`:26293`), radians.
+    pub walk_phase: f32,
+    /// A Giant's meal, 0..1: the shader's `eating` (`:22213`) drives its face.
+    pub eating: f32,
+    /// World time in seconds, the shader's `u_time`: the clock `eyeDart` reads
+    /// (`:22213`, `EYE_DART_RATE` beats a second).
+    pub time: f32,
+    /// The eye-dart seed, `(0.618034 * index) % 1` (`:26375`): each Giant's pupil
+    /// is on its own beat.
+    pub dart_seed: f32,
+}
+
+/// How grown one hill is, parallel to `Snapshot::hills`.
+#[derive(Clone, Copy, Debug, Default)]
+pub struct SnapHillGrowth {
+    /// The mound's size 0..1, the shader's `more.x`: the hill's `aim.x / 3`
+    /// (`c3e6031.pretty.js:26339`, `module527.txt:74` caps it at 3).
+    pub size: f32,
+    /// Its entrance holes, the shader's `more.y`: the hill's `aim.y`
+    /// (`module527.txt:470`), `1 + floor(size)` capped at 4 (`:4578`).
+    pub entrances: u8,
+}

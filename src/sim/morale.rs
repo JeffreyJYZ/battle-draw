@@ -121,11 +121,11 @@ mod tests {
     /// The fear term reads the sampled fear field.
     #[test]
     fn fear_lowers_the_morale_target() {
-        let c = for_unit("Cheetah"); // fearWeight 0.05
+        let c = for_unit("Cheetah"); // a breaker with a nonzero fearWeight
         let calm = target(&c, 1.0, 1.0, 1.0, 0.0, 0.0);
         let afraid = target(&c, 1.0, 1.0, 1.0, 1.0, 0.0);
         assert!(afraid < calm);
-        assert!((calm - afraid - 0.05).abs() < 1e-6);
+        assert!((calm - afraid - c.fear_weight).abs() < 1e-6);
     }
 
     #[test]

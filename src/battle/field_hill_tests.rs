@@ -5,9 +5,10 @@
 //! drops it. Each test reads the built `Shape` back, so it holds the drawn mound rather than the
 //! snapshot that fed it.
 
-use super::field_fixture::{H, W, fills, render};
-use crate::sim::snapshot::{SnapHill, Snapshot};
+use super::field_fixture::{H, W, bbox, fills, render};
+use crate::sim::snapshot::{SnapHill, SnapHillGrowth, Snapshot};
 use crate::types::Vec2;
+use crate::visuals::HOLE_DARK;
 
 fn hill(alive: bool, burning: bool) -> SnapHill {
     SnapHill {
@@ -61,5 +62,40 @@ fn a_burning_hill_draws_charred() {
     assert!(
         burnt < plain,
         "a burning hill's brightest part ({burnt}) is not darker than a calm one's ({plain})"
+    );
+}
+
+/// The dark fills of a shape: the hole on top of the hill and one per entrance.
+fn dark_holes(sh: &rune::Shape) -> usize {
+    let dark = |c: &rune::Color| {
+        (c.r - HOLE_DARK.0).abs() < 1e-4
+            && (c.g - HOLE_DARK.1).abs() < 1e-4
+            && (c.b - HOLE_DARK.2).abs() < 1e-4
+    };
+    fills(sh).iter().filter(|(c, _)| dark(c)).count()
+}
+
+#[test]
+fn the_hills_growth_row_sets_its_entrances_and_size() {
+    let with = |size: f32, entrances: u8| Snapshot {
+        hills: vec![hill(true, false)],
+        hill_growth: vec![SnapHillGrowth { size, entrances }],
+        ..Snapshot::default()
+    };
+    for n in 1..=4u8 {
+        assert_eq!(
+            dark_holes(&render(&with(0.5, n))),
+            1 + n as usize,
+            "the hill drew the wrong number of holes for {n} entrances"
+        );
+    }
+    // The growth row's size, not the hill's remaining life (1.0 here), sets the mound: a size-0
+    // row draws the low ring, a size-1 row the tall heap.
+    let height = |size: f32| bbox(&fills(&render(&with(size, 0)))[0].1).3;
+    assert!(
+        height(1.0) > height(0.0) + 1.0,
+        "the mound did not grow with its growth row: {} against {}",
+        height(1.0),
+        height(0.0)
     );
 }

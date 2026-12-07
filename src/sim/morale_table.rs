@@ -3,6 +3,8 @@
 //! Split from `morale.rs` so the data stays separate from the formula that
 //! consumes it.
 
+use super::fear::SCALE;
+
 /// One unit's extracted morale block.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Morale {
@@ -19,10 +21,10 @@ pub struct Morale {
     pub drop_rate: f32,
     pub recover_rate: f32,
     /// Extracted `deathFear` (`e.g. 12394`): the fear splat radius-weighted onto
-    /// the field when this unit dies.
+    /// the field when this unit dies, times [`SCALE`].
     pub death_fear: f32,
     /// Extracted `panicFear` (`e.g. 12405`): the fear splatted when this unit's
-    /// morale breaks and it flees (`c3e6031.pretty.js:6133-6138`).
+    /// morale breaks and it flees (`c3e6031.pretty.js:6133-6138`), times [`SCALE`].
     pub panic_fear: f32,
 }
 
@@ -67,7 +69,9 @@ const fn m(
     Morale {
         baseline,
         odds_weight: odds,
-        fear_weight: fear,
+        // The table's fear numbers are the extraction's, scaled down by the
+        // port's [`SCALE`] so the field stays visible without routing armies.
+        fear_weight: fear * SCALE,
         casualty_weight: casualty,
         wound_weight: wound,
         hit_shock,
@@ -77,8 +81,8 @@ const fn m(
         min_flee_time: min_flee,
         drop_rate: drop,
         recover_rate: recover,
-        death_fear,
-        panic_fear,
+        death_fear: death_fear * SCALE,
+        panic_fear: panic_fear * SCALE,
     }
 }
 
@@ -122,19 +126,19 @@ pub fn for_unit(name: &str) -> Morale {
 }
 
 /// The fear a body splats when it dies and when it panics, `(deathFear,
-/// panicFear)` (`c3e6031.pretty.js:6613`, `:6133`). The morale table above
-/// carries the units that can break; the blocks of the others are listed here
-/// as far as the extraction states them. A unit whose block does not state
-/// them splats nothing rather than a guessed number.
+/// panicFear)` (`c3e6031.pretty.js:6613`, `:6133`), times [`SCALE`]. The morale
+/// table above carries the units that can break; the blocks of the others are
+/// listed here as far as the extraction states them. A unit whose block does
+/// not state them splats nothing rather than a guessed number.
 pub fn fear_weights(name: &str) -> (f32, f32) {
     let m = for_unit(name);
     if m.can_break {
         return (m.death_fear, m.panic_fear);
     }
     match name {
-        "Alligator" => (0.2, 0.2), // c3:2145-2157
-        "Boar" => (0.4, 0.2),
-        "Snake" => (0.2, 0.2), // c3:20833-20835
+        "Alligator" => (0.2 * SCALE, 0.2 * SCALE), // c3:2145-2157
+        "Boar" => (0.4 * SCALE, 0.2 * SCALE),
+        "Snake" => (0.2 * SCALE, 0.2 * SCALE), // c3:20833-20835
         // Read as zero: the Piranha and the Zombie declare 0 for both.
         "Piranha" | "Zombie" => (0.0, 0.0),
         _ => (0.0, 0.0),

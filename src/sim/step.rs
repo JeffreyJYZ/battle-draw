@@ -23,6 +23,9 @@ pub fn step(w: &mut World, i: usize, target: Option<usize>, goal: Option<Vec2>, 
     }
     attack::tick_reload(w, i, dt);
     w.units[i].state_time += dt;
+    // The render-facing channels (mood, sway, walk phase, meal) step with the
+    // body, before any early return, so a stunned or airborne unit still sways.
+    super::anim::step(&mut w.units[i], dt);
     // Integrate the z axis every tick, land, and take the extracted fall damage
     // (`c3e6031.pretty.js:17029-17034`, `11434`). Landing also updates the stun.
     super::toss::integrate(w, i, dt);

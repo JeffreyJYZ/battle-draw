@@ -125,6 +125,13 @@ pub struct Unit {
     pub haul: Option<usize>,
     /// Extracted Necromancer `role[i]`/`hopStart[i]` (`c3e6031.pretty.js:18361-18362`).
     pub necro: super::necromancer_state::Necro,
+    /// The render-facing animation channels stepped every tick: mood, sway, walk
+    /// phase and the Giant's meal timer ([`super::anim`]).
+    pub anim: super::anim::Anim,
+    /// Extracted `gen[i]`: how many times this unit slot has been reused
+    /// (`c3e6031.pretty.js:14314`, `u.gen[killer]` in the kill record). With
+    /// [`Unit::id`] it tells two ants poured into the same slot apart.
+    pub generation: u32,
 }
 
 /// Extracted unit kinds this port needs to name. `Y.e` in the bundle is a larger
@@ -138,6 +145,8 @@ pub enum UnitKind {
     Boar,
     Cavalry,
     Grenadier,
+    /// Extracted `Y.e.Giant`: the one-eyed ogre that eats what it brings down.
+    Giant,
     Zombie,
     /// Extracted `Y.e.Necromancer`: its brain raises corpses instead of
     /// attacking (`c3e6031.pretty.js:18240-18620`).
@@ -165,6 +174,7 @@ pub fn kind_of(name: &str) -> UnitKind {
         "Boar" => UnitKind::Boar,
         "Cavalry" => UnitKind::Cavalry,
         "Grenadier" => UnitKind::Grenadier,
+        "Giant" => UnitKind::Giant,
         "Zombie" => UnitKind::Zombie,
         "Necromancer" => UnitKind::Necromancer,
         _ => UnitKind::Other,

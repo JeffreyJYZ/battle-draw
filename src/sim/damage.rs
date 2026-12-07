@@ -131,6 +131,17 @@ pub fn apply_cause(w: &mut World, target: usize, base: f32, attacker: i32, cause
         w.records
             .fear
             .splat(team, pos.x, pos.y, death_fear, super::fear::DEATH_RADIUS);
+        // A Giant that brings down something small enough to hold starts its
+        // meal, the bundle's grab-and-eat carry (`research/data/unit_giant.js`,
+        // `u.mass[e] < 2.5`). The port keeps the visible hold, not the heal.
+        if attacker >= 0 {
+            let a = attacker as usize;
+            if w.units[a].kind == super::world::UnitKind::Giant
+                && super::motion::motion_for(w.units[target].def).mass < super::anim::EAT_MASS
+            {
+                w.units[a].anim.eat = super::anim::EAT_TIME;
+            }
+        }
         // The optional kill list (`c3:6621`, `kills.record`): a no-op unless on.
         super::records::record_death(w, target, cause, attacker);
     } else {
@@ -142,6 +153,18 @@ pub fn apply_cause(w: &mut World, target: usize, base: f32, attacker: i32, cause
     if attacker >= 0 && dmg > 0.0 {
         w.records.last_blow = w.time;
     }
+    // Extracted sway hit kick (`c3e6031.pretty.js:26178-26183`): the spring is
+    // shoved the way the blow pushed the body, scaled by the share of its life
+    // the blow took. A hazard with no attacker kicks nothing.
+    let dir_x = if attacker >= 0 {
+        let a = &w.units[attacker as usize];
+        let dx = w.units[target].pos.x - a.pos.x;
+        let d = dx.hypot(w.units[target].pos.y - a.pos.y);
+        if d > 0.001 { dx / d } else { 0.0 }
+    } else {
+        0.0
+    };
+    let pow = (dmg / w.units[target].max_hp.max(1.0)).clamp(0.0, 1.0);
     let u = &mut w.units[target];
     u.hp -= dmg;
     if u.hp <= 0.0 {
@@ -151,6 +174,7 @@ pub fn apply_cause(w: &mut World, target: usize, base: f32, attacker: i32, cause
     u.flash = if m < 1.0 { 0.4 } else { 1.0 };
     u.hit_at = w.time;
     u.morale = (u.morale - hit_shock * m).max(0.0);
+    super::sway::kick_hit(u, dir_x, pow);
     // Extracted `onDamaged` ant retreat (`c3e6031.pretty.js:23353-23356`): an ant
     // carrying a hit past 30% of maxHp retreats. Only ants carry the hook.
     if matches!(

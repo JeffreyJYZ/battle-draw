@@ -33,6 +33,13 @@ pub use palette::*;
 mod shade;
 pub use shade::*;
 
+mod motion;
+pub use motion::*;
+
+mod frame;
+mod giant;
+pub use giant::*;
+
 mod draw;
 pub use draw::*;
 

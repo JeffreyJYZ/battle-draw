@@ -9,12 +9,21 @@ use crate::types::Vec2;
 
 /// A hill's built shape, drawn at a fixed spot.
 fn hill(size: f32, burning: bool) -> rune::Shape {
+    hill_at(size, 0, burning)
+}
+
+/// A hill with a chosen entrance count, drawn at a fixed spot.
+fn hill_at(size: f32, entrances: u8, burning: bool) -> rune::Shape {
     let mut sh = rune::Shape::new();
     draw_hill(
         &mut sh,
         Vec2 { x: 400.0, y: 400.0 },
         7.0,
-        HillLook { size, burning },
+        HillLook {
+            size,
+            entrances,
+            burning,
+        },
     );
     sh
 }

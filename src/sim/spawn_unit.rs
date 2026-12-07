@@ -66,6 +66,8 @@ pub fn push_unit(
         corpse: super::unit::Corpse::default(),
         haul: None,
         necro: super::necromancer_state::Necro::default(),
+        anim: super::anim::Anim::seeded(*id),
+        generation: 0,
     });
     *id += 1;
 }

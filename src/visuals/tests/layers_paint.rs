@@ -111,6 +111,7 @@ fn a_zombie_draws_its_teeth_at_both_ends_of_the_jaw() {
             26.0,
             (0.5, 0.5, 0.5),
             Step::Left,
+            Motion::REST,
         );
         assert!(has(&sh, TEETH), "{name} drew no teeth fill");
     }
