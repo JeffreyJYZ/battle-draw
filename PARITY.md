@@ -1,94 +1,164 @@
 # Battle Draw — feature parity audit
 
-Source of reference features: `/Users/jyz/dev/rdm/battle-draw-recon/REPORT.md` + `data/` + briefs. Source of truth for existence: code in `/Users/jyz/dev/apps/battle-draw/src`, re-audited 2026-12-06 after the audio integration and the visuals/hazards/colony/screen lanes landed. This pass changed code (audio hooks) and ran the full gate; every status below is backed by a file:line, a test, or a run, not by a lane's report.
+Reference: `research/assets/c3e6031.pretty.js` (game), `research/assets/1ba73cf.js` (page/CSS),
+`research/data/*`, `research/REPORT.md`. Ours: `src/`. Every row below was re-read in the code and
+the bundle on 2026-12-07 after the post-wave landing (plague, morale cohorts, AI fields, per-unit
+water, colony loop, height axis, holding, SDF visuals, poses, layer masks, Start pill, removals).
 
-Status key: **implemented** = present and wired by a caller, with a test or a green run proving it; **partial** = present but incomplete, unwired, or proven only by unit tests and not reachable in play; **missing** = not present; **stubbed** = placeholder/no-op.
+Status key: **match** = behaviour agrees with the bundle; **differs** = present but the behaviour
+diverges; **missing** = absent; **invented** = present here with no bundle counterpart.
+
+Bundle paths are relative to `research/assets/`; `c3` = `c3e6031.pretty.js`, `1b` = `1ba73cf.js`.
 
 ## Status counts
 
 | Status | Count |
 |---|---|
-| implemented | 39 |
-| partial | 6 |
-| missing | 2 |
-| stubbed | 1 |
+| match | 34 |
+| differs | 18 |
+| missing | 4 |
+| invented | 4 |
 
-Counts are 49 rows total. Two rows are app-side additions with no reference counterpart (Undo, Persistence save/load) and are counted as implemented because they are wired and tested; the reference-has-none note lives in each row.
+60 rows.
 
-## Feature parity table
+## Feature parity
 
-| Reference feature | Status | Evidence | What remains |
-|---|---|---|---|
-| 29 brush catalogue (names/categories) | implemented | src/data.rs BRUSHES (29); tests twenty_nine_brushes, counts_per_category | none |
-| Per-unit base stats (hp/dmg/cd/range/speeds/radius/spacing) | implemented | assets/data/unit-stats.json -> src/sim/defs.rs UnitDef; consumed by spawn/attack/step | advanced fields (projectile, shield, morale, AI) still absent |
-| Advanced unit stats (projectile, shield, morale, AI, colony) | partial | shield arcs done (src/sim/damage.rs shield_block); morale field exists as a value only | projectile spread/magazine/reload, AI sight/reaction, colony stats unmodelled |
-| Brush silhouettes (22 units + 7 terrain) | implemented | assets/data/unit-geometry.json included at src/visuals/store.rs; src/battle/view.rs:87,120 call draw_terrain/draw_unit; palette chips use silhouette (src/ui/chip.rs) | fidelity is `route=approximated`, not traced |
-| Pose-dependent silhouettes (Zombie jaw, Sniper prone, Ape hang, Snake agape, Roman romanV 0..4) | implemented | src/visuals/silhouette_pose(brush, Pose) + draw_silhouette_pose; each pose marched from the shader branch's SDF in tools/geom/poses.ts (line-cited), checked within 1% by tests/pose.rs every_pose_matches_its_branch_sdf | not yet wired into a per-unit renderer (out of this lane's scope) |
-| Freehand draw (left drag) | implemented | src/editor/pointer.rs on_drag Phase::Down/Move/Up | none |
-| Erase (right drag) | implemented | src/editor/pointer.rs erasing branch | none |
-| Brush resize (scroll) | implemented | src/editor/mod.rs on_wheel; keys.rs '[' | none |
-| Clear (C) | implemented | src/editor/keys.rs 'c' | none |
-| Undo | missing in reference; app-side added | `rg 'undo|redo' assets/c3e6031.pretty.js` -> 0 matches, `rg 'ctrlKey\|metaKey'` -> 0; report §Unknowns "no evidence". App-side stroke undo/redo at src/editor/history.rs (tests: history_tests.rs, pointer erase undo) | none: not a reference feature, so not a parity gap |
-| Brush cursor indicator | implemented | src/editor/cursor.rs draws a ring one brush diameter across, red dashed in erase mode; wired at src/editor/mod.rs::view with `on_pointer_move_local` + `on_hover_change`; tests cursor_tests.rs, ui/tests_library.rs | none |
-| Tab cycle category | implemented | src/editor/keys.rs Tab -> cycle_category | none |
-| Space pause | implemented | src/run.rs " " toggles `paused`; poll honours it | none |
-| M mute | implemented | src/run.rs "m" -> AppState::toggle_mute -> audio.set_muted; test the_mute_key_reaches_the_engine | none |
-| Budget / spawn rule | partial | src/sim/spawn.rs area/stamp formula; src/budget.rs BUDGET_CAP=10_000 dead placeholder, no caller | delete or wire the cap; confirm area formula vs reference |
-| Team assignment by midline | implemented | src/app.rs split_at_midline (centroid x < MIDLINE_X); test split_puts_each_stroke_on_its_side | none |
-| Normal battle mode | implemented | src/sim/battle.rs new_normal; src/app.rs start_battle routes by toggle | none |
-| Team battle mode | partial | src/sim/battle.rs new_team sets Mode::Team; src/battle/chrome.rs draws midline + team labels + paused pill | no distinct team setup (agents/objectives) beyond the label; still same spawn rule |
-| Fixed 60 Hz clock | implemented | src/sim/clock.rs (dt 1/60, cap 0.25, max 4) | none |
-| Movement/physics (accel/decel/turn/mass) | implemented | src/sim/motion.rs steer/steer_vehicle read accel, decel, turn_rate, mass; wired in src/sim/step.rs move_by_state; tests heavy_unit_accelerates_slower_than_light_over_same_ticks, the_ratio_matches_inverse_sqrt_mass | vehicle flag is reconstructed for Boar/Cavalry |
-| Combat melee (push/strike/charge) | implemented | src/sim/damage.rs strike/push; src/sim/attack.rs melee + splash; state CHARGE | none |
-| Combat ranged (projectiles) | implemented | src/sim/attack.rs spawn_arrow; src/sim/combat.rs projectile_hits moves + applies damage | jitter/spread per def not read |
-| Combat specials (explode, heal, slow, toss, infect, split, summon) | implemented | src/sim/specials.rs map + src/sim/specials_apply.rs: Zombie infect/raise, Slime split, Boar toss+slow+water heal, Cavalry toss+slow, Barrel death blast, Grenadier death drop; Necromancer summon + Grenadier splash in attack.rs | toss has no z axis (stun stands in); see SIM.md specials table for what the data does not specify |
-| Morale / flee / panic | implemented | src/sim/morale.rs per-unit block + break/rally; wired through state::decide_full in src/sim/step.rs; tests in battle_tests_morale.rs | bravery/casualty/fear terms are simplified (no groups/fields) |
-| Colonies / ants | partial | src/sim/colony.rs try_spawn/tick (spawn, worker/soldier split, MAX_ALIVE); wired at src/sim/battle.rs:83 | demo has no colony; no forage/return/carry states |
-| Wall terrain | implemented | src/sim/terrain_hazards.rs apply_solids pushes units out; terrain::blocks. Drawn as the walls-mask ridge (walls.frag: WALL_HEIGHT 7 face, WALL_SHADOW 4), 2.5:1 aspect (tools/geom/masks.ts, test the_wall_mask_is_the_ridge_aspect) | none beyond terrain creation (see below) |
-| Water terrain | implemented | src/sim/terrain_hazards.rs apply_fluids sets water_pace; damage.rs wet() water_armor. Drawn as the water-mask surface band (water.frag: coverage/depth band + crest) | none |
-| Ice terrain | implemented | src/sim/terrain_hazards.rs apply_fluids applies ice friction. Drawn as the ice-mask sheet (ice.frag: land/lake sheet with cracks) | none |
-| Mines | implemented | src/sim/terrain_hazards.rs apply_mines (radius + blast) | none |
-| Banana peel | implemented | src/sim/terrain_hazards.rs apply_fluids slip | none |
-| Barrel (destructible prop) | implemented | src/sim/terrain_hazards.rs apply_barrels (hp + blast) | none |
-| Tree (obstacle/perch) | partial | treated as a solid via terrain::blocks | no sniper perch behaviour |
-| Terrain creation from drawings | implemented | src/sim/spawn.rs spawn_terrain (same area/stamp rule as units, terrain_radius per kind); wired in src/sim/battle.rs new_normal; tests a_terrain_brush_in_the_drawing_creates_terrain, every_terrain_brush_creates_its_kind | stamp footprint is circular, silhouettes are not |
-| Camera (fixed full-screen) | implemented | src/battle/backdrop.rs View identity; matches original | none (no pan/zoom in original) |
-| Speed controls | missing | none beyond pause | add 1x/2x/4x if the original has it |
-| Pause (Space) | implemented | see Space pause | none |
-| Result screen | implemented | src/ui/result.rs view + Outcome; src/app.rs Screen::Result; demo lays it out (result_frame=true) | none |
-| Result chart | implemented | src/ui/chart.rs draw_chart; result.rs calls it; demo checks key "chart" | none |
-| Result outcome ratio (decisive/pyrrhic) | missing | battle.rs winner by elimination only | ratio thresholds |
-| Audio / mute | implemented | src/audio/* (7 SFX, mixer, gates, cpal device); hooks in damage/combat/attack/app; `--no-audio` and tests never open a device (Engine::new(false)); 5 app audio tests | sounds are synthesised reconstructions, not the reference's sample files (see audio.rs header) |
-| Persistence save/load | implemented (app-side, no reference equivalent) | src/persist.rs v1 API + tests; editor surface at src/editor/library.rs (keys S/⌘S save, O/L picker, Up/Down/Enter/Delete), panel src/editor/library_view.rs drawn by the top-bar menu icon; save→clear→load test in editor/tests.rs + library_tests.rs | the reference has no save/load (report §1: state in memory, `localStorage` only holds the mute flag), so this is the minimum non-contradicting addition |
-| Particles / screen shake | implemented | `src/battle/effects/*`: hit flashes from the event ring (`flash_of`, 0.12 s extracted), death pops, trails/marks, dust/splash/frost, shake; pools capped (`PARTICLES` 512, `TRAILS` 256, `MARKS`/`POPS` 64); 12 tests (cap, expiry, no-alloc, shake-to-zero, emitter gating); `effects_bench` 11.8 us/frame update at 5000 units | shake amplitude approximated (reference has none); frost approximated |
-| Visual identity (fonts/colors) | partial | src/ui/theme.rs palette tokens + Family::Named("Switzer/General Sans/Inter"); dark + light palette both tested | not the reference's Luckiest Guy/Roboto; exact palette not matched |
-| Midline / counts panel / logo / hint bar | implemented | src/battle/chrome.rs midline, team_label; src/battle/hud.rs counts_panel; src/ui/topbar.rs wordmark/title/buttons | hint bar text may differ |
-| Team labels | implemented | src/battle/chrome.rs team_label | none |
-| Win condition | implemented | src/sim/battle.rs check_win -> winner; app.rs finish_if_done routes to Result; DRAW path in result.rs | no ratio outcome (see above) |
-| Determinism | implemented | src/sim/battle_tests_sim.rs determinism_1000 | none |
-| Bench/perf target (5000x600 under 6 s) | implemented | release: `BENCH 5000x600: 3.165589542s` after terrain/morale/motion/specials landed; margin ~47% | watch after any new per-tick pass |
-| Zombie variants from base units | implemented | an infected corpse rises as a Zombie on the infecting team (src/sim/specials_apply.rs raise_if_infected, called from battle.rs lifecycle); test zombie_bite_infects_and_raises | only from infection, not from every death |
-| Animations (result-in) | implemented | `src/ui/result.rs result_in`: `Transition::scale(.6)` + opacity on `cubic-bezier(.3,1.6,.6,1)`, 0.35 s, extracted from `1ba73cf.js @keyframes result-in`; test `result_in_is_the_reference_keyframe` | none |
+| # | Behaviour | Status | Ours | Bundle | Delta |
+|---|---|---|---|---|---|
+| 1 | 29-brush catalogue (8/8/6/7) | match | `src/data.rs:5-242` | `c3:10500-10754`, `research/data/unit_*.js` | names, categories, counts agree |
+| 2 | Per-unit base stats from the data table | match | `assets/data/unit-stats.json` → `src/sim/defs.rs`, `defs_table.rs` | `c3:1470-15934` def objects | hp/speed/mass/radius read straight through |
+| 3 | Projectile stats (speed, spread, magazine, reload) | differs | `src/sim/attack.rs:107-129` fixed 400 px/s, ±6 damage, no magazine | `c3` def `projectile` block (Soldier speed 760, mag 8, reload 2.4, spread 0.16) | per-def projectile block is not read; one hardcoded arrow |
+| 4 | Shield arc block | match | `src/sim/damage.rs:51-67` | `c3:11028-11040` | dot-vs-facing arc test identical |
+| 5 | Plague carrier, 4 s onset, 0.7 damage mult | match | `src/sim/plague.rs:20-104`, `damage.rs:96-98` | `c3:10990` `d.e`/`d.c`, `c3:12488-12530` | onset, mult and burn-clears-plague agree |
+| 6 | Morale formula, break/rally, per-unit table | match | `src/sim/morale.rs:36-75`, `morale_table.rs` | `c3:6105-6144` | baseline/odds/wound/breakAt/rallyAt match |
+| 7 | Cohort casualty ratio feeding morale | match | `src/sim/world.rs:44-112`, `step.rs:58` | `c3:2867`, `c3:6107` | one cohort per team, `1 - size/joined` |
+| 8 | Fear field sampled into morale | differs | `src/sim/unit.rs:42` `fear` always 0, `spawn.rs:165` | `c3:6092` `u.fear[i] = field.sample(...)` | no fear field is simulated, so `fearWeight` reads 0 |
+| 9 | AI: sight/alert sight/reaction/hunt/standoff | match | `src/sim/ai.rs:34-107` | `c3:6044`, `c3:6155-6200` | per-def fields consumed |
+| 10 | Flock separation/cohesion steering | match | `src/sim/flock.rs:25-135`, wired `step_move.rs:28` | `c3:16902-16941` | same-cohort, per-state weights |
+| 11 | Per-unit water pace | match | `src/sim/terrain_hazards.rs:25-31`, `defs.rs` waterPace | `c3:12127-12142` | declares-pace-first, size fallback agree |
+| 12 | Per-unit water armour | match | `src/sim/damage.rs:99-104` | `c3:11000` | only a declared value applies (Alligator 0.5) |
+| 13 | Colony loop: hatch, food→eggs, soldier share, caps | differs | `src/sim/colony.rs:73-148`, `colony_consts.rs` | `c3:4577-4589`, `c3:4660-4680` | hatch/caps match; forager return-food and carry walk are never run, so food stays 0 and no egg ever forms in play |
+| 14 | Colony spawned for every battle | invented | `src/sim/battle_setup.rs:48-57` | `c3:4488-4509`, `c3:4525-4562` | every battle with a centroid gets a colony, so ants appear with no ant brush |
+| 15 | Height axis: z/vz, toss, gravity, land, fall damage | match | `src/sim/toss.rs:53-102`, `step.rs:20` | `c3:11267-11351`, `c3:17029-17034` | gravity 900, heavy shove, 8·v/400 agree |
+| 16 | Airborne bodies excluded from ground hits | match | `src/sim/attack.rs:18`, `combat.rs:99-105`, `terrain_hazards.rs:43-99` | `c3:11322` `Et` guards | airborne skipped by melee, projectiles, terrain |
+| 17 | Holding gate + red Start pill | differs | `src/app.rs:123-145`, `run.rs:91-96`, `battle/chrome.rs:46-69` | `c3:10410-10435`, `c3:10446` | bundle holds **only** in team mode (setTeams/clear re-hold); ours holds every battle and shows Start in normal mode too |
+| 18 | Fixed 60 Hz clock, dt cap, 4-tick catch-up | match | `src/sim/clock.rs` | `c3` loop `h.a` | 1/60, 0.25 cap, 4 max |
+| 19 | Movement: accel/decel/turn/speed/mass | match | `src/sim/motion.rs:67-146` | `c3:17100-17175`, `c3:11327` | sqrt(mass) accel scaling |
+| 20 | Team split by midline | match | `src/app_geometry.rs split_at_midline`, `app.rs:124` | `c3:9581`, `c3:9684` | centroid x vs mid |
+| 21 | Normal and team battle modes | match | `src/sim/battle.rs` `Mode`, `battle_setup.rs:78-82` | `c3:10410` | toggle routed |
+| 22 | Team midline + Red/Blue labels + paused pill | match | `src/battle/chrome.rs:72-129` | `1b` `#midline`, `#team-labels`, `#paused` | labels "Red team"/"Blue team" at 50 pt, paused 52/86 |
+| 23 | 29 distinct SDF silhouettes | match | `assets/data/unit-geometry.json`, `src/visuals/store.rs:78-148` | `c3:22213` shader branches | 29 base contours with 29 distinct areas (0.368–5.215 r²) and 29 distinct comp keys; test `every_brush_matches_its_reference_sdf` holds each within 1% of its SDF |
+| 24 | Pose silhouettes (jaw, prone, hang, agape, romanV) | differs | `src/visuals/mod.rs:54-163`, `tests/pose.rs` | `c3:22213` branch states | data + resolution + tests exist, but the renderer always draws `Pose::Rest` (`field.rs:58`), so no pose is reachable in play |
+| 25 | Layer masks (wall ridge, water band, ice sheet) | differs | `draw_terrain` `visuals/draw.rs:122-164` grey fill | `c3:22228` walls.frag, water.frag, ice.frag | drawn as one flat grey silhouette; no wall face/cracks, no water depth band, no ice cracks |
+| 26 | Per-unit draw scale from radius | differs | `src/battle/field.rs:57` constant 16 px | `c3:27693` `3*y*M*D` | `Snapshot` carries no radius, so a Giant and a Rat draw the same size |
+| 27 | Per-unit body colour | differs | `src/battle/field.rs:50-58`, `visuals/palette.rs:11` team red/blue | `c3:15788` `n.look.color` per unit | bundle tints each unit its own colour; here every unit is team-tinted |
+| 28 | Wounded units shrink | invented | `src/battle/field.rs:57` `16*hp.max(0.3)` | — | bundle keeps body size fixed while alive; size does not track health |
+| 29 | Death ghost sprite (sheet, eyes, mouth, hat) | differs | `src/battle/effects/ghost.rs:32-173` | `c3:22209` `v_shape==16`, `c3:27198-27246` | see items 1–4 below: no corpse body, clipped span, team tint, generic dome hat, no highlight |
+| 30 | Falling/lying corpse body for 0–1.1 s | missing | — | `c3:27603-27779` `writeBody`, call `c3:27212` | nothing is drawn between death and the ghost at 0.35 s |
+| 31 | Puff sub-quad geometry (dust 6, spray 6, trail ≤16) | match | `src/battle/effects/puffs.rs:32-127` | `c3:27818-27862`, `c3:27106-27134` | curves, counts, hashes agree |
+| 32 | Puff draw primitive (smoke sprite vs square) | differs | `src/battle/effects/draw.rs:66-75` `rect(...)` | `c3` `v_shape == 14` soft lumpy disc | axis-aligned filled square instead of the Smoke SDF |
+| 33 | Spawn dust when a unit appears | invented | `src/battle/effects/spawn.rs:145-155`, `terrain.rs:49-52` | no `puffs.add` in `spawnUnit` (`c3:6895-6942`) | bundle dusts on landing, `onDeath`, trample and peel, never on spawn |
+| 34 | Hit flash (0.12 s, 0.4 blocked / 1.0 clean, lum gate) | match | `src/battle/effects/state.rs:88-90`, `draw.rs:11-33` | `c3:6158`, `c3:11004`, `c3:22213` | decay and luminance gate identical |
+| 35 | No screen shake, frost puffs or impact marks | match | removed; `battle/view.rs:166-181` asserts it | bundle has none | prior inventions are gone |
+| 36 | Terrain hazards: wall box, water, ice, mines, banana, barrel, tree solid | match | `src/sim/terrain_hazards.rs`, `blasts.rs` | `c3:11099`, `c3:18086-18143` | radii/falloff/blast agree |
+| 37 | Tree as sniper perch | missing | tree is a solid circle only | `c3:17806-17811` perch/`climb`, `c3:22213` perch cutaway | no climb, no perch state |
+| 38 | Grenadier death-drop grenade (25 %, fuse, blast 125) | match | `src/sim/specials_apply.rs:133-163`, `battle.rs:147-149` | `c3:5092-5100`, `c3:4881-4892` | lob, fuse jitter and falloff agree |
+| 39 | Zombie bite infects and raises | match | `src/sim/specials_apply.rs:31-70`, `attack.rs:28-34` | `c3:15320`, `c3:11049` | infection timers and raise agree |
+| 40 | Slime split below half, 3 generations | match | `src/sim/specials_apply.rs split_slime`, `battle.rs:129` | `c3:18998-19030` | halving and generation cap |
+| 41 | Boar/Cavalry toss + slow (+ Boar water heal) | match | `src/sim/attack.rs:35-77`, `specials_apply.rs water_heal` | `c3:22447-22459`, `c3:15574-15585` | tossUp/Speed, stun, slow, heal gate |
+| 42 | Necromancer summon | differs | `src/sim/attack.rs:81-88` spawns a Zombie at the target every 0.5 s | `c3:18484-18520`, `c3:18631-18650` | bundle raises a nearby corpse with a role/limit; here it conjures a fresh Zombie anywhere, unbounded |
+| 43 | Win: fielded both sides, 1.2 s grace, draw | match | `src/sim/battle_watch.rs:27-64` | `c3:10446-10457` | fielded flags and 1.2 s grace agree |
+| 44 | Outcome bands decisive/pyrrhic | differs | `src/sim/result.rs:37-63`, `battle_watch.rs:86-94` | `c3` `jt()` ratio bands | computed into `Outcome.band` but `result::view` never reads it, so never shown |
+| 45 | Result banner wording | differs | `src/ui/result.rs:42-46` "RED WINS"/"BLUE WINS"/"DRAW" | `1b` `_={left:"Red team wins!",…}` | different strings |
+| 46 | Result report card: per-unit table, badges, highlights, chart | differs | `src/ui/result.rs:40-90`, `chart.rs:33-77` | `1b` `report-card`/`report-chart`/`report-units`, `c3` `record.summary` | no report card, no unit rows/highlights/badges; chart is red/blue lines on a dark rect with no legend or axes |
+| 47 | Result-in animation (0.35 s, cubic(.3,1.6,.6,1), scale .6) | match | `src/ui/result.rs:106-118` | `1b` `@keyframes result-in` | duration, curve, start scale |
+| 48 | Speed controls | match | none | bundle has none | both are pause-only |
+| 49 | Step-one-tick while paused (Period) | missing | — | `1b` `"Period"===t.code&&e.paused&&e.stepOnce()` | no single-step key |
+| 50 | Digit 1–9 slot pick / Backquote debug stats | missing | — | `1b` `Digit[1-9]`→`selectSlot`, `Backquote`→`toggleStats` | neither binding exists |
+| 51 | Mute persisted under `battle-draw:muted` | differs | `src/prefs.rs:32-77`, `app.rs:171-175` | `c3:7780`, `c3:7880`, `c3:7985` | **declared "not persisted" is refuted**: it persists now, but to `prefs.json` via `rune::prefs`, not `localStorage`; key and "1"/"0" value match |
+| 52 | Save/load drawing | match | none: `src/editor/library.rs` and the picker were removed | bundle: memory + `localStorage` mute only (`REPORT.md` §1) | both have no save/load now; recorded so an old "persistence" row is not read as a live feature |
+| 53 | Undo/redo strokes (app-side) | invented | `src/editor/history.rs`, `keys.rs:36-45` | zero `undo`/`ctrlKey`/`metaKey` in `c3` | app-side only, as before |
+| 54 | Freehand draw / right-drag erase / wheel res/metres / C clear / Tab cycle | match | `src/editor/pointer.rs`, `keys.rs`, `mod.rs` | `1b` hint + `c3:6959-6969` | bindings agree |
+| 55 | Erase is a swept circle over the field | differs | `src/editor/pointer.rs erase_near`, `erase.rs` cuts stroke geometry | `c3:6959-6969` `eraseCircle`, `c3:9663-9681` | bundle removes units/terrain in the circle; ours splits the drawn polyline (no field to cut) |
+| 56 | Brush cursor ring, red dashed while erasing | match | `src/editor/cursor.rs`, `theme.rs:59-61` | `1b` `#brush`, `.erasing` `#d04a3a` | ring diameter = brush, dashed erase |
+| 57 | Start pill style (red, 2.5 ink, 999 radius, Luckiest Guy 24) | match | `src/battle/chrome.rs:20-69` | `1b` `#start`, `.big-button` | fill/ink/border/lift/type match the capture || 58 | Fonts and theme | differs | `src/ui/theme.rs:70-74` title face Luckiest Guy; body Switzer/Inter | `1b` Luckiest Guy + Roboto, `#fff` canvas | heading face now bundled and correct; body face and exact palette are not Roboto |
+| 59 | Determinism + 5000×600 bench | match | `src/sim/battle_tests_sim.rs determinism_1000`, `bench_5000` | `REPORT.md` targets | 1000-tick determinism holds; bench under budget |
+| 60 | Audio SFX set, gates, mute → engine | differs | `src/audio/*` synthesised 7 SFX | `c3:7205-7356` sample bank, rate caps | behaviour (gates, caps, mute) matches; the samples are reconstructed, not the original files |
 
-## Integration state after this pass
+## Declared approximations, verified
 
-- `cargo test`: lib 294 passed, bin 297 passed, 2 ignored (the two benches), 0 failed.
-- `cargo fmt --check`: clean. `cargo clippy --lib`: no new warnings in `src/battle/effects`, `src/battle/field`, `src/battle/view`, `src/audio/events`, `src/ui/result` or `src/test_alloc`; the pre-existing dead-code/unused-import list elsewhere is unchanged.
-- `--demo --no-audio`: both modes finish, plus `DEMO terrain terrains=11 mines=6->1 unit_damage=700 result_frame=true`, exit 0.
-- Effects micro-benchmark (release, `--ignored effects_bench`): 5000 units + 60 projectiles, a hit every frame: **update 11.8 us/frame**, full presentation 703 us (the 703 includes the pre-existing silhouette draw, not new cost).
+1. **Falling body sprite absent for the first 0.35 s — CONFIRMED, and worse.** The bundle draws a
+   corpse body from death to 1.1 s (`writeBody` `c3:27603`, called at `c3:27212` for `h < Zt`,
+   `Zt = 1.1` at `c3:25037`), then the ghost from 0.35 s. Ours has no corpse body at all
+   (`src/battle/effects/draw.rs:77-91` draws only a ghost), so nothing is drawn for 0–0.35 s and no
+   body is drawn at any age.
+2. **Ghost hat is one generic dome — CONFIRMED.** `ghost.rs:151-172` draws one ellipse dome plus a
+   brim line. The bundle calls `beanHeadgear(kind & 63, …)` (`c3:22209`), whose cases 0/6/7/8/11/45/46
+   are distinct helmets, crest, wide-brim, hood and headband (`c3:22213`).
+3. **Highlight ellipse at (-0.45, -0.62) omitted — CONFIRMED.** The bundle paints
+   `sdEllipse(rot(g-(-0.45,-0.62),0.3),(0.15,0.28))` white inside the sheet (`c3:22209`).
+   `ghost.rs:100-150` draws the sheet, two eyes and the mouth, no specular ellipse.
+4. **Ghost span clipped at 1.1 s vs 1.55 s — CONFIRMED.** Bundle: ghost `y = h-0.35`, drawn while
+   `0 ≤ y ≤ 1.2`, i.e. to `h = 1.55` (`c3:27220-27221`). Ours: `POP_TTL = 1.1` (`effects/mod.rs:43`)
+   expires the pop at 1.1 s, so `GHOST_SPAN = 1.2` (`effects/mod.rs:54`) only reaches `w ≈ 0.625`
+   before it is culled. The pop TTL should be 1.55 for the ghost pass and 1.1 for the body pass.
+5. **Puffs are axis-aligned quads — CONFIRMED.** `draw.rs:66-75` emits `rect([x-s, y-s, 2s, 2s])`
+   for every kind. The bundle pushes shape 14, a soft lumpy disc
+   `1 - smoothstep(0.35,1,length+0.08·sin(...))` (`c3:22213` `v_shape == 14`). Geometry matches; the
+   primitive does not.
+6. **Spawn dust cadence is app-side — CONFIRMED as invented.** `spawn.rs:145-155` dusts every newly
+   seen live unit with `radius/8.63`. `spawnUnit` (`c3:6895-6942`) emits no puff; the bundle's dust
+   comes from landing (`c3:11384-11390`), `onDeath` (`c3:15091-15098`), trample (`c3:21502`), peel and
+   cavalry swaps. There is no "unit appears" dust in the reference.
+7. **Mute not persisted — REFUTED.** `src/prefs.rs:33` uses key `battle-draw:muted`, `store` writes
+   `"1"`/`"0"` (`prefs.rs:74-77`), `AppState::toggle_mute` writes on every toggle (`app.rs:171-175`),
+   and `launch` reads before the engine is built (`app.rs:63-69`). The reference's line numbers
+   (`c3:7780` key, `c3:7880` read, `c3:7985` write) are matched in shape; the only residual delta is
+   the medium (`prefs.json` via `rune::prefs` rather than `localStorage`).
 
-## Real gaps, priority order
+## Invented since the last audit
 
-1. Persistence is wired (editor keys + picker) but the live canvas and undo history are memory-only: closing the app keeps only the last saved slot.
-2. No speed controls. (Undo and the brush cursor are app-side additions: the reference has neither, and undo is stroke-level rather than a reference feature.)
-3. A z axis is absent, so `toss`/`tossUp` and the thrown-body arc are approximated by stun time (SIM.md).
-4. Morale's fear and casualty terms read 0: the port has no group cohort or fear field.
-5. Terrain *spawn* stamps are circles (src/sim/spawn.rs), though the drawn silhouettes now are not (the wall ridge is 2.5:1, tools/geom/masks.ts).
-6. Perf: 3.17 s release against a 6 s budget after this pass.
+Four rows carry no bundle counterpart:
+
+- **A colony for every battle** (`battle_setup.rs:48-57`): a colony is created from each team's
+  centroid whether or not an AntHill was drawn, so ants spawn from an empty field. The bundle creates
+  a colony only when an AntHill exists (`c3:4488-4509`).
+- **Spawn dust on unit appearance** (`spawn.rs:145-155`): see item 6. Nothing in `spawnUnit`
+  (`c3:6895-6942`) emits a puff.
+- **Health-scaled body size** (`field.rs:57`): wounds shrink a unit; the bundle keeps body size fixed
+  while alive and scales only by radius (`c3:27693`).
+- **App-side undo/redo** (`editor/history.rs`, `keys.rs:36-45`): pre-existing, still no reference
+  counterpart (`c3` has zero `undo`/`ctrlKey`/`metaKey`).
+
+Two further new divergences are *differs*, not inventions: team-tinted bodies and ghosts
+(`field.rs:50-58`, `effects/draw.rs:84-88` where the bundle uses `look.color`) and holding in
+normal mode (`app.rs:123-145` where the bundle holds only in team mode).
+
+## Top five remaining gaps
+
+1. **Unit rendering is one fixed 16 px team-coloured blob** (`field.rs:50-58`, no radius in
+   `snapshot.rs:9-30`). The bundle draws each unit at `3·radius` in its own palette colour with the
+   shader's kit, face, walk and pose. This is the single biggest visual divergence and it hides the
+   pose work already generated.
+2. **No corpse body, and the ghost is clipped at 1.1 s** (`effects/mod.rs:43`, `draw.rs:77-91`). The
+   bundle draws a full lying body to 1.1 s and a ghost to 1.55 s; ours draws neither for 0–0.35 s and
+   never draws the body.
+3. **Colonies exist without an AntHill, and the colony loop cannot feed itself** (`battle_setup.rs:48`,
+   `colony.rs:135-148`; no forager return), so ant behaviour is both unconditional and inert.
+4. **Pose and layer-mask visuals are generated but unreachable** (`visuals/mod.rs:54-163` always
+   `Pose::Rest` at `field.rs:58`; `draw_terrain` fills one flat grey). The geometry exists; the
+   renderer path from `SnapUnit.state`/`morale`/`plague` to a pose, and the wall/water/ice masks, are
+   not wired.
+5. **Result screen is a banner plus a bare chart, not the report card** (`ui/result.rs:40-90`,
+   `chart.rs:33-77`). No per-unit table, badges, highlights, legend or outcome band; wording and chart
+   styling also differ from `1b`.
 
 ## Could not judge
 
-- Whether undo exists in the original (report: no evidence; re-checked the pretty bundle on 2026-12-07: zero `undo`/`redo`/`ctrlKey`/`metaKey` occurrences, so the negative now has positive evidence too).
-- Audio clips are reconstructed to fit extracted volume/priority/rate numbers, not the reference's decoded sample files (audio.rs header documents this).
-- Brush-to-unit spawn density exact formula beyond area/spacing.
-- Visual fidelity of unit-geometry.json (`route=approximated`).
+- Whether the reference's per-unit `look.color` reaches the shader as-is or is pre-mixed with a team
+  tint; the bundle passes `look.color` (`c3:15788`) but a team-mix path was not located.
+- Whether the bundle animates puffs while paused; `poll` skips effects when not started but pause
+  handling for the effects pass was not traced.
+- Exact spawn density beyond the area/spacing rule; the reconstructed `brushSpacing` values are used.
+- Audio timbre: the reference's sample files are not shipped, so the SFX are reconstructions of the
+  extracted volume/priority/rate numbers only.
