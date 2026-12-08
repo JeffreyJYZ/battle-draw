@@ -47,6 +47,17 @@ fn a_grounded_slime_stretches_just_before_it_leaps() {
 }
 
 #[test]
+fn a_slime_coils_linear_into_takeoff_and_is_rest_before_the_window() {
+    // The named pre-leap term at `c3:24107`: flat at rest, full `AIR` at the deadline.
+    assert_eq!(coil(10.0 - PRE, 10.0), 1.0);
+    assert!((coil(10.0 - PRE * 0.5, 10.0) - 1.06).abs() < 1e-3);
+    assert!((coil(10.0, 10.0) - 1.12).abs() < 1e-3);
+    // The bundle's clamp holds it at full once the deadline passes; the leap's air branch
+    // takes over from there (`:24102-24103`).
+    assert!((coil(11.0, 10.0) - 1.12).abs() < 1e-3);
+}
+
+#[test]
 fn an_unhopped_unit_stays_at_rest_through_the_update() {
     let mut e = Effects::new();
     let mut w = World::new(1280.0, 720.0, 1);

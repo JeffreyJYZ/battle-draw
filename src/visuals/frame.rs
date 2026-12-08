@@ -17,6 +17,13 @@ pub(crate) const SLIME_WOBBLE: f32 = 0.32;
 /// above its feet, so a whole-body squash scales about this point.
 pub(crate) const BODY_LIFT: f32 = 1.345;
 
+/// The Slime's moving-body bounce, at the amplitude of its own body pulse
+/// (`0.12`, `:24103`): `lt = 0.5 - 0.5 cos(2*phase)` (`:23971`) makes it pulse twice a stride.
+pub(crate) const GAIT_BOUNCE: f32 = 0.12;
+/// The Slime's forward coil, the bundle's `vt` cap (`0.07`, `:23984`), folded into its drawn
+/// width and height as `sizeX = gt*(1+vt)`, `sizeY = gt*(1-0.5*vt)` (`:24179-24180`).
+pub(crate) const GAIT_COIL: f32 = 0.07;
+
 /// Where a unit's feet frame starts: `pos` is its feet, and a layer's coordinates are body radii
 /// up from there.
 pub(crate) struct Frame {
@@ -65,6 +72,19 @@ impl Frame {
         if k > 0.0 {
             self.squash = k;
         }
+        self
+    }
+
+    /// The Slime's moving-body pulse (`:23971`, `:24179-24180`): a stride of 0 leaves the frame
+    /// untouched, and a moving one swells it twice per stride and coils it forward by the
+    /// extracted `0.07`. The hop squash from [`Self::squash`] multiplies through unchanged, so a
+    /// slime about to leap still carries its pre-takeoff coil.
+    pub(crate) fn slime_gait(mut self, phase: f32, stride: f32) -> Frame {
+        if stride <= 0.0 {
+            return self;
+        }
+        let pulse = 0.5 - 0.5 * (2.0 * phase).cos();
+        self.squash *= (1.0 + GAIT_BOUNCE * stride * pulse) * (1.0 + GAIT_COIL * stride);
         self
     }
 

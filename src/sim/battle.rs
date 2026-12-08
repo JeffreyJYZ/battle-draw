@@ -125,6 +125,9 @@ impl Battle {
         // spread on the 30-tick cadence, stamp from plague bodies, and let
         // tainted water infect who stands in it.
         super::water_taint::tick(w, dt);
+        // The water pass's live-body half (`c3e6031.pretty.js:856-922`): steam
+        // off the burning, a drowning hill's splash and a fast body's wake.
+        super::water_life::tick(w, dt);
         // The water surface's height field steps on the battle clock, after the
         // fluid pass has queued this tick's splats.
         w.water.step_ripple(dt);

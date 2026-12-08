@@ -63,4 +63,12 @@ impl World {
             self.water.depth_at(p)
         }
     }
+
+    /// The bundle's `depthUnder` (`c3e6031.pretty.js:12011-12017`): the water's
+    /// own level at a point, whether or not a live ice sheet covers it. The
+    /// water pass's wake reads this (`e.wetAt`, `:12250-12256`), so a body on a
+    /// frozen pond still has water under it.
+    pub fn depth_under(&self, p: crate::types::Vec2) -> f32 {
+        self.water.depth_under(p)
+    }
 }

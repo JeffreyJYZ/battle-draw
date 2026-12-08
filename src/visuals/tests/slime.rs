@@ -57,6 +57,102 @@ fn a_landing_wobble_squashes_the_slime_and_settles_back_to_rest() {
 }
 
 #[test]
+fn a_moving_slime_bounces_between_two_phases() {
+    let rest = box_of(Motion::REST);
+    let width = |b: (f32, f32, f32, f32)| b.2 - b.0;
+    // `lt = 0.5 - 0.5 cos(2*phase)` (`:23971`): no pulse at phase 0, full at pi/2. The coil
+    // (`0.07`, `:23984`) rides on both, so even the low phase is wider than the rest body.
+    let low = box_of(Motion {
+        walk_phase: 0.0,
+        stride: 1.0,
+        ..Motion::REST
+    });
+    let high = box_of(Motion {
+        walk_phase: std::f32::consts::FRAC_PI_2,
+        stride: 1.0,
+        ..Motion::REST
+    });
+    assert!(width(low) > width(rest), "a moving slime did not swell");
+    assert!(
+        width(high) > width(low),
+        "the stride did not pulse between its two phases"
+    );
+    // With no stride the pulse and the coil are both off: every phase is the plain draw.
+    for phase in [0.0, std::f32::consts::FRAC_PI_2, 3.0] {
+        assert_eq!(
+            box_of(Motion {
+                walk_phase: phase,
+                ..Motion::REST
+            }),
+            rest
+        );
+    }
+}
+
+#[test]
+fn a_slime_about_to_leap_coils_before_takeoff() {
+    let rest = box_of(Motion::REST);
+    let width = |b: (f32, f32, f32, f32)| b.2 - b.0;
+    // The published `gt` at the takeoff deadline is the full pre-leap coil `1 + 0.12`
+    // (`:24107`): wider and flatter than the grounded body, still at zero stride.
+    let coiled = box_of(Motion {
+        squash: 1.12,
+        ..Motion::REST
+    });
+    assert!(
+        width(coiled) > width(rest),
+        "the pre-leap coil did not widen it"
+    );
+    assert!(
+        coiled.3 - coiled.1 < rest.3 - rest.1,
+        "the coil did not flatten it"
+    );
+}
+
+#[test]
+#[ignore = "wall clock: run alone, cargo test --lib moving_slime_bench -- --ignored --nocapture"]
+fn drawing_5000_moving_slimes_stays_cheap() {
+    use std::time::Instant;
+    let build = || -> f64 {
+        let mut sh = rune::Shape::new();
+        let t = Instant::now();
+        for i in 0..5000u32 {
+            let m = Motion {
+                walk_phase: i as f32 * 0.37,
+                stride: 1.0,
+                ..Motion::REST
+            };
+            let _ = fills(&draw_moved(
+                SLIME,
+                Vec2 {
+                    x: (i % 100) as f32 * 12.0,
+                    y: (i / 100) as f32 * 12.0,
+                },
+                QUAD,
+                Step::Left,
+                m,
+            ));
+        }
+        t.elapsed().as_secs_f64() * 1000.0
+    };
+    let _ = build();
+    let mut ms = f64::MAX;
+    for _ in 0..3 {
+        ms = ms.min(build());
+    }
+    println!("5000 moving slimes with gait bounce and coil: {ms:.1} ms");
+    let budget = if std::env::var_os("CI").is_some() {
+        100.0
+    } else {
+        16.7
+    };
+    assert!(
+        ms < budget,
+        "5000 moving slimes took {ms:.1} ms, over {budget} ms"
+    );
+}
+
+#[test]
 fn a_hop_squash_widens_the_slime_in_the_air_and_on_landing() {
     let rest = box_of(Motion::REST);
     let width = |b: (f32, f32, f32, f32)| b.2 - b.0;

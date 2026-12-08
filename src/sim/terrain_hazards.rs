@@ -135,24 +135,35 @@ pub fn apply_fluids(w: &mut World) {
         // Extracted `wade` (`c3e6031.pretty.js:12131-12138`) reads the water's
         // own `depthAt`, not footprint membership: the level is 0 off the pond
         // and under live ice, so a body on the dry rim or on frozen water keeps
-        // full speed and drags no wake.
+        // full speed.
         let depth = if airborne { 0.0 } else { w.depth_at(p) };
-        if depth >= WET_DEPTH {
-            w.units[i].water_pace = wade_pace(w.units[i].def, w.units[i].radius, depth);
-            // A body moving through water drags the ripple surface
-            // (`makeRipples`, `c3e6031.pretty.js:28037-28048`): below the
-            // threshold nothing, else a dip of `-min(0.12, 0.0012 * speed)` over
-            // `max(3, 0.6 * radius)`.
-            let speed = w.units[i].vel.x.hypot(w.units[i].vel.y);
-            if speed >= RIPPLE_WAKE_SPEED {
-                w.water.splat(
-                    p,
-                    (0.6 * br).max(3.0),
-                    (-0.0012 * speed).max(-RIPPLE_WAKE_DEPTH),
-                );
-            }
+        w.units[i].water_pace = if depth >= WET_DEPTH {
+            wade_pace(w.units[i].def, w.units[i].radius, depth)
         } else {
-            w.units[i].water_pace = 1.0;
+            1.0
+        };
+        // The ripple wake's source is the reference's `wetAt`
+        // (`c3e6031.pretty.js:28039`, `:12250-12256`): it skips a body above
+        // the water or up a tree, and reads `depthUnder` for an aquatic body
+        // but `depthAt` for everyone else (so live ice still zeroes it). A dip
+        // of `-min(0.12, 0.0012 * speed)` over `max(3, 0.6 * radius)` follows
+        // (`:28042-28047`).
+        let wakeless = airborne || w.units[i].stance.climb > 0.0;
+        let aquatic = swims_for(&UNIT_DEFS[w.units[i].def].name);
+        let wake_depth = if wakeless {
+            0.0
+        } else if aquatic {
+            w.depth_under(p)
+        } else {
+            w.depth_at(p)
+        };
+        let speed = w.units[i].vel.x.hypot(w.units[i].vel.y);
+        if wake_depth >= WET_DEPTH && speed >= RIPPLE_WAKE_SPEED {
+            w.water.splat(
+                p,
+                (0.6 * br).max(3.0),
+                (-0.0012 * speed).max(-RIPPLE_WAKE_DEPTH),
+            );
         }
         if on_ice {
             // Slippery: less of the velocity is bled each tick.

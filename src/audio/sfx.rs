@@ -51,4 +51,6 @@ pub enum Sfx {
     Flop,
     /// A body landing in water (`:11361-11369`): `splash`.
     Splash,
+    /// Steam off a hot body in water (`:868`), the water pass's hiss.
+    Steam,
 }

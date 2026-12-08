@@ -112,6 +112,7 @@ impl Sfx {
             Sfx::Land => Event::Land,
             Sfx::Flop => Event::Flop,
             Sfx::Splash => Event::Splash,
+            Sfx::Steam => Event::Steam,
         }
     }
 }
