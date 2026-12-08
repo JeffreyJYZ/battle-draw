@@ -26,6 +26,7 @@
 //! the snapshot, because a ring entry carries no unit.
 
 mod accents;
+mod blasts;
 mod body;
 pub mod draw;
 mod dust;
@@ -105,6 +106,9 @@ mod alloc;
 #[cfg(test)]
 #[path = "bench.rs"]
 mod bench;
+#[cfg(test)]
+#[path = "blast_tests.rs"]
+mod blast_tests;
 #[cfg(test)]
 #[path = "body_tests.rs"]
 mod body_tests;

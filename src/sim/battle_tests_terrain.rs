@@ -77,13 +77,15 @@ fn water_slows_a_unit_over_a_tick() {
         Vec2 { x: 100.0, y: 100.0 },
         40.0,
     ));
+    w.rebuild_water();
     terrain_hazards::apply(&mut w);
     // A Soldier declares no `waterPace`, so it takes the extracted size-based
     // wade (`c3e6031:12135-12141`), not a global 0.6.
     let pace = w.units[0].water_pace;
     assert!(pace < 1.0 && pace >= 0.35, "wade pace {pace}");
+    let depth = w.depth_at(Vec2 { x: 100.0, y: 100.0 });
     assert!(
-        (pace - terrain_hazards::wade_pace(defs::index_of("Soldier"), 8.63)).abs() < 1e-6,
+        (pace - terrain_hazards::wade_pace(defs::index_of("Soldier"), 8.63, depth)).abs() < 1e-6,
         "the wade is the extracted size formula"
     );
     assert!(

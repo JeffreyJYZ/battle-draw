@@ -12,10 +12,30 @@ pub fn attack(w: &mut World, i: usize, target: Option<usize>) {
     if w.units[i].cooldown > 0.0 || w.units[i].stun > 0.0 {
         return;
     }
+    let def_idx = w.units[i].def;
+    let def = &UNIT_DEFS[def_idx];
+    let name = def.name.clone();
+    let cd = def.attack_cooldown_s.unwrap_or(1.0);
+    let base = def.damage_per_hit.unwrap_or(0.0);
+
+    // The Boar's and Cavalry's melee is the radial trample sweep, not one blow
+    // on the brain's target (`c3e6031.pretty.js:307-364`): it has no target
+    // argument at all in the bundle.
+    if let Special::Toss(_) = special_for(&name) {
+        super::trample::run(w, i);
+        return;
+    }
+
     let Some(t) = target else { return };
     // Extracted guard: a melee/contact attack skips an airborne target
     // (`Et(units, e)`, `c3e6031:11322`, guards at `1679`, `1894`, `6217`).
     if w.units[t].airborne() {
+        return;
+    }
+    // The Giant's two attacks are wind-up driven (`c3e6031.pretty.js:21467-21567`),
+    // so its dispatch starts the machine and returns; the machine lands the blow.
+    if w.units[i].kind == UnitKind::Giant {
+        super::giant_attack::start(w, i, t);
         return;
     }
     // Extracted `u.attack[i] = 1` at the strike (`c3e6031.pretty.js:356`, `11494`): the attack pose
@@ -23,11 +43,6 @@ pub fn attack(w: &mut World, i: usize, target: Option<usize>) {
     // `look.attack.time`. Set here rather than in `damage::apply` because an ant's `strike` carries
     // no HP loss and still animates.
     w.units[i].stance.attack = 1.0;
-    let def_idx = w.units[i].def;
-    let def = &UNIT_DEFS[def_idx];
-    let name = def.name.clone();
-    let cd = def.attack_cooldown_s.unwrap_or(1.0);
-    let base = def.damage_per_hit.unwrap_or(0.0);
 
     match special_for(&name) {
         Special::Infect => {
@@ -37,78 +52,7 @@ pub fn attack(w: &mut World, i: usize, target: Option<usize>) {
             w.units[i].cooldown = cd;
             return;
         }
-        Special::Toss(flag) => {
-            // Boar/Cavalry trample: damage, toss stun, slow. Extracted trample
-            // (`c3e6031.pretty.js:334-353`, `22440-22457`).
-            damage::apply(w, t, base, i as i32);
-            let (chance, stun, slow) = if flag == 0 {
-                (
-                    super::specials::BOAR_TOSS_CHANCE,
-                    super::specials::BOAR_STUN,
-                    super::specials::BOAR_SLOWDOWN,
-                )
-            } else {
-                (
-                    super::specials::CAVALRY_TOSS_CHANCE,
-                    super::specials::CAVALRY_STUN,
-                    super::specials::CAVALRY_SLOWDOWN,
-                )
-            };
-            if w.rng.next_f32() < chance {
-                // Extracted `tossUp` (450 / 470) with `tossSpeed` (170 / 190)
-                // (`c3e6031:22459`, `15577`): the body rises, travels and lands.
-                let (toss_up, toss_speed) = if flag == 0 {
-                    (
-                        super::specials::BOAR_TOSS_UP,
-                        super::specials::BOAR_TOSS_SPEED,
-                    )
-                } else {
-                    (
-                        super::specials::CAVALRY_TOSS_UP,
-                        super::specials::CAVALRY_TOSS_SPEED,
-                    )
-                };
-                let dx = w.units[t].pos.x - w.units[i].pos.x;
-                let dy = w.units[t].pos.y - w.units[i].pos.y;
-                let len = (dx * dx + dy * dy).sqrt().max(1e-6);
-                super::toss::toss(w, t, dx / len, dy / len, toss_speed, toss_up);
-            } else {
-                w.units[t].stun = w.units[t].stun.max(stun);
-            }
-            w.units[t].vel.x *= slow;
-            w.units[t].vel.y *= slow;
-            // Extracted Trample (`c3e6031.pretty.js:331-333`): the magnitude is
-            // `min(1, speed / fullSpeed)`, the profile's own full speed - 255
-            // for the Boar (`:22449`) and 290 for the Cavalry (`:15575`) - so
-            // the two brushes ask for different sizes at the same speed.
-            let speed = w.units[i].vel.x.hypot(w.units[i].vel.y);
-            let full = if flag == 0 {
-                super::specials::BOAR_FULL_SPEED
-            } else {
-                super::specials::CAVALRY_FULL_SPEED
-            };
-            let trample = (speed / full).min(1.0);
-            let x = w.units[i].pos.x;
-            w.sounds.emit_source(
-                crate::audio::Sfx::Trample,
-                trample,
-                x,
-                w.w,
-                super::voices::who(&w.units[i]),
-            );
-            w.units[i].cooldown = cd;
-            return;
-        }
         _ => {}
-    }
-
-    // Extracted Giant stomp (`c3e6031.pretty.js:21474-21506`): its blow is an
-    // AoE around the point ahead of it, not one body, so it replaces the melee
-    // hit below rather than landing beside it.
-    if w.units[i].kind == UnitKind::Giant {
-        super::stomp::stomp(w, i);
-        w.units[i].cooldown = cd;
-        return;
     }
 
     // A brush whose JSON carries a projectile block fights at range with it:

@@ -11,6 +11,9 @@ use super::super::world::World;
 use super::{ENEMY_SIGHT, HOP_GAP};
 use crate::types::Vec2;
 
+/// The radius of the blast a hop raises at each end (`:19241`, `:19245`).
+const HOP_BLAST: f32 = 18.0;
+
 /// The extracted `D(t, i, x, y, r)` (`c3:18655-18668`): the nearest live,
 /// non-prop enemy body within `range` of a point. Unlike
 /// [`super::super::combat::nearest_enemy`] the point is not the unit's own.
@@ -60,7 +63,12 @@ pub(super) fn evade_hop(w: &mut World, i: usize, enemy: usize) -> bool {
         if nearest_enemy(w, i, at, EVADE_CLEAR).is_some() {
             continue;
         }
+        let from = p;
         if teleport(w, i, at.x, at.y, clr) {
+            // Extracted blasts (`:19241`, `:19245`): kind 2 at both ends of
+            // the hop, the origin first, then the landing.
+            super::super::water_fx::blast(w, from, HOP_BLAST, 2);
+            super::super::water_fx::blast(w, at, HOP_BLAST, 2);
             return true;
         }
     }

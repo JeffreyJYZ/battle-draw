@@ -145,6 +145,10 @@ pub fn grenadier_death_drop(w: &mut World, i: usize) {
 /// (`c3e6031.pretty.js:11137-11139`). `owner` is the unit credited with the
 /// explosion, `-1` for a prop.
 pub fn blast(w: &mut World, center: Vec2, radius: f32, base: f32, owner: i32) {
+    // The same explosion the projectile path runs, so its ripple is the same:
+    // a barrel or a mine is a kind-0 blast off the water and a water explosion
+    // over it (`c3e6031.pretty.js:11180-11204`, `:28015-28035`).
+    super::water_fx::explosion(w, center, radius, false);
     for k in 0..w.units.len() {
         if !w.units[k].alive {
             continue;

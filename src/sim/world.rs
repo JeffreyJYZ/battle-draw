@@ -39,6 +39,9 @@ pub struct World {
     /// Puff requests the sim raises for the effects layer: landing dust and splash,
     /// trample dust (`c3e6031.pretty.js:11384-11391`, `:21502`).
     pub dust: super::dust::Dust,
+    /// Blast requests, the bundle's `t.blasts` ring: a renderer reads these to
+    /// draw the kind-3 Shockwave ring (`c3e6031.pretty.js:27863-27888`).
+    pub blasts: super::blast_ring::Blasts,
     /// Smoothed footfall rate, the reference's `stepsDue` (`c3e6031.pretty.js:8398`).
     pub steps_due: f32,
     /// Per-cohort casualty bookkeeping (`c3e6031:2839`): `joined` is the running
@@ -88,6 +91,7 @@ impl World {
             right_strength: 0.0,
             sounds: crate::audio::Events::seeded(seed),
             dust: super::dust::Dust::new(),
+            blasts: super::blast_ring::Blasts::new(),
             steps_due: 0.0,
             cohorts: Vec::new(),
             records: super::records::Records::new(w, h),

@@ -7,14 +7,18 @@ pub mod hud;
 pub mod terrain_layer;
 pub mod view;
 
+mod terrain_bands;
 mod terrain_cells;
 mod terrain_chips;
 mod terrain_contour;
 mod terrain_detail;
 mod terrain_ice;
+mod terrain_ice_sheen;
 mod terrain_net;
+mod terrain_ripple;
 mod terrain_wall;
 mod terrain_water;
+mod terrain_water_union;
 
 mod perch;
 

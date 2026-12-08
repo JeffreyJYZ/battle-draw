@@ -5,7 +5,6 @@ use crate::sim::battle;
 use crate::sim::defs::{UNIT_DEFS, index_of};
 use crate::sim::dust::DustKind;
 use crate::sim::terrain::TerrainKind;
-use crate::sim::terrain_hazards::wade_pace;
 use crate::sim::world::{mk_terrain, mk_unit};
 use crate::types::{Drawing, Vec2};
 
@@ -61,42 +60,6 @@ fn only_the_alligator_declares_water_armour() {
             );
         }
     }
-}
-
-#[test]
-fn the_size_based_wade_is_the_extracted_formula() {
-    // `n = min(1.3, max(0.45, 9.5 / radius))`, `max(0.35, 1 - 0.8 * depth * n)`
-    // with the swim depth clamped (`c3e6031:12137-12141`).
-    let soldier = index_of("Soldier");
-    let pace = wade_pace(soldier, 8.63);
-    let n = (9.5f32 / 8.63).clamp(0.45, 1.3);
-    let want = (1.0 - 0.8 * 0.5 * n).max(0.35);
-    assert!((pace - want).abs() < 1e-6, "pace {pace} want {want}");
-    // The formula itself: a big body wades faster than a small one, because `n`
-    // falls with radius. Read it off a unit that declares no pace at all.
-    let sniper = index_of("Sniper");
-    assert_eq!(UNIT_DEFS[sniper].water_pace(), None);
-    let big = {
-        let n = (9.5f32 / 8.63).clamp(0.45, 1.3);
-        (1.0 - 0.8 * 0.5 * n).max(0.35)
-    };
-    let small = {
-        let n = (9.5f32 / 4.6).clamp(0.45, 1.3);
-        (1.0 - 0.8 * 0.5 * n).max(0.35)
-    };
-    assert!(
-        big > small,
-        "a wider body keeps more speed: {big} vs {small}"
-    );
-}
-
-#[test]
-fn a_declared_pace_overrides_the_wade_formula() {
-    // `if (void 0 !== t.waterPace) return t.waterPace` comes first.
-    let pace = wade_pace(index_of("Alligator"), 15.0);
-    assert_eq!(pace, 1.5, "the declared value wins over the size formula");
-    // And a swimmer with no declaration still uses the formula.
-    assert!(wade_pace(index_of("Soldier"), 8.63) < 1.0);
 }
 
 /// Drop one Soldier from `z = 10` onto water `radius` wide whose centre is `dx`

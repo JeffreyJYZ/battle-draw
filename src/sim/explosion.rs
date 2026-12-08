@@ -66,9 +66,11 @@ pub fn knockback(w: &mut World, i: usize, dir: Vec2, push: f32, stun: f32) {
 /// Apply one blast at `center`.
 pub fn explode(w: &mut World, center: Vec2, b: &Blast) {
     // The water's surface takes the blast's ripple (`makeRipples`,
-    // `c3e6031.pretty.js:28015-28027`): a plasma bolt is a kind-1 blast and a
-    // grenade a kind-0, so both are the soft `-3`, not a stomp's `-5`.
-    super::water_fx::blast(w, center, b.radius, false);
+    // `c3e6031.pretty.js:28015-28035`): a plasma bolt is a kind-1 blast and a
+    // grenade a kind-0, the soft `-3`; over deep water a non-plasma blast is
+    // the bundle's eight Splash puffs plus a kind-3 blast at 0.8 radius, `-5`
+    // (`:11180-11204`).
+    super::water_fx::explosion(w, center, b.radius, b.plasma);
     let wet = !b.plasma && in_water(w, center);
     let damage = if wet {
         b.damage * WATER_DAMAGE

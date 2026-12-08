@@ -78,16 +78,25 @@ impl WaterField {
 
     /// One footprint's window onto the shared field, as the snapshot's row.
     pub fn window(&self, t: &Terrain) -> WaterCells {
+        self.window_at(t, 0.0)
+    }
+
+    /// [`Self::window`] at a battle time, so the taint channel is the shader's
+    /// blue at that instant rather than its value at zero.
+    pub fn window_at(&self, t: &Terrain, time: f32) -> WaterCells {
         let (c0, r0, cols, rows) = self.grid.window(t.pos, t.radius);
+        let channel = self.taint_channel(time);
         let mut level = Vec::with_capacity(cols * rows);
         let mut wet = Vec::with_capacity(cols * rows);
         let mut deep = Vec::with_capacity(cols * rows);
+        let mut taint = Vec::with_capacity(cols * rows);
         for r in r0..r0 + rows {
             for c in c0..c0 + cols {
                 let i = r * self.grid.cols + c;
                 level.push(self.level[i]);
                 wet.push(self.wet[i]);
                 deep.push(self.deep[i]);
+                taint.push(channel[i]);
             }
         }
         WaterCells {
@@ -97,6 +106,7 @@ impl WaterField {
             level,
             wet,
             deep,
+            taint,
             ripple: self.ripple.as_ref().map(|r| r.view_of(t)),
         }
     }

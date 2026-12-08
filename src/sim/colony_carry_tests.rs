@@ -59,15 +59,20 @@ fn the_haul_walks_the_ant_onto_the_body_and_banks_it() {
     let body = corpse(&mut w, "Soldier", 260.0, 300.0);
     let mut c = Colony::new(0, Vec2 { x: 200.0, y: 300.0 });
     c.workers = 0;
-    // A carrying ant 60 px out, as `le` would pour it.
-    let mut ant = mk_unit(9, 0, defs::index_of("Ant"), Vec2 { x: 200.0, y: 300.0 });
-    ant.id = 9;
-    ant.colony = c.spawning;
-    ant.sub_state = state::ANT_CARRYING;
-    ant.haul = Some(body);
-    let ai = w.units.len();
-    w.units.push(ant);
-    c.hauls.push((body, ai));
+    // Two carrying ants 60 and 50 px out, the Soldier body's whole crew
+    // (`hauler_count(1) = 2`): the bank waits for both.
+    let mut ants = Vec::new();
+    for (k, x) in [200.0f32, 210.0].into_iter().enumerate() {
+        let mut ant = mk_unit(9 + k as u32, 0, defs::index_of("Ant"), Vec2 { x, y: 300.0 });
+        ant.id = 9 + k as u32;
+        ant.colony = c.spawning;
+        ant.sub_state = state::ANT_CARRYING;
+        ant.haul = Some(body);
+        let ai = w.units.len();
+        w.units.push(ant);
+        c.hauls.push((body, ai));
+        ants.push(ai);
+    }
     w.units[body].corpse.claimed_by = c.spawning;
 
     for _ in 0..600 {
@@ -77,12 +82,17 @@ fn the_haul_walks_the_ant_onto_the_body_and_banks_it() {
             break;
         }
     }
-    assert!(w.units[body].corpse.eaten, "the ant never reached the body");
+    assert!(
+        w.units[body].corpse.eaten,
+        "the crew never reached the body"
+    );
     // A Soldier's mass is 1, so the extracted `Yt.g * mass` bank is 3.
     assert!((c.food - 3.0).abs() < 1e-4, "banked {}", c.food);
-    // And the ant goes back to `Home`, the extracted `u.subState = O.Home`.
-    assert_eq!(w.units[ai].sub_state, state::ANT_HOME);
-    assert_eq!(w.units[ai].haul, None);
+    // And every ant goes back to `Home`, the extracted `u.subState = O.Home`.
+    for ai in ants {
+        assert_eq!(w.units[ai].sub_state, state::ANT_HOME);
+        assert_eq!(w.units[ai].haul, None);
+    }
     assert!(c.hauls.is_empty(), "the claim was never released");
 }
 

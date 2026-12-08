@@ -80,6 +80,26 @@ pub(super) fn track_terrain(e: &mut Effects, world: &crate::sim::world::World) {
     e.seed_terrain(world);
 }
 
+/// Copy every kind-3 blast the sim's ring has published since the last frame into the
+/// effects' own ring. The request carries its own time, so the ring's age is read at draw
+/// time and a paused frame freezes it. The first frame only takes the cursor: a battle's
+/// history must not replay as rings.
+pub(super) fn blasts(e: &mut Effects, w: &crate::sim::world::World, emit: bool) {
+    let n = w.blasts.written();
+    if !emit {
+        e.seen_blasts = n;
+        return;
+    }
+    while e.seen_blasts < n {
+        if let Some(b) = w.blasts.get(e.seen_blasts)
+            && b.kind == 3
+        {
+            e.rings.add(b.x, b.y, b.radius, b.time, b.kind);
+        }
+        e.seen_blasts += 1;
+    }
+}
+
 /// A unit alive last frame and not now leaves one ghost. The alive flag is recorded every
 /// frame; `emit` gates only the ghost, so a reset's first frame cannot raise one for a unit
 /// that was already dead when the fight started.

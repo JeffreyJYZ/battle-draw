@@ -47,6 +47,19 @@ fn add_foe(b: &mut battle::Battle) -> usize {
     i
 }
 
+/// A colony ant at `pos`, owned by colony 0, with its target locked.
+fn add_ant(b: &mut battle::Battle, pos: Vec2, target: usize) -> usize {
+    let i = b.world.units.len();
+    let mut u = mk_unit(i as u32, 0, defs::index_of("Ant"), pos);
+    u.colony = b.colonies[0].spawning;
+    u.sub_state = state::ANT_HOME;
+    u.target = Some(target);
+    // The sight scan never replaces a target while nextThink is far away.
+    u.next_think = u64::MAX;
+    b.world.units.push(u);
+    i
+}
+
 #[test]
 fn an_alarm_records_its_foe_and_defenders_engage_it() {
     let mut b = battle_with_hill(23);
@@ -110,4 +123,55 @@ fn a_foe_beyond_450_px_is_forgotten() {
     b.world.units[foe].pos.x = b.colonies[0].hill.x + 460.0;
     b.tick(1.0 / 60.0);
     assert_eq!(b.colonies[0].foe, None, "the foe was not forgotten");
+}
+
+#[test]
+fn a_remembered_foe_arms_a_far_ant_only_while_it_is_valid() {
+    let mut b = battle_with_hill(25);
+    let hill_unit = b.colonies[0].hill_unit.expect("hill");
+    let hill = b.colonies[0].hill;
+    let foe = add_foe(&mut b); // 200 px from the hill, outside its arm
+    let ant = add_ant(
+        &mut b,
+        Vec2 {
+            x: hill.x,
+            y: hill.y + 300.0,
+        },
+        foe,
+    );
+    // No blow yet: not remembered, not near the hill, not adjacent.
+    b.tick(1.0 / 60.0);
+    assert_ne!(
+        b.world.units[ant].sub_state,
+        state::ANT_DEFENDING,
+        "armed with no foe memory"
+    );
+    // A hit on the hill records the foe; the ant charges it even though its own
+    // sight and the hill arm would never reach (`module527.txt:192`, `e === w`).
+    crate::sim::damage::apply(&mut b.world, hill_unit, 10.0, foe as i32);
+    b.tick(1.0 / 60.0);
+    assert_eq!(b.colonies[0].foe, Some(foe));
+    assert_eq!(
+        b.world.units[ant].sub_state,
+        state::ANT_DEFENDING,
+        "the remembered foe did not arm the ant"
+    );
+    // Past 450 px the memory is dropped, so a fresh ant is not armed by it.
+    b.world.units[foe].pos.x = hill.x + 460.0;
+    b.tick(1.0 / 60.0);
+    assert_eq!(b.colonies[0].foe, None, "the foe was not forgotten");
+    let fresh = add_ant(
+        &mut b,
+        Vec2 {
+            x: hill.x,
+            y: hill.y - 300.0,
+        },
+        foe,
+    );
+    b.tick(1.0 / 60.0);
+    assert_ne!(
+        b.world.units[fresh].sub_state,
+        state::ANT_DEFENDING,
+        "a forgotten foe still armed an ant"
+    );
 }

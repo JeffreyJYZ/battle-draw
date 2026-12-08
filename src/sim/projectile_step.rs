@@ -94,8 +94,14 @@ fn expire(w: &mut World, i: usize) {
     let mut p = w.projectiles[i];
     let wet = at_kind(w, p.pos, TerrainKind::Water);
     let ice = at_kind(w, p.pos, TerrainKind::Ice);
+    let deep = w.depth_at(p.pos) >= super::terrain_mask::DEEP_LEVEL;
     if wet {
         p.bounces = 0;
+        // Extracted (`c3:3771-3774`): a lobbed shot coming down in deep water
+        // splashes 0.8 as its bounces are spent.
+        if deep && p.lobbed() {
+            super::water_fx::splash_puff(w, p.pos, -std::f32::consts::FRAC_PI_2, 0.8);
+        }
     }
     if ice && p.scale < 2.0 {
         p.scale = 2.0;
@@ -124,6 +130,11 @@ fn expire(w: &mut World, i: usize) {
     if p.blast > 0.0 {
         burst(w, i, p.pos);
     } else {
+        // Extracted (`c3:6435-6444`): a shot that dies over deep water with no
+        // blast to spend leaves a 0.5 Splash puff instead.
+        if deep {
+            super::water_fx::splash_puff(w, p.pos, -std::f32::consts::FRAC_PI_2, 0.5);
+        }
         w.projectiles[i].alive = false;
     }
 }

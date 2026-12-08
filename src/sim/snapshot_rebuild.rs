@@ -81,6 +81,11 @@ impl Snapshot {
                 hop_lift: u.slime.lift,
             });
         }
+        let ice_cells = if w.ice.cells() > 0 {
+            Some(w.ice.cells_view())
+        } else {
+            None
+        };
         for t in &w.terrains {
             let (aspect, canopy) = match t.shape {
                 super::super::terrain::Shape::Box { aspect } => (aspect, 0.0),
@@ -102,11 +107,15 @@ impl Snapshot {
                 aspect,
                 canopy,
                 water: match t.kind {
-                    TerrainKind::Water => Some(w.water.window(t)),
+                    TerrainKind::Water => Some(w.water.window_at(t, w.time)),
                     _ => None,
                 },
                 ice: match t.kind {
                     TerrainKind::Ice => Some(w.ice.sheet(t, &w.water)),
+                    _ => None,
+                },
+                ice_cells: match t.kind {
+                    TerrainKind::Ice => ice_cells.clone(),
                     _ => None,
                 },
             });

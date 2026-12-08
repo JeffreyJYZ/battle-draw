@@ -76,6 +76,7 @@ fn effects_bench() {
         sounds.emit(crate::audio::Sfx::MeleeHit, 1.0);
         w.time += 1.0 / 60.0;
         w.tick += 1;
+        w.blasts.add((w.tick % 1280) as f32, 300.0, 40.0, w.time, 3);
         frame(|e| e.update(&w, &sounds));
     }
     let per_update = t2.elapsed().as_secs_f64() / f64::from(FRAMES);
@@ -110,6 +111,8 @@ fn frame_step(
 ) {
     w.time += 1.0 / 60.0;
     w.tick += 1;
+    // One kind-3 blast a frame, so the Shockwave ring's intake and draw are measured too.
+    w.blasts.add((w.tick % 1280) as f32, 300.0, 40.0, w.time, 3);
     for p in &mut w.projectiles {
         p.pos.x = (p.pos.x + 6.0) % 1280.0;
     }

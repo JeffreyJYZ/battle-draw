@@ -5,92 +5,9 @@
 //! half-depth line is exact geometry between cell centres, not a fixed ring.
 
 use super::terrain_cells::Lattice;
-use super::terrain_detail::{inside, line};
-use crate::sim::terrain_mask::RippleView;
 
 /// One polyline of a contour, in world points.
 pub type Line = Vec<[f32; 2]>;
-
-/// The ripple's lit slope at a point, the shader's `light` (`water.frag`): the height
-/// gradient over a texel and a half either way, dotted with the light direction
-/// `(-0.6, -0.8)` and divided by that span.
-pub fn ripple_light(v: &RippleView, x: f32, y: f32) -> f32 {
-    let d = v.cell * 1.5;
-    let hl = v.sample(x - d, y);
-    let hr = v.sample(x + d, y);
-    let hu = v.sample(x, y - d);
-    let hd = v.sample(x, y + d);
-    ((hr - hl) * -0.6 + (hd - hu) * -0.8) / 1.5
-}
-
-/// The light at which the shader starts drawing a crest, and where it stops.
-pub const RIPPLE_CREST: f32 = 0.1;
-/// The light at which its back starts to shade.
-pub const RIPPLE_SHADE: f32 = -0.1;
-
-/// A ripple's crest and its shaded back as iso-lines of the lit height field: the same
-/// contour pass the depth line uses, over the shader's `light` instead of a mask channel.
-/// One line per crossing, in the crest's white and the deep's shade.
-pub fn ripple_lines(sh: &mut rune::Shape, outline: &[[f32; 2]], v: &RippleView) {
-    let (mut x0, mut y0, mut x1, mut y1) = (f32::MAX, f32::MAX, f32::MIN, f32::MIN);
-    for p in outline {
-        x0 = x0.min(p[0]);
-        y0 = y0.min(p[1]);
-        x1 = x1.max(p[0]);
-        y1 = y1.max(p[1]);
-    }
-    if x0 >= x1 || y0 >= y1 {
-        return;
-    }
-    let cell = v.cell.max(1.0);
-    let cols = (((x1 - x0) / cell).ceil() as usize + 1).max(2);
-    let rows = (((y1 - y0) / cell).ceil() as usize + 1).max(2);
-    let lat = Lattice {
-        x0,
-        y0,
-        cell,
-        cols,
-        rows,
-    };
-    let mut light = Vec::with_capacity(cols * rows);
-    let rim: Vec<[f32; 2]> = outline.to_vec();
-    for r in 0..rows {
-        for c in 0..cols {
-            let p = [lat.left(c) + cell * 0.5, lat.top(r) + cell * 0.5];
-            let l = ripple_light(v, p[0], p[1]);
-            // Off the water's own outline the field is not lit, as the shader discards there.
-            light.push(if inside(std::slice::from_ref(&rim), p) {
-                l
-            } else {
-                0.0
-            });
-        }
-    }
-    for l in iso_lines(&light, &lat, RIPPLE_CREST) {
-        line(sh, &l, 1.2, crest_colour());
-    }
-    for l in iso_lines(&light, &lat, RIPPLE_SHADE) {
-        line(sh, &l, 1.2, shade_colour());
-    }
-}
-
-fn crest_colour() -> rune::Color {
-    rune::Color {
-        r: 0.95,
-        g: 0.99,
-        b: 1.0,
-        a: 0.6,
-    }
-}
-
-fn shade_colour() -> rune::Color {
-    rune::Color {
-        r: 0.34 * 0.86,
-        g: 0.68 * 0.86,
-        b: 0.87 * 0.86,
-        a: 0.5,
-    }
-}
 
 #[cfg(test)]
 #[path = "terrain_contour_tests.rs"]

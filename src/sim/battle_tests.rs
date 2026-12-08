@@ -106,6 +106,9 @@ mod terrain_tests;
 #[path = "battle_tests_trample.rs"]
 mod trample_tests;
 #[cfg(test)]
+#[path = "battle_tests_wading.rs"]
+mod wading_tests;
+#[cfg(test)]
 #[path = "battle_tests_water_pace.rs"]
 mod water_pace_tests;
 #[cfg(test)]

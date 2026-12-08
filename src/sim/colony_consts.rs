@@ -103,6 +103,11 @@ pub const CARRY_POUR: f32 = 0.15;
 /// corpse of no size.
 pub const CARRY_REACH: f32 = 6.0;
 
+/// Extracted gather ring for a corpse's haulers, `dist(ant, corpse) < 14`
+/// (`c3e6031.pretty.js:6762`): one `Ut[q]` for every hauler this close, and the
+/// bank waits until `Ut[q]` reaches the wanted count (`:4621`).
+pub const HAULER_RING: f32 = 14.0;
+
 /// Extracted claim staleness: `time - col.claimedAt[q] > 90` drops the claim and
 /// releases the corpse (`c3e6031.pretty.js:4604-4610`).
 pub const CLAIM_DROP: f32 = 90.0;

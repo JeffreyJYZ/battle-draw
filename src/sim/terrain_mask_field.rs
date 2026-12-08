@@ -40,6 +40,16 @@ pub struct WaterField {
     deep_cells: usize,
     /// The surface's ripple height field, when the battle runs one.
     ripple: Option<RippleField>,
+    /// Per-cell taint expiry (`taint`, `:11968`), seconds; 0 never.
+    taint: Vec<f32>,
+    /// When each cell first caught (`taintSince`, `:11969`).
+    taint_since: Vec<f32>,
+    /// The latest expiry anywhere (`taintEnds`, `:11971`).
+    taint_ends: f32,
+    /// Bumped on a visible change (`taintVersion`, `:11970`).
+    taint_version: u32,
+    /// Spread passes run (`spreadSteps`, `:11980`).
+    spread_steps: u32,
 }
 
 impl WaterField {
@@ -67,6 +77,11 @@ impl WaterField {
             cells: 0,
             deep_cells: 0,
             ripple: None,
+            taint: vec![0.0; n],
+            taint_since: vec![0.0; n],
+            taint_ends: 0.0,
+            taint_version: 0,
+            spread_steps: 0,
         };
         for t in terrains {
             f.paint(t);
@@ -142,6 +157,9 @@ impl WaterField {
 
 #[path = "terrain_mask_field_query.rs"]
 mod query;
+
+#[path = "terrain_mask_taint.rs"]
+mod taint;
 
 #[cfg(test)]
 #[path = "terrain_mask_field_tests.rs"]

@@ -102,6 +102,7 @@ fn a_lake_sheet_tints_from_the_deep_mask() {
         level,
         wet,
         deep,
+        taint: Vec::new(),
         ripple: None,
     });
     let sh = rendered(t);
@@ -145,6 +146,7 @@ fn an_ice_rows_lake_tint_reads_the_water_row_under_it() {
             level: flat.clone(),
             wet: flat,
             deep,
+            taint: Vec::new(),
             ripple: None,
         }),
         ..SnapTerrain::default()
@@ -174,11 +176,11 @@ fn an_ice_rows_lake_tint_reads_the_water_row_under_it() {
 fn ice_draws_cracks_and_a_sheen() {
     let sh = rendered(sheet(0.6, false));
     assert!(cracks(0.6) >= 1, "ice drew no crack lines");
-    let sheen = strokes(&sh)
+    let sheen = fills(&sh)
         .iter()
-        .filter(|(c, p)| p.len() >= 2 && c.r > 0.99 && c.g > 0.99 && c.a > 0.0 && c.a < 0.6)
+        .filter(|c| c.r > 0.99 && c.g > 0.99 && c.a > 0.0 && c.a < 0.6)
         .count();
-    assert!(sheen >= 1, "ice drew no sheen streaks");
+    assert!(sheen >= 1, "ice drew no sheen cells");
 }
 
 #[test]

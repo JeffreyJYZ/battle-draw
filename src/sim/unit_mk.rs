@@ -64,6 +64,7 @@ pub fn mk_unit(id: u32, team: u8, def: usize, pos: Vec2) -> Unit {
         haul: None,
         necro: crate::sim::necromancer_state::Necro::default(),
         slime: crate::sim::slime::Slime::default(),
+        giant: crate::sim::giant_attack::Giant::default(),
         skeleton: false,
         anim: crate::sim::anim::Anim::seeded(id),
         generation: 0,

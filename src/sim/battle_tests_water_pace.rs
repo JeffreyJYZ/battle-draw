@@ -22,6 +22,7 @@ fn the_per_unit_water_pace_beats_the_global_default() {
         Vec2 { x: 100.0, y: 100.0 },
         60.0,
     ));
+    w.rebuild_water();
     terrain_hazards::apply(&mut w);
     assert_eq!(w.units[0].water_pace, 1.5);
 }
