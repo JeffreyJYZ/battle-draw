@@ -40,6 +40,10 @@ mod giant;
 pub use giant::*;
 mod giant_eye;
 pub use giant_eye::*;
+mod giant_club;
+pub use giant_club::*;
+mod giant_hoist;
+pub use giant_hoist::*;
 
 mod draw;
 pub use draw::*;

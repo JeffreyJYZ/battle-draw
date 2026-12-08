@@ -91,6 +91,10 @@ pub struct Motion {
     /// at `:26205-26227`): the body is drawn this much wider and `1 / squash` as tall. `1` at
     /// rest; under it in the air, over it on the landing pulses.
     pub squash: f32,
+    /// The Giant's club bit, `more.w` (`:22213`): 0 none, 1 a green tree, 2 a charred one.
+    pub tree: u8,
+    /// The Giant's pose progress, `more.z` (`:21856-21868`): hoist, throw, hurl, stomp.
+    pub lift: f32,
 }
 
 impl Default for Motion {
@@ -115,6 +119,8 @@ impl Motion {
         dart_seed: 0.0,
         hop_lift: 0.0,
         squash: 1.0,
+        tree: 0,
+        lift: 0.0,
     };
 
     /// The raw meal fraction, clamped: the bundle's `eat = lift - 2.0` (`:22213`), which the

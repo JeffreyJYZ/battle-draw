@@ -45,14 +45,14 @@ pub fn begin(w: &mut World, i: usize, t: usize) -> bool {
         return false;
     }
     w.units[i].cooldown = w.units[i].cooldown.max(HURL_TIME + 0.3);
-    w.units[i].giant = super::Giant {
-        phase: PHASE_HURL,
-        timer: w.time + HURL_TIME,
-        held: Some(t),
-    };
+    let g = &mut w.units[i].giant;
+    g.phase = PHASE_HURL;
+    g.timer = w.time + HURL_TIME;
+    g.held = Some(t);
     // `c.r(u, e)` (`:21780`): the victim loses any perch it stood on.
     w.units[t].stance.climb = 0.0;
     w.units[t].held = Some(radius);
+    w.units[t].hurled = true;
     true
 }
 
@@ -67,7 +67,8 @@ pub fn run(w: &mut World, i: usize) {
     if !w.units[v].alive || w.units[v].hp <= 0.0 {
         // `Y` (`:21880-21888`): the grab is lost, the body is put back.
         release(w, v);
-        w.units[i].giant = super::Giant::default();
+        w.units[i].giant.phase = super::PHASE_NONE;
+        w.units[i].giant.held = None;
         return;
     }
     let (gx, gy, gr, heading, gvx, gvy) = {
@@ -114,8 +115,10 @@ pub fn run(w: &mut World, i: usize) {
         u.z = 0.0;
         u.vz = 0.0;
         u.held = None;
+        u.hurled = false;
     }
-    w.units[i].giant = super::Giant::default();
+    w.units[i].giant.phase = super::PHASE_NONE;
+    w.units[i].giant.held = None;
 }
 
 /// Put a held body back the way the bundle's `Y` does (`:21880-21888`).
@@ -123,5 +126,6 @@ fn release(w: &mut World, v: usize) {
     if let Some(r) = w.units[v].held.take() {
         w.units[v].radius = r;
     }
+    w.units[v].hurled = false;
     w.units[v].z = w.units[v].z.max(1.0);
 }

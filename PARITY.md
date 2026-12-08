@@ -107,7 +107,7 @@ Status: **match** behaviour agrees; **differs** present but divergent; **missing
 | 84 | Skeleton rib cage and eye | differs | `visuals/skeleton.rs:22-25`, `:86-90`, `:103-125`, `draw.rs:139` | `c3:22213` (`SKELETON_*`), `:18439`, `:26286` | pinprick pupil exact (`rr*0.28` at `rr*0.15`); gaps still show the body under them (no erase op) |
 | 85 | Slime leap and squash | differs | `sim/slime.rs:93-192`, `effects/squash.rs:30-41`, `visuals/frame.rs:64-89` | `c3:18747-18924`, `:24102-24108`, `:26205-26227` | arc, jelly and whole-body hop squash now drawn; `gt` gait bounce and the `(1±vt)` coil still absent |
 | 86 | Pond electric shock (Frog) | missing | none | `c3:19497-19561` | no Frog prop or water-shock chain; WaterShock arm has no emitter |
-| 87 | Giant attacks | differs | `sim/giant_attack.rs:56-147`, `giant_hurl.rs:34-119`, `water_fx.rs:58-76`, `battle/effects/blasts.rs:45-64` | `c3:21467-21567`, `:21768-21883`, `:11198`, `:27863-27888` | stomp, swing, hurl and every kind-3 ring now present; `role>0` tree-carry and the Giant's hoist pose (`v_more.z`) unported, Dragon leap/kick Tramples absent |
+| 87 | Giant attacks | differs | `sim/giant_attack.rs`, `giant_start.rs`, `giant_tree.rs`, `giant_throw.rs`, `giant_hurl.rs`, `giant_swing.rs`, `toss.rs`, `water_fx.rs:58-76`, `battle/effects/blasts.rs:45-64`, `visuals/giant_hoist.rs`, `giant_club.rs` | `c3:21467-21973`, `:11392-11422`, `:11198`, `:27863-27888`, `:22213` | stomp, swing, hurl, tree carry/hoist and the throw now present; the hoist/throw arm and the carried tree are drawn from `SnapMotion::giant_lift`/`giant_tree`, the club stays at its rest angle during a swing (`v_pose` unpublished), and Dragon leap/kick Tramples are absent |
 
 ## 3. Wave claims, verified
 
@@ -138,8 +138,8 @@ Status: **match** behaviour agrees; **differs** present but divergent; **missing
 1. **Every sound is a reconstruction** (rows 79-80) - unshippable asset: 109 named mp3s are absent, so 24 synth groups stand in and names without a modelled identity share one limiter key.
 2. **Water and ice surfaces are approximate** (rows 56-57) - missing engine primitive: per-pixel shader lighting becomes 8-16 px cell fills and line-band waves; the shore wobble is time-drifted (invented).
 3. **A skeleton's rib gaps show the body through them** (row 84) - missing engine primitive: `rune::Shape` has no erase op for the bundle's `acc *= 1.0 - hole`.
-4. **Beast motion stops where the published channels end** (rows 34-36, 85 and the blocked list) - unpublished channel: `v_pose.w`, `v_more.y/z/w`, `v_spring.y/z/w` and the naked bit are never sent by `snapshot_motion.rs`.
-5. **The Giant's hurl lacks its hoist pose and tree carry** (row 87) - unpublished channel (`v_more.z`) plus unported behaviour with symbol (`giant_attack.rs`, no `role>0` branch).
+4. **Beast motion stops where the published channels end** (rows 34-36, 85 and the blocked list) - unpublished channel: `v_pose.w`, `v_more.y/w`, `v_spring.y/z/w` and the naked bit are never sent by `snapshot_motion.rs`.
+5. **The Giant's swing arc is not drawn** (row 87) - unpublished channel: `v_pose.y/w` (attack pose and signature move) never reach the renderer, so the club holds its rest angle mid-swing; the hoist/throw arm and the carried tree now follow `SnapMotion::giant_lift`/`giant_tree` (`visuals/giant_hoist.rs`, `giant_club.rs`).
 6. **The Frog's pond shock never fires** (row 86) - missing reference state: no Frog brush, so the `c3:19497-19561` chain and its WaterShock emitter have no source.
 7. **The Slime's gait bounce and coil scale are absent** (row 85) - unported behaviour with symbol (`visuals/frame.rs` `jelly`/`squash`, `battle/effects/squash.rs`).
 8. **The rest of the reference water pass is unported** (row 56) - unported behaviour with symbol (`water_taint.rs` covers only taint/Boar): burning-unit and kindled Steam, the AntHill's 30*min(1,depth) water damage and 20-tick Splash puff, and the wake sound (`c3:856-868`, `:870-881`, `:882-892`, `:912-922`).
@@ -148,7 +148,7 @@ Status: **match** behaviour agrees; **differs** present but divergent; **missing
 
 ## Blocked fields and primitives
 
-`Snapshot`/`SnapUnit`/`SnapMotion` (`sim/snapshot_motion.rs`) carry none of: `v_pose.w` (Cheetah sprint/crouch/leap, Giant swing), `v_more.y` (Ape smash/elbow), `v_more.z` (Giant stomp/hoist), `v_more.w` (Sniper bolt, Roman drum, Knight lance, Giant club, Horse run), `v_spring.y` (lying dead), `v_spring.z` (waterline), `v_spring.w` (swimming), the naked/hatless bit. Two more: no erase op in `rune::Shape` (`c3:22213` `acc *= 1.0 - hole`), and no Frog brush (`c3:19575-19610`).
+`Snapshot`/`SnapUnit`/`SnapMotion` (`sim/snapshot_motion.rs`) carry none of: `v_pose.w` (Cheetah sprint/crouch/leap, Giant swing), `v_more.y` (Ape smash/elbow), `v_more.w` (Sniper bolt, Roman drum, Knight lance, Horse run), `v_spring.y` (lying dead), `v_spring.z` (waterline), `v_spring.w` (swimming), the naked/hatless bit. The Giant's share of `v_more.z` now rides `SnapMotion::giant_lift` and its club bit `giant_tree`. Two more: no erase op in `rune::Shape` (`c3:22213` `acc *= 1.0 - hole`), and no Frog brush (`c3:19575-19610`).
 
 ## Could not judge
 

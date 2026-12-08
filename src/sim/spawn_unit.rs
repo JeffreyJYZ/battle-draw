@@ -74,6 +74,7 @@ pub fn push_unit(
         anim: super::anim::Anim::seeded(*id),
         generation: 0,
         held: None,
+        hurled: false,
     });
     *id += 1;
 }
