@@ -79,6 +79,8 @@ impl Snapshot {
                 time: w.time,
                 dart_seed: (DART_SPREAD * i as f32) % 1.0,
                 hop_lift: u.slime.lift,
+                giant_tree: u.giant.role,
+                giant_lift: u.giant.lift(w.time),
             });
         }
         let ice_cells = if w.ice.cells() > 0 {

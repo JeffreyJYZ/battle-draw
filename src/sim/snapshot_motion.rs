@@ -47,6 +47,13 @@ pub struct SnapMotion {
     /// `4 * 0.9 * radius * n * (1 - n)` through the 0.32 s hop. 0 for every other
     /// brush and while grounded.
     pub hop_lift: f32,
+    /// The Giant's carried tree, the shader's `more.w` club bit (`:22213`):
+    /// 0 none, 1 a green tree, 2 a charred one (`role[i]`, `:21957`).
+    pub giant_tree: u8,
+    /// The Giant's pose progress, `v_more.z` (`D`, `:21856-21868`): 0..1
+    /// hoisting, 1..2 the throw's follow-through, 2..3 eating, 3..4 stomping.
+    /// 0 for every other brush and at rest.
+    pub giant_lift: f32,
 }
 
 /// How grown one hill is, parallel to `Snapshot::hills`.

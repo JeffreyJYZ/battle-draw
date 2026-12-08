@@ -152,6 +152,10 @@ pub struct Unit {
     /// release (`k.c[type].radius`, `c3e6031.pretty.js:21802`, `:21887`).
     /// `None` for every body nobody is holding.
     pub held: Option<f32>,
+    /// Extracted `hurled[i] = 1` (`c3e6031.pretty.js:21697`, `:21779`): a body a
+    /// Giant has grabbed. It cannot be grabbed again, and when it lands it
+    /// damages and knocks back what it hits (`:11392-11422`).
+    pub hurled: bool,
 }
 
 pub use super::unit_kind::{UnitKind, kind_of};

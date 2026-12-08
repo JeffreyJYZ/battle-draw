@@ -58,6 +58,12 @@ mod flame_tests;
 #[path = "battle_tests_foe.rs"]
 mod foe_tests;
 #[cfg(test)]
+#[path = "battle_tests_giant_club.rs"]
+mod giant_club_tests;
+#[cfg(test)]
+#[path = "battle_tests_giant_tree.rs"]
+mod giant_tree_tests;
+#[cfg(test)]
 #[path = "battle_tests_haulers.rs"]
 mod hauler_tests;
 #[cfg(test)]

@@ -76,15 +76,22 @@ pub fn toss(w: &mut World, i: usize, dir_x: f32, dir_y: f32, toss_speed: f32, to
 /// ground (`c3e6031.pretty.js:17029-17034`). Returns the impact speed if it
 /// landed this tick, else 0.
 pub fn integrate(w: &mut World, i: usize, dt: f32) -> f32 {
-    let u = &mut w.units[i];
-    if u.z <= 0.0 && u.vz <= 0.0 {
-        return 0.0;
+    {
+        let u = &mut w.units[i];
+        if u.z <= 0.0 && u.vz <= 0.0 {
+            return 0.0;
+        }
+        let was_airborne = u.z > 0.0 || u.vz > 0.0;
+        u.vz -= GRAVITY * dt;
+        u.z += u.vz * dt;
+        if !(u.z <= 0.0 && was_airborne) {
+            return 0.0;
+        }
     }
-    let was_airborne = u.z > 0.0 || u.vz > 0.0;
-    u.vz -= GRAVITY * dt;
-    u.z += u.vz * dt;
-    if u.z <= 0.0 && was_airborne {
-        // Landed: zero z/vz, apply the extracted stun floor and fall damage.
+    // Landed: zero z/vz, apply the extracted stun floor, and take the thrown
+    // flag before anything else can read it.
+    let (impact, pos, radius, mass, hurled) = {
+        let u = &mut w.units[i];
         let impact = (-u.vz).max(0.0);
         u.z = 0.0;
         u.vz = 0.0;
@@ -94,44 +101,93 @@ pub fn integrate(w: &mut World, i: usize, dt: f32) -> f32 {
             u.radius = r;
         }
         u.stun = u.stun.max(LAND_STUN);
-        let dmg = FALL_DAMAGE * impact / FALL_REF_SPEED;
-        let pos = u.pos;
-        let radius = u.radius;
-        // `depthAt >= d` (`:11361`): the live water field, gated by the live ice
-        // field, so a broken ice cell reads wet again and a whole one reads dry.
-        let deep = w.depth_at(pos) >= super::terrain_mask::DEEP_LEVEL;
-        if dmg > 0.0 {
-            // The bundle applies the fall through `T` and then stamps Thrown
-            // (`c3e6031.pretty.js:11434-11435`), so the death is a throw.
-            damage::apply_cause(w, i, dmg, -1, super::kill_log::CAUSE_THROWN);
-        }
-        // Extracted landing sound (`c3e6031.pretty.js:11362-11374`): an aquatic
-        // body splashes or flops, anyone else splashes or lands, at
-        // `min(2, impact/400) * radius/9` (`v.b = 9`, `:11647`).
-        let aquatic = UNIT_DEFS[w.units[i].def].name == "Piranha";
-        let sfx = match (aquatic, deep) {
-            (true, true) | (false, true) => crate::audio::Sfx::Splash,
-            (true, false) => crate::audio::Sfx::Flop,
-            (false, false) => crate::audio::Sfx::Land,
-        };
-        let size = impact.min(2.0 * FALL_REF_SPEED) / FALL_REF_SPEED * (radius / 9.0);
-        let who = super::voices::who(&w.units[i]);
-        w.sounds.emit_source(sfx, size, pos.x, w.w, who);
-        // Extracted landing puff (`_t`, `c3e6031.pretty.js:11384-11391`): one entry,
-        // dust on dry ground, splash when the body comes down in water. The wet
-        // test is `depthAt >= d && !frozenAt` (`:11361`; `d` is module 461's
-        // deep threshold, `:11955`): shallow water is dry, and a frozen surface
-        // is not a splash. Both fields are the world's live ones, so a cell a
-        // blast has broken is wet again and a whole one is dry.
-        super::dust::landing(&mut w.dust, pos.x, pos.y, radius, deep);
-        if deep {
-            // The Splash puff feeds the ripple (`makeRipples`, `:28028-28035`):
-            // `4 * (0.6 + size)` over `-1.2 * size`.
-            super::water_fx::splash(w, pos, 0.5 + radius / 16.0);
-        }
-        return impact;
+        let hurled = std::mem::take(&mut u.hurled);
+        (
+            impact,
+            u.pos,
+            u.radius,
+            super::motion::motion_for(u.def).mass,
+            hurled,
+        )
+    };
+    // A body a Giant threw hits what it lands on (`_t`, `:11392-11422`).
+    if hurled {
+        impact_hit(w, i, impact, mass);
     }
-    0.0
+    let dmg = FALL_DAMAGE * impact / FALL_REF_SPEED;
+    // `depthAt >= d` (`:11361`): the live water field, gated by the live ice
+    // field, so a broken ice cell reads wet again and a whole one reads dry.
+    let deep = w.depth_at(pos) >= super::terrain_mask::DEEP_LEVEL;
+    if dmg > 0.0 {
+        // The bundle applies the fall through `T` and then stamps Thrown
+        // (`c3e6031.pretty.js:11434-11435`), so the death is a throw.
+        damage::apply_cause(w, i, dmg, -1, super::kill_log::CAUSE_THROWN);
+    }
+    // Extracted landing sound (`c3e6031.pretty.js:11362-11374`): an aquatic
+    // body splashes or flops, anyone else splashes or lands, at
+    // `min(2, impact/400) * radius/9` (`v.b = 9`, `:11647`).
+    let aquatic = UNIT_DEFS[w.units[i].def].name == "Piranha";
+    let sfx = match (aquatic, deep) {
+        (true, true) | (false, true) => crate::audio::Sfx::Splash,
+        (true, false) => crate::audio::Sfx::Flop,
+        (false, false) => crate::audio::Sfx::Land,
+    };
+    let size = impact.min(2.0 * FALL_REF_SPEED) / FALL_REF_SPEED * (radius / 9.0);
+    let who = super::voices::who(&w.units[i]);
+    w.sounds.emit_source(sfx, size, pos.x, w.w, who);
+    // Extracted landing puff (`_t`, `c3e6031.pretty.js:11384-11391`): one entry,
+    // dust on dry ground, splash when the body comes down in water. The wet
+    // test is `depthAt >= d && !frozenAt` (`:11361`; `d` is module 461's
+    // deep threshold, `:11955`): shallow water is dry, and a frozen surface
+    // is not a splash. Both fields are the world's live ones, so a cell a
+    // blast has broken is wet again and a whole one is dry.
+    super::dust::landing(&mut w.dust, pos.x, pos.y, radius, deep);
+    if deep {
+        // The Splash puff feeds the ripple (`makeRipples`, `:28028-28035`):
+        // `4 * (0.6 + size)` over `-1.2 * size`.
+        super::water_fx::splash(w, pos, 0.5 + radius / 16.0);
+    }
+    impact
+}
+
+/// Extracted thrown-body collision (`:11394-11421`): everything within
+/// `radius + its radius + 6` takes `30 * h` and a `240 * h` shove, where
+/// `h = min(3, sqrt(mass)) * min(1.5, impact / 400)`.
+pub const IMPACT_DAMAGE: f32 = 30.0;
+pub const IMPACT_PUSH: f32 = 240.0;
+pub const IMPACT_REACH: f32 = 6.0;
+pub const IMPACT_STUN: f32 = 0.5;
+
+fn impact_hit(w: &mut World, i: usize, impact: f32, mass: f32) {
+    let h = mass.max(0.25).sqrt().min(3.0) * (impact / FALL_REF_SPEED).min(1.5);
+    if h <= 0.0 {
+        return;
+    }
+    let p = w.units[i].pos;
+    let r = w.units[i].radius;
+    for k in 0..w.units.len() {
+        if k == i || !w.units[k].alive || w.units[k].hp <= 0.0 || w.units[k].airborne() {
+            continue;
+        }
+        let q = w.units[k].pos;
+        let dx = q.x - p.x;
+        let dy = q.y - p.y;
+        let d = dx.hypot(dy).max(0.001);
+        if d > r + w.units[k].radius + IMPACT_REACH {
+            continue;
+        }
+        damage::apply_cause(w, k, IMPACT_DAMAGE * h, -1, super::kill_log::CAUSE_THROWN);
+        super::explosion::knockback(
+            w,
+            k,
+            crate::types::Vec2 {
+                x: dx / d,
+                y: dy / d,
+            },
+            IMPACT_PUSH * h,
+            IMPACT_STUN * h,
+        );
+    }
 }
 
 #[cfg(test)]

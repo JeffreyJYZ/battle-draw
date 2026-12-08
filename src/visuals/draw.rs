@@ -167,9 +167,12 @@ pub fn draw_layers(
             )
         };
     }
-    // The eating maw is a Giant extra drawn over its layers (`:2435-2443`).
+    // The eating maw is a Giant extra drawn over its layers (`:2435-2443`), then the arm its
+    // hoist/throw pose moves (`more.z`) and the tree club it carries (`more.w`).
     if brush.0 == giant::BRUSH_GIANT {
         giant::maw(shape, &f, &m);
+        super::giant_hoist::arm(shape, &f, &m, body);
+        super::giant_club::club(shape, &f, &m);
     }
 }
 

@@ -112,11 +112,21 @@ pub fn shape(snap: &Snapshot, order: &[usize], w: f32, h: f32) -> Shape {
                 hop_lift: m.hop_lift,
                 // Its whole-body squash from the hop (`:24102-24108`, applied at `:26205-26227`).
                 squash: e.squash_of(i),
+                // The Giant's club bit and its hoist/throw progress (`v_more.w`, `v_more.z`).
+                tree: m.giant_tree,
+                lift: m.giant_lift,
             };
             // Extracted: a unit's quad spans ±3 body radii, so its drawn width is `3 * radius`.
             let quad = 3.0 * u.radius;
+            // A thrown or held body rides on its published height (`SnapUnit::z`, the bundle's
+            // `u.z`, drawn as `y - lift` at `:26248`), so a hurled victim sits in the Giant's
+            // fist instead of on the ground under it.
+            let feet = crate::types::Vec2 {
+                x: u.pos.x,
+                y: u.pos.y - u.z,
+            };
             visuals::draw_unit_pose(
-                &mut sh, u.brush, unit_pose, u.pos, u.facing, quad, tint, step, motion,
+                &mut sh, u.brush, unit_pose, feet, u.facing, quad, tint, step, motion,
             );
         }
     });
@@ -132,3 +142,7 @@ pub fn shape(snap: &Snapshot, order: &[usize], w: f32, h: f32) -> Shape {
 #[cfg(test)]
 #[path = "field_hop_tests.rs"]
 mod hop_tests;
+
+#[cfg(test)]
+#[path = "field_held_tests.rs"]
+mod held_tests;

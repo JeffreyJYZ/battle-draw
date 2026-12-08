@@ -74,6 +74,8 @@ fn motion(i: usize) -> SnapMotion {
         time: i as f32 * 0.01,
         dart_seed: (0.618034 * i as f32) % 1.0,
         hop_lift: if i.is_multiple_of(19) { 4.0 } else { 0.0 },
+        giant_tree: (i % 3) as u8,
+        giant_lift: (i % 5) as f32 * 0.5,
     }
 }
 

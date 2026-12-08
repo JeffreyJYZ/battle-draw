@@ -10,7 +10,14 @@ use crate::types::Vec2;
 /// Attack range plus body radius: the reach at which Engage is entered.
 pub fn engage_range(u: &Unit) -> f32 {
     let def = &UNIT_DEFS[u.def];
-    def.attack_range.unwrap_or(30.0) + u.radius + def.radius
+    // A Giant carrying a tree measures its melee at `0.8 * (22 + 10)` rather
+    // than `0.8 * 22` (`c3e6031.pretty.js:21633-21636`): the club adds 8 px.
+    let club = if u.kind == UnitKind::Giant && u.giant.role > 0 {
+        0.8 * super::giant_swing::CLUB_REACH
+    } else {
+        0.0
+    };
+    def.attack_range.unwrap_or(30.0) + u.radius + def.radius + club
 }
 
 pub fn step(w: &mut World, i: usize, target: Option<usize>, goal: Option<Vec2>, dt: f32) {
@@ -43,7 +50,7 @@ pub fn step(w: &mut World, i: usize, target: Option<usize>, goal: Option<Vec2>, 
     }
     // The Giant's wind-up owns the body once started (`c3e6031.pretty.js:21467-21567`):
     // it lands the stomp or the second swing on its own timer.
-    if super::giant_attack::tick(w, i, dt) {
+    if super::giant_attack::tick(w, i, target, dt) {
         return;
     }
     // Extracted ordering. The sim registers its systems as `strategy`, `morale`,
