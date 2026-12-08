@@ -11,8 +11,9 @@
 //! stays where the geometry put it, the ankle end (the bottom) takes the shader's `footStep`
 //! offset, and the leg is a tapered quad between them.
 
+use crate::visuals::frame::Part;
 use crate::visuals::frame::{Frame, layer_path};
-use crate::visuals::motion::{Motion, Part};
+use crate::visuals::motion::Motion;
 use crate::visuals::{BrushId, LayerDesc, Loop, WalkDesc, foot_step};
 use rune::shape::Path;
 

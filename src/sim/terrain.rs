@@ -38,6 +38,10 @@ pub struct Terrain {
     pub radius: f32,
     pub hp: f32,
     pub shape: Shape,
+    /// A Banana peel that has drifted onto deep water (`t.peels.afloat`, read
+    /// at `c3e6031.pretty.js:62-65`): it floats, so it stops slipping bodies and
+    /// it splashes once as it enters. Every other terrain keeps it false.
+    pub afloat: bool,
 }
 
 impl Terrain {

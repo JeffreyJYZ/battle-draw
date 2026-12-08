@@ -66,6 +66,10 @@ pub fn explosion(w: &mut World, at: Vec2, radius: f32, plasma: bool) {
             splash(w, p, EXPLOSION_PUFF_SIZE);
         }
         blast(w, at, EXPLOSION_WATER_BLAST * radius, 3);
+        // The same kind-3 blast is a ring request too (`:11198`), which the
+        // effects pass draws as the Shockwave ellipse (`:27872-27887`).
+        w.blasts
+            .add(at.x, at.y, EXPLOSION_WATER_BLAST * radius, w.time, 3);
     } else {
         blast(w, at, radius, if plasma { 1 } else { 0 });
     }

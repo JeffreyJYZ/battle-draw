@@ -15,6 +15,10 @@ pub use super::defs_table::{
 pub struct Shield {
     pub arc: f32,
     pub block: f32,
+    /// Recoil dealt back to a blocked attacker (`c3e6031.pretty.js:341-350`): 40
+    /// on the drilled shield (`:5549`), 0 where the bundle declares none.
+    #[serde(default)]
+    pub brace: f32,
 }
 
 /// Extracted per-unit flock block (`c3e6031.pretty.js:12376-12390`, and the same

@@ -57,7 +57,7 @@ impl World {
     /// level at a point, zero where a live ice cell covers it. The ice field is
     /// the live per-cell one, so a cell a blast has broken reads as water again.
     pub fn depth_at(&self, p: crate::types::Vec2) -> f32 {
-        if self.ice.frozen_at(p) {
+        if self.ice.frozen_at(p, &self.water) {
             0.0
         } else {
             self.water.depth_at(p)

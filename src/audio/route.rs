@@ -40,7 +40,9 @@ pub(crate) struct Route {
 }
 
 impl Route {
-    fn plays(preset: Preset) -> Self {
+    /// A route that itself picks among reference sounds (`step`): the preset
+    /// family is the only name identity left.
+    fn unnamed(preset: Preset) -> Self {
         Self::list(&[Layer::of_preset(preset)])
     }
 
@@ -134,6 +136,12 @@ fn layered(layers: &[Layer], who: Who) -> Route {
 }
 
 impl Event {
+    /// A case routed straight to a preset: no arm names a voice, so the event
+    /// arm is the finest name identity the limiter can key it by.
+    fn plays(self, preset: Preset) -> Route {
+        Route::list(&[Layer::of_event(self, preset)])
+    }
+
     /// The voices this event plays for `who`, in the reference's order.
     /// `size` is the event magnitude the reference passes as `n`, `random` its
     /// `Math.random()` and `demand` the mixer's 0..1 `r`.
@@ -141,33 +149,33 @@ impl Event {
         use Event::*;
         match self {
             // Outside the brush-conditional set: one voice group each.
-            Shot => Route::plays(Preset::Shot),
-            BulletHit | Ricochet => Route::plays(Preset::Hit),
-            Bow | BowDraw | ArrowHit | Throw | HatOff | Bounce => Route::plays(Preset::Arrow),
+            Shot => self.plays(Preset::Shot),
+            BulletHit | Ricochet => self.plays(Preset::Hit),
+            Bow | BowDraw | ArrowHit | Throw | HatOff | Bounce => self.plays(Preset::Arrow),
             WaterShock => shock::water_shock(random),
-            Lightning | Spell | Raise | Teleport => Route::plays(Preset::Spell),
+            Lightning | Spell | Raise | Teleport => self.plays(Preset::Spell),
             // `:7663-7670`: `splash-big` over `n = 1.2`, `splash` under it (`:7280-7281`).
             Splash => {
                 if size > 1.2 {
-                    Route::plays(Preset::Splash)
+                    self.plays(Preset::Splash)
                 } else {
                     Named::new(Layer::new(Voice::Splash)).route(who)
                 }
             }
             // `steam` (`:7225`), `ice-crack` (`:7304`) and `ice-break` (`:7305`).
             Steam => Named::new(Layer::new(Voice::Steam)).route(who),
-            IceCrack | IceBreak => Route::plays(Preset::Splash),
-            Explosion => Route::plays(Preset::Blast),
-            MineArm => Route::plays(Preset::Mine),
-            Tongue => Route::plays(Preset::Bite),
-            ChestBeat | Roar | Descend => Route::plays(Preset::Roar),
-            TreeUproot | Flop | Land => Route::plays(Preset::Thud),
-            Slip => Route::plays(Preset::Voice),
+            IceCrack | IceBreak => self.plays(Preset::Splash),
+            Explosion => self.plays(Preset::Blast),
+            MineArm => self.plays(Preset::Mine),
+            Tongue => self.plays(Preset::Bite),
+            ChestBeat | Roar | Descend => self.plays(Preset::Roar),
+            TreeUproot | Flop | Land => self.plays(Preset::Thud),
+            Slip => self.plays(Preset::Voice),
             // `slime-split` (`:7683-7684`).
             Split => Named::new(Layer::new(Voice::SlimeSplit)).route(who),
-            Place => Route::plays(Preset::Place),
-            Ui => Route::plays(Preset::Ui),
-            Win => Route::plays(Preset::Win),
+            Place => self.plays(Preset::Place),
+            Ui => self.plays(Preset::Ui),
+            Win => self.plays(Preset::Win),
             // Every named voice is empty upstream (`AUDIO.md` §2).
             Block => Route::silent(Preset::Hit),
             Curse => Route::silent(Preset::Spell),

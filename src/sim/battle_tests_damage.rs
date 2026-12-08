@@ -71,6 +71,8 @@ fn water_armour_softens_damage_only_where_declared() {
             radius: 30.0,
             hp: 0.0,
             shape: terrain::Shape::Circle,
+
+            afloat: false,
         });
         let wet_hp = w2.units[0].hp;
         damage::apply(&mut w2, 0, 10.0, -1);

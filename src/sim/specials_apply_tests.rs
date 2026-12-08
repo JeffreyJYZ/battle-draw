@@ -61,11 +61,14 @@ fn boar_heals_only_in_water_below_the_gate() {
     w.units[0].hp = max * 0.5;
     water_heal(&mut w, 0, 1.0);
     assert_eq!(w.units[0].hp, max * 0.5, "dry: no heal");
+    // Shallow water: the heal is gated on `depthAt < 0.75` (`:894`), so a small
+    // pond whose middle is still the shallow ramp is what heals.
     w.terrains.push(super::super::world::mk_terrain(
         TerrainKind::Water,
         Vec2 { x: 100.0, y: 100.0 },
-        40.0,
+        12.0,
     ));
+    w.rebuild_water();
     water_heal(&mut w, 0, 1.0);
     assert!((w.units[0].hp - (max * 0.5 + RATE)).abs() < 1e-3);
     w.units[0].hp = max * 0.9;

@@ -41,6 +41,8 @@ pub struct Effects {
     pub(crate) seen_blasts: u64,
     /// Per-unit flash, `0..1`, decaying over [`super::FLASH_TTL`].
     pub(crate) flash: [f32; UNIT_SLOTS],
+    /// Per-unit whole-body squash from the Slime's hop, `gt` (`:24102-24108`): 1 at rest.
+    pub(crate) squash: [f32; UNIT_SLOTS],
     /// Last world time, so `dt` is real seconds rather than a frame count.
     last_time: Option<f32>,
     /// World time this frame, for the ghost hem's phase (`u_time` in the shader, `:22209`).
@@ -68,6 +70,7 @@ impl Effects {
             rings: crate::sim::blast_ring::Blasts::new(),
             seen_blasts: 0,
             flash: [0.0; UNIT_SLOTS],
+            squash: [1.0; UNIT_SLOTS],
             last_time: None,
             now: 0.0,
             primed: false,
@@ -77,6 +80,11 @@ impl Effects {
     /// The flash a unit draws at, `0` when it was not just hit.
     pub fn flash_of(&self, i: usize) -> f32 {
         self.flash.get(i).copied().unwrap_or(0.0)
+    }
+
+    /// The whole-body squash a unit draws at, `1` at rest.
+    pub fn squash_of(&self, i: usize) -> f32 {
+        self.squash.get(i).copied().unwrap_or(1.0)
     }
 
     /// One frame, reading the world and its event ring directly: no intermediate vectors,
@@ -106,6 +114,7 @@ impl Effects {
         spawn::hits(self, world, sounds, emit);
         super::dust::from_sim(self, world, emit);
         spawn::blasts(self, world, emit);
+        super::squash::update(self, world);
         self.seen_written = sounds.written();
         self.primed = true;
     }

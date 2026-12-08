@@ -4,7 +4,8 @@
 //! `radius * 0.3` to `radius * 1.3` over that life, its alpha falls as `(1 - t)^2` from
 //! `200/255`, and its colour is the palette's warm `(176, 156, 126)` (`:25172`). The shader
 //! draws the ring itself at `|p| = 1.6` of the effect quad's `±2.4` extent (`:22213`), on a
-//! quad `e / 0.8` across (`:27877`), which is where the drawn radius and width come from.
+//! quad `e / 0.8` across and `0.45` of that down (`:27877-27882`), which is where the drawn
+//! radius, the ellipse and the width come from.
 
 use rune::shape::LineCap;
 use rune::{Color, Shape};
@@ -17,6 +18,9 @@ pub const SHOCK_GROW: f32 = 0.3;
 pub const SHOCK_ALPHA: f32 = 200.0 / 255.0;
 /// The Shockwave colour, `qe = (176, 156, 126)` (`:25172`).
 pub const SHOCK_COLOUR: (f32, f32, f32) = (176.0 / 255.0, 156.0 / 255.0, 126.0 / 255.0);
+/// The quad's y against its x: `(e / 0.8) * 0.45` (`:27882`), so the shader's round ring
+/// draws as an ellipse this much as tall as it is wide.
+pub const SHOCK_SQUASH: f32 = 0.45;
 /// Points round the drawn ring.
 pub const RING_STEPS: usize = 48;
 
@@ -35,7 +39,9 @@ pub fn shock(radius: f32, age: f32) -> Option<(f32, f32, f32)> {
     ))
 }
 
-/// Draw one Shockwave ring, a thin closed stroke round the blast's centre.
+/// Draw one Shockwave ring, a thin closed stroke round the blast's centre: the shader's circle
+/// on a quad `0.45` squashed in y, so an ellipse. The stroke is one width, the x-space one; the
+/// bundle's ink is `0.45` of it at the ellipse's top and bottom.
 pub fn draw(sh: &mut Shape, x: f32, y: f32, radius: f32, age: f32) {
     let Some((r, w, a)) = shock(radius, age) else {
         return;
@@ -46,7 +52,7 @@ pub fn draw(sh: &mut Shape, x: f32, y: f32, radius: f32, age: f32) {
     let mut pts = [[0.0f32; 2]; RING_STEPS];
     for (i, p) in pts.iter_mut().enumerate() {
         let ang = std::f32::consts::TAU * i as f32 / RING_STEPS as f32;
-        *p = [x + r * ang.cos(), y + r * ang.sin()];
+        *p = [x + r * ang.cos(), y + r * SHOCK_SQUASH * ang.sin()];
     }
     let c = Color {
         r: SHOCK_COLOUR.0,

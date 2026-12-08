@@ -8,8 +8,8 @@
 //! that ring without re-deriving it from the fight, and a headless run carries no
 //! presentation state.
 //!
-//! Only the Giant's two attacks publish here so far; the other kind-3 sources
-//! are listed in `PARITY.md`.
+//! The Giant's two attacks and a water explosion's kind-3 blast publish here;
+//! the other kind-3 sources are listed in `PARITY.md`.
 
 /// One recorded blast: the bundle's `b.x[s]`, `b.y[s]`, `b.radius[s]`,
 /// `b.time[s]` and `b.kind[s]`.

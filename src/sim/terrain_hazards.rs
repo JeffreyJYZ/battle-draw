@@ -123,8 +123,11 @@ pub fn apply_fluids(w: &mut World) {
                 match tr.kind {
                     // A broken cell no longer freezes: `frozenAt` is the ice
                     // sheet's own per-cell hp (`c3e6031.pretty.js:12019-12026`).
-                    TerrainKind::Ice if w.ice.frozen_at(p) => on_ice = true,
-                    TerrainKind::Banana if tr.contains_inflated(p, br) => on_banana = true,
+                    TerrainKind::Ice if w.ice.frozen_at(p, &w.water) => on_ice = true,
+                    // A floating peel is skipped by the slip pass (`:66`).
+                    TerrainKind::Banana if !tr.afloat && tr.contains_inflated(p, br) => {
+                        on_banana = true;
+                    }
                     _ => {}
                 }
             }
@@ -166,7 +169,11 @@ pub fn apply_fluids(w: &mut World) {
 /// All terrain effects in one pass.
 pub fn apply(w: &mut World) {
     apply_solids(w);
+    peel::apply(w);
     apply_fluids(w);
     super::blasts::apply_barrels(w);
     super::blasts::apply_mines(w);
 }
+
+#[path = "terrain_peel.rs"]
+mod peel;

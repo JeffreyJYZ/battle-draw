@@ -133,6 +133,8 @@ pub fn spawn_terrain(drawing: &Drawing) -> Vec<Terrain> {
                 radius,
                 hp: terrain::max_hp(kind),
                 shape: terrain::shape_for(kind, radius),
+
+                afloat: false,
             });
         }
     }

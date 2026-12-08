@@ -19,6 +19,8 @@ pub const RIPPLE_CLAMP: f32 = 4.0;
 pub const ICE_HP: f32 = 1.0;
 /// Banana slip factor, the reverse kick the peel applies (`:1075`).
 pub const BANANA_SLIP: f32 = -0.4;
+/// The peel's entry splash size `S = 0.35` (`c3e6031.pretty.js:44`, `:63`).
+pub const PEEL_SPLASH_SIZE: f32 = 0.35;
 /// Extracted mine trigger radius (`MINE_R`, `c3e6031:14367`).
 pub const MINE_RADIUS: f32 = 9.45;
 /// Extracted mine plate radius (`MINE_PLATE_R`, `c3e6031:14368`).

@@ -8,8 +8,8 @@
 //! cannot do (it has no erase op); PARITY.md records that.
 
 use super::desc::LayerDesc;
-use super::frame::{Frame, layer_path};
-use super::motion::{Motion, Part};
+use super::frame::{Frame, Part, bend, layer_path};
+use super::motion::Motion;
 use rune::shape::Path;
 
 /// The tag the generator gives the cage: its loops are the body's contour with the gaps cut out.
@@ -19,6 +19,25 @@ pub(crate) const CAGE_TAG: &str = "skeleton";
 pub(crate) const SOCKET: (f32, f32, f32) = (0.1, 0.06, 0.12);
 /// The pinprick of light deep in a skeleton's socket, `NECRO_EYE` (`:22213`).
 pub(crate) const NECRO_EYE: (f32, f32, f32) = (0.72, 0.42, 1.0);
+/// The pinprick's radius, as a share of the eye's: `rr * 0.28` (`:22213`).
+pub const PIN_R: f32 = 0.28;
+/// The pinprick's centre, from the eye's, as a share of it: `vec2(rr * 0.15, 0.0)` (`:22213`).
+pub const PIN_AT: f32 = 0.15;
+/// Points round the drawn pinprick (a multiple of four, so its box is exactly its radius).
+const PIN_STEPS: usize = 12;
+
+/// A unit circle at [`PIN_STEPS`], worked out once: each pinprick only scales and moves it.
+fn unit_circle() -> &'static [[f32; 2]; PIN_STEPS] {
+    static CIRCLE: std::sync::OnceLock<[[f32; 2]; PIN_STEPS]> = std::sync::OnceLock::new();
+    CIRCLE.get_or_init(|| {
+        let mut c = [[0.0f32; 2]; PIN_STEPS];
+        for (i, p) in c.iter_mut().enumerate() {
+            let a = std::f32::consts::TAU * i as f32 / PIN_STEPS as f32;
+            *p = [a.cos(), a.sin()];
+        }
+        c
+    })
+}
 
 /// The colour a skeleton's eye parts take (`:22213`), or `None` for a living unit or a
 /// non-eye layer: its eye white is the dark `SOCKET`, its pupil a pinprick of `NECRO_EYE`.
@@ -50,14 +69,71 @@ pub(crate) fn cage_path(cage: &LayerDesc, f: &Frame, shift: (f32, f32), part: Pa
 }
 
 /// The cage path for a layer that is body-shaped (the body itself, or its lit-from-above wash),
-/// or `None` for every other layer or when the unit is no skeleton.
+/// the shader's pinprick for a pupil, or `None` for every other layer or when the unit is no
+/// skeleton.
+///
+/// The shader draws a skeleton's pupil as `sdCircle(g - c - vec2(rr*0.15, 0), rr*0.28)` in
+/// `NECRO_EYE`, whatever a living pupil's size or look (`:22213`).
 pub(crate) fn body_fill(
+    m: &Motion,
+    layers: &[LayerDesc],
     cage: Option<&LayerDesc>,
     layer: &LayerDesc,
     f: &Frame,
     shift: (f32, f32),
     part: Part,
 ) -> Option<Path> {
+    if layer.tag == "pupil" {
+        return m
+            .skeletal
+            .then(|| pinprick(layers, f, shift, part))
+            .flatten();
+    }
     let c = cage?;
     (layer.body || layer.tag == SHADE_TAG).then(|| cage_path(c, f, shift, part))
+}
+
+/// The eye a pupil belongs to: the bean face's `eye`. A beast's `eye.pupil` on its `eye.disc`
+/// is drawn by its own shape function, not this face, so it keeps its own pupil.
+fn eye_of(layers: &[LayerDesc]) -> Option<&LayerDesc> {
+    layers.iter().find(|l| l.tag == "eye")
+}
+
+/// The pinprick in each of the eye's sockets, in the frame's own points.
+fn pinprick(layers: &[LayerDesc], f: &Frame, shift: (f32, f32), part: Part) -> Option<Path> {
+    let eye = eye_of(layers)?;
+    // The eye's own transform sizes the socket the pinprick sits in.
+    let k = part.scale.map_or(1.0, |(_, s)| s[0].abs());
+    let mut path = Path::new();
+    for l in eye.loops {
+        let Some((cx, cy, rr)) = centre_half(l.pts) else {
+            continue;
+        };
+        let (bx, by) = bend(cx, cy, shift, part);
+        let rr = rr * k;
+        // The centre goes through the frame; the radius is one body radius scaled, which is the
+        // frame's own scale and a circle whatever the facing (a slime's shear would skew it, and
+        // no slime has this face).
+        let at = f.at(bx + rr * PIN_AT, by);
+        let rad = rr * PIN_R * f.body_radius();
+        let mut pts = [[0.0f32; 2]; PIN_STEPS];
+        for (p, u) in pts.iter_mut().zip(unit_circle()) {
+            *p = [at[0] + u[0] * rad, at[1] + u[1] * rad];
+        }
+        path = std::mem::take(&mut path).polygon(pts);
+    }
+    Some(path)
+}
+
+/// A loop's bounding-box centre and half-width.
+fn centre_half(pts: &[(f32, f32)]) -> Option<(f32, f32, f32)> {
+    let &(first_x, first_y) = pts.first()?;
+    let (mut x0, mut x1, mut y0, mut y1) = (first_x, first_x, first_y, first_y);
+    for &(x, y) in pts {
+        x0 = x0.min(x);
+        x1 = x1.max(x);
+        y0 = y0.min(y);
+        y1 = y1.max(y);
+    }
+    Some(((x0 + x1) * 0.5, (y0 + y1) * 0.5, (x1 - x0) * 0.5))
 }

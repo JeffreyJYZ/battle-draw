@@ -4,8 +4,12 @@
 
 use super::damage;
 use super::defs::index_of;
+use super::dust::DustKind;
 use super::kill_log::CAUSE_BLAST;
-use super::specials::{self, BOAR_HEAL_BELOW, BOAR_HEAL_RATE, SLIME_MAX_SPLIT, ZOMBIE_INFECT};
+use super::specials::{
+    self, BOAR_HEAL_BELOW, BOAR_HEAL_PUFF_SIZE, BOAR_HEAL_PUFF_TICKS, BOAR_HEAL_RATE,
+    SLIME_MAX_SPLIT, ZOMBIE_INFECT,
+};
 use super::terrain::BANANA_SLIP;
 use super::world::{Projectile, Unit, World, mk_unit};
 use crate::types::Vec2;
@@ -45,19 +49,39 @@ pub fn raise_if_infected(w: &mut World, i: usize) {
     w.units.push(z);
 }
 
-/// Boar water heal (`c3e6031.pretty.js:1082`, gate `893`): Idle, wet, below 85%.
+/// Boar water heal (`c3e6031.pretty.js:1082`, gate `893-906`): Idle, wet, not
+/// frozen, shallower than the deep threshold and below 85% HP; it puffs Dust
+/// every 30 ticks, offset by its unit index.
 pub fn water_heal(w: &mut World, i: usize, dt: f32) {
-    let (alive, state, hp, max) = {
+    let (alive, state, hp, max, pos) = {
         let u = &w.units[i];
-        (u.alive, u.state, u.hp, u.max_hp)
+        (u.alive, u.state, u.hp, u.max_hp, u.pos)
     };
     if !alive || state != super::state::IDLE || unit_name(w, i) != "Boar" {
         return;
     }
-    if hp >= max * BOAR_HEAL_BELOW || !damage::wet(w, i) {
+    if hp >= max * BOAR_HEAL_BELOW {
+        return;
+    }
+    // The outer water pass's guards are `wetAt` and `!frozenAt` (`:850`), and the
+    // heal adds `depthAt < 0.75` (`:894`). `depth_at` is already zero under a
+    // live ice cell, so a frozen pond heals nothing and a dry dab is no water.
+    let depth = w.depth_at(pos);
+    if depth < super::terrain_mask::WET_LEVEL || depth >= super::terrain_mask::DEEP_LEVEL {
         return;
     }
     w.units[i].hp = (w.units[i].hp + BOAR_HEAL_RATE * dt).min(max);
+    if (w.tick + i as u64) % BOAR_HEAL_PUFF_TICKS == 0 {
+        let dx = 4.0 * w.rng.signed();
+        let angle = w.rng.next_f32() * std::f32::consts::TAU;
+        w.dust.add(
+            pos.x + dx,
+            pos.y,
+            angle,
+            BOAR_HEAL_PUFF_SIZE,
+            DustKind::Dust,
+        );
+    }
 }
 
 /// Slime split when hurt past half (`c3e6031.pretty.js:18998-19030`): halve HP,

@@ -37,6 +37,13 @@ fn ice_keeps_a_unit_sliding() {
         Vec2 { x: 100.0, y: 100.0 },
     ));
     w.units[0].vel = Vec2 { x: 100.0, y: 0.0 };
+    // Ice is only frozen ground over water (`frozenAt` needs level >= 0.05,
+    // `c3e6031.pretty.js:12019-12026`).
+    w.terrains.push(world::mk_terrain(
+        TerrainKind::Water,
+        Vec2 { x: 100.0, y: 100.0 },
+        120.0,
+    ));
     w.terrains.push(world::mk_terrain(
         TerrainKind::Ice,
         Vec2 { x: 100.0, y: 100.0 },

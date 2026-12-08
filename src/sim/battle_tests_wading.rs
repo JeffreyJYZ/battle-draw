@@ -79,6 +79,50 @@ fn a_body_on_ice_does_not_wade_or_wake() {
 }
 
 #[test]
+fn a_dry_ice_dab_does_not_slip() {
+    let at = Vec2 { x: 400.0, y: 360.0 };
+    let mut dry = battle::Battle::new_normal(&Drawing::default(), &Drawing::default(), 17);
+    dry.started = true;
+    dry.world
+        .terrains
+        .push(mk_terrain(TerrainKind::Ice, at, 40.0));
+    dry.world.rebuild_water();
+    let mut u = mk_unit(0, 0, defs::index_of("Soldier"), at);
+    u.vel = Vec2 { x: 100.0, y: 0.0 };
+    u.stun = 10.0;
+    dry.world.units.push(u);
+    dry.tick(1.0 / 60.0);
+    // `frozenAt` needs level >= 0.05 under the ice (`c3:12019-12026`): this dab
+    // is on dry ground, so the friction pass must leave the velocity alone.
+    assert!(
+        (dry.world.units[0].vel.x - 100.0).abs() < 1e-3,
+        "dry ice slipped: {}",
+        dry.world.units[0].vel.x
+    );
+
+    // The same ice over water is frozen ground and keeps only ICE_FRICTION.
+    let mut wet = battle::Battle::new_normal(&Drawing::default(), &Drawing::default(), 17);
+    wet.started = true;
+    wet.world
+        .terrains
+        .push(mk_terrain(TerrainKind::Water, at, 120.0));
+    wet.world
+        .terrains
+        .push(mk_terrain(TerrainKind::Ice, at, 40.0));
+    wet.world.rebuild_water();
+    let mut u = mk_unit(0, 0, defs::index_of("Soldier"), at);
+    u.vel = Vec2 { x: 100.0, y: 0.0 };
+    u.stun = 10.0;
+    wet.world.units.push(u);
+    wet.tick(1.0 / 60.0);
+    assert!(
+        (wet.world.units[0].vel.x - 100.0 * crate::sim::terrain::ICE_FRICTION).abs() < 1e-3,
+        "wet ice did not apply its friction: {}",
+        wet.world.units[0].vel.x
+    );
+}
+
+#[test]
 fn a_body_on_the_dry_rim_does_not_wade() {
     let at = Vec2 { x: 400.0, y: 360.0 };
     let mut b = battle::Battle::new_normal(&Drawing::default(), &Drawing::default(), 13);

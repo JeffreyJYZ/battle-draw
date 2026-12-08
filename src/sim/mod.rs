@@ -78,6 +78,7 @@ pub mod unit;
 pub mod unit_kind;
 pub mod voices;
 pub mod water_fx;
+pub mod water_taint;
 pub mod world;
 
 pub use defs::UNIT_DEFS;

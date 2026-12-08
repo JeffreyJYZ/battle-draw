@@ -61,6 +61,9 @@ pub const CAVALRY_KNOCKBACK: f32 = 180.0;
 pub const SLIME_MAX_SPLIT: u8 = 3;
 pub const BOAR_HEAL_RATE: f32 = 6.0;
 pub const BOAR_HEAL_BELOW: f32 = 0.85;
+/// The heal puff's cadence `_ = 30` and size (`c3e6031.pretty.js:899-905`).
+pub const BOAR_HEAL_PUFF_TICKS: u64 = 30;
+pub const BOAR_HEAL_PUFF_SIZE: f32 = 0.6;
 pub const BARREL_BLAST_DAMAGE: f32 = 110.0;
 pub const BARREL_BLAST_RADIUS: f32 = 70.0;
 /// Extracted Grenadier blast `Ee` (`c3e6031.pretty.js:4881-4892`).

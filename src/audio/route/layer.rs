@@ -1,6 +1,8 @@
 //! One named voice of an event: the reference's `l(id, gain, rate, delay)`
 //! (`c3e6031.pretty.js:7422-7438`).
 
+use super::super::catalog::Event;
+use super::super::names::Key;
 use super::super::presets::Preset;
 use super::super::voice::Voice;
 
@@ -14,6 +16,9 @@ pub(crate) struct Layer {
     /// mixer reads its gate and row (`:7205-7356`); a case routed straight to a
     /// preset has none.
     pub(crate) voice: Option<Voice>,
+    /// The name the 0.1 s limiter counts this layer under ([`Key`]): its own
+    /// reference name when the arm names one, never just the preset group.
+    pub(crate) key: Key,
     /// The reference bank lists this voice with zero samples (`AUDIO.md` §2), so `play`
     /// refuses it (`:8511`).
     pub(crate) empty: bool,
@@ -28,6 +33,7 @@ impl Layer {
         Self {
             preset: voice.preset(),
             voice: Some(voice),
+            key: Key::Voice(voice),
             empty: voice.empty(),
             gain: 1.0,
             rate: 1.0,
@@ -35,11 +41,27 @@ impl Layer {
         }
     }
 
-    /// A voice with no reference name: a case routed straight to its preset.
+    /// A voice with no modelled reference name: a case routed straight to its
+    /// preset. The event arm that selected the sound is its limiter key.
+    pub(super) fn of_event(event: Event, preset: Preset) -> Self {
+        Self {
+            preset,
+            voice: None,
+            key: Key::Event(event),
+            empty: false,
+            gain: 1.0,
+            rate: 1.0,
+            delay: 0.0,
+        }
+    }
+
+    /// A voice whose route picks among reference sounds itself (`step`), so the
+    /// preset family is the only name identity left.
     pub(super) fn of_preset(preset: Preset) -> Self {
         Self {
             preset,
             voice: None,
+            key: Key::Preset(preset),
             empty: false,
             gain: 1.0,
             rate: 1.0,

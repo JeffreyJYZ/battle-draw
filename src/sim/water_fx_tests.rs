@@ -110,6 +110,18 @@ fn a_water_explosion_uses_the_stronger_strength() {
 }
 
 #[test]
+fn a_water_explosion_publishes_its_kind_3_blast() {
+    // The deep-water branch raises a kind-3 blast at 0.8 radius (`c3:11198`),
+    // and the effects pass draws every kind-3 request as a Shockwave ring.
+    let (mut w, at) = wet(120.0);
+    explosion(&mut w, at, 40.0, false);
+    let e = w.blasts.get(0).expect("no blast request");
+    assert_eq!(e.kind, 3, "the water blast is not a kind-3 ring");
+    assert!((e.radius - EXPLOSION_WATER_BLAST * 40.0).abs() < 1e-5);
+    assert_eq!((e.x, e.y), (at.x, at.y));
+}
+
+#[test]
 fn a_plasma_bolt_over_water_is_still_soft() {
     // `m = !l.plasma && isDeepAt` (`c3:11109`): plasma never takes the water
     // branch, so one kind-1 blast of the full radius.

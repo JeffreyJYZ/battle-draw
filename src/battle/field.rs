@@ -110,6 +110,8 @@ pub fn shape(snap: &Snapshot, order: &[usize], w: f32, h: f32) -> Shape {
                 dart_seed: m.dart_seed,
                 // The Slime's leap height (`:24300-24305`): the body is drawn this far up.
                 hop_lift: m.hop_lift,
+                // Its whole-body squash from the hop (`:24102-24108`, applied at `:26205-26227`).
+                squash: e.squash_of(i),
             };
             // Extracted: a unit's quad spans ±3 body radii, so its drawn width is `3 * radius`.
             let quad = 3.0 * u.radius;
@@ -118,6 +120,9 @@ pub fn shape(snap: &Snapshot, order: &[usize], w: f32, h: f32) -> Shape {
             );
         }
     });
+    // The Shockwave rings paint over the living, as the bundle writes its blasts after its
+    // units (`c3e6031.pretty.js:25488` then `:25494`).
+    effects::frame(|e| effects::draw::in_front(&mut sh, e));
     // The canopy's front pass: the leaves a unit behind a tree is under, cut where a perched or
     // hanging unit sits among them.
     canopy_front::draw(&mut sh, snap, order);

@@ -12,6 +12,7 @@ fn ice(pos: Vec2, radius: f32) -> Terrain {
         radius,
         hp: ICE_HP,
         shape: Shape::Circle,
+        afloat: false,
     }
 }
 
@@ -22,6 +23,7 @@ fn water(pos: Vec2, radius: f32) -> Terrain {
         radius,
         hp: 0.0,
         shape: Shape::Circle,
+        afloat: false,
     }
 }
 

@@ -70,6 +70,8 @@ fn the_mask_holds_the_field_flat_off_the_water() {
         radius: 30.0,
         hp: 0.0,
         shape: Shape::Circle,
+
+        afloat: false,
     };
     let water = WaterField::over(std::slice::from_ref(&pond), 96.0, 96.0);
     let mut f = RippleField::over(96.0, 96.0);

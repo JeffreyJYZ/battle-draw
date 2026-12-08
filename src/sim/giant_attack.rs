@@ -17,6 +17,9 @@
 
 use super::world::World;
 
+#[path = "giant_hurl.rs"]
+mod hurl;
+
 /// Extracted `G` (`:21348`): the stomp wind-up length.
 pub const WINDUP: f32 = 0.7;
 /// Extracted `:21472`: the stomp lands this long before the wind-up ends.
@@ -34,7 +37,6 @@ pub const AIM_TOLERANCE: f32 = 0.5;
 /// Extracted `:21711`: a target under this fraction of the Giant's radius is
 /// small enough to stomp instead of swing.
 pub const SMALL_TARGET: f32 = 0.4;
-
 /// No attack in flight.
 pub const PHASE_NONE: u8 = 0;
 /// Sub-state `1`: the second swing's delay.
@@ -49,6 +51,8 @@ pub const PHASE_STOMPED: u8 = 3;
 pub struct Giant {
     pub phase: u8,
     pub timer: f32,
+    /// The body sub-state `N` is holding, `None` outside a hurl.
+    pub held: Option<usize>,
 }
 
 /// Try to start one of the Giant's attacks. Called from the attack dispatch
@@ -58,22 +62,33 @@ pub fn start(w: &mut World, i: usize, target: usize) {
     if t >= w.units.len() || !w.units[t].alive || w.units[t].team == w.units[i].team {
         return;
     }
-    let u = &w.units[i];
-    let v = &w.units[t];
-    let dx = v.pos.x - u.pos.x;
-    let dy = v.pos.y - u.pos.y;
-    let aim = dy.atan2(dx);
-    if super::motion::shortest_angle(u.facing - aim).abs() >= AIM_TOLERANCE {
+    let (ux, uy, uradius, ufacing) = {
+        let u = &w.units[i];
+        (u.pos.x, u.pos.y, u.radius, u.facing)
+    };
+    let (vx, vy, vradius, vprop, vclimb, vteam) = {
+        let v = &w.units[t];
+        (
+            v.pos.x,
+            v.pos.y,
+            v.radius,
+            v.is_prop(),
+            v.stance.climb,
+            v.team,
+        )
+    };
+    let aim = (vy - uy).atan2(vx - ux);
+    if super::motion::shortest_angle(ufacing - aim).abs() >= AIM_TOLERANCE {
         return;
     }
-    let small = v.is_prop()
-        || (v.radius < SMALL_TARGET * u.radius && v.team != u.team && v.stance.climb == 0.0);
+    let small =
+        vprop || (vradius < SMALL_TARGET * uradius && vteam != w.units[i].team && vclimb == 0.0);
     if small {
         let p = super::stomp::point(w, i);
-        let gap = (v.pos.x - p.x).hypot(v.pos.y - p.y);
+        let gap = (vx - p.x).hypot(vy - p.y);
         // The bundle charges instead while the target is outside the stomp
         // point's reach (`:21718-21733`).
-        if gap > v.radius + super::stomp::STOMP_REACH * u.radius * 0.8 {
+        if gap > vradius + super::stomp::STOMP_REACH * uradius * 0.8 {
             return;
         }
         let cd = STOMP_COOLDOWN * w.rng.range(COOLDOWN_MIN, COOLDOWN_MAX);
@@ -81,16 +96,23 @@ pub fn start(w: &mut World, i: usize, target: usize) {
         w.units[i].giant = Giant {
             phase: PHASE_WINDUP,
             timer: w.time + WINDUP,
+            held: None,
         };
-    } else {
-        let cd = SWING_COOLDOWN * w.rng.range(COOLDOWN_MIN, COOLDOWN_MAX);
-        w.units[i].cooldown = cd;
-        w.units[i].stance.attack = 1.0;
-        w.units[i].giant = Giant {
-            phase: PHASE_SWING,
-            timer: w.time + SWING_DELAY,
-        };
+        return;
     }
+    // Sub-state `N` (`:21768-21782`): a light, grounded, non-prop victim is
+    // grabbed rather than swung at, on a 20% roll.
+    if hurl::begin(w, i, t) {
+        return;
+    }
+    let cd = SWING_COOLDOWN * w.rng.range(COOLDOWN_MIN, COOLDOWN_MAX);
+    w.units[i].cooldown = cd;
+    w.units[i].stance.attack = 1.0;
+    w.units[i].giant = Giant {
+        phase: PHASE_SWING,
+        timer: w.time + SWING_DELAY,
+        held: None,
+    };
 }
 
 /// Advance an attack already in flight. Returns true while it owns the body, so
@@ -98,6 +120,13 @@ pub fn start(w: &mut World, i: usize, target: usize) {
 pub fn tick(w: &mut World, i: usize, dt: f32) -> bool {
     if w.units[i].giant.phase == PHASE_NONE {
         return false;
+    }
+    if w.units[i].giant.phase == hurl::PHASE_HURL {
+        hurl::run(w, i);
+        // The brain still zeroes the goal and integrates during the carry.
+        super::step_move::brake(w, i, dt);
+        super::step_move::integrate(w, i, dt);
+        return true;
     }
     let time = w.time;
     if w.units[i].giant.phase == PHASE_WINDUP && time >= w.units[i].giant.timer - WINDUP_LEAD {

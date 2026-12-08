@@ -180,9 +180,11 @@ impl IceField {
             .collect()
     }
 
-    /// `frozenAt` (`:12019-12027`): a live ice cell over wet water.
-    pub fn frozen_at(&self, p: Vec2) -> bool {
-        self.hp_at(p) > 0.0
+    /// `frozenAt` (`:12019-12027`): a live ice cell over water at least
+    /// [`WET_LEVEL`] deep (`n.hp[c] > 0 && this.level[c] >= f`, `f` = module
+    /// 461's wet threshold). A dry ice dab is not frozen ground.
+    pub fn frozen_at(&self, p: Vec2, water: &WaterField) -> bool {
+        self.hp_at(p) > 0.0 && water.depth_at(p) >= crate::sim::terrain_mask::WET_LEVEL
     }
 }
 

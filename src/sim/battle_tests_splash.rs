@@ -92,6 +92,78 @@ fn a_bursting_bolt_ripples_the_surface() {
 }
 
 #[test]
+fn a_peel_drifting_onto_water_splashes_once() {
+    let at = Vec2 { x: 400.0, y: 360.0 };
+    let mut b = started(13);
+    b.world
+        .terrains
+        .push(mk_terrain(TerrainKind::Water, at, 120.0));
+    b.world
+        .terrains
+        .push(mk_terrain(TerrainKind::Banana, at, 16.0));
+    b.world.rebuild_water();
+    let cursor = b.world.dust.written();
+    b.tick(1.0 / 60.0);
+    let puff = b.world.dust.get(cursor).expect("the peel raised no splash");
+    assert_eq!(puff.kind, DustKind::Splash, "a floating peel is a splash");
+    assert!(
+        b.world.water.ripple().expect("no ripple").peak() > 0.0,
+        "the splash left the surface flat"
+    );
+    // The bundle only splashes on the frame it starts floating (`:61-64`).
+    let after = b.world.dust.written();
+    b.tick(1.0 / 60.0);
+    assert_eq!(b.world.dust.written(), after, "the peel splashed twice");
+}
+
+#[test]
+fn a_piranha_bite_splashes_between_the_bodies() {
+    let at = Vec2 { x: 400.0, y: 360.0 };
+    let mut b = started(17);
+    b.world
+        .terrains
+        .push(mk_terrain(TerrainKind::Water, at, 120.0));
+    b.world.rebuild_water();
+    let mut p = mk_unit(0, 0, defs::index_of("Piranha"), at);
+    p.state = state::ENGAGE;
+    p.state_time = 1.0;
+    p.next_think = u64::MAX;
+    p.target = Some(1);
+    p.react_target = Some(1);
+    p.react = 0.0;
+    b.world.units.push(p);
+    let mut v = mk_unit(
+        1,
+        1,
+        defs::index_of("Soldier"),
+        Vec2 {
+            x: at.x + 12.0,
+            y: at.y,
+        },
+    );
+    v.hp = 1e6;
+    v.max_hp = 1e6;
+    v.stun = 1e3;
+    b.world.units.push(v);
+    let cursor = b.world.dust.written();
+    let mut bit = false;
+    for _ in 0..120 {
+        b.tick(1.0 / 60.0);
+        if b.world.dust.written() > cursor {
+            bit = true;
+            break;
+        }
+    }
+    assert!(bit, "the Piranha never splashed a bite");
+    let puff = b.world.dust.get(cursor).expect("no bite puff");
+    assert_eq!(puff.kind, DustKind::Splash);
+    assert!(
+        b.world.water.ripple().expect("no ripple").peak() > 0.0,
+        "the bite left the surface flat"
+    );
+}
+
+#[test]
 fn a_dry_burst_raises_no_ripple() {
     let mut b = started(9);
     b.world.attach_ripple();

@@ -10,7 +10,8 @@
 //!   port so it keeps growing after the 0.2 ramp. A risen unit's eye is milky,
 //!   `undead ? vec3(0.95, 0.94, 0.77) : IVORY`, with its pupil held at `0.07` (`:2432-2433`).
 
-use super::motion::{Motion, Part};
+use super::frame::Part;
+use super::motion::Motion;
 
 /// `EYE_DART_RATE`: darts a second, give or take (`:22213`).
 pub const EYE_DART_RATE: f32 = 0.9;

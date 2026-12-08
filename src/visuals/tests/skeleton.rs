@@ -5,7 +5,7 @@
 //! carries the gaps as even-odd holes, a living unit has none, the ink stays on the body, and a
 //! false flag is the identity.
 
-use super::layers_fixture::{INK, draw_moved, row, same};
+use super::layers_fixture::{INK, bbox, draw_moved, row, same};
 use crate::types::Vec2;
 use crate::visuals::tests::data::sdf;
 use crate::visuals::*;
@@ -151,42 +151,41 @@ fn a_skeleton_eye_is_a_socket_and_a_living_one_is_not() {
 }
 
 #[test]
-fn drawing_5000_skeletons_stays_cheap() {
-    use std::time::Instant;
-    // The worst unit the file carries, with its bones showing: a risen Roman, its cage and ink
-    // live beside every layer it already draws.
-    let build = || -> f64 {
-        let mut sh = rune::Shape::new();
-        let t = Instant::now();
-        for i in 0..5000u32 {
-            crate::visuals::draw_unit_pose(
-                &mut sh,
-                BrushId(3),
-                Pose::Rest,
-                Vec2 {
-                    x: (i % 100) as f32 * 12.0,
-                    y: (i / 100) as f32 * 12.0,
-                },
-                0.0,
-                26.0,
-                (0.5, 0.5, 0.5),
-                Step::Left,
-                skeleton(),
-            );
-        }
-        t.elapsed().as_secs_f64() * 1000.0
+fn a_skeleton_pupil_is_the_pinpricks_size_and_offset() {
+    let sh = draw_moved(0, AT, 26.0, Step::Left, skeleton());
+    let fills = compounds(&sh);
+    let find = |c: (f32, f32, f32)| {
+        fills
+            .iter()
+            .find(|(x, _)| same((x.r, x.g, x.b), c))
+            .map(|(_, cs)| cs)
+            .unwrap_or_else(|| panic!("no fill of {c:?}"))
     };
-    let _ = build();
-    let ms = (0..3).map(|_| build()).fold(f64::MAX, f64::min);
-    println!("5000 risen Roman skeletons: {ms:.1} ms");
-    // A shared CI runner is several times slower; the local run keeps the 60 Hz target.
-    let budget = if std::env::var_os("CI").is_some() {
-        100.0
-    } else {
-        16.7
-    };
-    assert!(
-        ms < budget,
-        "5000 skeletons took {ms:.1} ms, over {budget} ms"
-    );
+    let sockets = find((0.1, 0.06, 0.12));
+    let pins = find((0.72, 0.42, 1.0));
+    assert_eq!(sockets.len(), pins.len(), "one pinprick per socket");
+    for (socket, pin) in sockets.iter().zip(pins.iter()) {
+        let (sx0, sy0, sx1, sy1) = bbox(socket);
+        let (px0, py0, px1, py1) = bbox(pin);
+        let rr = (sx1 - sx0) / 2.0;
+        let (scx, scy) = ((sx0 + sx1) / 2.0, (sy0 + sy1) / 2.0);
+        let (pcx, pcy) = ((px0 + px1) / 2.0, (py0 + py1) / 2.0);
+        // The shader: `sdCircle(g - c - vec2(rr*0.15, 0), rr*0.28)` (`:22213`).
+        assert!(
+            ((pcx - scx) - rr * 0.15).abs() < 0.01,
+            "pinprick offset {} is not rr*0.15 = {}",
+            pcx - scx,
+            rr * 0.15
+        );
+        assert!(
+            (pcy - scy).abs() < 0.01,
+            "pinprick is off the socket's centre"
+        );
+        assert!(
+            ((px1 - px0) / 2.0 - rr * 0.28).abs() < 0.01,
+            "pinprick radius {} is not rr*0.28 = {}",
+            (px1 - px0) / 2.0,
+            rr * 0.28
+        );
+    }
 }

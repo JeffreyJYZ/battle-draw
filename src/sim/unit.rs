@@ -148,6 +148,10 @@ pub struct Unit {
     /// (`c3e6031.pretty.js:14314`, `u.gen[killer]` in the kill record). With
     /// [`Unit::id`] it tells two ants poured into the same slot apart.
     pub generation: u32,
+    /// While a Giant holds this body in its hurl, the radius to put back on
+    /// release (`k.c[type].radius`, `c3e6031.pretty.js:21802`, `:21887`).
+    /// `None` for every body nobody is holding.
+    pub held: Option<f32>,
 }
 
 pub use super::unit_kind::{UnitKind, kind_of};

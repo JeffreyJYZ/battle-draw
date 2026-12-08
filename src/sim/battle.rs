@@ -121,6 +121,10 @@ impl Battle {
         super::fire::tick(w, dt);
         super::plague::tick(w, dt);
         super::terrain_hazards::apply(w);
+        // The water pass's taint half (`c3e6031.pretty.js:819`, `:907-911`):
+        // spread on the 30-tick cadence, stamp from plague bodies, and let
+        // tainted water infect who stands in it.
+        super::water_taint::tick(w, dt);
         // The water surface's height field steps on the battle clock, after the
         // fluid pass has queued this tick's splats.
         w.water.step_ripple(dt);

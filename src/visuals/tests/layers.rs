@@ -29,6 +29,8 @@ mod motion;
 mod parts;
 #[path = "skeleton.rs"]
 mod skeleton;
+#[path = "skeleton_bench.rs"]
+mod skeleton_bench;
 #[path = "slime.rs"]
 mod slime;
 #[path = "undead.rs"]

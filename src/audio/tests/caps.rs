@@ -1,5 +1,6 @@
 //! Cap behaviour: the per-frame budget, the per-sound window and pool eviction.
 
+use super::catalog::Event;
 use super::events::{CAPACITY, Events};
 use super::mixer::Mixer;
 use super::*;
@@ -71,6 +72,23 @@ fn rate_window_closes_and_reopens() {
     m.mix_into(&mut buf);
     m.play(Sfx::MeleeHit);
     assert_eq!(m.played(), 5, "window did not reopen after 0.1 s");
+}
+
+/// The routed layer carries its reference name into the limiter: splash's window
+/// filling does not refuse a steam start, though both collapse into Splash.
+#[test]
+fn steam_is_not_blocked_by_splashs_window() {
+    let mut m = Mixer::new();
+    // splash: max 2 at r = 0, so four starts fill its window; perSecond 6 lets
+    // all four through.
+    for _ in 0..4 {
+        m.play(Sfx::Splash);
+    }
+    assert_eq!(m.played(), 4, "splash did not fill its own window");
+    m.play(Sfx::Splash);
+    assert_eq!(m.played(), 4, "splash's window must hold at max * (2 - r)");
+    m.play_event(Event::Steam, 1.0, 50.0, 100.0);
+    assert_eq!(m.played(), 5, "steam was refused by splash's window");
 }
 
 /// A full pool refuses a quieter sound and replaces an equal one.

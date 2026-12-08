@@ -15,7 +15,7 @@ pub(super) const SCREAM_CHANCE: f32 = 1.0 / 3.0;
 /// `ape-step` by brush; plain `footstep` otherwise.
 pub(super) fn step(who: Who) -> Route {
     if who.wet {
-        return Route::plays(Preset::StepWade);
+        return Route::unnamed(Preset::StepWade);
     }
     let preset = match who.brush {
         Brush::Rat => Preset::StepRat,
@@ -24,7 +24,7 @@ pub(super) fn step(who: Who) -> Route {
         Brush::Ape | Brush::Cheetah => Preset::StepApe,
         _ => Preset::Step,
     };
-    Route::plays(preset)
+    Route::unnamed(preset)
 }
 
 /// `:7489-7490`: `cough` only for the people set.

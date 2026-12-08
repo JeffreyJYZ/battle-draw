@@ -11,5 +11,6 @@ pub fn mk_terrain(kind: terrain::TerrainKind, pos: crate::types::Vec2, radius: f
         radius,
         hp: terrain::max_hp(kind),
         shape: terrain::shape_for(kind, 0.0),
+        afloat: false,
     }
 }

@@ -49,6 +49,8 @@ fn a_wall_is_a_wide_box_not_a_circle() {
         radius: 14.0,
         hp: 0.0,
         shape: shape_for(TerrainKind::Wall, 14.0),
+
+        afloat: false,
     };
     // 12 px across is inside (half-width 14), but 8 px along y is outside
     // because half-depth is 14/2.5 = 5.6.
@@ -72,6 +74,8 @@ fn a_tree_has_a_wide_canopy_over_a_narrow_trunk() {
         radius: trunk_r,
         hp: 700.0,
         shape: shape_for(TerrainKind::Tree, trunk_r),
+
+        afloat: false,
     };
     assert_eq!(t.canopy_radius(), Some(trunk_r * TREE_CANOPY));
     // The trunk collision is still the narrow circle.

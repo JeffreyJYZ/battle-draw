@@ -109,6 +109,8 @@ fn a_vanished_barrel_throws_splash_puffs_and_no_shake() {
         radius: 20.0,
         hp: 1.0,
         shape: crate::sim::terrain::Shape::Circle,
+
+        afloat: false,
     });
     w.rebuild_water();
     let sounds = crate::audio::Events::new();
@@ -150,6 +152,8 @@ fn terrain_puffs_follow_the_sims_own_terrains() {
         radius: 40.0,
         hp: 1.0,
         shape: crate::sim::terrain::Shape::Circle,
+
+        afloat: false,
     });
     w.rebuild_water();
     w.tick = 12;
