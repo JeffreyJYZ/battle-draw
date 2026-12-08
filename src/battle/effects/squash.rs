@@ -24,6 +24,13 @@ fn clamp01(x: f32) -> f32 {
     x.clamp(0.0, 1.0)
 }
 
+/// The pre-leap coil, `1 + 0.12 V(1 - (timer - time) / 0.14)` (`:24107`): the body flattens
+/// and widens over the last [`PRE`] seconds before takeoff, growing linearly to [`AIR`] at the
+/// deadline. Identical to the rest factor `1` outside that window.
+pub fn coil(time: f32, timer: f32) -> f32 {
+    1.0 + AIR * clamp01(1.0 - (timer - time) / PRE)
+}
+
 /// The bundle's `gt` hop factor at `time`: `hop_start` is when the leap left the ground and
 /// `timer` its takeoff deadline (`next_hop`). `1` at rest, under it in the air, over it on the
 /// landing and anticipation pulses.
@@ -32,7 +39,7 @@ pub fn hop_squash(time: f32, hop_start: f32, timer: f32) -> f32 {
     if timer <= hop_start && (0.0..HOP_TIME).contains(&t) {
         return 1.0 - AIR * (std::f32::consts::PI * t / HOP_TIME).sin();
     }
-    let pre = 1.0 + AIR * clamp01(1.0 - (timer - time) / PRE);
+    let pre = coil(time, timer);
     if hop_start > 0.0 {
         pre + LAND * clamp01(1.0 - (t - HOP_TIME) / POST)
     } else {

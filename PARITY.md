@@ -1,213 +1,159 @@
 # Battle Draw - feature parity audit
 
-Reference: `research/assets/c3e6031.pretty.js` (game), `research/assets/1ba73cf.js` (page/CSS), `research/assets/module527.txt` (the ant colony module), `research/data/*`. Ours: `src/`.
+Reference: `research/assets/c3e6031.pretty.js` (game), `research/assets/1ba73cf.js` (page/CSS), `research/assets/module527.txt` (ant module), `research/data/*`. Ours: `src/`, at tree `63e0c5d8` = commit `d268a09b7ade9f058fa2a21e641c3f5ca6419c16`.
 
-This closing pass re-read every row in the code and the bundle on 2026-12-08 against the committed tree at `90e391f`. The brief named merged commit `e67c440`, but no such object exists in this repository (`git cat-file -t e67c440` fails), so the current merged tip is the tree audited. Every row whose files the last wave touched was re-derived from the current files; the rows in files it did not touch are carried from the same-tree pass, since those files are byte-identical. It is a read-only audit: nothing was built or run, so every test claim below is a reading of the test's code, not a green run.
+`git merge-base --is-ancestor d268a09b7ade9f058fa2a21e641c3f5ca6419c16 origin/main` is true; `origin/main` was stale at `e67c440` locally, so I fetched that one ref to resolve the named SHA. The fetched commit's tree is byte-identical to this checkout's HEAD `d949777`. Read-only: no code edited, nothing built or run; every test claim below is a reading of the test's code.
 
-Status key: **match** = behaviour agrees with the bundle; **differs** = present but the behaviour diverges; **missing** = absent; **invented** = present here with no bundle counterpart.
+Status: **match** behaviour agrees; **differs** present but divergent; **missing** absent; **invented** present here with no reference counterpart. Bundle paths relative to `research/assets/`; `c3` = `c3e6031.pretty.js`, `1b` = `1ba73cf.js`, `m527` = `module527.txt`.
 
-Bundle paths are relative to `research/assets/`; `c3` = `c3e6031.pretty.js`, `1b` = `1ba73cf.js`, `m527` = `module527.txt`.
-
-## Status counts
+## 1. Counts per status
 
 | Status | Count |
 |---|---|
-| match | 75 |
-| differs | 10 |
+| match | 76 |
+| differs | 9 |
 | missing | 1 |
 | invented | 1 |
 
-87 rows.
+87 rows. The wave's 12 claims: 10 match, 2 partial, 0 differs, 0 missing.
 
-## Feature parity
+## 2. Feature parity
 
 | # | Behaviour | Status | Ours | Bundle | Delta |
 |---|---|---|---|---|---|
-| 1 | 29-brush catalogue (8/8/6/7) | match | `src/data.rs:5-242` | `c3:10500-10754`, `research/data/unit_*.js` | names, categories, counts agree |
-| 2 | Per-unit base stats from the data table | match | `assets/data/unit-stats.json` → `src/sim/defs.rs`, `defs_table.rs` | `c3:1470-15934` def objects | hp/speed/mass/radius read straight through |
-| 3 | Per-def projectile block (speed, damage, spread, magazine, reload, penetration, tracer, aim gate) | match | `src/sim/projectile_def.rs:1-193`, `attack_fire.rs:21-109` | `c3:11437-11495`, `c3:12333-12349`, `c3:12939-12958` | every key is optional and a missing one falls to a documented constant (the Archer's arrow uses `distance/(0.45+distance/520)`); no invented stat |
-| 4 | Projectile hit resolution and causes (penetration, shield density, blast, owner credit) | match | `src/sim/projectile_step.rs:37-167`, `projectile_hit.rs:9-57` | `c3:3542-3543`, `c3:3565-3920`, `c3:6322-6389` | body hit is Blow, burst is Blast; penetration spends `(pen-density)/pen`; a grenade from a dead owner credits nobody |
-| 5 | Shield arc block | match | `src/sim/damage.rs:49-65` | `c3:11028-11040` | dot-vs-facing arc test identical |
-| 6 | Plague carrier, 4 s onset, 0.7 damage mult | match | `src/sim/plague.rs:20-160`, `damage.rs:102-109` | `c3:10990`, `c3:12488-12530` | onset, penalty and burn-clears-plague agree |
-| 7 | Morale formula, break/rally, per-unit table | match | `src/sim/morale.rs:36-75`, `morale_table.rs` | `c3:6105-6144` | baseline/odds/wound/breakAt/rallyAt match |
-| 8 | Cohort casualty ratio feeding morale | match | `src/sim/world.rs`, `step.rs:69` | `c3:2867`, `c3:6107` | one cohort per team, `1 - size/joined` |
-| 9 | Fear field and noise layer sampled into morale and the Boar alert | differs | `src/sim/fear.rs:27-174`, `step.rs:70-85`, `step.rs:121-129` | `c3:6092-6114`, `c3:13039-13125`, `c3:22582` | field, splats, decay, bilinear sample and noise→Alert are ported; amplitude is scaled 0.3 (kept by the user), the zero floor is 1e-3 not 1e-4, and 27 faction layers collapse to 2 teams |
-| 10 | AI: sight/alert sight/reaction/hunt/standoff | match | `src/sim/ai.rs:34-107` | `c3:6044`, `c3:6155-6200` | per-def fields consumed |
-| 11 | Flock separation/cohesion steering | match | `src/sim/flock.rs:25-135`, `step_move.rs` | `c3:16902-16941` | same-cohort, per-state weights |
-| 12 | Per-unit water pace | match | `src/sim/terrain_hazards.rs:29-50`, `:132-153`, `defs_table.rs:46-57` | `c3:12131-12142` | the wade is the bundle's exact order: hopper or airborne → 1, depth under 0.05 → 1, a declared `waterPace` wins, a swimmer clamps depth to 0.45, else `max(0.35, 1 - 0.8*depth*clamp(9.5/r, 0.45, 1.3))` over the ice-gated per-cell `depthAt`. Residual: the wake line still gates on `depthAt`, where the bundle's `wetAt` reads `depthUnder` for an aquatic brush and skips a climbing body (`c3:12250-12256`) |
-| 13 | Per-unit water armour | match | `src/sim/damage.rs:110-115` | `c3:11000` | only a declared value applies (Alligator 0.5) |
-| 14 | Colony loop: hatch, food→eggs, soldier share, caps | match | `src/sim/colony_hatch.rs:19-49`, `colony_consts.rs` | `c3:4579-4589`, `m527:262-355` | 1.5 food per egg, 3 s hatch, 0.2 soldier share from 16 indoors |
-| 15 | Colony only where an ant hill was drawn | match | `src/sim/colony_hill.rs`, `colony_seed.rs:54` | `m527:127-153`, `c3:4488-4509` | a colony exists per cluster of drawn ants, its hill on the first ant |
-| 16 | Ant hill as a real prop unit (stats, no brain, shootable, burnable) | match | `src/sim/hill.rs:55-100`, `defs_table.rs:61-86` | `m527:407-467`, `c3:4501-4509`, `c3:6740`, `c3:3871` | radius 7, hp 150, mass 1e3, flammability 0.35, burnTime 8, prop/unpaintable; AI skips it (`combat.rs:20`) |
-| 17 | Hill death releases the colony | match | `src/sim/hill_death.rs:19-129` | `c3:4520-4562`, `m527:455-466` | reserve spills as live ants, soldiers first, radial velocity 80, spread `r*0.6` by `r*0.4` on `Yt.n(size) = (7 + 5*size)*1.1` (`m527:402-404`, `c3:4531`, `:4540-4541`), and four 0.9 Dust puffs are added |
-| 18 | Corpse feeding banks `3*mass` (burning half) | match | `src/sim/colony_carry.rs:32-65`, `:86-117`, `colony_haul.rs:14-24` | `c3:4419-4428`, `c3:4612-4628`, `m527:12-14`, `m527:74` | the bank is `3 × mass × (burning ? 0.5 : 1)` and it waits for the whole crew: only when every wanted hauler is inside the 14 px ring (`Ut[q] >= h`, `:4621`) and one is within `0.5*size + 6` does the body get eaten; every other hauler then goes home |
-| 19 | Corpse feeding side effects (plague, ignition) | match | `src/sim/colony_carry.rs:86-117` | `c3:4426-4427` | a burning corpse kindles the hauler for 4 s and a sick one sets `col.plague = 20`; both written |
-| 20 | Alarm pour (5 s window, 0.08 s burst) | match | `src/sim/colony_pour.rs:85-131`, `colony.rs:180-183` | `c3:4639-4659` | a single-tick hill loss over 0.5 hp arms 5 s; while open it pours `aimY` defenders every 0.08 s under the live cap |
-| 21 | Alarm foe record and foe-directed defence | match | `src/sim/hill.rs:97-166`, `colony.rs:109-126`, `colony_defend.rs:27-70` | `m527:445-452`, `m527:177-198`, `c3:14810-14830` | the foe is recorded from the attacker, validated (current generation, alive, within 450 px) and cleared before the arm pass; an ant arms when the foe is within `110 + hill radius` of the hill, within 30 px edge-to-edge, is the remembered foe, or is already defending, and defenders charge the remembered foe |
-| 22 | Necromancer role gate, corpse choice, hop, raise, shock | match | `src/sim/necromancer.rs:57-180`, `necromancer_raise.rs:18-148`, `necromancer_seek.rs:35-129` | `c3:18413-18536`, `c3:18596-18668` | 8 s/1.5 s role gate, nearest unclaimed corpse, 28 px hop on the caster's side once per 6 s, 1.2 s wind-up, 90 px raise, 240 px shock |
-| 23 | Necromancer enemy-evade hop | match | `src/sim/necromancer.rs:100-115`, `necromancer_seek.rs:45-100` | `c3:18376-18395`, `c3:18611-18634` | ten directions 260 px away, 120 px clearance, radius + 30 pad, shared 6 s hopStart; both hop ends raise the six-puff ring and the landing plays Teleport, as the bundle does |
-| 24 | Height axis: z/vz, toss, gravity, land, fall damage | match | `src/sim/toss.rs:32-130`, `step.rs:30-43` | `c3:11267-11374`, `c3:17029-17034` | gravity 900, heavy shove, 8·v/400 agree; the landing sound is the bundle's Splash/Flop/Land at `min(2, impact/400)·radius/9` with Piranha the only aquatic brush (`:11362-11374`), and the puff and its ripple test `depthAt >= d` on the ice-gated field (`:11361`, `:11384-11391`) |
-| 25 | Airborne bodies excluded from ground hits | match | `src/sim/attack.rs:16-19`, `combat.rs:99-105`, `terrain_hazards.rs` | `c3:11322` `Et` guards | airborne skipped by melee, projectiles, terrain |
-| 26 | Holding gate + red Start pill | match | `src/app.rs:81-107`, `battle/chrome.rs:46-69` | `c3:10410-10446` | team mode only (`b.started = !teams`, `app.rs:94`); test `a_normal_battle_ticks_on_the_first_frame_with_no_pill` |
-| 27 | Fixed 60 Hz clock, dt cap, 4-tick catch-up | match | `src/sim/clock.rs:17-37` | `c3` loop `h.a` | 1/60, 0.25 cap, 4 max |
-| 28 | Movement: accel/decel/turn/speed/mass | match | `src/sim/motion.rs:67-146` | `c3:17100-17175`, `c3:11327` | sqrt(mass) accel scaling |
-| 29 | Team split by midline | match | `src/app_geometry.rs` `split_at_midline`, `app.rs:124` | `c3:9581`, `c3:9684` | centroid x vs mid |
-| 30 | Normal and team battle modes | match | `src/sim/battle.rs` `Mode`, `battle_setup.rs:78-82` | `c3:10410` | toggle routed |
-| 31 | Team midline + Red/Blue labels + paused pill | match | `src/battle/chrome.rs:71-129` | `1b` `#midline`, `#team-labels`, `#paused` | labels "Red team"/"Blue team" at 50 pt, paused 52/86 |
-| 32 | 29 distinct SDF silhouettes | match | `assets/data/unit-geometry.json`, `src/visuals/store.rs:78-148` | `c3:22213` shader branches | 29 brushes with 29 distinct areas and comp keys (the regenerated file still holds 29); `every_brush_matches_its_reference_sdf` holds each within 1% |
-| 33 | Pose silhouettes (jaw, prone, hang, agape, romanV) | match | `src/sim/pose.rs:74-94`, `snapshot_rebuild.rs:51`, `battle/field_unit_tests.rs:88` | `c3:22213` branch states | every pose resolves from sim state and reaches the renderer through `SnapUnit.pose`; a coarse id set over the shader's continuous `v_pose` |
-| 34 | Beast eyes and undead eye variants | match | `assets/data/unit-geometry.json`, `src/visuals/draw.rs:43-61`, `150-158`, `motion.rs:33-51`, `giant_eye.rs` | `c3:22213` | every beast carries eye layers (Boar/Ape brow+pupil, Giant/Dragon disc+pupil, Gator iris); a risen body draws the milky eye, the Boar's small pupil and the Giant's 0.07 |
-| 35 | Risen body extras (ribs, rot, risen arm, naked mix) | differs | `tools/geom/undead.ts:38-120`, `src/visuals/draw.rs:112-115`, `shade.rs:86-98` | `c3:22213` (`if (undead)` in `boarBean`/`ratBean`/`alligatorBean`/`cheetahBean`/`frogBean`/`giantBean`/`beanBody`) | Boar/Rat/Alligator/Cheetah ribs, a bean's rot, and a Giant's rot and risen arm are generated as overlays and drawn only for a risen unit; the rot is clipped at the widest ink (`OL_MAX`), so it never exceeds the inked body at any radius. The Frog's rot is transcribed but unreachable (no Frog brush in this port), and the naked mix never draws because no naked flag is published |
-| 36 | Walking legs | match | `src/visuals/walk.rs:22-49`, `legs.rs:88-124`, `legs_joint.rs:39-130`, `draw.rs:33-41` | `c3:22213` `footStep` | the shader's continuous cycle is now read at the unit's own phase for every brush (`limb_shift`), and a beast's leg is redrawn as a hip-to-ankle taper with a Cheetah knee and Ape elbow; approximations: the joint omits the crouch/gallop tuck (`pose.w`), limb widths come from the baked outline rather than the shader's taper radii, and the Ape arm elbow (`more.y`) is not drawn |
-| 37 | Sway spring | match | `src/sim/sway.rs:32-97`, `visuals/motion.rs:19-121` | `c3:26178-26198`, `c3:25163-25168` | stiffness 90, damping 6, ±0.9 clamp, 8 sub-steps; the gait target is adapted to speed/walk speed because no gait table exists here |
-| 38 | Giant chomp | match | `src/visuals/giant.rs:29-104` | `c3:22213` | gape, eating ramp, four bites from the raw meal, maw and teeth |
-| 39 | Giant eye dart | match | `src/visuals/giant_eye.rs:56-114` | `c3:2299-2306`, `c3:2427-2433` | beat, snap, range, eating slide/shrink/disc growth, undead pupil |
-| 40 | Ear flop and gut jiggle | match | `src/visuals/motion.rs:115-163` | `c3:22213` (`EAR_FLOP`, `GUT_JIGGLE`) | the gut is now the shader's anisotropic pair: centre `(-0.06 sway, 0.05 j)`, radii `(1 + 0.5j, 1 - j)` with `j = GUT_JIGGLE sin(2φ - 0.6) min(stride,1)`. An ear is an approximation: a tip shift plus a turn about its base, where the shader moves each ear's own tip |
-| 41 | Per-unit draw scale from radius | match | `src/battle/field.rs:106` `3.0 * u.radius` | `c3:27693` `3*y*M*D` | quad is `3 * radius`; `two_radii_draw_at_two_sizes` |
-| 42 | Per-unit body colour | match | `src/battle/field.rs:77`, `snapshot_rebuild.rs:66` | `c3:15788` `n.look.color` | tinted from the brush's own colour; `colour_comes_from_the_unit_not_the_team` |
-| 43 | Wounded units keep their size | match | `src/battle/field.rs:106` | `c3:27693` | no health term; `a_wounded_unit_keeps_its_size` |
-| 44 | Falling/lying corpse body for 0–1.1 s | match | `src/battle/effects/body.rs`, `effects/draw.rs:132-151` | `c3:27206`, `c3:27634-27636` | 0.75 s hold then 0.35 s fade; `the_body_is_drawn_before_the_ghost_starts`, `the_body_is_gone_after_its_window` |
-| 45 | Death ghost sprite (hat, highlight, span) | match | `src/battle/effects/ghost.rs`, `effects/mod.rs:49-79` | `c3:22209` `v_shape==16`, `c3:27198-27246` | the hat is the brush's own headgear, the highlight is drawn and turned, and the ghost runs to 1.55 s |
-| 46 | Corpse and ghost colour | match | `src/battle/effects/draw.rs:132-151`, `kinds.rs:82-97`, `spawn.rs:107-121` | `c3:27238`, `c3:27680` | body and ghost paint the dead unit's own `look.color`, never a team tint |
-| 47 | Puff sub-quad geometry (dust 6, spray 6, trail ≤16) | match | `src/battle/effects/puffs.rs:32-127` | `c3:27818-27862`, `c3:27106-27134` | curves, counts, hashes agree |
-| 48 | Puff draw primitive (Smoke sprite) | match | `src/battle/effects/draw.rs:117-132` | `c3:25013` `v_shape == 14` | 40-segment lobed contour `r = 0.675 - 0.08·sin(5a + 6φ)`, not an axis-aligned square |
-| 49 | Spawn dust when a unit appears | match | none | no `puffs.add` in `spawnUnit` (`c3:6895-6942`) | the earlier invention was removed; neither side emits a puff on spawn |
-| 50 | Hit flash (0.12 s, 0.4 blocked / 1.0 clean, lum gate) | match | `src/battle/effects/state.rs:95-97`, `draw.rs:16-39` | `c3:6158`, `c3:11004`, `c3:22213` | decay and luminance gate identical |
-| 51 | No screen shake, frost puffs or impact marks | match | removed; `src/battle/view.rs` asserts it | bundle has none | prior inventions are gone |
-| 52 | Terrain hazards: wall box, water, ice, mines, banana, barrel, tree solid | match | `src/sim/terrain_hazards.rs:57-172`, `blasts.rs` | `c3:11099`, `c3:18086-18143` | radii/falloff/blast agree; wading now reads the ice-gated `depthAt` (`:132-153`). Residual: the ice friction is applied wherever the ice cell has hp, while the bundle's `frozenAt` also needs water level ≥ 0.05 under it (`c3:12019-12026`), so an ice dab on dry ground is slippery here and not there |
-| 53 | Tree as sniper perch (climb, hang, query) | match | `src/sim/stance_perch.rs`, `sim/pose.rs:90` | `c3:17806-17811` | a sniper or ape takes a live tree, climbs and hangs (pose 5) |
-| 54 | Perch canopy cutaway | match | `src/battle/canopy_front.rs:27-94`, `src/battle/perch.rs:20-146` | `c3:22213` (`PERCH_HEIGHT`, `PERCH_LEAF_*`, `APE_HANG_LEAF`) | a front canopy pass fills even-odd with the climber's rows cut out and inks the scalloped edge; approximation: the pass runs after all units rather than y-sorted with them, and rows are sampled a px apart |
-| 55 | Wall shading (face, top, courses, flagstones, cracks, chips) | match | `src/battle/terrain_wall.rs:60-194` | `c3:22228` `walls.frag` | face/top offsets, blocks 13, flags 18, cracks 11 and chips are drawn; approximations: one flat face colour instead of the foot-darkening ramp, Voronoi joints clipped by sampling |
-| 56 | Water shading (depth ramp, shore, waves, crests) | differs | `src/battle/terrain_water.rs:37-47`, `:77-120`, `:124-174`, `terrain_water_union.rs:32-96`, `terrain_water_taint.rs:39-78`, `terrain_ripple.rs:24-76`, `src/sim/terrain_mask_taint.rs:31-184` | `c3:22220` `water.frag`, `c3:24503-24516`, `c3:24577-24626`, `c3:28009-28049` | the water is now ONE merged field drawn once (an overlap paints once), the depth ramp is per cell, the shore cut is the shader's `t.r += 0.1` before the half-way test (`EDGE_OFFSET`, `terrain_cells.rs:19`, `terrain_cells_outline.rs:17`), the taint channel is the shader's fade-in/fade-out with two 3×3 mean passes, the ripple light and its crest/shade mixes are the shader's own formulas, and the murk mix is `0.7` of `(0.46,0.55,0.32)→(0.3,0.4,0.24)`. Still differing: nothing stamps taint in a real battle, so the drawn channel is always zero (`taintAt`/`spreadTaint` have no caller; the bundle stamps a plagued unit every 30 ticks and spreads every 30, `c3:819`, `c3:907-911`); the shader's static wobble is drifted along x by time (an invented animation, `WOBBLE_DRIFT`); the wave is two drawn line bands rather than the shader's per-pixel lighting; and the shore, ripple, taint and depth are quantised cell fills at 8–16 px rather than per-pixel. Missing Splash sources: a peel drifting onto water (`c3:63`), the Boar's heal puff (`c3:899-905`), a Piranha bite (`c3:5356-5364`), and the Dragon's leap landing (`c3:1685`, no Dragon leap here) |
-| 57 | Ice shading (frost, lake tint, sheen, cracks) | differs | `src/battle/terrain_ice.rs:43-109`, `:117-166`, `terrain_ice_cells.rs:45-86`, `terrain_ice_sheen.rs:14-72`, `src/sim/terrain_ice.rs:61-82`, `terrain_ice_field.rs:75-181` | `c3:22224` `ice.frag`, `c3:1276-1388`, `c3:24629-24727` | the mask is `hp > 0` through the shader's two 3×3 means, each cell's crack is `(0.8-hp)/0.8 + (hp<1 ? 0.05 : 0)` and the net reads it per edge and is hidden inside a hole, broken cells are cut out of the fill, the lake underlay is per cell, and the sheen is the shader's crossed-sine field. Still differing: the sheen is sampled on 8 px cells and batched to 3 alpha bands, so its smooth gradient is stepped; the lake tint is a separate alpha fill over the frost rather than one mixed colour, so the sheet's final alpha compounds where the shader keeps `m*0.96`; the crack darkening is applied to the base before the sheen where the shader applies it after; and the rim is a straight stroke rather than `1 - smoothstep(0, 1.6*fw, r-0.5)` |
-| 58 | Grenadier death-drop grenade (25 %, fuse, blast 125) | match | `src/sim/specials_apply.rs:133-163`, `battle.rs:164-166` | `c3:5092-5100`, `c3:4881-4892` | lob, fuse jitter and falloff agree |
-| 59 | Zombie bite infects and raises | match | `src/sim/specials_apply.rs:31-70`, `attack.rs:28-34` | `c3:15320`, `c3:11049` | infection timers and raise agree |
-| 60 | Slime split below half, 3 generations | match | `src/sim/specials_apply.rs` `split_slime`, `battle.rs:147` | `c3:18998-19030` | halving and generation cap |
-| 61 | Boar/Cavalry toss + slow (+ Boar water heal) | differs | `src/sim/trample.rs:1-183`, `attack.rs:21-27`, `specials_apply.rs:49-61` | `c3:307-364` melee, `c3:22449-22462`, `c3:15575-15587`, `c3:893-906` | the sweep is the bundle's radial one: every enemy within `radius + victim radius + 1.5` in the front half-plane takes `damage * j`, toss `170/450 * j * T`, knockback `* j * T`, stun `* T`, and one Trample per victim at that victim's own position (`:319-340`); each hit slows the trampler until its speed falls under `minSpeed` (`:351-361`); tossUp/Speed agree. Missing: the shield-brace recoil (`T < 1 && brace > 0`, `:341-350`) - this port's shield block carries `arc`/`block` but no `brace` (the bundle's drilled shield is 40, `c3:5549`); and the Boar's heal gate is looser - the bundle only heals while `depthAt < 0.75`, not on a frozen cell, and puffs Dust every 30 ticks (`:893-906`), while `water_heal` tests only footprint wetness |
-| 62 | Win: fielded both sides, 1.2 s grace, draw | match | `src/sim/battle_watch.rs:27-64` | `c3:10446-10457` | fielded flags and 1.2 s grace agree |
-| 63 | Outcome bands decisive/pyrrhic | match | `src/sim/battle_watch.rs:70-79`, `src/ui/result_state.rs:198-215` | `c3` `jt()` ratio bands | the card's sub line is `"<band> in <time>"` |
-| 64 | Result banner wording | match | `src/ui/result_copy.rs:10-30` | `1b` `_={left:"Red team wins!",…}` | ported verbatim |
-| 65 | Result report card + highlight tiles | match | `src/ui/result_card.rs`, `result_highlights.rs`, `result_highlight_{kills,series,moment,falls,select,view}.rs` | `1b` `report-card`/`report-chart`/`report-units`, `c3:8993-9398`, `c3:14298-14322` | all 15 tile kinds (Deadliest … Wipeout) computed from the real kill ring and drawn as a tile row; killer identity is brush + spawn id because the ring stores no unit index |
-| 66 | Result-in animation (0.35 s, cubic(.3,1.6,.6,1), scale .6) | match | `src/ui/result.rs:137-152` | `1b` `@keyframes result-in` | duration, curve, start scale |
-| 67 | Speed controls | match | none | bundle has none | both are pause-only |
-| 68 | Step-one-tick while paused (Period) | match | `src/run_keys.rs:59-65`, `run.rs:58-62` | `1b` `"Period"===t.code&&e.paused&&e.stepOnce()`, `c3:10398`, `c3:8749` | exactly one fixed tick, nothing banked; `period_steps_one_tick_only_while_paused` |
-| 69 | Digit 1–9 slot pick / Backquote debug stats | match | `src/editor/keys.rs:25-31`, `run_keys.rs:66-71`, `ui/stats.rs` | `1b` `Digit[1-9]`→`selectSlot`, `Backquote`→`toggleStats` | nth chip of the open tab; stats prints the three lines this port can measure |
-| 70 | Mute persisted | match | `src/prefs.rs:32-77`, `app.rs:141-175` | `c3:7780`, `c3:7880`, `c3:7985` | same key `battle-draw:muted` and `"1"`/`"0"` value; the medium is app `prefs.json`, not `localStorage` |
-| 71 | Save/load drawing | match | none: `src/editor/library.rs` and the picker were removed | bundle: memory + `localStorage` mute only (`REPORT.md` §1) | both have no save/load now |
-| 72 | Undo/redo strokes | invented | `src/editor/history.rs`, `keys.rs:44-53` | zero `undo`/`ctrlKey`/`metaKey` in `c3` | app-side only; the user explicitly kept it |
-| 73 | Freehand draw / right-drag erase / wheel res/metres / C clear / Tab cycle | match | `src/editor/pointer.rs`, `keys.rs:19-56`, `mod.rs` | `1b` hint + `c3:6959-6969` | bindings agree |
-| 74 | Erase as a field sweep | match | `src/run_keys.rs:138-160`, `src/editor/sweep.rs:37-90` | `c3:6959-6969` `eraseCircle`, `c3:9663-9681` | the drag walks circles; each cuts the ink and frees every live unit whose centre is inside, and cohorts are recounted; held-only, since a started round's units have left the drawing |
-| 75 | Brush cursor ring, red dashed while erasing | match | `src/editor/cursor.rs`, `theme.rs:59-61` | `1b` `#brush`, `.erasing` `#d04a3a` | ring diameter = brush, dashed erase |
-| 76 | Start pill style (red, 2.5 ink, 999 radius, Luckiest Guy 24) | match | `src/battle/chrome.rs:20-69` | `1b` `#start`, `.big-button` | fill/ink/border/lift/type match the capture |
-| 77 | Fonts and theme | match | `src/ui/theme.rs:63-88`, `src/ui/theme/palette.rs` | `1b` Luckiest Guy + Roboto, `#fff` canvas | Luckiest Guy and Roboto Regular/Medium/Bold are bundled and registered first in their families, and the palette asserts the reference bytes; the remaining layout deltas are measured in `research/VISUAL-PARITY.md` |
-| 78 | Determinism + 5000×600 bench | match | `src/sim/battle_tests_sim.rs` `determinism_1000`, `bench_5000` | `REPORT.md` targets | 1000-tick determinism holds; bench under budget (read, not run, in this pass) |
-| 79 | Audio mixer (20 voices, priority eviction, gates, demand thinning, attenuation, pan, 8500 Hz lowpass, compressor, mute) | differs | `src/audio/mixer.rs:103-146`, `mixer/{frame,mix,pan,play}.rs`, `master.rs:38-176`, `gates.rs:36-142`, `names.rs:20-121`, `route.rs:136-200`, `events.rs:115-142` | `c3:7905-7923`, `c3:8150-8548`, `c3:7205-7356`, `c3:7452-7698`, `c3:8201-8242` | pool policy, equal-power pan, lowpass, attenuation, the 20 dB-knee compressor, mute, the seeded per-event draw, the whole-frame drain (route everything, settle demand and `asked`, rank-sort, then gate), the smoothed demand `r`, rank-ordered starts, the per-second budgets, the per-name `burst`/`always` flags and `lightning-water`'s own row are ported; remaining: the 0.1 s start limiter is keyed by preset (`play.rs:83-94`, `gates.rs:99-123`) where the bundle keys it by sound name (`:8238-8240`, `:7723-7729`), so names sharing a preset share one window, and a name the bundle gives no own row still takes its preset representative's volume/priority/jitter (row 80) |
-| 80 | Audio sound set | differs | `src/audio/presets.rs`, `synth.rs`, `catalog.rs` | `c3:7205-7356` sample bank | 24 synthesised preset rows with 4 takes stand in for 109 named sample-bank sounds; each preset is one group of names carrying only its representative's volume/max/priority/jitter, so e.g. WaterShock layers use `spell`'s row instead of `lightning-water`'s; the original mp3s are not shipped and this repo bundles no original assets |
-| 81 | Kill ring 50 000 | match | `src/sim/kill_log.rs:16-24`, `136-167` | `c3:14307` | FIFO ring, oldest overwritten, allocation deferred to the first record |
-| 82 | Layer geometry cache | match | `src/visuals/store.rs:19-25`, `97-169`, `src/visuals/tests/layers_walk.rs:69-92`, `src/visuals/tests/layers_budget.rs:74-132` | renderer detail (`c3:22209` header: precompiled per-shape programs) | parsed once behind a `OnceLock`, every lookup a static slice, zero allocation per draw after it; the per-frame cost is the Shape op list, measured under the 16.7 ms budget for 5000 units |
-| 83 | Hill sprite (mound with size, top hole, cap, grains, entrances turned by wander, charred when burning) | match | `src/visuals/hill.rs:91-184`, `hill_mound.rs`, `hill_shade.rs` | `m527:468-478` (`K`), `c3:22213` `antHillBean`, `c3:26339` | height `0.1 + 0.72*s` with `s = aimX/3`, spread 0.62, `PI/2 + wander`; approximations: vector fills with hard AA edges, a capped grain budget, and the wander angle from a per-index hash rather than the shared rng stream (so a cosmetic roll cannot shift the battle's rng) |
-| 84 | Skeleton rib cage over a raised body | differs | `src/visuals/skeleton.rs:1-142`, `draw.rs:105-160`, `tools/geom/skeleton.ts:1-160`, `src/visuals/tests/skeleton.rs` | `c3:22213` `SKELETON_*` block, `c3:18439` `u.skeleton[f]=1`, `c3:26286` `v_shape` bit 262144 | the sim raises a skeleton and publishes the bit, and the renderer draws the shader's two regions: the body with the rib gaps as even-odd holes and the 0.05 ink band beside each. The eye is the shader's dark `SOCKET`, and its pupil is the `rr*0.28` pinprick at `(rr*0.15, 0)` from each socket's centre, generated from the eye's own loop (`skeleton.rs:24-142`, `draw.rs:139`). The documented limit is real: the shader erases what is under the gap (`acc *= 1.0 - hole`) and `rune::Shape` has no erase op, so a gap shows what is under the body |
-| 85 | Slime leap (takeoff, arc, landing and Hop) | differs | `src/sim/slime.rs:93-192`, `step_move.rs:15-22`, `snapshot_motion.rs:46-49`, `src/battle/effects/squash.rs:30-57`, `src/visuals/draw.rs:91-101`, `frame.rs:18-87` | `c3:18747-18924`, `c3:24300-24305`, `c3:24102-24108`, `c3:26205-26227` | the leap is exact: takeoff hold `R(0.85+0.15L)/O`, O 0.32, lift `4·0.9·r·n(1-n)`, rest `(0.38+0.35r)(0.6+0.4L)`, and Hop at `radius/def radius` on landing; `hop_lift` reaches the renderer, so the body is drawn on the arc, and the shader's jelly shear/stretch is drawn (`SLIME_WOBBLE` 0.32). The hop's whole-body squash `gt *= 1 - 0.12 sin(πe)` and both pulses `1 + 0.12 V(…) + 0.22 V(…)` (`:24102-24108`) are drawn too: `effects/squash.rs` reads the hop state off the world, `field.rs` hands it to the renderer and `frame.rs` scales x by it and y over it about the quad's centre (`:26205-26227`). Still absent: `gt`'s base gait bounce and the `(1+vt)`/`(1-0.5vt)` coil term |
-| 86 | Pond electric shock (Frog) | missing | none: no Frog prop, and no water-shock chain in `src/sim` | `c3:19497-19561` | the bundle's Frog tongue shocks every wet body in its pond (stun `0.6*h`, 22·max(0.35, 1-d/320) damage, Spark puffs, bolts) and emits WaterShock with `h = min(40, max(6, round(pond cells/24)))`; the WaterShock audio arm therefore has no emitter here |
-| 87 | Giant attacks: stomp, second swing, hurl | differs | `src/sim/giant_attack.rs:56-118`, `stomp.rs:44-105`, `giant_swing.rs:36-98`, `blast_ring.rs:14-77`, `src/battle/effects/blasts.rs:24-58` | `c3:21467-21567`, `c3:27863-27888` | the stomp is ported and fires from the `P`/`I` wind-up (0.7 s, landing at `timer - 0.3`) only against a hill or a body under `0.4r`: point `(0.7r forward, 0.25r across)`, reach `0.6r`, 55 damage (90 on a hill), 120 push and 0.4 stun, one 1.6 Dust puff, a kind-3 blast of 27.2 (ripple -5), ice harm at `(55/20 - 1)·0.3` with a 0.5 rim factor and Trample 1.6. The second swing is ported too: `±1.1` cone, `radius + 22` reach, 75±8 damage, toss/push, a 2.2 Dust puff, a 34 kind-3 blast, ice harm at `0.8r` and Strike 2. The Shockwave is the bundle's `0.45`-squashed ellipse drawn after the units (`blasts.rs:23-63`, `draw.rs:62-74`, `field.rs:125`), but only this Giant's blasts are published, so a water explosion's kind-3 blast (`c3:11198`) never draws a ring; and the Giant's third sub-state `N` (grab and hurl a light victim, `c3:21768-21782`, `:21860-21883`) and the `role > 0` tree-carry branch have no port |
+| 1 | 29-brush catalogue (8/8/6/7) | match | `src/data.rs:5-242` | `c3:10500-10754` | names and counts agree |
+| 2 | Per-unit base stats | match | `unit-stats.json` → `sim/defs.rs`, `defs_table.rs` | `c3:1470-15934` | hp/speed/mass/radius read through |
+| 3 | Per-def projectile block | match | `sim/projectile_def.rs:1-193`, `attack_fire.rs:21-109` | `c3:11437-11495`, `:12333-12349` | optional keys, no invented stat |
+| 4 | Projectile hit resolution and causes | match | `sim/projectile_step.rs:37-167`, `projectile_hit.rs:9-57` | `c3:3542-3920`, `:6322-6389` | Blow vs Blast, penetration, dead-owner credit |
+| 5 | Shield arc block | match | `sim/damage.rs:49-65` | `c3:11028-11040` | identical dot-vs-facing test |
+| 6 | Plague carrier, 4 s onset, 0.7 mult | match | `sim/plague.rs:20-160`, `damage.rs:102-109` | `c3:10990`, `:12488-12530` | onset, penalty, burn clears plague |
+| 7 | Morale formula, break/rally | match | `sim/morale.rs:36-75`, `morale_table.rs` | `c3:6105-6144` | all terms agree |
+| 8 | Cohort casualty ratio | match | `sim/world.rs`, `step.rs:69` | `c3:2867`, `:6107` | one cohort, `1 - size/joined` |
+| 9 | Fear field and noise layer | differs | `sim/fear.rs:27-174`, `step.rs:70-85` | `c3:6092-6114`, `:13039-13125` | field and weights ported; amplitude scaled 0.3 (kept by user), floor 1e-3 not 1e-4, 27 layers collapse to 2 |
+| 10 | AI sight/alert/reaction/hunt/standoff | match | `sim/ai.rs:34-107` | `c3:6044`, `:6155-6200` | per-def fields consumed |
+| 11 | Flock steering | match | `sim/flock.rs:25-135` | `c3:16902-16941` | same-cohort, per-state weights |
+| 12 | Per-unit water pace | match | `sim/terrain_hazards.rs:29-50`, `:132-153` | `c3:12131-12142` | hopper/airborne, depth, declared pace, swim clamp, formula; the wake still uses `depthAt`, not the bundle's `wetAt` aquatic/climb gate (`c3:12250-12256`, row 56) |
+| 13 | Per-unit water armour | match | `sim/damage.rs:110-115` | `c3:11000` | declared value only (Alligator 0.5) |
+| 14 | Colony hatch/food/caps | match | `sim/colony_hatch.rs:19-49` | `c3:4579-4589`, `m527:262-355` | 1.5 food/egg, 3 s, 0.2 share |
+| 15 | Colony only at a drawn hill | match | `sim/colony_hill.rs`, `colony_seed.rs:54` | `m527:127-153`, `c3:4488-4509` | one per ant cluster |
+| 16 | Hill as a real prop unit | match | `sim/hill.rs:55-100`, `defs_table.rs:61-86` | `m527:407-467`, `c3:4501` | radius 7, hp 150, mass 1e3, burn 0.35/8 s |
+| 17 | Hill death releases colony | match | `sim/hill_death.rs:19-129` | `c3:4520-4562`, `m527:455-466` | soldiers first, radial 80, spread, four Dust puffs |
+| 18 | Corpse feeding banks `3*mass` | match | `sim/colony_carry.rs:32-65`, `:86-117` | `c3:4419-4428`, `:4612-4628` | waits for all haulers in the 14 px ring |
+| 19 | Corpse feeding side effects | match | `sim/colony_carry.rs:86-117` | `c3:4426-4427` | ignite hauler 4 s, `plague = 20` |
+| 20 | Alarm pour window | match | `sim/colony_pour.rs:85-131` | `c3:4639-4659` | 5 s arm, 0.08 s burst, live cap |
+| 21 | Alarm foe record and defence | match | `sim/hill.rs:97-166`, `colony_defend.rs:27-70` | `m527:177-198`, `c3:14810-14830` | validated foe, 450 px, 110+r arm |
+| 22 | Necromancer role gate and raise | match | `sim/necromancer.rs:57-180`, `necromancer_raise.rs:18-148` | `c3:18413-18668` | 8 s/1.5 s, 28 px hop, 1.2 s wind-up |
+| 23 | Necromancer evade hop | match | `sim/necromancer.rs:100-115`, `necromancer_seek.rs:45-100` | `c3:18376-18634` | ten directions, shared 6 s, puffs and Teleport |
+| 24 | Height axis, toss, gravity, damage | match | `sim/toss.rs:32-130`, `step.rs:30-43` | `c3:11267-11374`, `:17029-17034` | 900 gravity, exact landing sound and puff gate |
+| 25 | Airborne excluded from ground hits | match | `sim/attack.rs:16-19`, `combat.rs:99-105` | `c3:11322` | skipped by melee, projectile, terrain |
+| 26 | Holding gate + red Start pill | match | `app.rs:81-107`, `battle/chrome.rs:46-69` | `c3:10410-10446` | team mode only |
+| 27 | 60 Hz clock, dt cap, catch-up | match | `sim/clock.rs:17-37` | `c3` loop `h.a` | 1/60, 0.25, 4 |
+| 28 | Movement accel/decel/turn/mass | match | `sim/motion.rs:67-146` | `c3:17100-17175` | sqrt(mass) scaling |
+| 29 | Team split at midline | match | `app_geometry.rs`, `app.rs:124` | `c3:9581`, `:9684` | centroid x vs mid |
+| 30 | Normal and team modes | match | `sim/battle.rs`, `battle_setup.rs:78-82` | `c3:10410` | toggle routed |
+| 31 | Midline, team labels, paused pill | match | `battle/chrome.rs:71-129` | `1b` `#midline`, `#paused` | labels and sizes agree |
+| 32 | 29 distinct SDF silhouettes | match | `unit-geometry.json`, `visuals/store.rs:78-148` | `c3:22213` | area/comp-key test under 1% |
+| 33 | Pose silhouettes | match | `sim/pose.rs:74-94`, `battle/field_unit_tests.rs:88` | `c3:22213` | coarse id set over continuous `v_pose` |
+| 34 | Beast and undead eyes | match | `unit-geometry.json`, `visuals/draw.rs:43-61`, `giant_eye.rs` | `c3:22213` | every beast has eye layers; risen eye variants |
+| 35 | Risen body extras | differs | `tools/geom/undead.ts:38-120`, `visuals/draw.rs:112-115` | `c3:22213` (`undead` blocks) | ribs/rot/risen arm drawn; Frog rot unreachable (no Frog brush), naked mix never drawn |
+| 36 | Walking legs | match | `visuals/walk.rs:22-49`, `legs.rs:88-124` | `c3:22213` (`footStep`) | own-phase cycle, tapered limb; crouch/gallop tuck and Ape elbow omitted |
+| 37 | Sway spring | match | `sim/sway.rs:32-97`, `visuals/motion.rs:19-121` | `c3:26178-26198` | 90/6/±0.9, 8 substeps; gait target adapted |
+| 38 | Giant chomp | match | `visuals/giant.rs:29-104` | `c3:22213` | gape, ramp, four bites, teeth |
+| 39 | Giant eye dart | match | `visuals/giant_eye.rs:56-114` | `c3:2299-2306`, `:2427-2433` | beat, snap, undead pupil |
+| 40 | Ear flop and gut jiggle | match | `visuals/motion.rs:115-163` | `c3:22213` | anisotropic gut exact; ear tip shift approximates per-ear motion |
+| 41 | Draw scale from radius | match | `battle/field.rs:106` | `c3:27693` | quad `3*radius` |
+| 42 | Body colour per unit | match | `battle/field.rs:77` | `c3:15788` | own `look.color`, not team tint |
+| 43 | Wounded units keep size | match | `battle/field.rs:106` | `c3:27693` | no health term |
+| 44 | Falling corpse 0–1.1 s | match | `battle/effects/body.rs` | `c3:27206`, `:27634` | 0.75 s hold, 0.35 s fade |
+| 45 | Death ghost sprite | match | `battle/effects/ghost.rs` | `c3:22209`, `:27198-27246` | own headgear and highlight, 1.55 s |
+| 46 | Corpse and ghost colour | match | `battle/effects/draw.rs:132-151` | `c3:27238`, `:27680` | dead unit's colour |
+| 47 | Puff sub-quad geometry | match | `battle/effects/puffs.rs:32-127` | `c3:27818-27862` | curves and counts agree |
+| 48 | Puff primitive (Smoke sprite) | match | `battle/effects/draw.rs:117-132` | `c3:25013` | 40-segment lobed contour |
+| 49 | No spawn dust | match | none | no `puffs.add` in `spawnUnit` (`c3:6895-6942`) | earlier invention removed |
+| 50 | Hit flash | match | `battle/effects/state.rs:95-97`, `draw.rs:16-39` | `c3:6158`, `:11004` | 0.12 s, gates identical |
+| 51 | No shake/frost/impact marks | match | `battle/view.rs` asserts it | none | inventions gone |
+| 52 | Terrain solids and friction gate | match | `sim/terrain_hazards.rs:57-172`, `sim/terrain_ice_field.rs:186-188` | `c3:11099`, `:18086-18143`, `:12019-12026` | ice now gated by `hp>0 && level>=0.05`; radii/blast agree |
+| 53 | Tree sniper perch | match | `sim/stance_perch.rs`, `sim/pose.rs:90` | `c3:17806-17811` | climb and hang pose 5 |
+| 54 | Perch canopy cutaway | match | `battle/canopy_front.rs:27-94` | `c3:22213` | pass after all units; rows sampled per px |
+| 55 | Wall shading | match | `battle/terrain_wall.rs:60-194` | `c3:22228` | face/top/courses; flat face vs ramp |
+| 56 | Water shading and ripples | differs | `battle/terrain_water.rs:37-47`, `terrain_water_taint.rs:39-78`, `sim/water_taint.rs:28-54`, `sim/terrain_peel.rs:16-32`, `sim/attack.rs:80-90`, `sim/water_fx.rs:58-76` | `c3:22220`, `:24503-24626`, `:52-65`, `:5352-5364`, `:907-911`, `:11180-11204`, `:28009-28048` | taint producer, all four ripple sources and the kind-3 ring are now present; still differs: invented time-drifted shore wobble, line-band waves, cell-quantised fills, aquatic/climb wake gate, no Dragon leap landing ripple |
+| 57 | Ice shading | differs | `battle/terrain_ice.rs:43-109`, `terrain_ice_sheen.rs:14-72` | `c3:22224`, `:24629-24727` | sheen banded to 3 alphas at 8 px, separate lake tint, rim not `smoothstep` |
+| 58 | Grenadier death-drop | match | `sim/specials_apply.rs:133-163` | `c3:5092-5100` | 25%, fuse, blast 125 |
+| 59 | Zombie bite infects and raises | match | `sim/specials_apply.rs:31-70` | `c3:15320`, `:11049` | timers and raise agree |
+| 60 | Slime split, 3 generations | match | `sim/specials_apply.rs` `split_slime` | `c3:18998-19030` | halving and cap |
+| 61 | Boar/Cavalry toss, slow, heal | match | `sim/trample.rs:100-169`, `sim/specials_apply.rs:52-85` | `c3:307-364`, `:893-906`, `:341-350` | full radial sweep, `brace*j` recoil on `T<1`, heal gated by `0.05<=depth<0.75`, frozen excluded, 30-tick 0.6 Dust puff |
+| 62 | Win conditions and grace | match | `sim/battle_watch.rs:27-64` | `c3:10446-10457` | 1.2 s grace, draw |
+| 63 | Outcome bands | match | `sim/battle_watch.rs:70-79` | `c3` `jt()` | sub line `<band> in <time>` |
+| 64 | Result wording | match | `ui/result_copy.rs:10-30` | `1b` `_={left:…}` | verbatim |
+| 65 | Report card and tiles | match | `ui/result_card.rs`, `result_highlights.rs` | `1b` `report-card`, `c3:8993-9398` | 15 tile kinds from the kill ring |
+| 66 | Result-in animation | match | `ui/result.rs:137-152` | `1b` `@keyframes result-in` | duration, curve, scale |
+| 67 | Speed controls | match | none | none | both pause-only |
+| 68 | Period steps one tick | match | `run_keys.rs:59-65` | `1b` `"Period"===t.code` | no banking |
+| 69 | Digit slots and Backquote | match | `editor/keys.rs:25-31`, `ui/stats.rs` | `1b` `Digit[1-9]` | nth chip, three stat lines |
+| 70 | Mute persisted | match | `prefs.rs:32-77`, `app.rs:141-175` | `c3:7780`, `:7880` | same key and values |
+| 71 | Save/load drawing | match | none | bundle: mute only | both absent |
+| 72 | Undo/redo strokes | invented | `editor/history.rs`, `keys.rs:44-53` | zero `undo`/`ctrlKey` in `c3` | kept by user |
+| 73 | Draw/erase/wheel/C/Tab | match | `editor/pointer.rs`, `keys.rs:19-56` | `1b` hint, `c3:6959-6969` | bindings agree |
+| 74 | Erase as field sweep | match | `run_keys.rs:138-160`, `editor/sweep.rs:37-90` | `c3:6959-6969` | circle walk, cohort recount |
+| 75 | Brush cursor ring | match | `editor/cursor.rs`, `theme.rs:59-61` | `1b` `#brush`, `.erasing` | dashed erase ring |
+| 76 | Start pill style | match | `battle/chrome.rs:20-69` | `1b` `#start`, `.big-button` | fill/ink/type agree |
+| 77 | Fonts and theme | match | `ui/theme.rs:63-88` | `1b` Luckiest Guy + Roboto | fonts bundled, palette asserted |
+| 78 | Determinism and 5000×600 | match | `sim/battle_tests_sim.rs` | `REPORT.md` | code read, not run |
+| 79 | Audio mixer and gates | differs | `audio/mixer/play.rs:83-95`, `gates.rs:143-159`, `names.rs:22-36` | `c3:7205-7356`, `:7704-7729`, `:8150-8242` | 0.1 s window now keyed by voice/event/preset name; names without a modelled identity still share a key, and only 24 preset rows exist |
+| 80 | Audio sound set | differs | `audio/presets.rs`, `synth.rs`, `catalog.rs` | `c3:7205-7356` | 24 synth groups with 4 takes for 109 named mp3s; unshippable originals |
+| 81 | Kill ring 50 000 | match | `sim/kill_log.rs:16-24` | `c3:14307` | FIFO, deferred allocation |
+| 82 | Layer geometry cache | match | `visuals/store.rs:19-169`, `tests/layers_budget.rs` | `c3:22209` | OnceLock, static slices, under 16.7 ms |
+| 83 | Hill sprite | match | `visuals/hill.rs:91-184`, `hill_mound.rs` | `m527:468-478`, `c3:26339` | height/spread/wander exact; capped grain budget |
+| 84 | Skeleton rib cage and eye | differs | `visuals/skeleton.rs:22-25`, `:86-90`, `:103-125`, `draw.rs:139` | `c3:22213` (`SKELETON_*`), `:18439`, `:26286` | pinprick pupil exact (`rr*0.28` at `rr*0.15`); gaps still show the body under them (no erase op) |
+| 85 | Slime leap and squash | differs | `sim/slime.rs:93-192`, `effects/squash.rs:30-41`, `visuals/frame.rs:64-89` | `c3:18747-18924`, `:24102-24108`, `:26205-26227` | arc, jelly and whole-body hop squash now drawn; `gt` gait bounce and the `(1±vt)` coil still absent |
+| 86 | Pond electric shock (Frog) | missing | none | `c3:19497-19561` | no Frog prop or water-shock chain; WaterShock arm has no emitter |
+| 87 | Giant attacks | differs | `sim/giant_attack.rs:56-147`, `giant_hurl.rs:34-119`, `water_fx.rs:58-76`, `battle/effects/blasts.rs:45-64` | `c3:21467-21567`, `:21768-21883`, `:11198`, `:27863-27888` | stomp, swing, hurl and every kind-3 ring now present; `role>0` tree-carry and the Giant's hoist pose (`v_more.z`) unported, Dragon leap/kick Tramples absent |
 
-## Wave claims, re-verified
-
-Each claim from the newest wave, scored against the tree at `90e391f`. "partial" means part of the claim is in the code and the rest is not.
+## 3. Wave claims, verified
 
 | Claim | Verdict | Evidence |
 |---|---|---|
-| Giant stomp wind-up and second swing | match | `giant_attack.rs` runs the bundle's machine: `P` for 0.7 s, landing at `timer - 0.3` (`c3:21467-21506`), sub-state `1` for 0.09 s then the swing (`giant_swing.rs`, `c3:21509-21567`); the hurl sub-state `N` is the sibling not ported (row 87) |
-| Trample sweep with speed scaling | match | `trample.rs` is `v(t,i,e,p)` (`c3:307-364`): the same radial front-half-plane sweep, `j = min(1, speed/fullSpeed)` scaling damage, toss and knockback, `T` scaling stun, a Trample per victim, and the trampler slowed per hit until `minSpeed`. The brace recoil and Boar heal gate remain (row 61) |
-| Ripple sources and strengths | partial | strengths are exact where emitted (`water_fx.rs`): a blast `0.3*radius` at `-5` for kind 3 else `-3`, a Splash puff `4*(0.6+size)` at `-1.2*size`, a wake `max(3, 0.6r)` at `-min(0.12, 0.0012*speed)`, all deep-water gated (`c3:28015-28048`). The water explosion now raises its eight Splash puffs and kind-3 blast at 0.8 radius (`c3:11180-11204`), and the projectile splash sources at `c3:3774`/`:6443` are ported. Still missing: a peel drifting onto water (`c3:63`), the Boar's heal puff (`c3:899-905`), a Piranha bite (`c3:5356-5364`), a Dragon leap landing (`c3:1685`), and the wake's aquatic/climb gate |
-| Water taint spread and channel | partial | `terrain_mask_taint.rs` is the bundle's `taintAt`/`spreadTaint` cell for cell (same 8-neighbour order, 0.9/0.6 hash gates, 1.5 step with √2 diagonals, `taintSince` only on first catch, `taintEnds`), and the shader's blue channel is drawn as the 0.7 murk mix with its two 3×3 mean passes (`terrain_water_taint.rs`, `c3:24577-24626`, `:22220`). What is missing is the producer: no battle path calls `taint_at`/`spread`, so the channel stays zero and the murk never appears (`c3:819`, `:907-911`) |
-| Per-cell ice mask and crack with holes drawn | match | `IceField::cells_view` uploads `hp > 0` through two means plus each cell's crack (`c3:24695-24727`); `terrain_ice_cells` cuts mask holes from the sheet fill and hides the net inside them, and each net edge reads the crack at its midpoint (`terrain_ice.rs:43-109`). The sheen and lake tint remain approximations (row 57) |
-| Corpse feeding after all haulers | match | `colony_carry::step` banks only when `arrived >= wanted` in the 14 px ring and one hauler is in reach, the bundle's `if (Ut[q] < h) continue` (`c3:4621-4628`); the others are then sent home |
-| Alarm adjacency and remembered foe | match | `colony_defend::arm` tests the hill reach, the 30 px adjacency and the remembered foe, and `colony.rs` validates and clears the foe first (`c3:14810-14830`, `m527:177-198`) |
-| Per-unit water pace | match | `wade_pace` reproduces `wade` (`c3:12131-12138`) including the declared pace, the swim clamp and the depth formula, over the ice-gated `depthAt`; 8 of 22 defs declare a pace, the rest compute from their own depth and radius (row 12) |
-| Shockwave ring | partial | `effects/blasts.rs` draws the Shockwave at the shader's radius and width (`c3:22213` `v_shape == 10`, `:27872-27887`) with the bundle's alpha curve, as the bundle's `0.45`-squashed ellipse after the units (`:27882`, `:25494`), from the sim's published ring. Only the Giant's blasts are published (row 87) |
-| Audio name-level gates and budgets | match | `names.rs:71-99` carries all eight `perSecond` budgets, `burst` on `lightning-water` only, `always` on the two Roman charges, and `lightning-water`'s own row (0.2 / max 12 / priority 7 / jitter 0.15); each routed name reaches its gate (`voice.rs:101-120`, `route.rs:146-170`, `mixer.rs:105-121`), against `c3:7205-7356`. The 0.1 s start window is still keyed by preset, not name (row 79) |
-| Frame drain order | match | `events.rs:118-142` drains the whole ring into ONE frame; `frame.rs:38-97` routes every event, settles demand and `asked`, rank-sorts (stable on insertion order) and only then gates, the bundle's order at `c3:8152-8242` |
-| Landing sounds | match | `toss.rs:103-114`: Splash in deep water, Flop for an aquatic body out of it, Land otherwise, at `min(2, impact/400)·radius/9`; Piranha is the bundle's only `aquatic` brush (`c3:5185`), against `c3:11362-11374` |
-| Flamethrower versus Dragon flame | match | per-brush Flame magnitude, Flamethrower 1 and Dragon 3 (`attack_fire.rs:45-56`, `:105-116`, against `c3:4868`, `:1639`, `:1855`) |
-| Water edge offset | match | `EDGE_OFFSET` 0.1 added to the shore cut before the half-way test (`terrain_cells.rs:19`, `terrain_cells_outline.rs:17`), the shader's `t.r += 0.1` (`c3:22220`) |
-| Per-cell ice underlay | match | `terrain_ice_under.rs:45-133` merges every water row's deep channel on the shared lattice and tints each ice cell by it; `terrain_layer.rs:36-71` runs one merge per frame only when ice exists. Approximation: the bundle thresholds `level >= d` then box-blurs twice (`c3:24706-24710`), while this reads the field's already-softened deep channel |
-| Slime arc and jelly | partial | `hop_lift` reaches the renderer (`field.rs:111-114`, `draw.rs:93-101`), the jelly shear/stretch is drawn (`frame.rs:47-61`) and so is the hop squash with its landing pulses (`effects/squash.rs`, `frame.rs:64-86`); `gt`'s gait bounce and the coil scale are still absent (row 85) |
-| Skeleton socket eye | match | the eye white is `SOCKET` and the pupil `NECRO_EYE` for a skeleton (`skeleton.rs:32-45`), and the pinprick is the shader's `rr*0.28` at `(rr*0.15, 0)` from each socket's centre, generated from the eye's own loop (`skeleton.rs:99-142`, `c3:22213`) |
+| Taint producer, 30-tick spread and infection | match | `sim/water_taint.rs:20-54` is `c3:805-811`, `:819`, `:907-911`: 30-tick spread at 1.5, 30-tick per-unit stamp offset by index, 0.15/s catch, 25 s life. Deliberate extension: a plague corpse still seeps (`c3:850` skips dead) |
+| Boar heal gate | match | `specials_apply.rs:55-85` applies the `0.05<=depth<0.75`, non-frozen gate and 30-tick 0.6 Dust puff of `c3:893-906` |
+| Shield-brace recoil | match | `sim/defs.rs:21` + `unit-stats.json` Roman brace 40 (`c3:5549`), `trample.rs:148-155` applies `brace*j` when `T<1` (`c3:341-350`) |
+| Giant hurl incl. interrupted hold | match | `giant_hurl.rs:34-57` mass<2.5, airborne/prop, 20% roll (`c3:21768-21782`); `:60-119` lift, arc, 160 heal, swallow; release at `:67-71`/`toss.rs:91-95` matches `Y` (`:21880-21888`). Base mass, not live mass, gates the grab |
+| Ice friction gate | match | `terrain_ice_field.rs:186-188` is `hp>0 && level>=0.05` (`c3:12019-12026`), consumed at `terrain_hazards.rs:126`, `:157-161` |
+| Peel/Boar/Piranha ripple sources | match | `terrain_peel.rs:16-32` (`c3:52-65`), `specials_apply.rs:73-84` (`:898-906`), `attack.rs:80-90` (`:5352-5364`) emit through `water_fx::splash_puff`, the bundle's 4*(0.6+size)/-1.2*size splat |
+| Water-explosion kind-3 blast | match | `water_fx.rs:58-76` adds the 8 Splash puffs and kind-3 blast at 0.8 radius, with a `w.blasts` ring (`c3:11186-11198`) that `effects/blasts.rs` draws |
+| Per-name audio limiter | partial | `names.rs:22-36`, `gates.rs:143-159`, `play.rs:83-95` key named voices by name (`c3:7704-7729`, `:8238-8242`); events routed only to a preset still share `Key::Event`/`Key::Preset` |
+| Pinprick pupil | match | `skeleton.rs:22-25`, `:86-90`, `:103-125` draws `rr*0.28` at `(rr*0.15,0)` from each socket (`c3:22213`) |
+| Squashed ring after units | match | `effects/blasts.rs:14-39`, `:45-64` is `c3:27863-27888`; `field.rs:123-125` draws it after units (`c3:25488`, `:25494`) |
+| Slime squash | partial | `effects/squash.rs:30-41` reproduces the air/anticipation/landing terms (`c3:24102-24108`), `frame.rs:64-89` scales x by k and y by 1/k (`c3:26205-26227`); the wander coil and gait bounce remain |
+| Deterministic skeleton budget test | match | `visuals/tests/skeleton_bench.rs:63-110` asserts one unit's ops/fills/points × 5000, plus an ignored 16.7 ms local/100 ms CI wall check |
 
-## Kept divergences (user decisions)
+## Kept divergences
 
-Two divergences are deliberate and were kept by the user. They are listed so a later lane does not "fix" them:
+- **Undo/redo** (row 72): app-side history the reference never had; kept by the user.
+- **Reduced fear amplitude** (row 9): `fear::SCALE = 0.3`, kept by the user; half-lives and weights untouched.
+- **Water wobble drift** (row 56): `WOBBLE_DRIFT`, `battle/terrain_water.rs:33-47`, port invention; the shader's wobble has no time term.
+- **Plague corpse seepage** (row 6): `water_taint.rs:10-13`, port extension to the bundle's `alive` guard.
 
-- **Undo/redo** (row 72, invented): app-side history the reference never had. Kept by the user.
-- **Reduced fear amplitude** (row 9): `fear::SCALE = 0.3` on every splat and every per-unit fear weight, so a pile of bodies moves morale without routing an army. The half-lives and the extracted weights are untouched. Kept by the user.
+## Remaining player-noticeable differences, most visible first
 
-One earlier invention was not kept and is gone: **spawn dust** (row 49). `spawnUnit` (`c3:6895-6942`) emits no puff, and `src/battle/effects/spawn.rs` no longer emits one either.
+1. **Every sound is a reconstruction** (rows 79-80) - unshippable asset: 109 named mp3s are absent, so 24 synth groups stand in and names without a modelled identity share one limiter key.
+2. **Water and ice surfaces are approximate** (rows 56-57) - missing engine primitive: per-pixel shader lighting becomes 8-16 px cell fills and line-band waves; the shore wobble is time-drifted (invented).
+3. **A skeleton's rib gaps show the body through them** (row 84) - missing engine primitive: `rune::Shape` has no erase op for the bundle's `acc *= 1.0 - hole`.
+4. **Beast motion stops where the published channels end** (rows 34-36, 85 and the blocked list) - unpublished channel: `v_pose.w`, `v_more.y/z/w`, `v_spring.y/z/w` and the naked bit are never sent by `snapshot_motion.rs`.
+5. **The Giant's hurl lacks its hoist pose and tree carry** (row 87) - unpublished channel (`v_more.z`) plus unported behaviour with symbol (`giant_attack.rs`, no `role>0` branch).
+6. **The Frog's pond shock never fires** (row 86) - missing reference state: no Frog brush, so the `c3:19497-19561` chain and its WaterShock emitter have no source.
+7. **The Slime's gait bounce and coil scale are absent** (row 85) - unported behaviour with symbol (`visuals/frame.rs` `jelly`/`squash`, `battle/effects/squash.rs`).
+8. **The rest of the reference water pass is unported** (row 56) - unported behaviour with symbol (`water_taint.rs` covers only taint/Boar): burning-unit and kindled Steam, the AntHill's 30*min(1,depth) water damage and 20-tick Splash puff, and the wake sound (`c3:856-868`, `:870-881`, `:882-892`, `:912-922`).
+9. **The wake ignores aquatic and climbing bodies** (row 56) - unpublished channel: `water_fx`/`terrain_hazards` use `depthAt`, the bundle's `wetAt` reads `depthUnder` and skips `z>0 || climb>0` (`c3:12250-12256`).
+10. **No Dragon leap or rear-kick Trample** (rows 56, 87) - unported behaviour with symbol: no Dragon state exists, so `c3:1695`, `:1738` and the leap landing ripple have no emitter.
 
-## Invented behaviour and who asked for it
+## Blocked fields and primitives
 
-| Behaviour | Row | Who asked | State |
-|---|---|---|---|
-| Undo/redo strokes | 72 | the user, who kept it | present |
-| Reduced fear amplitude | 9 | the user, who kept it | present (a scaled port, so the row is `differs`, not `invented`) |
-| Wobble drift on the water shore | 56 | the port, not the bundle | present (`WOBBLE_DRIFT`, `src/battle/terrain_water.rs:33-47`); the shader's wobble has no time term |
-
-## Closable from the bundle
-
-The bundle names the value or symbol and our code has not used it yet. Each names the file it would touch.
-
-- **Water taint producer**: the field and channel exist, but nothing stamps them. The bundle taints a plagued unit's cell (`(tick+i) % 30 == 0 && taintAt(...)`, `c3:907-911`, 25 s life at `:805`) and spreads every 30 ticks (`c3:819`). `WaterField::infect`/`spread` (`src/sim/terrain_mask_taint.rs:52-59`) have no caller; the hook belongs in the plague/step path.
-- **Shockwave for every kind-3 blast**: `writeBlasts` reads the whole `t.blasts` ring (`c3:27863-27888`), and a water explosion adds a kind-3 blast at 0.8 radius (`c3:11198`). This port publishes only the Giant's two (`src/sim/stomp.rs`, `giant_swing.rs`), so `water_fx::explosion` (`src/sim/water_fx.rs:58-72`) should add to `w.blasts` too; the effects pass draws every kind-3 request the ring carries, whatever its source.
-- **Giant hurl**: sub-state `N` grabs a victim lighter than 2.5 and throws it (`c3:21768-21782`, `:21860-21883`); `src/sim/giant_attack.rs` has no such phase.
-- **Shield brace**: `shield.brace` is 40 on the drilled shield (`c3:5549`) and 0 on the other (`c3:15931`); a blocked trample recoils `P * j` onto the trampler (`c3:341-350`). `assets/data/unit-stats.json` and `src/sim/defs.rs` carry no brace, and `src/sim/trample.rs` has no recoil.
-- **Boar heal gate and puff**: heal only while `depthAt < 0.75`, not on a frozen cell, and add the 30-tick Dust puff (`c3:893-906`); `src/sim/specials_apply.rs:49-61` tests footprint wetness only and adds no puff.
-- **Per-name 0.1 s limiter**: the bundle keys `recent`/`allow` by sound name (`c3:8238-8240`, `:7723-7729`). Ours keys them by preset (`src/audio/mixer/play.rs:83-94`, `src/audio/gates.rs:99-123`), so names sharing a preset share one window.
-- **The other Trample emits**: size 3 at a leap landing (`c3:1695`) and 2.5 at a rear kick (`c3:1738`) are the Dragon's leap and kick states, and this port has no Dragon leap or rear-kick state (its only leap is the Slime's, `slime.rs`, which emits Hop). Only the Boar/Cavalry sweep and Giant-stomp Tramples are emitted here (`trample.rs`, `stomp.rs`).
-
-## Blocked on unpublished state
-
-Behaviour that needs a field the snapshot does not publish. `Snapshot`/`SnapUnit`/`SnapMotion` carry the animation channels listed in `src/sim/snapshot_motion.rs`; these fields are not among them.
-
-| Field | What it blocks | Where the reference reads it |
-|---|---|---|
-| `v_pose.w` (signature move) | a Cheetah's sprint/crouch/leap, a Giant's club swing | `c3:22213` (`sprint = clamp(pose.w)`, `crouch = max(-pose.w)`, `leaping = pose.w > 1`) |
-| `v_more.y` | an Ape's arm smash and its elbow bend `APE_ELBOW * (1 - up)` | `c3:22213` `apeBean` (`float up`, `float a = more.y`) |
-| `v_more.z` | a Giant's stomp lift (3..4), its hoist and throw (0..2) | `c3:22213` `giantBean` (`stompT = more.z - 3`, `lift = more.z`) |
-| `v_more.w` | a Sniper's bolt, a Roman's shield drum, a Knight's lance thrust, a Cheetah's pant, a Giant's burning club, a Horse's run phase | `c3:22213` (`bolt = sin(PI * clamp(more.w))`, `pant = more.w`, the club's `more.w`) |
-| `v_spring.y` | lying dead: the body drop and folded legs of a Boar, Cheetah, Ape, Giant | `c3:22213` (`lying = v_spring.y`, `BOAR_LIE_DROP`, `CHEETAH_LIE_DROP`, `APE_LIE_DROP`) |
-| `v_spring.z` | the waterline drawn across a standing unit, and the ripple where it meets it | `c3:22213` (`waterG = v_spring.z / v_radius`, the in-water block) |
-| `v_spring.w` | a unit's swimming pose | `c3:22213` (`swimming = v_spring.w`) |
-| the naked / hatless bit | a Boar's or Cheetah's burnt-fur skin mix `mix(NAKED_SKIN, base, undead ? 0.45 : 0)`; `Motion.naked` is hard false | `c3:22213` `boarBean`/`cheetahBean`, `v_shape & 64` |
-
-Two more are blocked on a primitive or an asset, not a field:
-
-- **The skeleton's see-through gaps**: `rune::Shape` has no erase or mask op, so the shader's `acc *= 1.0 - hole` (`c3:22213`) cannot be drawn; the cage is the same region as even-odd holes and the difference is documented in `src/visuals/skeleton.rs:1-8`.
-- **A Frog brush**: the reference's Frog is a prop (`faction: Props`, `unpaintable`, `c3:19575-19610`), and this port has none. That blocks the Frog's rot overlay (row 35) and the pond-shock emitter (row 86).
-
-## Inherently absent
-
-- **Audio sound set** (row 80): the reference plays 109 named sounds from a bank of 255 mp3s fetched at runtime (`c3:7205-7356`, `c3:7927-7958`). The files are the original author's assets, this repo ships no original assets, and the index exposes only file names, so even the durations are unavailable without the bytes. The 24 synthesised preset rows are the honest reconstruction; timbre is the residual.
-
-## Top remaining visible gaps
-
-1. **Every sound is a reconstruction** (rows 79-80): 109 reference names are 24 synthesised preset groups with four takes each, and the 0.1 s limiter is per preset rather than per name. The reference mp3s cannot ship.
-2. **The water taint never appears** (row 56): the spread model, the shader channel and the murk mix are ported, but no battle path stamps or spreads taint, so the plague's murk is never drawn.
-3. **Water and ice shading are still approximate** (rows 56-57): waves are line bands, the ripple, sheen, shore and taint are quantised cell fills, the shore wobble is time-drifted (invented), and the ice sheen/tint are banded rather than per-pixel.
-4. **Risen bodies are only partly undead** (rows 35, 84): the cage draws with holes but cannot erase what is under it (no mask path), the Frog's overlays are unreachable (no Frog brush), and the naked mix has no published flag.
-5. **Beast motion stops where the published channels end** (row 36 and the Blocked list): the Cheetah's crouch, the Ape's arm smash, the Giant's stomp lift, lying dead, the waterline and the swimming pose are correct formulas nobody can reach.
-6. **The Giant cannot hurl** (row 87): its third attack sub-state is unported, and only its blasts publish a Shockwave, so a water explosion draws none.
-7. **The Frog's pond shock has no port** (row 86), and with no emitter the WaterShock audio arm never plays.
-8. **The Slime's gait bounce is absent** (row 85): the arc, jelly and hop squash draw, the walk's own body bounce and coil scale do not.
+`Snapshot`/`SnapUnit`/`SnapMotion` (`sim/snapshot_motion.rs`) carry none of: `v_pose.w` (Cheetah sprint/crouch/leap, Giant swing), `v_more.y` (Ape smash/elbow), `v_more.z` (Giant stomp/hoist), `v_more.w` (Sniper bolt, Roman drum, Knight lance, Giant club, Horse run), `v_spring.y` (lying dead), `v_spring.z` (waterline), `v_spring.w` (swimming), the naked/hatless bit. Two more: no erase op in `rune::Shape` (`c3:22213` `acc *= 1.0 - hole`), and no Frog brush (`c3:19575-19610`).
 
 ## Could not judge
 
-- Whether the bundle pre-mixes a team tint into a unit's `look.color`; it passes `look.color` (`c3:15788`) and no team-mix path was located, so rows 42 and 46 are scored on the per-unit colour alone.
-- Whether the bundle animates puffs while paused; pause handling for the effects pass was not traced.
-- Exact spawn density beyond the area/spacing rule; the reconstructed `brushSpacing` values are used.
-- Audio timbre: the reference's sample files are not shipped, so the SFX are reconstructions of the extracted volume/priority/rate numbers only.
-- Whether the regenerated geometry changed any default silhouette: the SDF test was read, not run, and this pass builds nothing.
-- The two benches (`effects_bench`, `field_bench`) and every test-cited row: this pass read their code, and did not build or run them.
+No build, no test run, no GUI launch. Whether the bundle pre-mixes team tint into `look.color` (`c3:15788` shows none), whether puffs animate while paused, exact spawn density, original audio timbre, and any regenerated-geometry default silhouette are unmeasured. All test-cited rows are code readings.
 
 ## Verdict
 
-Of 87 scored behaviours, 75 match, 10 differ, 1 is missing and 1 is invented. Full parity is not reached: the residual is the unshippable sample bank, the unpublished shader channels, the missing erase/mask primitive, and the named unported behaviours (the water-taint producer, the Giant's hurl and the non-Giant Shockwave sources, the Frog's pond shock, the shield-brace recoil, the Boar's heal gate and the Slime's gait bounce).
+Of 87 rows, 76 match, 9 differ, 1 is missing and 1 is invented. Full parity is not reached: the original mp3 bank cannot ship, the renderer has no per-pixel or erase primitive, the snapshot omits the animation channels the bundle's beast and Giant poses read, and the Frog chain, Dragon states and the remaining water-pass branches stay unported.

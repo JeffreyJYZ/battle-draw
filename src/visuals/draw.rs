@@ -87,7 +87,10 @@ pub fn draw_layers(
     };
     let mut f = Frame::new(feet, facing, quad);
     if brush.0 == BRUSH_SLIME {
-        f = f.jelly(m.sway).squash(m.squash);
+        f = f
+            .jelly(m.sway)
+            .squash(m.squash)
+            .slime_gait(m.walk_phase, m.stride);
     }
     // A part whose own extent is under half a pixel at this unit's size is not visible; the body
     // layer is always drawn, so a unit is never a hole.

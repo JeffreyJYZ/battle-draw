@@ -21,6 +21,11 @@ pub enum DustKind {
     Dust,
     /// The landing splash when the body comes down in water.
     Splash,
+    /// Steam off a hot body standing in water (`c3e6031.pretty.js:859-881`).
+    /// The reference gives steam its own particle ring; this port keeps it in
+    /// the same request ring as the other puffs, drawn as the effects layer's
+    /// `Puff::Steam`.
+    Steam,
 }
 
 /// One recorded request: anchor, fan direction, size and kind. There is no
