@@ -1,6 +1,8 @@
 //! The demo's own gate: a finished battle lays out, an unfinished one does not.
 
 use super::*;
+use crate::types::Screen;
+use rune::{Env, Runtime, Tx};
 
 #[test]
 fn the_result_layout_gate_really_fails_an_unfinished_battle() {
@@ -24,6 +26,76 @@ fn a_finished_normal_battle_passes_the_gate() {
     state.start_battle();
     assert!(run::run_to_result(&mut state, MAX_SIM_FRAMES, true));
     assert!(layout_result(state));
+}
+
+#[test]
+fn the_demo_flags_parse_to_their_modes() {
+    let parse = |args: &[&str]| Launch::parse(args.iter().map(|a| a.to_string()));
+    assert_eq!(parse(&[]), Launch::Normal);
+    assert_eq!(parse(&["--demo"]), Launch::Demo);
+    assert_eq!(
+        parse(&["--demo-window"]),
+        Launch::DemoWindow(DemoScreen::Battle)
+    );
+    assert_eq!(
+        parse(&["--demo-window=result"]),
+        Launch::DemoWindow(DemoScreen::Result)
+    );
+    // Unrelated Rune flags are not a demo, and the last demo flag wins.
+    assert_eq!(parse(&["--snap", "capture.png"]), Launch::Normal);
+    assert_eq!(
+        parse(&["--demo", "--demo-window=result"]),
+        Launch::DemoWindow(DemoScreen::Result)
+    );
+}
+
+#[test]
+fn a_normal_launch_asks_for_no_demo_window() {
+    let parse = |args: &[&str]| Launch::parse(args.iter().map(|a| a.to_string()));
+    // `main` only overrides the initial state when this is `Some`, so the ordinary app
+    // gets exactly the state it always got.
+    assert_eq!(parse(&[]).window_screen(), None);
+    assert_eq!(parse(&["--demo"]).window_screen(), None);
+    // A near miss is the normal app, never a silently different screen.
+    assert_eq!(parse(&["--demo-window=bogus"]).window_screen(), None);
+}
+
+#[test]
+fn the_window_demo_opens_on_the_battle_screen() {
+    let mut state = window_state(DemoScreen::Battle);
+    assert_eq!(state.screen, Screen::Battle, "not opened on the battle");
+    assert!(state.battle.is_some(), "no battle in the demo window");
+    assert!(!state.paused, "the battle window opened paused");
+    // Unattended: no key or pointer event, yet the same poll the window runs ticks it.
+    let mut tx = Tx::default();
+    for i in 0..3 {
+        run::poll(&mut state, 1.0 / 60.0 * f64::from(i + 1), &mut tx);
+    }
+    assert!(state.ticks > 0, "the window demo never ticked the sim");
+    assert_eq!(state.screen, Screen::Battle);
+    let mut rt = Runtime::new(state, app::view, (W, H), Env::default());
+    rt.frame(0.0);
+    let keys: Vec<String> = rt.elements().into_iter().filter_map(|e| e.key).collect();
+    assert!(
+        keys.iter().any(|k| k == "battle"),
+        "the battle screen did not draw: {keys:?}"
+    );
+}
+
+#[test]
+fn the_window_demo_holds_on_the_result_screen() {
+    let state = window_state(DemoScreen::Result);
+    assert_eq!(state.screen, Screen::Result, "not held on the result");
+    assert!(state.outcome.is_some(), "no outcome to hold");
+    let mut rt = Runtime::new(state, app::view, (W, H), Env::default());
+    for i in 0..RESULT_FRAMES {
+        rt.frame(1.0 / 60.0 * f64::from(i + 1));
+    }
+    assert_eq!(rt.state.screen, Screen::Result, "the result window moved");
+    assert!(
+        crate::demo_rows::has_result(&rt.elements()),
+        "the result screen did not draw"
+    );
 }
 
 #[test]
