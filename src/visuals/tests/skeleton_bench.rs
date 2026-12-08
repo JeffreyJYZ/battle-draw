@@ -10,7 +10,8 @@
 
 use crate::types::Vec2;
 use crate::visuals::*;
-use rune::shape::Op;
+
+use super::layers_fixture::counts;
 
 /// The reference's own crowd size (`REPORT.md`).
 const UNITS: usize = 5000;
@@ -42,22 +43,6 @@ fn draw(sh: &mut rune::Shape, n: usize) {
             skeleton(),
         );
     }
-}
-
-/// A built shape's `(ops, fills, points)`: every stroke's points and every fill contour's.
-fn counts(sh: &rune::Shape) -> (usize, usize, usize) {
-    let (mut fills, mut points) = (0usize, 0usize);
-    for op in &sh.ops {
-        match op {
-            Op::FillCompound { contours, .. } | Op::FillCompoundGradient { contours, .. } => {
-                fills += 1;
-                points += contours.iter().map(Vec::len).sum::<usize>();
-            }
-            Op::Stroke { points: pts, .. } => points += pts.len(),
-            _ => {}
-        }
-    }
-    (sh.ops.len(), fills, points)
 }
 
 #[test]

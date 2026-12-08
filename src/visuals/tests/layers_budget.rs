@@ -1,8 +1,13 @@
 //! The ink rim's budget: how many ops a unit may add, and what 5000 of them cost.
 //!
 //! Split from `layers_ink.rs` so the rim's own behaviour and its cost stay two readable files.
+//!
+//! The always-run test holds the deterministic work: one unit's ops, layers and points against
+//! the generator's budgets, and that 5000 units are exactly 5000 of one. Wall time depends on the
+//! machine's load while the suite runs in parallel, so the 60 Hz check is a bench, `#[ignore]`d
+//! like `skeleton_bench`: `cargo test --lib layers_budget -- --ignored --nocapture`.
 
-use super::layers_fixture::{draw_at, ops_of};
+use super::layers_fixture::{counts, draw_at, ops_of};
 use crate::types::Vec2;
 use crate::visuals::*;
 use rune::shape::Op;
@@ -71,97 +76,102 @@ fn ink_is_drawn_under_its_own_fill_so_no_part_loses_its_edge() {
     );
 }
 
+/// The reference's own crowd size (`REPORT.md`: a 5000-unit field).
+const UNITS: usize = 5000;
+
+/// Draw `n` of one unit kind into `sh`, each at its own spot on a 100-wide grid: the same unit
+/// everywhere, so a count over the field is exactly `n` of one.
+fn draw(sh: &mut rune::Shape, n: usize, brush: u32, step: Step, motion: Motion) {
+    for i in 0..n as u32 {
+        crate::visuals::draw_unit_pose(
+            sh,
+            BrushId(brush),
+            Pose::Rest,
+            Vec2 {
+                x: (i % 100) as f32 * 12.0,
+                y: (i / 100) as f32 * 12.0,
+            },
+            0.0,
+            26.0,
+            (0.5, 0.5, 0.5),
+            step,
+            motion,
+        );
+    }
+}
+
+/// The two draws the frame pays: the resting crowd, and the worst unit the file carries (a risen
+/// Roman with every layer live, at a full stride).
+fn kinds() -> [(&'static str, u32, Step, Motion); 2] {
+    [
+        ("resting units", 0, Step::Left, Motion::REST),
+        (
+            "worst units",
+            3,
+            Step::of_phase(0.4),
+            Motion {
+                stride: 1.0,
+                undead: true,
+                ..Motion::REST
+            },
+        ),
+    ]
+}
+
 #[test]
+fn drawing_5000_units_stays_within_its_op_budget() {
+    // One unit's own cost against the generator's budgets, then 5000 of it: a count that is not
+    // 5000 of one means per-unit state leaked or a layer was dropped when the field is crowded.
+    for (what, brush, step, motion) in kinds() {
+        let mut one = rune::Shape::new();
+        draw(&mut one, 1, brush, step, motion);
+        let (ops, layers, points) = counts(&one);
+        assert!(ops <= MAX_OPS, "{what} draw {ops} ops, over {MAX_OPS}");
+        assert!(
+            layers <= MAX_LAYERS,
+            "{what} draw {layers} layers, over {MAX_LAYERS}"
+        );
+        assert!(points > 0, "{what} drew no points");
+        let mut all = rune::Shape::new();
+        draw(&mut all, UNITS, brush, step, motion);
+        assert_eq!(
+            counts(&all),
+            (ops * UNITS, layers * UNITS, points * UNITS),
+            "5000 {what} are not 5000 of one"
+        );
+    }
+}
+
+#[test]
+#[ignore = "wall clock: run alone, cargo test --lib layers_budget -- --ignored --nocapture"]
 fn drawing_5000_units_stays_cheap() {
     use std::time::Instant;
-    // The reference's own crowd size (`REPORT.md`: a 5000-unit field). Report the cost with the ink
-    // on, which is what the frame pays now that every part is inked.
-    //
     // One warm-up pass first, then the best of three: the first build pays for the allocator's
     // pages and the shape's own growth, which is not the per-frame cost being measured.
-    let build = || -> (usize, f64) {
-        let mut sh = rune::Shape::new();
-        let t = Instant::now();
-        for i in 0..5000u32 {
-            crate::visuals::draw_unit_pose(
-                &mut sh,
-                BrushId(0),
-                Pose::Rest,
-                Vec2 {
-                    x: (i % 100) as f32 * 12.0,
-                    y: (i / 100) as f32 * 12.0,
-                },
-                0.0,
-                26.0,
-                (0.5, 0.5, 0.5),
-                Step::Left,
-                Motion::REST,
-            );
-        }
-        (sh.ops.len(), t.elapsed().as_secs_f64() * 1000.0)
-    };
-    let _ = build();
-    let (mut ops, mut ms) = (0usize, f64::MAX);
-    for _ in 0..3 {
-        let (n, t) = build();
-        ops = n;
-        ms = ms.min(t);
+    for (what, brush, step, motion) in kinds() {
+        let build = || -> f64 {
+            let mut sh = rune::Shape::new();
+            let t = Instant::now();
+            draw(&mut sh, UNITS, brush, step, motion);
+            t.elapsed().as_secs_f64() * 1000.0
+        };
+        let _ = build();
+        let ms = (0..3).map(|_| build()).fold(f64::MAX, f64::min);
+        println!("5000 {what}: {ms:.1} ms");
+        // A frame's build must stay inside the 16.7 ms a 60 Hz tick has: 5000 units is the
+        // reference's own crowd size, so this is the worst case, not a normal frame.
+        //
+        // A shared CI runner is several times slower than a dev machine and runs the suite's
+        // other tests beside this one, so there the bound is a smoke check against a real
+        // regression, not the 60 Hz target; the local run keeps the strict one.
+        let budget = if std::env::var_os("CI").is_some() {
+            100.0
+        } else {
+            16.7
+        };
+        assert!(
+            ms < budget,
+            "5000 {what} took {ms:.1} ms, over the {budget:.1} ms budget"
+        );
     }
-    println!(
-        "5000 units: {ops} ops in {ms:.1} ms ({:.0} ops/unit)",
-        ops as f64 / 5000.0
-    );
-    assert!(ops > 0, "nothing was drawn");
-    // A frame's build must stay inside the 16.7 ms a 60 Hz tick has, with the ink on: 5000 units is
-    // the reference's own crowd size, so this is the worst case, not a normal frame. (It was 17.8 ms
-    // when each loop's points were pushed one at a time and the list reallocated as it grew; the
-    // loop is now built at its exact length, which is most of the win.)
-    //
-    // A shared CI runner is several times slower than a dev machine and runs the suite's other
-    // tests beside this one, so there the bound is a smoke check against a real regression, not
-    // the 60 Hz target; the local run keeps the strict one.
-    let budget = if std::env::var_os("CI").is_some() {
-        100.0
-    } else {
-        16.7
-    };
-    assert!(
-        ms < budget,
-        "5000 units took {ms:.1} ms to build, over the {budget:.1} ms budget"
-    );
-
-    // The worst unit the file carries: a risen Roman, every layer live (its kit, its rim, the
-    // risen rot) at a full stride. This is the frame cost, not a typical one.
-    let worst = || -> f64 {
-        let mut sh = rune::Shape::new();
-        let t = Instant::now();
-        for i in 0..5000u32 {
-            crate::visuals::draw_unit_pose(
-                &mut sh,
-                BrushId(3),
-                Pose::Rest,
-                Vec2 {
-                    x: (i % 100) as f32 * 12.0,
-                    y: (i / 100) as f32 * 12.0,
-                },
-                0.0,
-                26.0,
-                (0.5, 0.5, 0.5),
-                Step::of_phase(0.4),
-                Motion {
-                    stride: 1.0,
-                    undead: true,
-                    ..Motion::REST
-                },
-            );
-        }
-        t.elapsed().as_secs_f64() * 1000.0
-    };
-    let _ = worst();
-    let worst_ms = (0..3).map(|_| worst()).fold(f64::MAX, f64::min);
-    println!("5000 risen Romans: {worst_ms:.1} ms");
-    assert!(
-        worst_ms < budget,
-        "5000 risen Romans took {worst_ms:.1} ms, over the {budget:.1} ms budget"
-    );
 }
