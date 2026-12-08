@@ -135,6 +135,40 @@ mod tests {
         assert!(row_with_key(&rows, "counts").is_some());
     }
 
+    /// The reference's midline is a 2 px dotted rule, not a solid divider
+    /// (`#midline{border-left:2px dotted rgba(0,0,0,.22)}`), so it is a dot every 4 px.
+    #[test]
+    fn the_midline_is_dotted_at_the_reference_pitch() {
+        let rows = dump(team_battle(), SIZE);
+        let dots = rows
+            .iter()
+            .filter(|r| {
+                let row = r.trim_start();
+                row.starts_with("midline-dot-")
+            })
+            .count();
+        assert_eq!(dots, (SIZE.1 / chrome::MIDLINE_PERIOD).ceil() as usize);
+    }
+
+    /// `#controls{right:14px;top:10px}` with two 34 px buttons 8 px apart.
+    #[test]
+    fn the_controls_keep_the_reference_inset() {
+        let rows = dump(team_battle(), SIZE);
+        let c = rect_of(row_with_key(&rows, "controls").expect("no controls"));
+        assert_eq!(c[0], SIZE.0 - 14.0 - 76.0);
+        assert_eq!(c[1], 10.0);
+    }
+
+    /// Team labels sit on the reference's 50 px line.
+    #[test]
+    fn the_team_labels_sit_on_the_reference_line() {
+        let rows = dump(team_battle(), SIZE);
+        for key in ["team-red", "team-blue"] {
+            let r = rect_of(row_with_key(&rows, key).expect(key));
+            assert_eq!(r[1], chrome::TEAM_LABEL_Y, "{key} is off the line");
+        }
+    }
+
     #[test]
     fn paused_draws_the_pill() {
         let mut s = team_battle();

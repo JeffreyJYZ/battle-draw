@@ -85,7 +85,10 @@ fn chart_panel(outcome: &Outcome) -> El {
 /// The plot itself, or an empty placeholder when nothing has been sampled yet.
 fn plot(outcome: &Outcome, plot_w: f32) -> El {
     let host = col().key("report-plot").w(plot_w);
-    let Some(layout) = chart::layout(&outcome.series, plot_w) else {
+    // The reference's plot height at this width, capped so the card's last row (the
+    // highlight tiles) stays inside the card at 1280x720.
+    let plot_h = chart_scale::height_for(plot_w).min(rt::CHART_MAX_H);
+    let Some(layout) = chart::layout(&outcome.series, plot_w, plot_h) else {
         return host.h(chart_scale::H_NARROW);
     };
     host.h(layout.height)

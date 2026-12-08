@@ -48,11 +48,14 @@ pub struct Layout {
     pub t_end: f32,
 }
 
-/// The plot at `width` points: `Lt()` (`:9970-10036`). None for an empty series.
-pub fn layout(series: &[(f32, u32, u32)], width: f32) -> Option<Layout> {
+/// The plot at `width` points and `height`: `Lt()` (`:9970-10036`). None for an empty series.
+///
+/// The height is the caller's, so the result card can pass a fit-capped value while
+/// [`s::height_for`] keeps the reference's own choice for tests and other screens.
+pub fn layout(series: &[(f32, u32, u32)], width: f32, height: f32) -> Option<Layout> {
     let last = *series.last()?;
     let w = width.max(s::MIN_W);
-    let h = s::height_for(w);
+    let h = height;
     let [l, r, t, b] = s::PAD;
     let t_end = last.0.max(1.0);
     let mut peak = 1u32;

@@ -5,20 +5,19 @@
 //! wounded unit's size is the regression it removes, so each has its own test.
 
 use super::field_fixture::{
-    all_points, bbox, close, drawn_width, fills, order, render, same_rgb, snap, unit,
+    H, all_points, bbox, close, drawn_width, fills, ink_bbox, order, render, same_rgb, snap, unit,
 };
 use crate::battle::field::shape;
 use crate::sim::pose;
 use crate::ui::theme as t;
-use rune::shape::Op;
 
 #[test]
 fn two_radii_draw_at_two_sizes() {
     let small = render(&snap(vec![unit(0, 300.0, 6.0)]));
     let big = render(&snap(vec![unit(0, 300.0, 19.0)]));
     let (ws, wb) = (drawn_width(&small), drawn_width(&big));
-    // The quad is `3 * radius` across and the ink fills most of it: a giant must read as
-    // several times a soldier, which one fixed 16 px blob could never do.
+    // The quad is `6 * radius` across (`UNIT_EXTENT` is ±3 radii) and the ink fills most of
+    // it: a giant must read as several times a soldier, which one fixed 16 px blob could never do.
     assert!(wb > ws * 2.5, "giant {wb:.1} px vs soldier {ws:.1} px");
     // The drawn size tracks the quad, not a constant: doubling the radius doubles the ink.
     let dbl = render(&snap(vec![unit(0, 300.0, 12.0)]));
@@ -27,6 +26,26 @@ fn two_radii_draw_at_two_sizes() {
         close(wd, ws * 2.0),
         "12 px radius drew {wd:.1}, want {:.1}",
         ws * 2.0
+    );
+}
+
+#[test]
+fn a_soldier_reads_at_the_reference_proportion_of_the_canvas() {
+    // The reference unit's ink is ~28 px tall in a 786 px window (`05-battle-drawing.png`,
+    // the single soldier blob), about 3.6% of the canvas. At radius 8.63 a soldier's ink is
+    // 2.54 body radii, so it must land in the same band, never as a speck.
+    let r = 8.63;
+    let sh = render(&snap(vec![unit(0, 300.0, r)]));
+    let (_, _, _, h) = ink_bbox(&sh);
+    let ratio = h / H;
+    assert!(
+        (0.02..0.05).contains(&ratio),
+        "a soldier is {h:.1} px tall = {ratio:.3} of the canvas"
+    );
+    // It is drawn at its real body height: over half its 4-radii quad and under it.
+    assert!(
+        h > 2.0 * r && h < 4.0 * r,
+        "soldier ink {h:.1} px for r={r}"
     );
 }
 

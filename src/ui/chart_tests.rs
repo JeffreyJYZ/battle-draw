@@ -6,14 +6,19 @@ fn series() -> Vec<(f32, u32, u32)> {
     vec![(0.0, 10, 8), (0.25, 9, 8), (0.5, 7, 6), (0.75, 4, 3)]
 }
 
+/// The layout at the reference's own height for the width.
+fn lay(series: &[(f32, u32, u32)], width: f32) -> Option<Layout> {
+    layout(series, width, s::height_for(width))
+}
+
 #[test]
 fn an_empty_series_has_no_layout() {
-    assert!(layout(&[], 500.0).is_none());
+    assert!(lay(&[], 500.0).is_none());
 }
 
 #[test]
 fn one_point_lays_out_without_a_line_segment() {
-    let l = layout(&[(2.0, 5, 3)], 500.0).unwrap();
+    let l = lay(&[(2.0, 5, 3)], 500.0).unwrap();
     assert_eq!(l.lines[0].len(), 1, "a single sample is one point");
     assert_eq!(l.ends[0].count, 5);
     assert_eq!(l.t_end, 2.0);
@@ -21,17 +26,17 @@ fn one_point_lays_out_without_a_line_segment() {
 
 #[test]
 fn equal_series_do_not_divide_by_zero() {
-    let l = layout(&[(0.0, 0, 0), (1.0, 0, 0)], 500.0).unwrap();
+    let l = lay(&[(0.0, 0, 0), (1.0, 0, 0)], 500.0).unwrap();
     assert!(l.rows.len() >= 2, "a flat plot still has a grid");
     assert!(l.ticks.iter().all(|t| t.x.is_finite()));
 }
 
 #[test]
 fn the_plot_is_the_references_size_and_padding() {
-    let l = layout(&series(), 300.0).unwrap();
+    let l = lay(&series(), 300.0).unwrap();
     assert_eq!(l.width, 300.0);
     assert_eq!(l.height, s::H_NARROW);
-    let wide = layout(&series(), 560.0).unwrap();
+    let wide = lay(&series(), 560.0).unwrap();
     assert_eq!(wide.height, s::H_WIDE);
     // The first gridline sits at the top padding, the zero axis near the bottom padding.
     let top = wide.rows.last().unwrap();
@@ -43,14 +48,14 @@ fn the_plot_is_the_references_size_and_padding() {
 
 #[test]
 fn the_zero_baseline_is_the_only_axis_row() {
-    let l = layout(&series(), 560.0).unwrap();
+    let l = lay(&series(), 560.0).unwrap();
     assert_eq!(l.rows.iter().filter(|r| r.axis).count(), 1);
     assert_eq!(l.rows[0].label, "0");
 }
 
 #[test]
 fn lines_are_steps_not_diagonals() {
-    let l = layout(&series(), 560.0).unwrap();
+    let l = lay(&series(), 560.0).unwrap();
     // Every sample contributes a horizontal run then a vertical run, so two samples give
     // four points and each horizontal pair shares its y.
     let line = &l.lines[0];
@@ -61,7 +66,7 @@ fn lines_are_steps_not_diagonals() {
 
 #[test]
 fn the_end_marker_prints_the_final_count() {
-    let l = layout(&series(), 560.0).unwrap();
+    let l = lay(&series(), 560.0).unwrap();
     assert_eq!(l.ends[0].count, 4);
     assert_eq!(l.ends[1].count, 3);
     assert!((l.ends[0].x - (l.width - s::PAD[1])).abs() < 1e-3);
@@ -69,7 +74,7 @@ fn the_end_marker_prints_the_final_count() {
 
 #[test]
 fn close_ends_nudge_their_labels_apart() {
-    let l = layout(&[(0.0, 5, 5), (1.0, 5, 5)], 560.0).unwrap();
+    let l = lay(&[(0.0, 5, 5), (1.0, 5, 5)], 560.0).unwrap();
     assert!(
         (l.ends[0].label_y - l.ends[1].label_y).abs() >= 13.0,
         "labels overlap: {:?} {:?}",
@@ -80,10 +85,10 @@ fn close_ends_nudge_their_labels_apart() {
 
 #[test]
 fn drawing_never_panics_and_paints_both_teams() {
-    let l = layout(&series(), 560.0).unwrap();
+    let l = lay(&series(), 560.0).unwrap();
     let sh = draw(&l);
     assert!(!sh.is_empty());
     assert_eq!(sh.drawn(1.0), sh);
-    let empty = layout(&[], 560.0);
+    let empty = lay(&[], 560.0);
     assert!(empty.is_none());
 }

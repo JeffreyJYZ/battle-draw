@@ -42,12 +42,19 @@ fn top(s: &Snapshot) -> f32 {
     y
 }
 
-/// The drawn box of a one-unit field as `(width, height)`.
+/// The drawn box of a one-unit field as `(width, height)`: its ink, not the translucent contact
+/// shadow under it, which stays on the ground and does not squash.
 fn box_of(s: &Snapshot) -> (f32, f32) {
     let sh = shape(s, &[0], 1280.0, 720.0);
     let (mut x0, mut x1, mut y0, mut y1) = (f32::MAX, f32::MIN, f32::MAX, f32::MIN);
     for op in &sh.ops {
-        if let Op::FillCompound { contours, .. } = op {
+        if let Op::FillCompound {
+            contours, color, ..
+        } = op
+        {
+            if color.a < 1.0 {
+                continue;
+            }
             for p in contours.iter().flatten() {
                 x0 = x0.min(p[0]);
                 x1 = x1.max(p[0]);

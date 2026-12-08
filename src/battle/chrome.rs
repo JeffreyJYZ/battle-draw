@@ -9,8 +9,14 @@ use rune::{Color, El, el, row, text};
 /// Round button diameter and gap (reference `.round-button`: 34 px, 8 px apart).
 const ROUND_BTN: f32 = 34.0;
 const ROUND_GAP: f32 = 8.0;
-/// The buttons' 10 pt inset from the top-right corner.
-const ROUND_INSET: f32 = 10.0;
+/// The buttons' inset from the top-right corner (`#controls{right:14px;top:10px}`, `1ba73cf.js`).
+const ROUND_INSET_X: f32 = 14.0;
+const ROUND_INSET_Y: f32 = 10.0;
+/// The midline's dot and the gap after it: `#midline{border-left:2px dotted rgba(0,0,0,.22)}`
+/// (`1ba73cf.js`), a 2 px dot every 4 px.
+pub const MIDLINE_DOT: f32 = 2.0;
+pub const MIDLINE_PERIOD: f32 = 4.0;
+pub const MIDLINE_ALPHA: f32 = 0.22;
 /// Team labels sit on the reference's 50 pt line.
 pub const TEAM_LABEL_Y: f32 = 50.0;
 /// The paused pill's top offset, alone or under the team labels.
@@ -68,13 +74,26 @@ pub fn start_button(viewport: (f32, f32)) -> El {
         )
 }
 
-/// The dotted midline the two teams are split on.
+/// The dotted midline the two teams are split on: the reference's 2 px dotted rule, one dot
+/// every 4 px, so it reads as a dotted line rather than a solid divider.
 pub fn midline(viewport: (f32, f32)) -> El {
-    el().key("midline")
-        .w(2.0)
+    let x = viewport.0 * 0.5 - MIDLINE_DOT * 0.5;
+    let mut line = el()
+        .key("midline")
+        .w(MIDLINE_DOT)
         .h(viewport.1)
-        .absolute(viewport.0 * 0.5 - 1.0, 0.0)
-        .fill(t::color_a((0.0, 0.0, 0.0), 0.22))
+        .absolute(x, 0.0);
+    let dots = (viewport.1 / MIDLINE_PERIOD).ceil() as usize;
+    for i in 0..dots {
+        line = line.child(
+            el().key(format!("midline-dot-{i}"))
+                .size(MIDLINE_DOT, MIDLINE_DOT)
+                .absolute(0.0, i as f32 * MIDLINE_PERIOD)
+                .radius(MIDLINE_DOT * 0.5)
+                .fill(t::color_a((0.0, 0.0, 0.0), MIDLINE_ALPHA)),
+        );
+    }
+    line
 }
 
 /// One team label pill, centred at `frac` of the window width.
@@ -117,7 +136,8 @@ pub fn paused_pill(teams: bool, viewport: (f32, f32)) -> El {
         .absolute(viewport.0 * 0.5 - 34.0, y)
         .px(10.0)
         .py(3.0)
-        .radius(10.0)
+        // `#paused{border-radius:999px}` (`1ba73cf.js`): a pill, not a rounded box.
+        .radius(999.0)
         .fill(Color {
             r: 0.12,
             g: 0.12,
@@ -131,7 +151,7 @@ pub fn paused_pill(teams: bool, viewport: (f32, f32)) -> El {
 /// The top-right pause and sound buttons the reference keeps while fighting.
 pub fn buttons(paused: bool, muted: bool, viewport: (f32, f32)) -> El {
     let p = t::palette();
-    let x = viewport.0 - ROUND_INSET - ROUND_BTN * 2.0 - ROUND_GAP;
+    let x = viewport.0 - ROUND_INSET_X - ROUND_BTN * 2.0 - ROUND_GAP;
     let icons = [
         (
             "pause",
@@ -146,7 +166,7 @@ pub fn buttons(paused: bool, muted: bool, viewport: (f32, f32)) -> El {
     ];
     let mut r = row()
         .key("controls")
-        .absolute(x, ROUND_INSET)
+        .absolute(x, ROUND_INSET_Y)
         .gap(ROUND_GAP);
     for (key, glyph, role) in icons {
         r = r.child(
@@ -158,6 +178,9 @@ pub fn buttons(paused: bool, muted: bool, viewport: (f32, f32)) -> El {
                 .radius(ROUND_BTN * 0.5)
                 .fill(Color::WHITE)
                 .border(1.0, p.hairline)
+                // The reference's `box-shadow:0 2px 10px rgba(0,0,0,.05)`, so a white
+                // button on the white field still has an edge.
+                .shadow(2.0, 10.0, t::color_a((0.0, 0.0, 0.0), 0.05))
                 .on_press(move |s: &mut crate::app::AppState| {
                     if key == "pause" {
                         s.paused = !s.paused;
