@@ -13,3 +13,4 @@ Rust + Rune reimplementation of neal.fun/battle-draw. Public at https://github.c
 - **No original assets**: geometry is generated from the bundle's SDF definitions, audio is synthesised, and only the Luckiest Guy font is bundled, under its Apache-2.0 licence.
 - **Parity means feature-complete, not byte-exact** (user, 2026-12-08): where our implementation differs from the reference but is at least as good, keep ours and record the choice; do not spend waves on byte-identical surfacing, hidden state or shader-exact pixels.
 - **One rune window has one state type**: build a handler-bearing sub-view with the window's own state, never `Cx::retype`; `EditorState` aliases `AppState` (editor fields via `Deref`), and a retyped handler panics at dispatch.
+- **The sample bank, the unpublished pose channels and the Frog are accepted divergences** (user, 2026-12-08): they ship documented in README and PARITY.md rather than pursued further.

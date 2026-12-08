@@ -1,8 +1,8 @@
 //! The tests' own view of the geometry file: one brush's row, its layers, and a built `Shape` read
 //! back as `(colour, points)` per fill.
 //!
-//! Shared by `layers_colour.rs` and `layers_walk.rs` so both read a draw the same way, which is what
-//! makes "the eye is a separate fill" and "the phases differ" checkable against one another.
+//! Shared by the layers test files so all of them read a draw the same way, which is what makes
+//! "the eye is a separate fill" and "the phases differ" checkable against one another.
 
 #![allow(dead_code)]
 
@@ -73,6 +73,22 @@ pub fn gradients(sh: &rune::Shape) -> Vec<(Vec<(f32, rune::Color)>, Vec<[f32; 2]
 /// Every op in a built shape, including the background rect.
 pub fn ops_of(sh: &rune::Shape) -> Vec<&Op> {
     sh.ops.iter().collect()
+}
+
+/// A built shape's `(ops, fills, points)`: every stroke's points and every fill contour's.
+pub fn counts(sh: &rune::Shape) -> (usize, usize, usize) {
+    let (mut fills, mut points) = (0usize, 0usize);
+    for op in &sh.ops {
+        match op {
+            Op::FillCompound { contours, .. } | Op::FillCompoundGradient { contours, .. } => {
+                fills += 1;
+                points += contours.iter().map(Vec::len).sum::<usize>();
+            }
+            Op::Stroke { points: pts, .. } => points += pts.len(),
+            _ => {}
+        }
+    }
+    (sh.ops.len(), fills, points)
 }
 
 /// Draw one brush at a fixed spot, its feet on `feet`, so two draws differ only in what changes.
