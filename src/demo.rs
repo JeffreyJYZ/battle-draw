@@ -3,12 +3,63 @@
 //! `--demo` seeds a drawing on both sides of the midline, runs the sim to a result, lays the
 //! result screen out through Rune's headless runtime for a few settled frames, prints what it
 //! found, and exits non-zero if no battle finished or the result frame did not draw.
+//!
+//! `--demo-window` builds the same seeded battle but keeps the real window open on it, so a
+//! capture of the running app shows the battlefield; `--demo-window=result` runs it to the end
+//! first and holds the result screen instead. Neither takes key or pointer input.
 
 use crate::app::{self, AppState};
 use crate::run;
 use crate::sim::battle::Mode;
 use crate::ui::result::TeamId;
 use crate::{H, W};
+
+/// What the command line asks for: the normal app, the headless demo, or the demo kept
+/// open in a window.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Launch {
+    /// No demo flag: the ordinary app.
+    Normal,
+    /// `--demo`: the seeded battles run headless, print their lines and exit.
+    Demo,
+    /// `--demo-window[=result]`: the same seeded battle, kept open in the real window.
+    DemoWindow(DemoScreen),
+}
+
+/// The screen a `--demo-window` run holds on.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum DemoScreen {
+    /// The battlefield, with the window's own poll running the sim.
+    Battle,
+    /// The result screen, reached by running the same battle to its end first.
+    Result,
+}
+
+impl Launch {
+    /// The demo flags in an argument list (the program name already skipped). Exact
+    /// matches only, so a near miss stays the normal app instead of opening another
+    /// screen silently; when several are given, the last one wins.
+    pub fn parse(args: impl IntoIterator<Item = String>) -> Self {
+        let mut launch = Launch::Normal;
+        for arg in args {
+            launch = match arg.as_str() {
+                "--demo" => Launch::Demo,
+                "--demo-window" => Launch::DemoWindow(DemoScreen::Battle),
+                "--demo-window=result" => Launch::DemoWindow(DemoScreen::Result),
+                _ => launch,
+            };
+        }
+        launch
+    }
+
+    /// The screen a window demo holds, or `None` when this launch opens no demo window.
+    pub fn window_screen(self) -> Option<DemoScreen> {
+        match self {
+            Launch::DemoWindow(screen) => Some(screen),
+            _ => None,
+        }
+    }
+}
 
 /// Frames the result screen is laid out for before the outcome is reported.
 pub const RESULT_FRAMES: u32 = 3;
@@ -112,23 +163,7 @@ fn terrain_demo() -> bool {
 
 /// One full run in `teams` mode; prints its line and reports whether it completed.
 fn one_battle(teams: bool) -> bool {
-    let mut state = AppState::headless();
-    state.editor.team_battle = teams;
-    // Two blocks a side: soldiers in front, snipers behind, where a player would draw.
-    for (brush, x0, x1, y) in [
-        (0u32, 200.0f32, 420.0f32, 320.0f32),
-        (0, 860.0, 1080.0, 320.0),
-        (2, 240.0, 380.0, 430.0),
-        (2, 900.0, 1040.0, 430.0),
-    ] {
-        state
-            .editor
-            .drawing
-            .strokes
-            .push(app::stroke(brush, x0, x1, y));
-    }
-    state.start_battle();
-
+    let mut state = demo_state(teams);
     let mode = match state.battle.as_ref().map(|b| &b.mode) {
         Some(Mode::Team) => "team",
         _ => "normal",
@@ -162,6 +197,41 @@ fn one_battle(teams: bool) -> bool {
          series_points={points} frames={RESULT_FRAMES} result_frame={laid_out}"
     );
     laid_out
+}
+
+/// The battle `--demo` fights and `--demo-window` shows: two blocks a side, soldiers in
+/// front, snipers behind, where a player would draw, seeded by the app's own seed.
+fn demo_state(teams: bool) -> AppState {
+    let mut state = AppState::headless();
+    state.editor.team_battle = teams;
+    for (brush, x0, x1, y) in [
+        (0u32, 200.0f32, 420.0f32, 320.0f32),
+        (0, 860.0, 1080.0, 320.0),
+        (2, 240.0, 380.0, 430.0),
+        (2, 900.0, 1040.0, 430.0),
+    ] {
+        state
+            .editor
+            .drawing
+            .strokes
+            .push(app::stroke(brush, x0, x1, y));
+    }
+    state.start_battle();
+    state
+}
+
+/// The state a `--demo-window` run opens on: the same seeded battle as [`one_battle`],
+/// left on the battle screen for the window's own poll to run, or run to its result
+/// first and held there.
+pub fn window_state(screen: DemoScreen) -> AppState {
+    let mut state = demo_state(false);
+    if screen == DemoScreen::Result && !run::run_to_result(&mut state, MAX_SIM_FRAMES, true) {
+        eprintln!("DEMO-WINDOW no result in {MAX_SIM_FRAMES} frames; holding the last frame");
+    }
+    // The window brings its own clock: the headless run's timestamps would otherwise
+    // make the first frame's delta negative.
+    state.last_time = None;
+    state
 }
 
 /// Lays the result screen out headless for [`RESULT_FRAMES`] frames; true when it drew.
