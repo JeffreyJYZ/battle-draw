@@ -3,6 +3,8 @@
 
 use super::*;
 use crate::data::BRUSHES;
+use crate::types::BrushId;
+use rune::shape::Op;
 
 const TILE: (f32, f32) = (crate::ui::theme::CHIP_W, crate::ui::theme::CHIP_H);
 
@@ -43,6 +45,68 @@ fn an_unknown_brush_falls_back_without_panicking() {
     assert!(visuals::silhouette(ghost.id).is_empty());
     assert_eq!(coverage(&ghost, TILE), 0.0);
     assert!(!chip_shape(&ghost, TILE).is_empty(), "fallback must draw");
+}
+
+/// The palette colour one of a brush's own layers is declared with.
+fn layer_color(brush: &Brush, tag: &str) -> (f32, f32, f32) {
+    visuals::layers_pose(brush.id, visuals::Pose::Rest)
+        .iter()
+        .find(|l| l.tag == tag)
+        .unwrap_or_else(|| panic!("{} has no {tag} layer", brush.name))
+        .color
+}
+
+/// Whether the shape fills anything with colour `c`.
+fn filled_with(sh: &Shape, c: (f32, f32, f32)) -> bool {
+    let near = |v: f32, w: f32| (v - w).abs() < 0.01;
+    sh.ops.iter().any(|op| match op {
+        Op::Fill { color, .. } | Op::FillCompound { color, .. } => {
+            near(color.r, c.0) && near(color.g, c.1) && near(color.b, c.2)
+        }
+        _ => false,
+    })
+}
+
+#[test]
+fn a_bean_chip_draws_ink_rims_and_eye_layers() {
+    let soldier = &BRUSHES[0];
+    let sh = chip_shape(soldier, TILE);
+    let ink = visuals::INK;
+    let near = |v: f32, w: f32| (v - w).abs() < 0.01;
+    let rims = sh
+        .ops
+        .iter()
+        .filter(|op| match op {
+            Op::Stroke { width, color, .. } => {
+                *width > 0.0 && near(color.r, ink.0) && near(color.g, ink.1) && near(color.b, ink.2)
+            }
+            _ => false,
+        })
+        .count();
+    assert!(rims >= 2, "the Soldier chip has only {rims} ink rims");
+    for tag in ["eye", "pupil"] {
+        let c = layer_color(soldier, tag);
+        assert!(filled_with(&sh, c), "the {tag} layer is not drawn");
+    }
+}
+
+#[test]
+fn the_chip_tile_stays_white_behind_the_art() {
+    let field = crate::ui::theme::palette().chip;
+    for b in BRUSHES.iter().take(8) {
+        match chip_shape(b, TILE).ops.first() {
+            Some(Op::Rect { rect, color, .. }) => {
+                assert_eq!(
+                    *rect,
+                    [0.0, 0.0, TILE.0, TILE.1],
+                    "{} field is not the tile",
+                    b.name
+                );
+                assert_eq!(*color, field, "{} field is not the chip white", b.name);
+            }
+            other => panic!("{} starts with {other:?}, not the white field", b.name),
+        }
+    }
 }
 
 #[test]
@@ -99,33 +163,7 @@ fn chips_with_different_brush_hues_tint_to_different_hues() {
     }
 }
 
-/// Prints each Army chip as ASCII when `DUMP_CHIPS=1`, so a lane that cannot see images can
-/// still read the silhouettes it is shipping.
-#[test]
-fn chip_previews_are_ascii_on_demand() {
-    if std::env::var("DUMP_CHIPS").as_deref() != Ok("1") {
-        return;
-    }
-    for b in BRUSHES.iter().take(8) {
-        let c = super::tint::tint_srgb(b.color);
-        eprintln!(
-            "{} tint #{:02x}{:02x}{:02x} coverage {:.3}",
-            b.name,
-            (c.0 * 255.0).round() as u8,
-            (c.1 * 255.0).round() as u8,
-            (c.2 * 255.0).round() as u8,
-            coverage(b, TILE)
-        );
-        for gy in 0..TILE.1 as usize {
-            let mut line = String::new();
-            for gx in 0..TILE.0 as usize {
-                line.push(if inked(b, TILE, (gx as f32 + 0.5, gy as f32 + 0.5)) {
-                    '#'
-                } else {
-                    '.'
-                });
-            }
-            eprintln!("{line}");
-        }
-    }
-}
+/// The layered chip preview lives in its own file: `DUMP_CHIPS=1` prints every Army chip as
+/// ASCII with a colour legend.
+#[path = "chip_preview_tests.rs"]
+mod preview;

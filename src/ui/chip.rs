@@ -1,16 +1,19 @@
-//! A palette chip's interior: the brush's own silhouette, tinted, on white.
+//! A palette chip's interior: the brush's own unit drawing, on white.
 //!
 //! The reference tile is a small painted unit on a white chip, not a filled swatch: about 16% of
-//! the tile carries ink, in the brush's own colours. This draws `visuals::silhouette` at the
-//! tile's size in one flat tint over the chip's white, and falls back to a plain tinted disc only
+//! the tile carries ink, in the brush's own colours. This draws the battlefield's layered unit
+//! (`visuals::draw_unit_pose`) at the tile's size: the body in the brush's tinted hue, the kit in
+//! its own palette, dark ink rims and the eye/pupil layers, so a Soldier chip is an outlined
+//! helmeted figure with eyes rather than one flat blob. It falls back to a plain tinted disc only
 //! when the silhouette is empty. The tint keeps the brush's hue at the reference's measured ink
 //! saturation (see `tint.rs`), so each chip is recognisably its brush's colour.
 
 mod tint;
+mod unit;
 
-use crate::types::{Brush, BrushId, Vec2};
+use crate::types::{Brush, Vec2};
 use crate::visuals;
-use rune::{Color, Shape};
+use rune::Shape;
 use tint::tint;
 
 /// The square the silhouette occupies inside a chip of `size`, centred and inset.
@@ -24,7 +27,7 @@ fn art_side(size: (f32, f32)) -> f32 {
     (size.0.min(size.1) - 2.0 * crate::ui::theme::CHIP_INSET).max(1.0)
 }
 
-/// The chip's interior as a shape: white field, then the tinted silhouette at `size`.
+/// The chip's interior as a shape: white field, then the brush's layered unit at `size`.
 pub fn chip_shape(brush: &Brush, size: (f32, f32)) -> Shape {
     let field = crate::ui::theme::palette().chip;
     let mut sh = Shape::new()
@@ -44,12 +47,12 @@ pub fn chip_shape(brush: &Brush, size: (f32, f32)) -> Shape {
             tint(brush.color),
         );
     }
-    draw_silhouette(&mut sh, brush.id, centre, side, tint(brush.color));
+    unit::draw(&mut sh, brush, centre, side, tint(brush.color));
     sh
 }
 
-/// How much of the chip's square the fitted silhouette spans. Chosen so the drawn ink lands on the
-/// reference tile's 16.1% coverage: a filled shape reaches it by size, no stroke weight needed.
+/// How much of the chip's square the fitted silhouette spans. Chosen so the drawn outline lands
+/// on the reference tile's 16.1% coverage: a filled shape reaches it by size.
 pub const FIT: f32 = 0.78;
 
 /// The drawn transform of a silhouette inside a chip: uniform scale to the fitted box, centred
@@ -89,41 +92,10 @@ fn fit_loops(loops: &[visuals::Loop], centre: Vec2, side: f32) -> Option<Fit> {
     })
 }
 
-/// Draw a brush's silhouette in a chip: filled, fitted to the tile so the brush reads at the tile's
-/// size whatever its own proportions (a snake stays low and wide, a giant tall, but both fill the
-/// box), its feet on the square's baseline.
-pub fn draw_silhouette(shape: &mut Shape, id: BrushId, centre: Vec2, side: f32, ink: Color) {
-    let loops = visuals::silhouette(id);
-    let Some(fit) = fit_loops(loops, centre, side) else {
-        return;
-    };
-    let mut path = rune::shape::Path::new();
-    let mut any = false;
-    for l in loops {
-        let mut first = true;
-        for &(x, y) in l.pts {
-            let px = fit.box_cx + (x - fit.data_cx) * fit.scale;
-            let py = fit.bottom - (fit.data_top - y) * fit.scale;
-            if first {
-                path = path.move_to([px, py]);
-                first = false;
-            } else {
-                path = path.line_to([px, py]);
-            }
-        }
-        if l.pts.len() >= 3 {
-            path = path.close();
-            any = true;
-        }
-    }
-    if any {
-        *shape = std::mem::take(shape).fill_path_with(&path, rune::shape::FillRule::EvenOdd, ink);
-    }
-}
-
 /// Whether the silhouette's ink covers the point `at`, in tile coordinates.
 ///
-/// This is the same geometry [`chip_shape`] draws, evaluated by the even-odd rule.
+/// This is the silhouette's own geometry, evaluated by the even-odd rule: it measures the
+/// outline the layered chip is fitted to, not the colours painted inside it.
 #[cfg_attr(not(test), allow(dead_code))]
 pub fn inked(brush: &Brush, size: (f32, f32), at: (f32, f32)) -> bool {
     let loops = visuals::silhouette(brush.id);
@@ -153,7 +125,7 @@ pub fn inked(brush: &Brush, size: (f32, f32), at: (f32, f32)) -> bool {
     odd
 }
 
-/// Estimate the fraction of the tile the silhouette's ink covers, sampling cell centres.
+/// Estimate the fraction of the tile the silhouette's outline covers, sampling cell centres.
 #[cfg_attr(not(test), allow(dead_code))]
 pub fn coverage(brush: &Brush, size: (f32, f32)) -> f32 {
     let (gw, gh) = (

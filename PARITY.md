@@ -1,6 +1,6 @@
 # Battle Draw - feature parity audit
 
-Reference: `research/assets/c3e6031.pretty.js` (game), `research/assets/1ba73cf.js` (page/CSS), `research/assets/module527.txt` (ant module), `research/data/*`. Ours: `src/`, read at `origin/main` `20472f1d6800344469ae40d4b02bc708396ea56d`, the tip fetched for this audit; the checkout's tree is byte-identical to it (tree `5dfdac25bfa7b30fe7b18ee64a59bb85656fb16a`), so the files were read in place.
+Reference: `research/assets/c3e6031.pretty.js` (game), `research/assets/1ba73cf.js` (page/CSS), `research/assets/module527.txt` (ant module), `research/data/*`. Ours: `src/`, read at `origin/main` `a6f1b58ad352101162c2e305cb62464c1523b24e`, the tip fetched for this audit (`git rev-parse origin/main` and `git rev-parse HEAD` both print it); the checkout's tree is that commit's tree, `776b8504d0af4c3664c0da13759a622313506dc4`, clean, so the files were read in place.
 
 Read-only: no code edited, nothing built or run; every test claim below is a reading of the test's code. Bundle paths relative to `research/assets/`; `c3` = `c3e6031.pretty.js`, `1b` = `1ba73cf.js`, `m527` = `module527.txt`.
 
@@ -11,11 +11,11 @@ Status: **match** behaviour agrees; **differs** present but divergent; **missing
 | Status | Count |
 |---|---|
 | match | 76 |
-| differs | 10 |
+| differs | 12 |
 | missing | 1 |
 | invented | 1 |
 
-88 rows. Of the 11 differs or missing rows, the buckets are: accepted divergence 5, accepted by the feature-complete rule 5, open 1 (section 3).
+90 rows. Of the 14 differs or missing rows, the buckets are: accepted divergence 5, accepted by the feature-complete rule 6, open 2 (section 3).
 
 ## 2. Feature parity
 
@@ -57,10 +57,10 @@ Status: **match** behaviour agrees; **differs** present but divergent; **missing
 | 34 | Beast and undead eyes | match | `unit-geometry.json`, `visuals/draw.rs:43-61`, `giant_eye.rs` | `c3:22213` | every beast has eye layers; risen eye variants |
 | 35 | Risen body extras | differs | `tools/geom/undead.ts:38-120`, `visuals/draw.rs:112-115` | `c3:22213` (`undead` blocks) | ribs/rot/risen arm drawn; Frog rot unreachable (no Frog brush), naked mix never drawn |
 | 36 | Walking legs | match | `visuals/walk.rs:22-49`, `legs.rs:88-124` | `c3:22213` (`footStep`) | own-phase cycle, tapered limb; crouch/gallop tuck and Ape elbow omitted |
-| 37 | Sway spring | match | `sim/sway.rs:32-97`, `visuals/motion.rs:19-121` | `c3:26178-26198` | 90/6/+-0.9, 8 substeps; gait target adapted |
+| 37 | Sway spring | match | `sim/sway.rs:32-97`, `visuals/motion.rs:143-190` | `c3:26178-26198` | 90/6/+-0.9, 8 substeps; gait target adapted |
 | 38 | Giant chomp | match | `visuals/giant.rs:29-104` | `c3:22213` | gape, ramp, four bites, teeth |
 | 39 | Giant eye dart | match | `visuals/giant_eye.rs:56-114` | `c3:2299-2306`, `:2427-2433` | beat, snap, undead pupil |
-| 40 | Ear flop and gut jiggle | match | `visuals/motion.rs:115-163` | `c3:22213` | anisotropic gut exact; ear tip shift approximates per-ear motion |
+| 40 | Ear flop and gut jiggle | match | `visuals/motion.rs:165-190` | `c3:22213` | anisotropic gut exact; ear tip shift approximates per-ear motion |
 | 41 | Draw scale from radius | match | `battle/field.rs:106` | `c3:27693` | quad `3*radius` |
 | 42 | Body colour per unit | match | `battle/field.rs:77` | `c3:15788` | own `look.color`, not team tint |
 | 43 | Wounded units keep size | match | `battle/field.rs:106` | `c3:27693` | no health term |
@@ -104,11 +104,13 @@ Status: **match** behaviour agrees; **differs** present but divergent; **missing
 | 81 | Kill ring 50 000 | match | `sim/kill_log.rs:16-24` | `c3:14307` | FIFO, deferred allocation |
 | 82 | Layer geometry cache | match | `visuals/store.rs:19-169`, `tests/layers_budget.rs` | `c3:22209` | OnceLock, static slices, under 16.7 ms |
 | 83 | Hill sprite | match | `visuals/hill.rs:91-184`, `hill_mound.rs` | `m527:468-478`, `c3:26339` | height/spread/wander exact; capped grain budget |
-| 84 | Skeleton rib cage and eye | differs | `visuals/skeleton.rs:22-25`, `:86-90`, `:103-125`, `draw.rs:139` | `c3:22213` (`SKELETON_*`), `:18439`, `:26286` | pinprick pupil exact (`rr*0.28` at `rr*0.15`); gaps still show the body under them (no erase op) |
-| 85 | Slime leap and squash | differs | `sim/slime.rs:93-192`, `effects/squash.rs:27-48`, `visuals/frame.rs:58-89`, `draw.rs:89-94` | `c3:18747-18924`, `:24102-24108`, `:26205-26227` | arc, jelly, hop squash, gait pulse and coil now drawn; ours folds pulse and coil into one inverse pair (y = 1/(1+vt)) where the bundle scales both axes by the pulse and coils y by `(1-0.5vt)` |
+| 84 | Skeleton rib cage and eye | differs | `visuals/skeleton.rs:22-25`, `:86-90`, `:103-125`, `draw.rs:141-146` | `c3:22213` (`SKELETON_*`), `:18439`, `:26286` | pinprick pupil exact (`rr*0.28` at `rr*0.15`); gaps still show the body under them (no erase op) |
+| 85 | Slime leap and squash | differs | `sim/slime.rs:93-192`, `effects/squash.rs:27-48`, `visuals/frame.rs:58-89`, `draw.rs:90-91` | `c3:18747-18924`, `:24102-24108`, `:26205-26227` | arc, jelly, hop squash, gait pulse and coil now drawn; ours folds pulse and coil into one inverse pair (y = 1/(1+vt)) where the bundle scales both axes by the pulse and coils y by `(1-0.5vt)` |
 | 86 | Pond electric shock (Frog) | missing | none | `c3:19497-19561` | no Frog prop or water-shock chain; WaterShock arm has no emitter |
 | 87 | Giant attacks | differs | `sim/giant_attack.rs`, `giant_start.rs`, `giant_tree.rs`, `giant_throw.rs`, `giant_hurl.rs`, `giant_swing.rs`, `toss.rs`, `water_fx.rs:58-76`, `battle/effects/blasts.rs:45-64`, `visuals/giant_hoist.rs`, `giant_club.rs` | `c3:21467-21973`, `:11392-11422`, `:11198`, `:27863-27888`, `:22213` | stomp, swing, hurl, tree carry/hoist and the throw present; the hoist/throw arm and the carried tree follow `SnapMotion::giant_lift`/`giant_tree`; the club holds its rest angle during a swing because `v_pose` is unpublished |
-| 88 | Dragon leap and kick drawn pose | differs | `sim/dragon.rs:34-83`, `dragon_leap.rs:38-115`, `dragon_kick.rs:54-162`, `dragon_landing.rs:37-110`, `dragon_pose.rs:23-64`, `snapshot_motion.rs:57-64`; no visuals consumer | `c3:1555-2069`, `:2035-2070` | the sim runs the leap, the landing blast/Trample and the 2.5 kick, and SnapMotion publishes wings/flap/jaws/tail/head; no draw code reads them, so the leap pose is not drawn (the Flap/Descend sounds are the accepted sound-bank gap) |
+| 88 | Dragon leap and kick drawn pose | differs | `sim/dragon.rs:34-83`, `dragon_leap.rs:38-115`, `dragon_kick.rs:54-162`, `dragon_landing.rs:37-110`, `dragon_pose.rs:23-64`, `snapshot_motion.rs:57-64`, `snapshot_rebuild.rs:85-89`, `battle/field.rs:118-126`, `visuals/dragon.rs:100-133`, `dragon_wing.rs:137-174`, `dragon_jaw.rs:50-114`, `dragon_warp.rs:21-114`, `dragon_beat.rs:34-60`, `visuals/tests/layers_dragon.rs:51-113` | `c3:1555-2069`, `:2035-2070`, `:22213` | all five `at()` channels are drawn: far and near wings with the flap beat, jaws, tail sweep and head turn; the jaw mouth is painted over the closed jaw (a fill cannot cut) and the body bend approximates the shader's rebuilt chain |
+| 89 | Palette chip art (ink and face) | differs | `ui/chip.rs:28-48`, `:95-130`, `ui/chip/tint.rs:16-21` | `1b` `.tool .unit-icon`, `c3:22213` | one flat tint fill of the silhouette on a white tile: no ink rim and no face; a capture of the merged build shows flat fills, and a lane is fixing it |
+| 90 | Hint line centred | differs | `editor/hint.rs:14-25` | `1b` `#hint{...text-align:center...}` | the full-width text is drawn left-aligned with no alignment set, while the bundle centres it; a capture shows it left, and a lane is fixing it |
 
 ## 3. Buckets for the differs and missing rows
 
@@ -124,14 +126,20 @@ Status: **match** behaviour agrees; **differs** present but divergent; **missing
 | 57 | differs | accepted by the rule | same shader limit: sheen in three alpha bands at 8 px, a separate lake tint, a rim that is not `smoothstep` |
 | 84 | differs | accepted by the rule | cage and pinprick eye drawn; the rib gaps show the body because `rune::Shape` has no erase op, a composite difference at about 1 px |
 | 85 | differs | accepted by the rule | pulse and coil now drawn; the inverse squash pair differs from the bundle's `x*(1+vt)`, `y*(1-0.5vt)` by about 3% at the 0.07 cap |
-| 88 | differs | open | the Dragon's leap pose is published on SnapMotion and no visuals code reads it; the drawn wings, flap, jaw, tail and head are unported |
+| 88 | differs | accepted by the rule | all five channels are drawn from the same `at()` values; only the shader's jaw cut and rebuilt tail/head chain are approximated by fills and a bend |
+| 89 | differs | open | the chip is a flat tinted silhouette with no ink or face; a lane is fixing it |
+| 90 | differs | open | the hint is left-aligned where the reference centres it; a lane is fixing it |
 
-**Open: row 88 only**, the Dragon's drawn leap and kick pose.
+**Open: rows 89 and 90**, the palette chip art and the hint line's centring.
 
 ## 4. Recently merged work verified
 
-- **Startup state fix and its headless boot test** (`0c5c63d`): `Cx::retype` is gone from `src/` (grep finds none), and `AppState` is the one state type, with the editor's fields reached through `Deref`/`DerefMut` (`app.rs:42-57`). `src/dev/startup_tests.rs:8-15` builds `Runtime::new(AppState::new(), app::view, (W, H), Env)`, the same state, view and size `main.rs:36-44` registers, and its three tests render a frame, dispatch a pointer move and a press, assert the `canvas` and `chrome` elements register, and click `team-toggle` through to the state. Wired at `dev/mod.rs:17-18`.
-- **Dragon leap and rear kick** (`0c5c63d`): `sim/dragon.rs:34-83` holds the phases and extracted constants (45 px leap, 0.6 s wind-up, 0.5 s descent, 0.9 s kick, 0.45 s lead), with `dragon_leap.rs:38-115` (trigger, crowd, aim roll, takeoff), `dragon_kick.rs:54-162` (2.6-radius crowd, rear arc, 40 damage, `200*m` toss, Trample 2.5), `dragon_landing.rs:37-110` (2.4-radius reach, 20 damage, 1.6-radius kind-3 blast, Trample 3, six puffs), `dragon_flight.rs` and `dragon_pose.rs:23-64`. Tests: `battle_tests_dragon.rs` (trigger, 45 px arc, 0.5 s descent, circling hold, non-dragon, determinism) and `battle_tests_dragon_landing.rs` (blast reach and Trample, kick at 2.5, non-dragon, ripple over water, published wings/flap).
+- **Startup state fix and its headless boot test** (`0c5c63d`): `Cx::retype` is gone from `src/` (grep finds none), and `AppState` is the one state type, with the editor's fields reached through `Deref`/`DerefMut` (`app.rs:42-57`). `src/dev/startup_tests.rs:8-15` builds `Runtime::new(AppState::new(), app::view, (W, H), Env)`, the same state, view and size `main.rs:36-44` registers, and its three tests render a frame, dispatch a pointer move and a press, assert the `canvas` and `chrome` elements register, and click `team-toggle` through to the state. Wired at `dev/mod.rs:17-18`; `main.rs` is unchanged at this tip, so the test still mirrors it.
+- **Dragon leap and rear kick, sim** (`0c5c63d`): `sim/dragon.rs:34-83` holds the phases and extracted constants (45 px leap, 0.6 s wind-up, 0.5 s descent, 0.9 s kick, 0.45 s lead), with `dragon_leap.rs:38-115` (trigger, crowd, aim roll, takeoff), `dragon_kick.rs:54-162` (2.6-radius crowd, rear arc, 40 damage, `200*m` toss, Trample 2.5), `dragon_landing.rs:37-110` (2.4-radius reach, 20 damage, 1.6-radius kind-3 blast, Trample 3, six puffs), `dragon_flight.rs` and `dragon_pose.rs:23-64`. Tests: `battle_tests_dragon.rs` (trigger, 45 px arc, 0.5 s descent, circling hold, non-dragon, determinism) and `battle_tests_dragon_landing.rs` (blast reach and Trample, kick at 2.5, non-dragon, ripple over water, published wings/flap).
+- **Dragon leap pose drawn** (`a6f1b58`): `battle/field.rs:118-126` maps the five published `SnapMotion::dragon_*` channels into `Motion::dragon`; `visuals/dragon.rs:100-133` draws the far wing behind the layers and the near wing plus jaws over them, `dragon_warp.rs:21-114` bends the tail sweep and head turn, `dragon_beat.rs:34-60` resolves the wingbeat, and `dragon_wing.rs:137-174` / `dragon_jaw.rs:50-114` draw the wing and mouth. `visuals/tests/layers_dragon.rs:51-113` reads the built `Shape` back: wider wing leaping than kicking, none at rest, two flap values differ, an open jaw adds the mouth, the tail and head move the draw, and the resting draw is pinned at 9 ops, 5 fills, 277 points. This is the draw consumer row 88 was missing.
+- **Vector toolbar glyphs, no idle pause icon** (`a6f1b58`): `ui/topbar.rs:22-39` is a `Glyph` enum of Pencil, Brush, Bars and Speaker, with no pause kind by design, and `:138-169` draws them through the shape API. Tests `:173-228` assert the four kinds, that no `icon-pause` key or pause symbol survives in the dump, that every glyph draws in both speaker states, and that four glyph canvases register. The bundle's idle pause button shows its `.bars` group (`1b` CSS `#pause.paused .bars,#pause:not(.paused) .play{display:none}`), so two bars is the idle mark.
+- **Tab label table** (`a6f1b58`): `ui/palette.rs:16-55` holds `TABS`, each with the reference's own id, exact label and category, and `TAB_LABELS`/`CATEGORIES` derive from it, so a label cannot drift from the category it opens. `four_tabs_in_reference_order` (`:164-174`) asserts the labels, the ids `army/creatures/mythical/terrain` and the category pairing.
+- **Chip tint at 0.55** (`a6f1b58`): `ui/chip/tint.rs:16-21` sets the HSL saturation 0.6189, the painted saturation 0.55 and value 0.62, measured from the reference screenshot's Army tiles; `tint_tests.rs:7-17` asserts the painted result is 0.55 within 0.01, `:19-45` that every Army chip keeps visible colour in one value band, and `chip_tests.rs:55-105` that the tile stays white and the hues stay distinct.
 - **Deterministic 5000-unit budget test** (`20472f1`): `visuals/tests/layers_budget.rs:121-143` is the always-run test, asserting one unit's ops, layers and points against the generator's budgets and then `counts(5000) == 5000 * counts(1)` for the resting crowd and the worst unit (a risen Roman at full stride); the wall-clock check is `#[ignore]`d (`:145-175`) with the 16.7 ms local and 100 ms CI budget. `layers_fixture.rs:78-93` holds the shared `counts`, and `skeleton_bench.rs` reuses it.
 - **Accepted-divergence record** (`20472f1`): `AGENTS.md` carries "The sample bank, the unpublished pose channels and the Frog are accepted divergences (user, 2026-12-08)", README's "Where it differs" lists all three, and section 5 here records them.
 
@@ -140,18 +148,20 @@ Status: **match** behaviour agrees; **differs** present but divergent; **missing
 - **Accepted divergences** (user, 2026-12-08): the recorded sound bank (rows 79-80), the unpublished pose channels (rows 35, 87), the Frog (rows 35, 86).
 - **Kept by the user**: undo/redo (row 72), app-side history the reference never had; reduced fear amplitude (row 9), `fear::SCALE = 0.3`.
 - **Deliberate improvements**: water wobble drift (row 56), `WOBBLE_DRIFT` at `battle/terrain_water.rs:33-47`, the shader's wobble has no time term; plague corpse seepage (row 6), `water_taint.rs:10-13`, an extension to the bundle's `alive` guard; the Slime's walking pulse (row 85), the reference's `gait.bounce` is zero.
-- **Accepted by the feature-complete rule**: the shader-exact water and ice surfaces (rows 56-57), the skeleton rib gaps behind the no-erase-op limit (row 84), the Slime's inverse squash pair (row 85), the fear team-layer collapse and floor (row 9).
+- **Accepted by the feature-complete rule**: the shader-exact water and ice surfaces (rows 56-57), the skeleton rib gaps behind the no-erase-op limit (row 84), the Slime's inverse squash pair (row 85), the fear team-layer collapse and floor (row 9), the Dragon's jaw cut and body-chain approximation (row 88).
 
 ## 6. Remaining player-noticeable differences, most visible first
 
-1. **Every sound is a reconstruction** (rows 79-80) - accepted: 109 named mp3s are absent, so 24 synth groups stand in and names without a modelled identity share one limiter key.
-2. **Water and ice surfaces are approximate** (rows 56-57) - accepted by the rule: per-pixel shader lighting becomes 8-16 px cell fills and line-band waves.
-3. **A skeleton's rib gaps show the body through them** (row 84) - accepted by the rule: `rune::Shape` has no erase op for the bundle's `acc *= 1.0 - hole`.
-4. **Beast motion stops where the published channels end** (rows 35-36) - accepted: `v_pose.w`, `v_more.y/w`, `v_spring.y/z/w` and the naked bit are never sent by `snapshot_motion.rs`.
-5. **The Giant's swing arc is not drawn** (row 87) - accepted: `v_pose.y/w` never reach the renderer, so the club holds its rest angle mid-swing.
-6. **The Frog's pond shock never fires** (row 86) - accepted: no Frog brush, so the `c3:19497-19561` chain has no source.
-7. **The Slime's gait squash is the inverse pair** (row 85) - accepted by the rule: it differs from the bundle's formula by about 3% at the cap.
-8. **The Dragon's leap pose is not drawn** (row 88) - OPEN: the channels are published and no visuals consumer reads them.
+1. **The palette chips are flat tinted silhouettes** (row 89) - OPEN: no ink rim, no face; a lane is fixing it.
+2. **The hint line is left-aligned** (row 90) - OPEN: the reference centres it; a lane is fixing it.
+3. **Every sound is a reconstruction** (rows 79-80) - accepted: 109 named mp3s are absent, so 24 synth groups stand in and names without a modelled identity share one limiter key.
+4. **Water and ice surfaces are approximate** (rows 56-57) - accepted by the rule: per-pixel shader lighting becomes 8-16 px cell fills and line-band waves.
+5. **A skeleton's rib gaps show the body through them** (row 84) - accepted by the rule: `rune::Shape` has no erase op for the bundle's `acc *= 1.0 - hole`.
+6. **Beast motion stops where the published channels end** (rows 35-36) - accepted: `v_pose.w`, `v_more.y/w`, `v_spring.y/z/w` and the naked bit are never sent by `snapshot_motion.rs`.
+7. **The Giant's swing arc is not drawn** (row 87) - accepted: `v_pose.y/w` never reach the renderer, so the club holds its rest angle mid-swing.
+8. **The Frog's pond shock never fires** (row 86) - accepted: no Frog brush, so the `c3:19497-19561` chain has no source.
+9. **The Slime's gait squash is the inverse pair** (row 85) - accepted by the rule: it differs from the bundle's formula by about 3% at the cap.
+10. **The Dragon's leap pose is approximated at the jaw cut and the tail/head bend** (row 88) - accepted by the rule: all five channels are drawn, and only the shader's composite details differ.
 
 ## 7. Blocked fields and primitives
 
@@ -159,8 +169,8 @@ Status: **match** behaviour agrees; **differs** present but divergent; **missing
 
 ## 8. Could not judge
 
-No build, no test run, no GUI launch; everything below is read at the tip. Whether the bundle pre-mixes team tint into `look.color` (`c3:15788` shows none), whether puffs animate while paused, exact spawn density, original audio timbre, and any regenerated-geometry default silhouette are unmeasured. All test-cited rows are code readings.
+No build, no test run, no GUI launch; everything below is read at the tip. The merged-build capture's two findings (chips flat, hint left-aligned) are recorded from the report, not re-examined here. Whether the bundle pre-mixes team tint into `look.color` (`c3:15788` shows none), whether puffs animate while paused, exact spawn density, original audio timbre, and any regenerated-geometry default silhouette are unmeasured. All test-cited rows are code readings.
 
 ## 9. Verdict
 
-Under the user's rule the shipped feature set is complete: every row is a match, one of the three accepted divergences, or an approximation the rule accepts, except row 88, the Dragon's drawn leap pose.
+Under the user's rule the shipped feature set is complete: every row is a match, one of the three accepted divergences, an approximation the rule accepts, or the two open UI rows a lane is fixing, and the Dragon's leap pose is now drawn from all five published channels.
