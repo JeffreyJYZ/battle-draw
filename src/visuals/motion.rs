@@ -95,14 +95,14 @@ pub struct Motion {
     pub tree: u8,
     /// The Giant's pose progress, `more.z` (`:21856-21868`): hoist, throw, hurl, stomp.
     pub lift: f32,
+    /// The Dragon's leap pose, from `SnapMotion::dragon_*` (`:2035-2070`).
+    pub dragon: super::dragon::DragonPose,
 }
-
 impl Default for Motion {
     fn default() -> Self {
         Motion::REST
     }
 }
-
 impl Motion {
     /// A unit at rest: no sway, no stride, no face state.
     pub const REST: Motion = Motion {
@@ -121,8 +121,8 @@ impl Motion {
         squash: 1.0,
         tree: 0,
         lift: 0.0,
+        dragon: super::dragon::DragonPose::REST,
     };
-
     /// The raw meal fraction, clamped: the bundle's `eat = lift - 2.0` (`:22213`), which the
     /// Giant's chomp, face slide and eye-disc growth read.
     pub fn meal(&self) -> f32 {

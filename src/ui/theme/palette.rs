@@ -36,7 +36,8 @@ pub mod hex {
     pub const INK_MUTED: &str = "#8c8c8c";
     pub const HAIRLINE: &str = "#dddddd";
     pub const PANEL: &str = "#ffffff";
-    pub const CHIP: &str = "#f2f2f2";
+    /// The chip tile: white, as the reference's own chip interiors sample.
+    pub const CHIP: &str = "#ffffff";
     pub const CHIP_SELECTED: &str = "#e6f0ff";
     pub const CHIP_SELECTED_BORDER: &str = "#3378f5";
     /// The erase ring's red, `#brush.erasing{border-color:#d04a3a}` (`1ba73cf.js`).

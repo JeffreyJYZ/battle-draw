@@ -115,6 +115,15 @@ pub fn shape(snap: &Snapshot, order: &[usize], w: f32, h: f32) -> Shape {
                 // The Giant's club bit and its hoist/throw progress (`v_more.w`, `v_more.z`).
                 tree: m.giant_tree,
                 lift: m.giant_lift,
+                // The Dragon's leap pose, the five `at()` channels (`:2035-2070`): wings out and
+                // beating, jaws, tail sweep and head turn. Zero for every other brush.
+                dragon: visuals::DragonPose {
+                    wings: m.dragon_wings,
+                    flap: m.dragon_flap,
+                    jaws: m.dragon_jaws,
+                    tail: m.dragon_tail,
+                    head: m.dragon_head,
+                },
             };
             // Extracted: a unit's quad spans ±3 body radii, so its drawn width is `3 * radius`.
             let quad = 3.0 * u.radius;

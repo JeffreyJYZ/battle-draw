@@ -1,17 +1,23 @@
 //! Chip tint maths: the brush's hue at the reference's saturation and lightness, in linear.
 //!
 //! Hue, saturation and lightness are the axes that matter here: keeping the hue and fixing the
-//! other two is what makes every chip read as one pale tile, as the reference does.
+//! other two is what makes each chip read as its brush while the row stays one family.
 
 use rune::Color;
 
 /// HSL saturation the tile is drawn at. HSL and painted saturation differ: at [`TINT_VALUE`]
-/// this renders as [`TINT_SATURATION_PAINTED`], which is what the reference shows.
-pub const TINT_SATURATION_HSL: f32 = 0.1097;
+/// this renders as [`TINT_SATURATION_PAINTED`], the reference's own ink saturation.
+///
+/// Measured from `research/screens/05-battle-drawing.png`, the eight Army tiles: the
+/// colour-bearing ink (background and neutral outline excluded) has mean saturation 0.333 and a
+/// 90th percentile of 0.550, and the per-chip dominant colour averages 0.360. A flat silhouette
+/// adopts the paint-core 0.550: at the mean it reproduced the washed-out tile the capture
+/// rejected, because one uniform fill has none of the reference's bright fills to carry it.
+pub const TINT_SATURATION_HSL: f32 = 0.6189;
 /// What that renders as when measured `(max - min) / max` on the painted sRGB bytes.
 #[cfg(test)]
-pub const TINT_SATURATION_PAINTED: f32 = 0.126;
-/// Lightness of the reference tile: a pale tint on white, not a saturated swatch.
+pub const TINT_SATURATION_PAINTED: f32 = 0.55;
+/// Lightness of the reference tile: a tint on white, not a filled swatch.
 pub const TINT_VALUE: f32 = 0.62;
 
 /// sRGB byte triple to linear, the way the renderer will encode it back.
@@ -63,6 +69,19 @@ pub fn tint_srgb(brush_color: (f32, f32, f32)) -> (f32, f32, f32) {
         linear_to_srgb(c.g),
         linear_to_srgb(c.b),
     )
+}
+
+/// The hue of an sRGB triple in `0..1`, for comparing chips by hue.
+#[cfg(test)]
+pub fn hue(rgb: (f32, f32, f32)) -> f32 {
+    rgb_to_hsl(rgb).0
+}
+
+/// Circular distance between two hues in `0..1`.
+#[cfg(test)]
+pub fn hue_distance(a: f32, b: f32) -> f32 {
+    let d = (a - b).abs();
+    d.min(1.0 - d)
 }
 
 /// Hue in `0..1`, saturation and lightness in `0..1`.
