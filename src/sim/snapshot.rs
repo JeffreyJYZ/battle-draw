@@ -69,6 +69,10 @@ pub struct SnapTerrain {
     /// Ice crack level and lake tint (ice rows only): `ice.frag`'s green and
     /// blue channels.
     pub ice: Option<super::terrain_ice::IceSheet>,
+    /// The ice field's per-cell texture channels for an ice row: the mask
+    /// `hp > 0` softened twice and each cell's crack level
+    /// (`IceField::cells_view`, `c3e6031.pretty.js:24695-24727`).
+    pub ice_cells: Option<super::terrain_ice::IceCells>,
 }
 
 #[derive(Clone, Debug, Default)]

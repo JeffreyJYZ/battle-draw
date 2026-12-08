@@ -6,11 +6,21 @@
 //! crack level. The net is a real polygon net, so it is rebuilt exactly (`terrain_net.rs`); the
 //! sheet's crack and lake channels come from `IceSheet`, and the per-cell roll is the net's own
 //! edge hash.
+//!
+//! The shader's green channel is per cell (`:24712-24719`), so a hole and a cracked neighbour
+//! show differently there: `SnapTerrain.ice_cells` carries the mask and each cell's crack, and
+//! `terrain_ice_cells` reads the window a sheet covers. A broken cell cuts a hole from the
+//! fill and hides the net inside it; every net edge shows by the crack level at its own
+//! midpoint instead of one mean for the whole sheet. The mean `IceSheet` stays the fallback
+//! for a row without the per-cell channels.
 
-use super::terrain_cells::{Lattice, runs};
-use super::terrain_detail::{alpha, bbox, clip_segment, line, mask, mix, rgba, smoothstep};
+use self::cells::{MASK_CUT, edge_crack, holes, in_loops, mask_at};
+use super::terrain_cells::{Lattice, depth_key, runs, runs_with};
+use super::terrain_detail::{alpha, bbox, line, mask, mix, rgba, smoothstep};
+use super::terrain_ice_sheen;
 use super::terrain_net::voronoi_edges;
 use crate::sim::snapshot::SnapTerrain;
+use crate::sim::terrain_ice::IceCells;
 use crate::sim::terrain_mask::WaterCells;
 use crate::types::{BrushId, Vec2};
 use crate::visuals;
@@ -28,12 +38,7 @@ pub const ICE_SHOW: f32 = 1.3;
 /// The thin bluer line along the sheet's edge, `vec3(0.5, 0.7, 0.84)` at 0.75.
 const RIM: (f32, f32, f32) = (0.5, 0.7, 0.84);
 
-/// The shader's sheen field (`ice.frag`): two crossed sines along the diagonals.
-pub fn sheen(x: f32, y: f32) -> f32 {
-    ((x - y * 0.6) * 0.045).sin() * ((x * 0.4 + y) * 0.013).sin()
-}
-
-/// Draw one ice sheet: frost, lake tint, sheen streaks, crack net and edge line. `under` is the
+/// Draw one ice sheet: frost, lake tint, sheen, crack net and edge line. `under` is the
 /// per-cell water under it when the row itself carries none (`underlay`).
 pub fn draw(
     sh: &mut Shape,
@@ -51,13 +56,22 @@ pub fn draw(
         (ICE_LAND.0 * 0.82, ICE_LAND.1 * 0.9, ICE_LAND.2 * 0.95),
         wear,
     );
-    // The sheet carries its own chip as a hole in the mask, so one fill is the shape.
-    visuals::draw_terrain(sh, brush, t.pos, quad, rgba(base));
-    // Over water it reads bluer: the blue channel is the water's softened deep mask under the
-    // sheet (`c3:24708`), drawn per cell when the row carries that field or a water row under it
-    // does. Without either, the one inset sheet the lake flag asks for stands in.
+    // The sheet carries its own chip as a hole in the mask, so one fill is the shape; the
+    // per-cell mask adds the broken cells as further holes of the same even-odd fill.
+    let area = bbox(&loops);
+    let cells = t.ice_cells.as_ref();
+    let cut = cells.map(|ic| holes(ic, area, |p| in_loops(&loops, p)));
+    match &cut {
+        Some(h) if !h.is_empty() => {
+            visuals::draw_terrain_cut(sh, brush, t.pos, quad, rgba(base), h);
+        }
+        _ => visuals::draw_terrain(sh, brush, t.pos, quad, rgba(base)),
+    }
+    // Over water it reads bluer: `mix(land, lake, smoothstep(0.2, 0.8, t.b))`, the water's
+    // softened deep mask under the sheet (`c3:24708`), drawn per cell when the row carries that
+    // field or a water row under it does. Without either, the lake flag's inset stands in.
     match under.or(t.water.as_ref()) {
-        Some(under) => lake_tint(sh, t, under),
+        Some(under) => lake_tint(sh, t, under, wear, cells),
         None if sheet.lake => {
             visuals::draw_terrain(
                 sh,
@@ -72,32 +86,19 @@ pub fn draw(
         }
         None => {}
     }
-    // Glossy streaks: the bright diagonals of the sheen field, clipped to the sheet and anchored
-    // on its middle so a shallow sheet is actually crossed.
-    let (x0, y0, x1, y1) = bbox(&loops);
-    let (cx, cy) = ((x0 + x1) * 0.5, (y0 + y1) * 0.5);
-    for k in 0..2 {
-        let c = (k as f32 - 0.5) * (y1 - y0) * 1.2;
-        let at = |x: f32| [x, cy + (x - cx) / 0.6 + c];
-        for run in clip_segment(&loops, at(x0), at(x1), 2.0) {
-            // The streak is the sheen field's bright half, not a straight line: keep the runs
-            // where the shader's product is positive.
-            let mut seg: Vec<[f32; 2]> = Vec::new();
-            for p in run {
-                if sheen(p[0], p[1]) > 0.2 {
-                    seg.push(p);
-                } else {
-                    line(sh, &seg, 2.5, alpha((1.0, 1.0, 1.0), 0.3));
-                    seg.clear();
-                }
-            }
-            line(sh, &seg, 2.5, alpha((1.0, 1.0, 1.0), 0.3));
-        }
+    // Glossy streaks: the bright crosses of the shader's crossed-sine sheen, clipped to the
+    // sheet and to its live cells.
+    let (x0, y0, x1, y1) = area;
+    match cells {
+        Some(ic) => terrain_ice_sheen::draw_clipped(sh, &loops, (x0, y0, x1, y1), ic),
+        None => terrain_ice_sheen::draw(sh, &loops, (x0, y0, x1, y1)),
     }
-    // Cracks: the net's edges, each cell showing by its own roll against the sheet's level.
-    if sheet.crack > 0.0 {
+    // Cracks: the net's edges, each cell showing by its own roll against the crack level
+    // where it lies, or the sheet's mean when the row carries no per-cell channel.
+    if sheet.crack > 0.0 || cells.is_some() {
         for (roll, edge) in voronoi_edges(&loops, ICE_CELL) {
-            if roll <= sheet.crack * ICE_SHOW {
+            let level = cells.map_or(sheet.crack, |ic| edge_crack(ic, &edge));
+            if roll <= level * ICE_SHOW {
                 line(sh, &edge, 1.0, alpha(CRACK_INK, 0.85));
             }
         }
@@ -110,30 +111,55 @@ pub fn draw(
 /// Depth bands the lake underlay is batched to: one fill per run of like cells.
 pub const ICE_TINT_BANDS: u32 = 8;
 
-/// The lake tint per cell: the water's softened deep mask under the sheet, each run
-/// filled at that mask's alpha, so the blue follows the deep water instead of the whole sheet.
-fn lake_tint(sh: &mut Shape, t: &SnapTerrain, under: &WaterCells) {
+/// The lake tint per cell: the water's softened deep mask under the sheet, each run filled at
+/// the shader's `smoothstep(0.2, 0.8, mask)` so the blue follows the deep water instead of
+/// covering the whole sheet.
+fn lake_tint(
+    sh: &mut Shape,
+    t: &SnapTerrain,
+    under: &WaterCells,
+    wear: f32,
+    cells: Option<&IceCells>,
+) {
     if under.is_empty() {
         return;
     }
     let lat = Lattice::of(under, t.pos, t.radius);
-    let mut rs = runs(under, &lat, ICE_TINT_BANDS);
+    let mut rs = match cells {
+        Some(ic) => runs_with(
+            &lat,
+            |i| {
+                let p = [
+                    lat.left(i % lat.cols) + lat.cell * 0.5,
+                    lat.top(i / lat.cols) + lat.cell * 0.5,
+                ];
+                mask_at(ic, p) > MASK_CUT
+            },
+            |i| depth_key(under, i, ICE_TINT_BANDS),
+        ),
+        None => runs(under, &lat, ICE_TINT_BANDS),
+    };
     rs.sort_by_key(|r| r.key());
+    let lake = mix(
+        ICE_LAKE,
+        (ICE_LAKE.0 * 0.82, ICE_LAKE.1 * 0.9, ICE_LAKE.2 * 0.95),
+        wear,
+    );
     let mut i = 0;
     while i < rs.len() {
         let band = rs[i];
-        let d = band.depth(ICE_TINT_BANDS);
+        let a = smoothstep(0.2, 0.8, band.depth(ICE_TINT_BANDS));
         let mut path = rune::shape::Path::new();
         while i < rs.len() && rs[i].key() == band.key() {
             let [x0, y0, x1, y1] = rs[i].rect;
             path = path.polygon(vec![[x0, y0], [x1, y0], [x1, y1], [x0, y1]]);
             i += 1;
         }
-        if d > 0.0 {
+        if a > 0.0 {
             *sh = std::mem::take(sh).fill_path_with(
                 &path,
                 rune::shape::FillRule::NonZero,
-                alpha(ICE_LAKE, d * 0.9),
+                alpha(lake, a),
             );
         }
     }
@@ -146,3 +172,14 @@ pub use under::{DeepGrid, deep_grid, underlay};
 #[cfg(test)]
 #[path = "terrain_ice_tests.rs"]
 mod tests;
+
+#[cfg(test)]
+#[path = "terrain_ice_mix_tests.rs"]
+mod mix_tests;
+
+#[path = "terrain_ice_cells.rs"]
+pub(super) mod cells;
+
+#[cfg(test)]
+#[path = "terrain_ice_cells_tests.rs"]
+mod cells_tests;

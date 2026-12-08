@@ -106,4 +106,13 @@ fn the_snapshot_publishes_the_ice_crack_and_lake() {
         s.terrains[1].water.is_some(),
         "the water row lost its depth"
     );
+    let cells = s.terrains[0]
+        .ice_cells
+        .as_ref()
+        .expect("the snapshot dropped the ice cells");
+    assert_eq!(cells.mask.len(), cells.cols * cells.rows);
+    assert!(
+        cells.crack.iter().any(|&c| c > 0.0),
+        "the half-hp sheet has no cracked cell"
+    );
 }

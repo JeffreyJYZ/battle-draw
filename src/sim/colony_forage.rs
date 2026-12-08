@@ -11,8 +11,7 @@
 
 use super::colony::Colony;
 use super::colony_consts::{
-    ANT_ARM, FORAGE_ARRIVED, FORAGE_BUDGET, FORAGE_MIN, FORAGE_NEAR, FORAGE_PAUSE, FORAGE_SPAN,
-    HOME_EPS, SCOUT_ARM,
+    FORAGE_ARRIVED, FORAGE_BUDGET, FORAGE_MIN, FORAGE_NEAR, FORAGE_PAUSE, FORAGE_SPAN, HOME_EPS,
 };
 use super::motion;
 use super::state;
@@ -158,22 +157,13 @@ pub(super) fn step_ants(w: &mut World, colony: &mut Colony) {
 /// True when an enemy is inside the colony's arming reach. The extracted test
 /// (`c3e6031.pretty.js:14818-14819`) is
 /// `dist(foe, hill) - foe.radius < M + (settled ? hill.radius : 40)` with
-/// `M = 110` (`module527.txt:63`). A colony is settled as soon as its hill body
-/// exists (`:4504`), so the hill's radius is the reach here; a colony with no
-/// hill yet (the bundle's scouting phase) arms at `110 + 40`.
+/// `M = 110` (`module527.txt:63`); [`super::colony_defend::near_hill`] is the
+/// one home of that formula, shared with the ant brain's own arm.
 pub(super) fn enemy_near(w: &World, colony: &Colony) -> bool {
     let enemy = if colony.team == 0 { 1 } else { 0 };
-    let arm = colony
-        .hill_unit
-        .and_then(|i| w.units.get(i))
-        .map_or(ANT_ARM + SCOUT_ARM, |h| ANT_ARM + h.radius);
-    w.units.iter().any(|u| {
-        u.alive && u.team == enemy && {
-            let dx = u.pos.x - colony.hill.x;
-            let dy = u.pos.y - colony.hill.y;
-            (dx * dx + dy * dy).sqrt() - u.radius < arm
-        }
-    })
+    w.units
+        .iter()
+        .any(|u| u.alive && u.team == enemy && super::colony_defend::near_hill(w, colony, u))
 }
 
 /// Send one forager to `point`, the extracted `le(Foraging)` (`:4693-4695`):

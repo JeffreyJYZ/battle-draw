@@ -38,6 +38,24 @@ pub fn spacing_for(name: &str) -> f32 {
     }
 }
 
+/// Extracted `swims` flag per brush: module 527's Ant and Soldier ant (`:80`,
+/// `:384`), and the brushes that declare it themselves (`c3e6031.pretty.js:2099`
+/// Alligator, `:5186` Piranha, `:13831` Rat, `:20780` Snake). A swimmer keeps its
+/// speed in deep water by clamping the wade depth to the shallow level
+/// (`:12136`). The Frog and Barrel are not in this port.
+pub fn swims_for(name: &str) -> bool {
+    matches!(
+        name,
+        "Alligator" | "Piranha" | "Rat" | "Ant" | "SoldierAnt" | "Snake"
+    )
+}
+
+/// Extracted `hopper` flag (`c3e6031.pretty.js:18734`): a hopper never wades
+/// (`:12132`). The Slime is the only hopper in this port.
+pub fn hopper_for(name: &str) -> bool {
+    name == "Slime"
+}
+
 static RAW: &str = include_str!("../../assets/data/unit-stats.json");
 
 /// Extracted hill body (`module527.txt:405-424`): radius `G = 7`, `maxHp z = 150`,

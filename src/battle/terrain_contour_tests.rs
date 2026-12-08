@@ -1,59 +1,32 @@
-//! Ripple lighting: the shader's slope term and the crest/shade iso-lines it draws.
+//! Iso-lines: marching squares over a cell field.
 
 use super::*;
-use crate::sim::terrain_mask::RippleView;
-use rune::shape::Op;
+use crate::battle::terrain_cells::Lattice;
 
-fn view(f: impl Fn(f32, f32) -> f32) -> RippleView {
-    let (cols, rows, cell) = (32usize, 32usize, 3.0f32);
-    let mut height = Vec::with_capacity(cols * rows);
-    for r in 0..rows {
-        for c in 0..cols {
-            height.push(f((c as f32 + 0.5) * cell, (r as f32 + 0.5) * cell));
-        }
-    }
-    RippleView {
+fn lat() -> Lattice {
+    Lattice {
         x0: 0.0,
         y0: 0.0,
-        cols,
-        rows,
-        cell,
-        height,
+        cell: 1.0,
+        cols: 3,
+        rows: 3,
     }
 }
 
-fn strokes(sh: &rune::Shape) -> usize {
-    sh.ops
-        .iter()
-        .filter(|op| matches!(op, Op::Stroke { .. }))
-        .count()
+#[test]
+fn an_iso_line_crosses_between_a_low_and_a_high_cell() {
+    // A ramp down the rows: 0 on the first, 1 on the rest. The 0.5 crossing is the
+    // horizontal line half a cell below the first row's centres, chained across both cells.
+    let f = [0.0, 0.0, 0.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0];
+    let lines = iso_lines(&f, &lat(), 0.5);
+    assert_eq!(lines.len(), 1, "the crossing is not one chained line");
+    assert_eq!(lines[0].len(), 3, "the two cell segments did not chain");
+    for p in &lines[0] {
+        assert!((p[1] - 1.0).abs() < 1e-5, "a crossing at y={}", p[1]);
+    }
 }
 
 #[test]
-fn ripple_light_is_the_slopes_dot_with_the_light_direction() {
-    // Rising along +x: hr > hl, hu == hd, so light = (hr - hl) * -0.6 / 1.5 < 0.
-    assert!(ripple_light(&view(|x, _| x), 48.0, 48.0) < 0.0);
-    // Rising along +y lights the other term the same way.
-    assert!(ripple_light(&view(|_, y| y), 48.0, 48.0) < 0.0);
-    // Falling along +x flips the sign: the crest faces the light.
-    assert!(ripple_light(&view(|x, _| -x), 48.0, 48.0) > 0.0);
-    // Flat is zero.
-    assert_eq!(ripple_light(&view(|_, _| 1.0), 48.0, 48.0), 0.0);
-}
-
-#[test]
-fn the_crest_lines_follow_the_height_field() {
-    let outline = vec![[0.0, 0.0], [96.0, 0.0], [96.0, 96.0], [0.0, 96.0]];
-    // A sharp bump: its slope crosses both iso-lines on opposite sides.
-    let bump = view(|x, y| {
-        let (dx, dy) = (x - 48.0, y - 48.0);
-        6.0 * (-(dx * dx + dy * dy) / 50.0).exp()
-    });
-    let mut sh = rune::Shape::new();
-    ripple_lines(&mut sh, &outline, &bump);
-    assert!(strokes(&sh) >= 2, "a bump drew {} lines", strokes(&sh));
-    // A flat field crosses nothing.
-    let mut flat = rune::Shape::new();
-    ripple_lines(&mut flat, &outline, &view(|_, _| 0.0));
-    assert_eq!(strokes(&flat), 0, "a flat field drew ripple lines");
+fn a_flat_field_has_no_crossing() {
+    assert!(iso_lines(&[0.2; 9], &lat(), 0.5).is_empty());
 }

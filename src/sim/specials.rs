@@ -51,6 +51,13 @@ pub const CAVALRY_TOSS_SPEED: f32 = 190.0;
 /// `N = 290`): the Trample size is `min(1, speed / fullSpeed)` (`:331`).
 pub const BOAR_FULL_SPEED: f32 = 255.0;
 pub const CAVALRY_FULL_SPEED: f32 = 290.0;
+/// Below this the trample sweep stops: `minSpeed` in the profiles (`:22454`,
+/// `:15578`). It is read after each hit, since every hit slows the trampler.
+pub const BOAR_MIN_SPEED: f32 = 112.5;
+pub const CAVALRY_MIN_SPEED: f32 = 130.0;
+/// Extracted `knockback` in the same profiles (`:22456`, `:15580`).
+pub const BOAR_KNOCKBACK: f32 = 150.0;
+pub const CAVALRY_KNOCKBACK: f32 = 180.0;
 pub const SLIME_MAX_SPLIT: u8 = 3;
 pub const BOAR_HEAL_RATE: f32 = 6.0;
 pub const BOAR_HEAL_BELOW: f32 = 0.85;

@@ -120,6 +120,15 @@ pub fn trample(dust: &mut Dust, x: f32, y: f32) {
     dust.add(x, y, 0.0, TRAMPLE_SIZE, DustKind::Dust);
 }
 
+/// The second Giant swing's puff size (`:21555`).
+pub const SWING_SIZE: f32 = 2.2;
+
+/// The second Giant swing's puff (`:21555`): one `Dust` of size 2.2 at the
+/// point ahead of the body the blow lands on.
+pub fn swing(dust: &mut Dust, x: f32, y: f32) {
+    dust.add(x, y, 0.0, SWING_SIZE, DustKind::Dust);
+}
+
 #[cfg(test)]
 #[path = "dust_tests.rs"]
 mod tests;

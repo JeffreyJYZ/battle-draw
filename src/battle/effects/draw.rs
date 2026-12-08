@@ -8,7 +8,7 @@
 //! body's window is the handoff point, not the ghost's: the ghost runs to `1.55 s`.
 
 use super::body;
-use super::{Effects, Puff, ghost, headgear, puffs};
+use super::{Effects, Puff, blasts, ghost, headgear, puffs};
 use crate::types::BrushId;
 use crate::visuals;
 use rune::{Color, Shape};
@@ -54,6 +54,21 @@ pub fn behind_units(sh: &mut Shape, e: &Effects) {
     puff_quads(sh, e);
     for pop in e.pops.iter() {
         paint_death(sh, pop, e.now);
+    }
+    blast_rings(sh, e);
+}
+
+/// Every kind-3 blast still inside its life, as the reference's Shockwave ring
+/// (`c3e6031.pretty.js:27863-27888`): the ring is a fixed pool read newest-first, and a ring
+/// older than [`blasts::SHOCK_LIFE`] is simply skipped.
+fn blast_rings(sh: &mut Shape, e: &Effects) {
+    let written = e.rings.written();
+    let from = written.saturating_sub(crate::sim::blast_ring::CAPACITY as u64);
+    for seq in from..written {
+        let Some(b) = e.rings.get(seq) else {
+            continue;
+        };
+        blasts::draw(sh, b.x, b.y, b.radius, e.now - b.time);
     }
 }
 

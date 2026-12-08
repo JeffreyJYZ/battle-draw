@@ -41,12 +41,27 @@ pub fn draw(sh: &mut Shape, snap: &Snapshot, time: f32) {
         .any(|t| t.kind == KIND_ICE)
         .then(|| terrain_ice::deep_grid(snap))
         .flatten();
+    // The water shader samples one mask over the whole battle and draws it once
+    // (`c3e6031.pretty.js:24503-24516`), so the layer is drawn once from the merged field at the
+    // first water row's place in the order; overlapping dabs cannot double-paint.
+    let water = terrain_water::union(&snap.terrains);
+    let mut water_done = false;
     for t in &snap.terrains {
-        draw_one(sh, t, time, deep.as_ref());
+        if t.kind == KIND_WATER
+            && t.water.is_some()
+            && let Some(u) = &water
+        {
+            if !water_done {
+                terrain_water::draw_union(sh, u, time);
+                water_done = true;
+            }
+            continue;
+        }
+        draw_one(sh, t, deep.as_ref());
     }
 }
 
-fn draw_one(sh: &mut Shape, t: &SnapTerrain, time: f32, deep: Option<&terrain_ice::DeepGrid>) {
+fn draw_one(sh: &mut Shape, t: &SnapTerrain, deep: Option<&terrain_ice::DeepGrid>) {
     let brush = brush_of(t);
     // A prop's own quad: the reference draws each of these on a fixed-size quad from its radius
     // (`MINE_HALF` for a mine, `PEEL_HALF` for a peel), so the layer scale is its footprint's
@@ -54,7 +69,7 @@ fn draw_one(sh: &mut Shape, t: &SnapTerrain, time: f32, deep: Option<&terrain_ic
     let quad = t.radius * 2.0;
     match t.kind {
         KIND_WALL => terrain_wall::draw(sh, brush, t, quad),
-        KIND_WATER => terrain_water::draw(sh, brush, t, quad, time),
+        KIND_WATER => terrain_water::draw_fallback(sh, brush, t, quad),
         KIND_ICE => {
             let under = terrain_ice::underlay(deep, t);
             terrain_ice::draw(sh, brush, t, quad, under.as_ref());

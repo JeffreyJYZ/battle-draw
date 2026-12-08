@@ -24,7 +24,7 @@ pub use field::{LOCAL_MARGIN, WaterField};
 
 #[path = "terrain_mask_ripple.rs"]
 mod ripple;
-pub use ripple::{RippleField, RippleView};
+pub use ripple::{RippleField, RippleView, Splat};
 
 /// The level at which a cell counts as wet (module 461 `f`, `:11956`).
 pub const WET_LEVEL: f32 = 0.05;
@@ -48,6 +48,8 @@ pub struct WaterCells {
     pub wet: Vec<f32>,
     /// The shader's green: past the shallow band (`level >= 0.75`), softened twice.
     pub deep: Vec<f32>,
+    /// The shader's blue: taint (`fillTaint`, `:24577-24626`), softened twice.
+    pub taint: Vec<f32>,
     /// The ripple height window over the same footprint, when the field carries
     /// one; the surface samples it instead of drawing fixed crest arcs.
     pub ripple: Option<RippleView>,
@@ -67,6 +69,11 @@ impl WaterCells {
     /// The shader's softened green channel at cell `i`.
     pub fn deep_at(&self, i: usize) -> f32 {
         self.deep.get(i).copied().unwrap_or(0.0)
+    }
+
+    /// The shader's softened blue channel at cell `i`.
+    pub fn taint_at(&self, i: usize) -> f32 {
+        self.taint.get(i).copied().unwrap_or(0.0)
     }
 
     /// True when no cell carries a level, e.g. a defaulted row.

@@ -120,6 +120,10 @@ pub fn tick(w: &mut World, colony: &mut Colony) {
             }
         }
     }
+    // The extracted ant brain's defence arm (`module527.txt:183-198`): a foe
+    // near the hill, adjacent to an ant, the remembered foe, or an ant already
+    // defending all drop the sub-state into `Defending`.
+    super::colony_defend::arm(w, colony);
     // Hatch first: the egg cycle is independent of whether a foe is present.
     colony.hatch(w.time, indoors);
     // Extracted `col.plague[e] > 0 && (col.plague[e] -= 1/60)` (`:4590`), right

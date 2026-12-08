@@ -3,8 +3,10 @@
 //!
 //! A colony that wants a body pours a `Carrying` ant aimed at it (`:4670-4677`).
 //! That ant then walks to the corpse at `runSpeed`, slowing to `min(runSpeed,
-//! 8 * gap)` once close (`module527.txt:504`, `:510`), and once it is within
-//! `0.5 * size + 6` the corpse is banked for `Yt.g * mass` food.
+//! 8 * gap)` once close (`module527.txt:504`, `:510`), and once every wanted
+//! hauler is inside the 14 px gather ring and one of them is within
+//! `0.5 * size + 6` the corpse is banked for `Yt.g * mass` food
+//! (`c3e6031.pretty.js:4621-4628`).
 //!
 //! Split from `colony_forage.rs` so a food run and a body haul stay separate
 //! paths: the first banks `0.3` on arrival at the hill, the second banks `3 * mass`
@@ -15,7 +17,7 @@
 
 use super::colony::Colony;
 use super::colony_consts::{
-    CARRY_REACH, CORPSE_BURNED, CORPSE_FOOD, CORPSE_MASS_FALLBACK, CORPSE_PLAGUE,
+    CARRY_REACH, CORPSE_BURNED, CORPSE_FOOD, CORPSE_MASS_FALLBACK, CORPSE_PLAGUE, HAULER_RING,
 };
 use super::defs::UNIT_DEFS;
 use super::motion;
@@ -25,7 +27,8 @@ use super::world::World;
 use crate::types::Vec2;
 
 /// Step every corpse haul this colony has in flight: walk the ant to the body,
-/// and bank it on arrival. A haul whose ant or body is gone is dropped.
+/// and bank it once the whole wanted crew has arrived. A haul whose ant or
+/// body is gone is dropped.
 pub(super) fn step(w: &mut World, colony: &mut Colony) {
     let mut done: Vec<(usize, usize)> = Vec::new();
     for k in 0..colony.hauls.len() {
@@ -40,13 +43,18 @@ pub(super) fn step(w: &mut World, colony: &mut Colony) {
         }
         let gap = dist(w.units[corpse].pos, w.units[ant].pos);
         let reach = 0.5 * w.units[corpse].radius + CARRY_REACH;
-        if gap <= reach {
+        // The extracted bank waits for the whole crew (`c3e6031.pretty.js:4621`):
+        // `if (Ut[q] < h) continue;` skips the bank until every wanted hauler is
+        // inside the 14 px gather ring, so the first arrival never banks alone.
+        if gap <= reach && arrived(w, colony, corpse) >= wanted(w, corpse) {
             bank(w, colony, corpse, ant);
             // The extracted `V` returns false once the body is eaten, and the ant
-            // goes back to `Home` (`module527.txt:265`, `:263-266`).
+            // goes back to `Home` (`module527.txt:265`, `:263-266`). Every other
+            // hauler of the same body is finished too.
             w.units[ant].sub_state = state::ANT_HOME;
             w.units[ant].haul = None;
             done.push((corpse, ant));
+            done.extend(colony.hauls.iter().copied().filter(|&(c, _)| c == corpse));
             continue;
         }
         haul(w, ant, corpse);
@@ -110,6 +118,30 @@ fn bank(w: &mut World, colony: &mut Colony, corpse: usize, ant: usize) {
 
 fn dist(a: Vec2, b: Vec2) -> f32 {
     (a.x - b.x).hypot(a.y - b.y)
+}
+
+/// Haulers for one corpse that are inside the extracted 14 px gather ring, the
+/// bundle's `Ut[q]` (`c3e6031.pretty.js:6761-6763`). A dead hauler is already
+/// on its way out of `colony.hauls`, so it never counts as arrived.
+fn arrived(w: &World, colony: &Colony, corpse: usize) -> u32 {
+    let at = w.units[corpse].pos;
+    colony
+        .hauls
+        .iter()
+        .filter(|&&(c, a)| {
+            c == corpse && w.units[a].alive && dist(w.units[a].pos, at) < HAULER_RING
+        })
+        .count() as u32
+}
+
+/// How many `Carrying` ants one corpse wants, the extracted `ae`
+/// (`c3e6031.pretty.js:4414-4418`) read over its mass.
+pub fn wanted(w: &World, corpse: usize) -> u32 {
+    let mass = UNIT_DEFS
+        .get(w.units[corpse].def)
+        .and_then(|d| d.mass)
+        .unwrap_or(CORPSE_MASS_FALLBACK);
+    hauler_count(mass)
 }
 
 /// The food one corpse is worth, the extracted `Yt.g * mass * (burning ? 0.5 : 1)`

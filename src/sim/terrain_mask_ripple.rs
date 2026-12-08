@@ -163,6 +163,12 @@ impl RippleField {
         self.cur.iter().fold(0.0f32, |m, &v| m.max(v.abs()))
     }
 
+    /// The bumps queued for the next step, oldest first: what the sources
+    /// asked for, before the wave equation spreads them.
+    pub fn queued(&self) -> &[Splat] {
+        &self.splats
+    }
+
     /// A window of the field for one footprint, carried on its [`WaterCells`]
     /// so the renderer samples the real height field.
     ///

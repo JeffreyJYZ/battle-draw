@@ -13,10 +13,10 @@
 //!   (`Object(O.c)(t, e, n, o, Object(O.a)(55))`, `:21504`, module 568 `:16637-16661`);
 //! - `Trample` at 1.6 (`:21505`).
 //!
-//! The trigger is our attack dispatch: the bundle's wind-up is the attack pose,
-//! and this port lands a blow when the brain calls [`super::attack::attack`], so
-//! the stomp is the Giant's blow. Its second, longer swing (`:21509-21567`) is a
-//! different branch and is not ported here.
+//! The trigger is the Giant's own wind-up, [`super::giant_attack`]: against a
+//! hill or a much smaller body it enters `P`, and this runs once when the timer
+//! is `0.3` s from done (`c3e6031.pretty.js:21472-21506`). The other swing is
+//! [`super::giant_swing`].
 
 use super::damage;
 use super::water_fx;
@@ -90,11 +90,14 @@ pub fn stomp(w: &mut World, i: usize) -> usize {
         hit += 1;
     }
     super::dust::trample(&mut w.dust, at.x, at.y);
+    // The kind-3 blast the draw pass turns into the Shockwave ring
+    // (`:21503`, `:27872-27887`).
+    w.blasts.add(at.x, at.y, STOMP_BLAST, w.time, 3);
     if w.ice.cells() > 0 {
         w.ice
             .harm(at, reach, (STOMP_ICE_STRENGTH - 1.0) * 0.3, STOMP_ICE_MIN);
     }
-    water_fx::blast(w, at, STOMP_BLAST, true);
+    water_fx::blast(w, at, STOMP_BLAST, 3);
     let who = super::voices::who(&w.units[i]);
     w.sounds
         .emit_source(crate::audio::Sfx::Trample, STOMP_TRAMPLE, at.x, w.w, who);

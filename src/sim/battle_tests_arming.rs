@@ -9,6 +9,7 @@
 use crate::sim::battle::Battle;
 use crate::sim::colony_consts::{ANT_ARM, DEFENDING};
 use crate::sim::defs;
+use crate::sim::state;
 use crate::sim::world::mk_unit;
 use crate::types::{Drawing, Stroke, Vec2};
 
@@ -59,4 +60,60 @@ fn an_ant_arms_at_one_hundred_ten_plus_the_hill_radius() {
         b.colonies[0].state, DEFENDING,
         "did not arm inside the reach"
     );
+}
+
+#[test]
+fn an_ant_adjacent_to_a_foe_arms_without_hill_reach() {
+    // The extracted `c` arm (`module527.txt:188-191`): a foe inside 30 px of an
+    // ant's edge turns that ant Defending wherever the hill is.
+    let mut b = Battle::new_normal(&ants(200.0, 260.0, 360.0), &Drawing::default(), 5);
+    b.started = true;
+    let hill = b.colonies[0].hill;
+    let foe = b.world.units.len();
+    let mut e = mk_unit(
+        foe as u32,
+        1,
+        defs::index_of("Soldier"),
+        Vec2 {
+            x: hill.x + 500.0,
+            y: hill.y,
+        },
+    );
+    e.stun = 1e6;
+    e.hp = 1e6;
+    e.max_hp = 1e6;
+    b.world.units.push(e);
+    let ant = b.world.units.len();
+    let mut a = mk_unit(
+        ant as u32,
+        0,
+        defs::index_of("Ant"),
+        Vec2 {
+            x: hill.x + 250.0,
+            y: hill.y,
+        },
+    );
+    a.colony = b.colonies[0].spawning;
+    a.sub_state = state::ANT_HOME;
+    a.target = Some(foe);
+    // Locked target: the sight scan never replaces it.
+    a.next_think = u64::MAX;
+    b.world.units.push(a);
+    // Edge to edge 20 px: inside the 30 px arm, far outside the hill's.
+    b.world.units[foe].pos = Vec2 {
+        x: b.world.units[ant].pos.x + b.world.units[ant].radius + b.world.units[foe].radius + 20.0,
+        y: b.world.units[ant].pos.y,
+    };
+    let hill_unit = b.colonies[0].hill_unit.expect("hill");
+    assert!(
+        b.world.units[foe].pos.x - hill.x > ANT_ARM + b.world.units[hill_unit].radius + 100.0,
+        "the foe must be outside the hill's arm"
+    );
+    b.tick(1.0 / 60.0);
+    assert_eq!(
+        b.world.units[ant].sub_state,
+        state::ANT_DEFENDING,
+        "the 30 px adjacency did not arm the ant"
+    );
+    assert_eq!(b.world.units[ant].target, Some(foe));
 }

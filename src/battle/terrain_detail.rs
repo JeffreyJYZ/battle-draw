@@ -98,33 +98,6 @@ pub fn bbox(loops: &[Poly]) -> (f32, f32, f32, f32) {
     (x0, y0, x1, y1)
 }
 
-/// The runs of a segment `a..b` that lie inside the mask, sampled every `step` px: each run a
-/// polyline. The diagonal counterpart of `spans_x`, for an element that is not axis-aligned.
-pub fn clip_segment(loops: &[Poly], a: [f32; 2], b: [f32; 2], step: f32) -> Vec<Poly> {
-    let len = (b[0] - a[0]).hypot(b[1] - a[1]);
-    if len <= 0.0 {
-        return Vec::new();
-    }
-    let n = ((len / step.max(0.1)).ceil() as usize).clamp(1, POINT_BUDGET);
-    let mut out = Vec::new();
-    let mut run: Poly = Vec::new();
-    for i in 0..=n {
-        let t = i as f32 / n as f32;
-        let p = [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t];
-        if inside(loops, p) {
-            run.push(p);
-        } else if run.len() >= 2 {
-            out.push(std::mem::take(&mut run));
-        } else {
-            run.clear();
-        }
-    }
-    if run.len() >= 2 {
-        out.push(run);
-    }
-    out
-}
-
 /// A polyline stroked into the shape.
 pub fn line(sh: &mut rune::Shape, pts: &[[f32; 2]], width: f32, color: rune::Color) {
     if pts.len() >= 2 {

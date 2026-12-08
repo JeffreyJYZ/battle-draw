@@ -22,6 +22,8 @@ fn the_edge_offset_moves_the_outline_shore() {
     let cells = b.world.water.window(&b.world.terrains[0]);
     let lat = Lattice::of(&cells, at, r);
     let out = outline(&cells, &lat);
+    assert_eq!(out.len(), 1, "one pond is one outline");
+    let out = &out[0];
 
     // Each row's right crossing, at the raw cut and at the shader's.
     let (mut raw, mut off) = (Vec::new(), Vec::new());

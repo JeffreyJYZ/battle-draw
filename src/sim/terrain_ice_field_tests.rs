@@ -110,3 +110,64 @@ fn the_lake_underlay_is_the_deep_mask_of_the_water_field() {
         "a 12 px pond counts as deep"
     );
 }
+
+#[test]
+fn the_cell_view_is_the_grids_own_channels() {
+    let t = ice(Vec2 { x: 100.0, y: 100.0 }, 60.0);
+    let f = IceField::over(std::slice::from_ref(&t), 200.0, 200.0);
+    let v = f.cells_view();
+    assert_eq!((v.x0, v.y0, v.cell), (0.0, 0.0, TILE));
+    assert_eq!((v.cols, v.rows), (f.grid().cols, f.grid().rows));
+    assert_eq!(v.mask.len(), f.grid().cells());
+    assert_eq!(v.crack.len(), f.grid().cells());
+    let mid = f.grid().index(Vec2 { x: 100.0, y: 100.0 }).unwrap();
+    assert_eq!(v.mask[mid], 1.0, "a whole sheet is fully covered");
+    assert_eq!(v.crack[mid], 0.0, "a whole sheet is uncracked");
+}
+
+#[test]
+fn a_broken_hole_reads_false_in_the_mask() {
+    let sheet = ice(Vec2 { x: 100.0, y: 100.0 }, 100.0);
+    let mut f = IceField::over(std::slice::from_ref(&sheet), 400.0, 400.0);
+    let mid = Vec2 { x: 100.0, y: 100.0 };
+    let hit = f.grid().index(mid).unwrap();
+    let rim = f.grid().index(Vec2 { x: 164.0, y: 100.0 }).unwrap();
+    let before = f.cells_view();
+    assert_eq!((before.mask[hit], before.mask[rim]), (1.0, 1.0));
+    assert!(f.harm(mid, 32.0, 9.0, 0.0));
+    assert_eq!(f.hp_at_index(hit), 0.0, "the centre survived");
+    let after = f.cells_view();
+    assert_eq!(after.mask[hit], 0.0, "a hole still reads covered");
+    assert_eq!(
+        after.mask[rim], 1.0,
+        "a live cell away from the hole lost coverage"
+    );
+    assert_eq!(after.crack[hit], 0.0, "a broken cell is not cracked");
+}
+
+#[test]
+fn a_cracked_neighbour_reads_above_a_fresh_cell() {
+    let t = ice(Vec2 { x: 100.0, y: 100.0 }, 20.0);
+    let mut f = IceField::over(std::slice::from_ref(&t), 200.0, 200.0);
+    let hit = f.grid().index(Vec2 { x: 100.0, y: 100.0 }).unwrap();
+    let rim = f.grid().index(Vec2 { x: 119.0, y: 100.0 }).unwrap();
+    let fresh = f.cells_view();
+    assert_eq!((fresh.crack[hit], fresh.crack[rim]), (0.0, 0.0));
+    f.harm(Vec2 { x: 100.0, y: 100.0 }, 10.0, 0.5, 0.5);
+    assert!(
+        f.hp_at_index(hit) < ICE_HP,
+        "the blast left the centre whole"
+    );
+    let v = f.cells_view();
+    assert!(
+        v.crack[hit] > v.crack[rim],
+        "the cracked cell ({}) is not above the fresh one ({})",
+        v.crack[hit],
+        v.crack[rim]
+    );
+    assert!(
+        v.mask[hit] > 0.9,
+        "a cracked cell lost its coverage: {}",
+        v.mask[hit]
+    );
+}

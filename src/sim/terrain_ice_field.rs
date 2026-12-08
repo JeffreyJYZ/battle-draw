@@ -189,3 +189,6 @@ impl IceField {
 #[cfg(test)]
 #[path = "terrain_ice_field_tests.rs"]
 mod tests;
+
+#[path = "terrain_ice_cells.rs"]
+mod cells;

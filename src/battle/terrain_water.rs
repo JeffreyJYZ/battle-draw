@@ -1,15 +1,21 @@
-//! Water: the per-cell depth field the shader samples, with the shader's moving surface on it.
+//! Water: the one shared depth field the shader samples, with its surface drawn on it.
 //!
-//! `water.frag` (`fbb34fa.js`) samples a coverage/depth mask, wobbles it, mixes a shore band
-//! to the deep by depth, brightens and darkens with a time-driven wave, and draws a thin line
-//! where the depth channel is half. The field is published per cell (`WaterCells`), so the
-//! ramp is the real one: each run of cells paints `mix(band, deep, level)`, the half-depth
-//! line is the contour of the depth channel at 0.5, and only the per-pixel brightness is
-//! rebuilt as moving bands.
+//! `water.frag` (`fbb34fa.js`) samples a single coverage/depth mask over the whole battle,
+//! wobbles it, mixes a shore band to the deep by depth, brightens and darkens with a
+//! time-driven wave, and draws a thin line where the depth channel is half. The field is
+//! published per cell (`WaterCells`), so the ramp is the real one, and every row's window is
+//! merged back into the one field (`WaterUnion`) before it is drawn: an overlap paints once,
+//! as it does in the bundle's single global pass.
+//!
+//! Taint (`t.b`, the murky green mix) is drawn over the depth ramp from the published blue
+//! channel: the shader's fade in over 0.5 s and out over 3 s, its two 3x3 mean passes
+//! (`c3e6031.pretty.js:24577-24626`) and its swirling 0.7 mix (`:22220`) live in `taint`.
 
 use super::terrain_cells::{Lattice, outline, runs};
-use super::terrain_contour::{iso_lines, ripple_lines};
-use super::terrain_detail::{Poly, bbox, line, mix, spans_x, spans_y};
+use super::terrain_contour::iso_lines;
+use super::terrain_detail::{Poly, bbox, line, mix, spans_x};
+use super::terrain_ripple;
+use super::terrain_water_union::WaterUnion;
 use crate::sim::snapshot::SnapTerrain;
 use crate::sim::terrain_mask::WaterCells;
 use crate::types::BrushId;
@@ -24,8 +30,6 @@ pub const WATER_DEEP: (f32, f32, f32) = (0.34, 0.68, 0.87);
 pub const MIX_BANDS: u32 = 16;
 /// The thin darker line along the half-depth contour, `vec3(0.16, 0.42, 0.55)` at 0.8.
 const RIM: (f32, f32, f32) = (0.16, 0.42, 0.55);
-/// The ripple crest's colour, `vec3(0.95, 0.99, 1.0)`.
-const CREST: (f32, f32, f32) = (0.95, 0.99, 1.0);
 /// How fast the port slides the shader's still wobble along x so the shore moves. The
 /// bundle's wobble has no time term; this is the port's animation of it, not the shader's.
 const WOBBLE_DRIFT: f32 = 6.0;
@@ -58,30 +62,36 @@ fn lit(c: (f32, f32, f32), k: f32, a: f32) -> rune::Color {
     }
 }
 
-/// Draw one water field: its real depth ramp, then the wobbled shore, the moving wave bands,
-/// the crests and the half-depth line.
-pub fn draw(sh: &mut Shape, brush: BrushId, t: &SnapTerrain, quad: f32, time: f32) {
-    let Some(cells) = &t.water else {
-        // A row with no published field still draws its surface: the mask in the band colour.
-        visuals::draw_terrain(sh, brush, t.pos, quad, lit(WATER_BAND, 1.0, 0.9));
-        return;
-    };
-    let lat = Lattice::of(cells, t.pos, t.radius);
-    draw_depth(sh, cells, &lat);
-    let rim = outline(cells, &lat);
-    if rim.len() < 3 {
-        return;
+/// A water row with no published field still draws its surface: the mask in the band colour.
+pub fn draw_fallback(sh: &mut Shape, brush: BrushId, t: &SnapTerrain, quad: f32) {
+    visuals::draw_terrain(sh, brush, t.pos, quad, lit(WATER_BAND, 1.0, 0.9));
+}
+
+/// Merge every water row's window into the one field the shader samples.
+pub fn union(rows: &[SnapTerrain]) -> Option<WaterUnion> {
+    WaterUnion::of(rows)
+}
+
+/// Draw the shared water field once: its real depth ramp, then the wobbled shore, the moving
+/// wave bands, the ripple's lit crests and the half-depth line.
+pub fn draw_union(sh: &mut Shape, u: &WaterUnion, time: f32) {
+    draw_depth(sh, &u.cells, &u.lat);
+    taint::draw(sh, &u.cells, &u.lat, time);
+    let rims = outline(&u.cells, &u.lat);
+    for rim in &rims {
+        if rim.len() < 3 {
+            continue;
+        }
+        shore(sh, rim, time);
+        waves(sh, rim, time);
     }
-    shore(sh, &rim, time);
-    waves(sh, &rim, time);
-    // Ripples are a height field lit by its slope; without one, the crest arcs stand in.
-    match &cells.ripple {
-        Some(v) => ripple_lines(sh, &rim, v),
-        None => crests(sh, &rim, time),
+    // Ripples are a height field lit by its slope, drawn in the shader's two bands.
+    if let Some(v) = &u.cells.ripple {
+        terrain_ripple::bands(sh, &u.lat, &u.cells, v);
     }
     // The half-depth line, `drop = 1 - smoothstep(0, 1.4*fw.y, |t.y - 0.5|)`: the 0.5 contour
     // of the depth channel, in the shader's own `deep * 0.8`.
-    for l in iso_lines(&cells.deep, &lat, 0.5) {
+    for l in iso_lines(&u.cells.deep, &u.lat, 0.5) {
         line(sh, &l, 1.0, lit(WATER_DEEP, 0.8, 1.0));
     }
 }
@@ -163,24 +173,9 @@ fn waves(sh: &mut Shape, l: &Poly, time: f32) {
     }
 }
 
-/// A bright crest along each ripple lobe: two short arcs on the surface's top edge, drifting
-/// with battle time as the ripple does.
-fn crests(sh: &mut Shape, l: &Poly, time: f32) {
-    let loops = std::slice::from_ref(l);
-    let (x0, _, x1, _) = bbox(loops);
-    for k in 0..2 {
-        let cx = x0 + (x1 - x0) * (0.3 + 0.4 * k as f32);
-        let mut arc: Vec<[f32; 2]> = Vec::new();
-        for s in 0..=12 {
-            let x = cx + (s as f32 / 12.0 - 0.5) * (x1 - x0) * 0.3;
-            if let Some((top, _)) = spans_y(loops, x).first() {
-                arc.push([x, top + 1.0 + 0.8 * (s as f32 * 0.7 + time * 1.4).sin()]);
-            }
-        }
-        line(sh, &arc, 1.5, lit(CREST, 1.0, 0.9));
-    }
-}
-
 #[cfg(test)]
 #[path = "terrain_water_tests.rs"]
 mod tests;
+
+#[path = "terrain_water_taint.rs"]
+mod taint;

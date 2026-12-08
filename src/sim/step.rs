@@ -41,6 +41,11 @@ pub fn step(w: &mut World, i: usize, target: Option<usize>, goal: Option<Vec2>, 
         super::step_move::integrate(w, i, dt);
         return;
     }
+    // The Giant's wind-up owns the body once started (`c3e6031.pretty.js:21467-21567`):
+    // it lands the stomp or the second swing on its own timer.
+    if super::giant_attack::tick(w, i, dt) {
+        return;
+    }
     // Extracted ordering. The sim registers its systems as `strategy`, `morale`,
     // `brain` (`c3e6031.pretty.js:5817`, `6098`, `6146`), so morale breaks a unit
     // that has lost its nerve **before** the brain runs. The reaction pause is a

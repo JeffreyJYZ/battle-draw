@@ -35,6 +35,10 @@ pub struct Effects {
     pub(crate) seen_written: u64,
     /// The sim's dust ring cursor, kept the same way.
     pub(crate) seen_dust: u64,
+    /// Kind-3 blast requests copied out of the sim's ring, the bundle's `t.blasts`.
+    pub(crate) rings: crate::sim::blast_ring::Blasts,
+    /// The blast ring cursor, kept like the event ring's.
+    pub(crate) seen_blasts: u64,
     /// Per-unit flash, `0..1`, decaying over [`super::FLASH_TTL`].
     pub(crate) flash: [f32; UNIT_SLOTS],
     /// Last world time, so `dt` is real seconds rather than a frame count.
@@ -61,6 +65,8 @@ impl Effects {
             was_hp: [1.0; UNIT_SLOTS],
             seen_written: 0,
             seen_dust: 0,
+            rings: crate::sim::blast_ring::Blasts::new(),
+            seen_blasts: 0,
             flash: [0.0; UNIT_SLOTS],
             last_time: None,
             now: 0.0,
@@ -99,6 +105,7 @@ impl Effects {
         spawn::deaths(self, world, emit);
         spawn::hits(self, world, sounds, emit);
         super::dust::from_sim(self, world, emit);
+        spawn::blasts(self, world, emit);
         self.seen_written = sounds.written();
         self.primed = true;
     }

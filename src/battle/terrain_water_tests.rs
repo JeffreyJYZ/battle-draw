@@ -27,6 +27,7 @@ fn cells() -> WaterCells {
         level,
         wet,
         deep,
+        taint: Vec::new(),
         ripple: None,
     }
 }

@@ -17,6 +17,25 @@ use crate::types::Vec2;
 mod field;
 pub use field::IceField;
 
+/// One sheet's per-cell channels on the ice field's lattice: the
+/// `{x0, y0, cell, cols, rows, mask, crack}` the ice texture holds
+/// (`c3e6031.pretty.js:24695-24727`).
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct IceCells {
+    /// World x of the first cell's corner.
+    pub x0: f32,
+    /// World y of the first cell's corner.
+    pub y0: f32,
+    /// Cell size, the bundle's 8 px tile.
+    pub cell: f32,
+    pub cols: usize,
+    pub rows: usize,
+    /// The shader's red: a live cell (`hp > 0`), softened twice (`:24707-24710`).
+    pub mask: Vec<f32>,
+    /// The shader's green: each cell's crack level (`:24712-24719`).
+    pub crack: Vec<f32>,
+}
+
 /// The hp at which a sheet starts showing cracks (module 1081 `a = 0.8`,
 /// `:1278`), and the extra crack a damaged sheet gets (`mt.b` test, `:24718`).
 pub const ICE_CRACK_AT: f32 = 0.8;
