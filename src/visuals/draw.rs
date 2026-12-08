@@ -87,13 +87,12 @@ pub fn draw_layers(
     };
     let mut f = Frame::new(feet, facing, quad);
     if brush.0 == BRUSH_SLIME {
-        f = f
-            .jelly(m.sway)
-            .squash(m.squash)
-            .slime_gait(m.walk_phase, m.stride);
+        f = f.jelly(m.sway).squash(m.squash);
+        f = f.slime_gait(m.walk_phase, m.stride);
     }
-    // A part whose own extent is under half a pixel at this unit's size is not visible; the body
-    // layer is always drawn, so a unit is never a hole.
+    // The Dragon's leap pose: its far wing behind the layers, its near wing and jaws over them.
+    super::dragon::behind(shape, brush, &f, &m, body);
+    // A part under half a pixel here is invisible; the body layer is always drawn, never a hole.
     let min_extent = (MIN_PART_PX * 0.5) / f.body_radius();
     // A skeleton's rib cage: read as the body's fill, so the paint under each gap is really gone.
     let cage = m
@@ -118,7 +117,7 @@ pub fn draw_layers(
         }
         let part = part_of(brush, layer, &m);
         let shift = limb_shift(layer, &walk, step, &m);
-        let path = super::leg_path(brush, layer, &f, shift, part, &m, &walk);
+        let path = super::dragon::layer_path(brush, layer, &f, shift, part, &m, &walk);
         // `inked()`'s rim, under the fill: the shader paints it first, and the fill covers all but
         // the band outside the part's own loop.
         let rim = super::shade::rim_points(layer.ink, f.body_radius());
@@ -167,6 +166,7 @@ pub fn draw_layers(
             )
         };
     }
+    super::dragon::front(shape, brush, &f, &m, body);
     // The eating maw is a Giant extra drawn over its layers (`:2435-2443`), then the arm its
     // hoist/throw pose moves (`more.z`) and the tree club it carries (`more.w`).
     if brush.0 == giant::BRUSH_GIANT {

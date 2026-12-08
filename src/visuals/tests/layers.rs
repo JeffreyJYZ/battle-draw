@@ -15,6 +15,8 @@ mod layers_beast;
 mod layers_budget;
 #[path = "layers_colour.rs"]
 mod layers_colour;
+#[path = "layers_dragon.rs"]
+mod layers_dragon;
 #[path = "layers_fixture.rs"]
 mod layers_fixture;
 #[path = "layers_ink.rs"]

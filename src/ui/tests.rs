@@ -11,7 +11,7 @@ fn top_bar_has_wordmark_title_and_four_buttons() {
     let rows = dump(AppState::new(), SIZE);
     assert!(row_with_key(&rows, "wordmark").is_some(), "{rows:#?}");
     assert!(row_with_key(&rows, "title").is_some());
-    for name in ["erase", "clear", "pause", "sound"] {
+    for name in ["erase", "clear", "bars", "sound"] {
         assert!(
             row_with_key(&rows, &format!("icon-{name}")).is_some(),
             "missing icon-{name}:\n{rows:#?}"
@@ -62,6 +62,21 @@ fn palette_renders_four_tabs_and_the_army_chip_row() {
     }
     let chips = chips_of(&rows).len();
     assert_eq!(chips, 8, "Army row draws eight chips:\n{rows:#?}");
+}
+
+#[test]
+fn the_four_tab_labels_are_the_reference_strings_exactly() {
+    let rows = dump(AppState::new(), SIZE);
+    let labels: Vec<&str> = rows
+        .iter()
+        .filter(|r| r.trim_start().starts_with("tab-label "))
+        .map(|r| super::dump::text_of(r))
+        .collect();
+    assert_eq!(
+        labels,
+        ["Army", "Animals", "Mythical", "Terrain"],
+        "the drawn tab labels drifted from the reference:\n{rows:#?}"
+    );
 }
 
 #[test]

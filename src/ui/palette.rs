@@ -11,14 +11,49 @@ use crate::ui::layout;
 use crate::ui::theme as t;
 use rune::{Color, Cursor, El, canvas, col, el, row, text};
 
-/// The four tabs, in reference order.
-pub const TAB_LABELS: [&str; 4] = ["Army", "Animals", "Mythical", "Terrain"];
+/// One palette tab: the reference's own id and exact label, and the category it lists.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Tab {
+    pub id: &'static str,
+    pub label: &'static str,
+    pub category: BrushCategory,
+}
+
+/// The four tabs, in reference order. The labels are the reference's own strings, mixed case:
+/// `{id:"army",label:"Army"}, {id:"creatures",label:"Animals"}, {id:"mythical",label:"Mythical"},
+/// `{id:"terrain",label:"Terrain"}` in the bundle. One table, so a label can never drift from the
+/// category it opens.
+pub const TABS: [Tab; 4] = [
+    Tab {
+        id: "army",
+        label: "Army",
+        category: BrushCategory::Army,
+    },
+    Tab {
+        id: "creatures",
+        label: "Animals",
+        category: BrushCategory::Animals,
+    },
+    Tab {
+        id: "mythical",
+        label: "Mythical",
+        category: BrushCategory::Mythical,
+    },
+    Tab {
+        id: "terrain",
+        label: "Terrain",
+        category: BrushCategory::Terrain,
+    },
+];
+
+/// The four tabs' labels, in reference order, as the layout measures them.
+pub const TAB_LABELS: [&str; 4] = [TABS[0].label, TABS[1].label, TABS[2].label, TABS[3].label];
 
 pub const CATEGORIES: [BrushCategory; 4] = [
-    BrushCategory::Army,
-    BrushCategory::Animals,
-    BrushCategory::Mythical,
-    BrushCategory::Terrain,
+    TABS[0].category,
+    TABS[1].category,
+    TABS[2].category,
+    TABS[3].category,
 ];
 
 /// Brushes on the active tab.
@@ -128,6 +163,12 @@ mod tests {
     #[test]
     fn four_tabs_in_reference_order() {
         assert_eq!(TAB_LABELS, ["Army", "Animals", "Mythical", "Terrain"]);
+        let ids: Vec<&str> = TABS.iter().map(|t| t.id).collect();
+        assert_eq!(ids, ["army", "creatures", "mythical", "terrain"]);
+        for (i, tab) in TABS.iter().enumerate() {
+            assert_eq!(tab.label, TAB_LABELS[i]);
+            assert_eq!(tab.category, CATEGORIES[i]);
+        }
     }
 
     #[test]

@@ -1,28 +1,40 @@
 //! Top bar: `NEAL.FUN` wordmark, outlined `BATTLE DRAW` title, four round icon buttons.
 //!
 //! The bar has no background: the white canvas runs behind it, as in the reference. The four
-//! buttons are the reference's own (`1ba73cf.js` `#controls`): erase, clear, pause, sound.
+//! buttons are the reference's own (`1ba73cf.js` `#controls`): pencil, brush, two bars, speaker.
 //! This bar is drawn on the editor, where the reference's `ready`-only controls are the same
-//! four; erase toggles the `E` eraser, clear empties the field.
+//! four; the pencil toggles the `E` eraser and the brush empties the field.
 
 use crate::ui::layout;
 use crate::ui::theme as t;
-use rune::{Color, Cursor, El, el, row, text};
+use rune::{Color, Cursor, El, LineCap, Shape, canvas, el, row, text};
 
 /// The wordmark shown at the top left.
 pub const WORDMARK: &str = "NEAL.FUN";
 /// The centred product title.
 pub const TITLE: &str = "BATTLE DRAW";
 
+/// The mark a round button draws, in reference order.
+///
+/// There is deliberately no pause kind: the reference's idle bar shows the two-bar glyph, not a
+/// pause symbol, and this editor has no battle to pause.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Glyph {
+    Pencil,
+    Brush,
+    Bars,
+    Speaker,
+}
+
 /// The four round buttons, left to right, with their glyphs.
-pub const BUTTONS: [(&str, &str); t::ICON_BTN_COUNT] = [
-    ("erase", "\u{270E}"),
-    ("clear", "\u{1F5D1}"),
-    ("pause", "\u{23F8}"),
-    ("sound", "\u{1F50A}"),
+pub const BUTTONS: [(&str, Glyph); t::ICON_BTN_COUNT] = [
+    ("erase", Glyph::Pencil),
+    ("clear", Glyph::Brush),
+    ("bars", Glyph::Bars),
+    ("sound", Glyph::Speaker),
 ];
 
-/// The top bar. `muted` swaps the speaker glyph; `erasing` lights the erase button.
+/// The top bar. `muted` swaps the speaker waves for a cross; `erasing` lights the pencil.
 ///
 /// The bar spans the window (the content is inset, not the bar) and its controls are placed
 /// against the drawing area, so the icons end flush with the canvas's right edge.
@@ -69,19 +81,14 @@ pub fn outlined_title(content: layout::Rect) -> El {
 
 /// The four round buttons, positioned from [`layout::icon_rects`].
 ///
-/// Only `erase` and `clear` are wired: the editor has no battle to pause, and sound belongs to
-/// the battle chrome, so those two keep their glyph and do nothing here.
+/// The pencil and brush are wired; the two-bar and speaker glyphs match the reference's idle
+/// bar and do nothing here, because the editor has no battle to pause and no sound of its own.
 fn buttons(viewport: (f32, f32), muted: bool, erasing: bool) -> Vec<El> {
     let p = t::palette();
     let rects = layout::icon_rects(viewport);
     let mut out = Vec::with_capacity(rects.len());
     for (i, (name, glyph)) in BUTTONS.iter().enumerate() {
         let r = rects[i];
-        let shows: &str = if *name == "sound" && muted {
-            "\u{1F507}"
-        } else {
-            glyph
-        };
         let lit = *name == "erase" && erasing;
         let mut b = el()
             .key(format!("icon-{name}"))
@@ -95,10 +102,9 @@ fn buttons(viewport: (f32, f32), muted: bool, erasing: bool) -> Vec<El> {
             .border(1.0, p.hairline)
             .cursor(Cursor::Pointer)
             .child(
-                text(shows)
+                canvas(glyph_shape(*glyph, muted && *name == "sound"))
                     .key("icon-glyph")
-                    .font(t::display(t::ICON_SIZE, 500.0))
-                    .color(p.icon),
+                    .size(t::ICON_SIZE, t::ICON_SIZE),
             );
         match *name {
             "erase" => {
@@ -114,14 +120,111 @@ fn buttons(viewport: (f32, f32), muted: bool, erasing: bool) -> Vec<El> {
     out
 }
 
+// The glyphs are our own vector marks in the 16×16 icon box, drawn with the shape API so no
+// font fallback can turn one into an eraser dot or a scribble.
+const PENCIL_BODY: &str = "M3.2 12.8 L4.1 9.9 L10.7 3.3 L12.7 5.3 L6.1 11.9 Z";
+const PENCIL_TIP: &str = "M3.2 12.8 L6.1 11.9 L4.1 9.9 Z";
+const PENCIL_CAP: &str = "M10.1 2.7 L11.5 1.3 L14.7 4.5 L13.3 5.9 Z";
+const BRUSH_HANDLE: &str = "M12.6 2.2 L14.2 3.8 L9.3 8.7 L7.7 7.1 Z";
+const BRUSH_FERRULE: &str = "M7.3 7.5 L9 9.2 L7.2 11 L5.5 9.3 Z";
+const BRUSH_BRISTLES: &str = "M5.4 9.4 L7.3 11.3 C6.9 12.7 5.8 13.7 4.4 13.8 C3.1 13.9 2.2 12.9 2.4 11.6 C3.1 10.6 4.2 9.9 5.4 9.4 Z";
+const SPEAKER_BODY: &str = "M2.4 6.2 L5.2 6.2 L8.8 3.2 L8.8 12.8 L5.2 9.8 L2.4 9.8 Z";
+const SPEAKER_WAVE_NEAR: &str = "M10.4 5.6 Q11.6 8 10.4 10.4";
+const SPEAKER_WAVE_FAR: &str = "M12.1 3.9 Q14.3 8 12.1 12.1";
+const MUTE_CROSS_A: &str = "M10.9 6.1 L14.1 9.3";
+const MUTE_CROSS_B: &str = "M14.1 6.1 L10.9 9.3";
+
+/// Draw one toolbar glyph in the icon box. `muted` only affects the speaker.
+pub fn glyph_shape(glyph: Glyph, muted: bool) -> Shape {
+    let ink = t::palette().icon;
+    let sh = Shape::new().view_box(t::ICON_SIZE, t::ICON_SIZE);
+    match glyph {
+        Glyph::Pencil => sh
+            .fill_svg(PENCIL_BODY, ink)
+            .fill_svg(PENCIL_TIP, ink)
+            .fill_svg(PENCIL_CAP, ink),
+        Glyph::Brush => sh
+            .fill_svg(BRUSH_HANDLE, ink)
+            .fill_svg(BRUSH_FERRULE, ink)
+            .fill_svg(BRUSH_BRISTLES, ink),
+        Glyph::Bars => sh
+            .rounded_rect([4.8, 3.0, 2.4, 10.0], 1.2, ink)
+            .rounded_rect([8.8, 3.0, 2.4, 10.0], 1.2, ink),
+        Glyph::Speaker => {
+            let sh = sh.fill_svg(SPEAKER_BODY, ink);
+            if muted {
+                sh.stroke_svg(MUTE_CROSS_A, 1.3, LineCap::Round, ink)
+                    .stroke_svg(MUTE_CROSS_B, 1.3, LineCap::Round, ink)
+            } else {
+                sh.stroke_svg(SPEAKER_WAVE_NEAR, 1.3, LineCap::Round, ink)
+                    .stroke_svg(SPEAKER_WAVE_FAR, 1.3, LineCap::Round, ink)
+            }
+        }
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::app::AppState;
+    use crate::ui::dump::{dump, row_with_key};
 
     #[test]
-    fn four_named_buttons() {
+    fn four_named_buttons_with_the_reference_glyph_kinds() {
         let names: Vec<&str> = BUTTONS.iter().map(|(n, _)| *n).collect();
-        assert_eq!(names, ["erase", "clear", "pause", "sound"]);
+        assert_eq!(names, ["erase", "clear", "bars", "sound"]);
+        let kinds: Vec<Glyph> = BUTTONS.iter().map(|(_, g)| *g).collect();
+        assert_eq!(
+            kinds,
+            [Glyph::Pencil, Glyph::Brush, Glyph::Bars, Glyph::Speaker]
+        );
+    }
+
+    #[test]
+    fn no_pause_icon_exists_at_rest() {
+        assert!(
+            !BUTTONS.iter().any(|(n, _)| n.contains("pause")),
+            "the idle bar has no pause button"
+        );
+        let rows = dump(AppState::new(), (t::CANVAS_W, t::CANVAS_H));
+        assert!(
+            row_with_key(&rows, "icon-pause").is_none(),
+            "a pause icon is still drawn:\n{rows:#?}"
+        );
+        assert!(
+            !rows
+                .iter()
+                .any(|r| r.trim_start().starts_with("icon-pause") || r.contains('\u{23F8}')),
+            "a pause symbol or icon key survives in the tree"
+        );
+    }
+
+    #[test]
+    fn every_glyph_draws_in_both_speaker_states() {
+        for (name, glyph) in BUTTONS {
+            assert!(
+                !glyph_shape(glyph, false).is_empty(),
+                "{name} draws nothing"
+            );
+            assert!(
+                !glyph_shape(glyph, true).is_empty(),
+                "{name} draws nothing when muted"
+            );
+        }
+    }
+
+    #[test]
+    fn the_bar_draws_one_glyph_canvas_per_button() {
+        let rows = dump(AppState::new(), (t::CANVAS_W, t::CANVAS_H));
+        let glyphs: Vec<&str> = rows
+            .iter()
+            .filter(|r| r.trim_start().starts_with("icon-glyph "))
+            .map(|r| r.as_str())
+            .collect();
+        assert_eq!(glyphs.len(), 4, "expected four drawn glyphs:\n{rows:#?}");
+        for g in glyphs {
+            assert!(g.contains("role=image"), "glyph is not a drawn shape: {g}");
+        }
     }
 
     #[test]
