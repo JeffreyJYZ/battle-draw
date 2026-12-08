@@ -31,12 +31,20 @@ pub const CARD_PAD_B: f32 = 22.0;
 /// `.report{padding:16px}`: the page inset around the card, and the space the
 /// action row keeps from the window's bottom edge.
 pub const PAGE_PAD: f32 = 16.0;
-/// `#result{gap:14px}`: between the banner, the card and the actions.
-pub const RESULT_GAP: f32 = 14.0;
+/// `#result{gap:14px}` trimmed to 10: between the banner, the card and the actions,
+/// and the 4 each gap gives back keeps the card's last tile inside it at 1280x720.
+pub const RESULT_GAP: f32 = 10.0;
 /// `.report-panel{padding:14px 16px;border-radius:10px}`.
 pub const PANEL_PAD_X: f32 = 16.0;
 pub const PANEL_PAD_Y: f32 = 14.0;
 pub const PANEL_RADIUS: f32 = 10.0;
+/// The plot's cap when the card must fit a 720 page: the reference's wide plot is
+/// 180 and its narrow one 160, and the plot is the tallest flexible row, so it
+/// gives up the extra first.
+pub const CHART_MAX_H: f32 = 160.0;
+/// `.report-highlight`'s own vertical padding: `.report-panel` is 14, and the tile
+/// row is the card's last, so its padding is the next thing to give after the plot.
+pub const TILE_PAD_Y: f32 = 10.0;
 /// `.report-head{gap:12px}` and `.report-teams{gap:10px}`.
 pub const HEAD_GAP: f32 = 12.0;
 pub const TEAMS_GAP: f32 = 10.0;
@@ -55,9 +63,10 @@ pub const SECTION_SIZE: f32 = 11.0;
 pub const BADGE_SIZE: f32 = 10.0;
 pub const TICK_SIZE: f32 = 11.0;
 pub const END_LABEL_SIZE: f32 = 12.0;
-/// `.report-units{gap:4px}` and `.report-highlights{gap:10px}`.
+/// `.report-units{gap:4px}` and `.report-highlights{gap:10px}`, the latter trimmed
+/// to 8 for the same 720 fit (it is also the chart panel's head-to-plot gap).
 pub const UNITS_GAP: f32 = 4.0;
-pub const HIGHLIGHTS_GAP: f32 = 10.0;
+pub const HIGHLIGHTS_GAP: f32 = 8.0;
 
 // Colours, by role.
 pub fn ink() -> Color {

@@ -140,7 +140,8 @@ fn the_chart_carries_its_caption_legend_and_both_axes() {
 fn the_plot_is_the_references_size_at_the_cards_width() {
     let plot_w = crate::ui::result_theme::CARD_W
         - 2.0 * (crate::ui::result_theme::CARD_PAD_X + crate::ui::result_theme::PANEL_PAD_X);
-    let l = crate::ui::chart::layout(&outcome().series, plot_w).expect("a series lays out");
+    let height = crate::ui::chart_scale::height_for(plot_w);
+    let l = crate::ui::chart::layout(&outcome().series, plot_w, height).expect("a series lays out");
     assert_eq!(l.height, crate::ui::chart_scale::H_WIDE);
     assert_eq!(l.rows[0].label, "0", "the axis starts at zero");
     assert_eq!(l.rows[0].y, l.height - crate::ui::chart_scale::PAD[3]);

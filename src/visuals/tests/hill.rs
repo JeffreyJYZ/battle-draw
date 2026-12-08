@@ -27,7 +27,7 @@ fn the_mound_grows_with_its_colony() {
     // grown hill is well over a radius taller than a new one.
     let grew = heights[4] - heights[0];
     assert!(
-        grew > 0.72 * 3.5 * 0.5,
+        grew > 0.72 * 7.0 * 0.5,
         "a grown mound is only {grew} points taller than a new one"
     );
     // Its foot is the same ellipse at every size: the mound grows up, not out. (The smooth union
@@ -36,8 +36,8 @@ fn the_mound_grows_with_its_colony() {
     let (bx0, _, bx1, _) = bbox(&fills(&hill(1.0, false))[0].1);
     for w in [sx1 - sx0, bx1 - bx0] {
         assert!(
-            (w - 7.0).abs() < 0.7,
-            "the mound's foot is {w} points across, not the 7 of a 2-radii ellipse"
+            (w - 14.0).abs() < 1.0,
+            "the mound's foot is {w} points across, not the 14 of a 2-radii ellipse"
         );
     }
 }
@@ -65,15 +65,15 @@ fn the_mound_is_inked_round_its_loop() {
 }
 
 #[test]
-fn one_body_radius_is_half_the_hills_radius() {
-    // The unit quad spans ±3 body radii and is `3 * radius` wide (`src/battle/field.rs`), so a
-    // hill of radius 7 is drawn at 3.5 points per body radius. The foot ellipse is 2 radii across,
-    // so the mound is about 7 points wide at its foot.
+fn one_body_radius_is_the_hills_radius() {
+    // The unit quad spans ±3 body radii and is `6 * radius` wide (`src/battle/field.rs`), so a
+    // hill of radius 7 is drawn at 7 points per body radius. The foot ellipse is 2 radii across,
+    // so the mound is about 14 points wide at its foot.
     let f = fills(&hill(1.0, false));
     let (x0, _, x1, _) = bbox(&f[0].1);
     assert!(
-        (x1 - x0 - 7.0).abs() < 0.3,
-        "the mound's foot is {} points across, not 7",
+        (x1 - x0 - 14.0).abs() < 0.5,
+        "the mound's foot is {} points across, not 14",
         x1 - x0
     );
 }

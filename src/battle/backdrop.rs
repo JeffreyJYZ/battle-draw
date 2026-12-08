@@ -1,18 +1,15 @@
 //! Sky and backdrop for the battle canvas. Flat treatment: the original has no parallax
 //! (REPORT.md: "Camera/zoom: none (fixed full-screen)").
+//!
+//! There is no horizon: the reference battlefield is white edge to edge (see [`super::ground`]),
+//! and a battle field is a plane the units stand anywhere on, so a horizon line would be an
+//! invention. What separates ground from sky is the contact shadow under each body.
 
 use crate::types::Vec2;
 use crate::ui::theme;
 
 /// Sky colour. Sampled #ffffff from screens/05-battle-drawing.png (canvas background).
 pub const SKY_COLOR: (f32, f32, f32) = (1.0, 1.0, 1.0);
-
-/// Horizon sits this far down the canvas, so it scales with height.
-pub const HORIZON_FRACTION: f32 = 0.75;
-
-pub fn horizon_y(canvas_h: f32) -> f32 {
-    canvas_h * HORIZON_FRACTION
-}
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct View {
@@ -48,11 +45,6 @@ pub fn sky_color() -> rune::Color {
 #[cfg(test)]
 mod tests {
     use super::*;
-    #[test]
-    fn horizon_both_aspects() {
-        assert!((horizon_y(720.0) - 540.0).abs() < 1e-4);
-        assert!((horizon_y(1280.0) - 960.0).abs() < 1e-4);
-    }
     #[test]
     fn view_roundtrip() {
         let v = View {

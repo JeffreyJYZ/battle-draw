@@ -40,7 +40,7 @@ fn tile(i: usize, h: &Highlight) -> El {
         // of the card's inner width, so a long label wraps instead of widening it.
         .shrink()
         .gap(6.0)
-        .py(rt::PANEL_PAD_Y)
+        .py(rt::TILE_PAD_Y)
         .px(rt::PANEL_PAD_X)
         .radius(rt::PANEL_RADIUS)
         .fill(rt::card())
@@ -77,6 +77,10 @@ fn icon(i: usize, brush: u32) -> Option<El> {
     Some(
         el().key(format!("report-highlight-icon-{i}"))
             .size(ICON_W, ICON_H)
+            // `.report-highlight .unit-icon{margin:-4px 0 -2px -6px}`: the icon's box is
+            // 33 tall but overlaps its neighbours, so the tile pays 27 for it.
+            .mt(-4.0)
+            .mb(-2.0)
             .child(
                 canvas(chip::chip_shape(b, (ICON_W, ICON_H)))
                     .key(format!("report-highlight-art-{i}"))

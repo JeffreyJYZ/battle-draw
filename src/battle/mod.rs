@@ -40,5 +40,5 @@ mod field_hill_tests;
 #[path = "field_bench.rs"]
 mod field_bench;
 
-pub use backdrop::{HORIZON_FRACTION, View, horizon_y};
-pub use ground::{GROUND_COLOR, terrain_color};
+pub use backdrop::{View, sky_color};
+pub use ground::{GROUND_COLOR, GROUND_SHADOW, terrain_color};

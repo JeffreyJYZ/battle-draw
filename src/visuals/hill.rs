@@ -83,13 +83,13 @@ fn inked(sh: &mut rune::Shape, pts: &[[f32; 2]], fill: (f32, f32, f32), ink: f32
     *sh = std::mem::take(sh).fill_path_with(&path, FillRule::EvenOdd, rgba(fill));
 }
 
-/// Draw one hill: its feet on `pos`, drawn on a unit quad `3 * radius` across (the same quad a
+/// Draw one hill: its feet on `pos`, drawn on a unit quad `6 * radius` across (the same quad a
 /// unit of that body radius gets in `src/battle/field.rs`), upright.
 ///
 /// The mound's height is `0.1 + 0.72 * look.size` body radii, so a grown colony's hill is a tall
 /// heap and a new one is a low ring, and a burning hill's dirt is charred.
 pub fn draw_hill(sh: &mut rune::Shape, pos: Vec2, radius: f32, look: HillLook) {
-    let f = Frame::new(pos, 0.0, 3.0 * radius.max(0.5));
+    let f = Frame::new(pos, 0.0, 6.0 * radius.max(0.5));
     let r = f.body_radius();
     let s = look.size.clamp(0.0, 1.0);
     let hgt = 0.1 + 0.72 * s;

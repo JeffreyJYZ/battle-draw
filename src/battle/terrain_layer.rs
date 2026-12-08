@@ -63,10 +63,13 @@ pub fn draw(sh: &mut Shape, snap: &Snapshot, time: f32) {
 
 fn draw_one(sh: &mut Shape, t: &SnapTerrain, deep: Option<&terrain_ice::DeepGrid>) {
     let brush = brush_of(t);
-    // A prop's own quad: the reference draws each of these on a fixed-size quad from its radius
-    // (`MINE_HALF` for a mine, `PEEL_HALF` for a peel), so the layer scale is its footprint's
-    // width, as the terrain mask itself is authored across ±1.15 radii (`tools/geom/masks.ts`).
-    let quad = t.radius * 2.0;
+    // A prop's mask is drawn at its real footprint: the masks are authored with one unit about
+    // the prop's radius (`tools/geom/masks.ts`, a wall ridge ±1.15 units for a footprint of
+    // `radius`), and a unit's quad is six radii across, so the frame is `6 * radius`. A mine is
+    // the one exception: its mask is authored in the mine quad's half extent (`MINE_HALF`, twice
+    // `MINE_R`, `c3e6031.pretty.js:22209`), so it takes twice that. At the old `2 * radius` every
+    // prop drew a third of its size and a wall stamp read as a tent.
+    let quad = prop_scale(t.kind, t.radius);
     match t.kind {
         KIND_WALL => terrain_wall::draw(sh, brush, t, quad),
         KIND_WATER => terrain_water::draw_fallback(sh, brush, t, quad),
@@ -75,6 +78,15 @@ fn draw_one(sh: &mut Shape, t: &SnapTerrain, deep: Option<&terrain_ice::DeepGrid
             terrain_ice::draw(sh, brush, t, quad, under.as_ref());
         }
         _ => prop(sh, brush, t, quad),
+    }
+}
+
+/// The frame a prop's mask is drawn at, in points across (see [`draw_one`]).
+pub fn prop_scale(kind: u8, radius: f32) -> f32 {
+    if matches!(kind_of(kind), crate::sim::terrain::TerrainKind::Mines) {
+        12.0 * radius
+    } else {
+        6.0 * radius
     }
 }
 

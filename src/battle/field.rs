@@ -11,6 +11,7 @@
 
 use crate::battle::canopy_front;
 use crate::battle::effects;
+use crate::battle::ground;
 use crate::battle::terrain_layer;
 use crate::sim::snapshot::Snapshot;
 use crate::sim::{pose, state};
@@ -125,8 +126,10 @@ pub fn shape(snap: &Snapshot, order: &[usize], w: f32, h: f32) -> Shape {
                     head: m.dragon_head,
                 },
             };
-            // Extracted: a unit's quad spans ±3 body radii, so its drawn width is `3 * radius`.
-            let quad = 3.0 * u.radius;
+            // Extracted: a unit's quad spans ±3 body radii across (`UNIT_EXTENT = vec2(3.0, 2.0)`,
+            // `c3e6031.pretty.js:22209`), so its drawn width is `6 * radius`. The bundle's
+            // `d[$ + 3] = 3 * y * M * D` (`:27693`) is the quad's HALF-width, not its width.
+            let quad = 6.0 * u.radius;
             // A thrown or held body rides on its published height (`SnapUnit::z`, the bundle's
             // `u.z`, drawn as `y - lift` at `:26248`), so a hurled victim sits in the Giant's
             // fist instead of on the ground under it.
@@ -134,6 +137,9 @@ pub fn shape(snap: &Snapshot, order: &[usize], w: f32, h: f32) -> Shape {
                 x: u.pos.x,
                 y: u.pos.y - u.z,
             };
+            // The ground mark first: the reference has no horizon band, so the floor under a
+            // body is its soft contact shadow, drawn before the body itself.
+            ground::unit_shadow(&mut sh, u.pos, quad);
             visuals::draw_unit_pose(
                 &mut sh, u.brush, unit_pose, feet, u.facing, quad, tint, step, motion,
             );

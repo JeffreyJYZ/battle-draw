@@ -119,11 +119,21 @@ pub fn all_points(sh: &Shape) -> Vec<[f32; 2]> {
     fills(sh).into_iter().flat_map(|(_, p)| p).collect()
 }
 
+/// The ink's bounding box as `(x0, width, y0, height)`: every opaque fill, so the translucent
+/// contact shadow under a body is not measured as part of it.
+pub fn ink_bbox(sh: &Shape) -> (f32, f32, f32, f32) {
+    let pts: Vec<[f32; 2]> = fills(sh)
+        .into_iter()
+        .filter(|(c, _)| c.a >= 1.0)
+        .flat_map(|(_, p)| p)
+        .collect();
+    assert!(!pts.is_empty(), "the unit drew no ink");
+    bbox(&pts)
+}
+
 /// The drawn width of a field that holds exactly one unit and no terrain.
 pub fn drawn_width(sh: &Shape) -> f32 {
-    let pts = all_points(sh);
-    assert!(!pts.is_empty(), "the unit drew nothing");
-    bbox(&pts).1
+    ink_bbox(sh).1
 }
 
 pub fn close(a: f32, b: f32) -> bool {

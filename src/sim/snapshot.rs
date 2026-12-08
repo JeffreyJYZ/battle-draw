@@ -39,8 +39,9 @@ pub struct SnapUnit {
     /// Extracted `bravery[i]` (`:6934`), exposed for the stats screen.
     pub bravery: f32,
     /// Extracted `radius[i]` (`:6931`, stamped as `look.radius * (1 + tri() * radiusJitter)`).
-    /// The unit's quad spans `±UNIT_EXTENT.x` body radii, i.e. `6 * radius` across, so the
-    /// drawn width is `3 * radius` (`:27693` packs `d[$ + 3] = 3 * y * M * D` from it).
+    /// The unit's quad spans `±UNIT_EXTENT.x` body radii, i.e. `6 * radius` across: `:27693`
+    /// packs `d[$ + 3] = 3 * y * M * D`, the quad's half-width, and the shader doubles it with
+    /// `UNIT_EXTENT` (`:22209`).
     pub radius: f32,
     /// The unit's own colour, `look.color` (`:12411` for the Soldier, `:21405` for the Giant):
     /// the palette brush's, never the team's. The team is drawn by the midline and labels.

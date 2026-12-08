@@ -101,17 +101,9 @@ fn every_highlight_tile_ends_inside_the_card() {
     let [cx, _, cw, _] = rect(&rows, "report-card");
     let inner_left = cx + rt::CARD_PAD_X;
     let inner_right = cx + cw - rt::CARD_PAD_X;
-    let tiles: Vec<&ElementInfo> = rows
-        .iter()
-        .filter(|e| {
-            e.key
-                .as_deref()
-                .and_then(|k| k.strip_prefix("report-highlight-"))
-                .is_some_and(|rest| rest.parse::<usize>().is_ok())
-        })
-        .collect();
-    assert_eq!(tiles.len(), 3, "the captured battle draws three tiles");
-    for tile in tiles {
+    let all = tiles(&rows);
+    assert_eq!(all.len(), 3, "the captured battle draws three tiles");
+    for tile in all {
         let [x, _, w, _] = tile.rect;
         assert!(
             x >= inner_left - 0.5,
@@ -150,6 +142,124 @@ fn each_team_draws_exactly_one_total_line() {
     }
 }
 
+/// The card's scrollport bottom: the last point of the card the page shows.
+fn card_bottom(rows: &[ElementInfo]) -> f32 {
+    let [_, y, _, h] = rect(rows, "report-card");
+    y + h
+}
+
+/// The height the card's content needs: its lowest descendant plus its own bottom
+/// padding, measured from the card's top.
+fn card_content_height(rows: &[ElementInfo]) -> f32 {
+    let [_, cy, _, _] = rect(rows, "report-card");
+    let lowest = rows
+        .iter()
+        .filter(|e| {
+            e.key
+                .as_deref()
+                .is_some_and(|k| k.starts_with("report-") && k != "report-card")
+        })
+        .map(|e| e.rect[1] + e.rect[3])
+        .fold(cy, f32::max);
+    lowest + rt::CARD_PAD_B - cy
+}
+
+/// Every tile, in key order, by its row key `report-highlight-<i>`.
+fn tiles<'a>(rows: &'a [ElementInfo]) -> Vec<&'a ElementInfo> {
+    rows.iter()
+        .filter(|e| {
+            e.key
+                .as_deref()
+                .and_then(|k| k.strip_prefix("report-highlight-"))
+                .is_some_and(|rest| rest.parse::<usize>().is_ok())
+        })
+        .collect()
+}
+
+/// The 720-point page is the reference frame: the card's whole content, tiles
+/// included, fits its visible height, so nothing has to be scrolled to.
+#[test]
+fn the_card_fits_its_visible_height_at_1280x720() {
+    let rows = frame(outcome(), report());
+    let [_, _, _, ch] = rect(&rows, "report-card");
+    let content = card_content_height(&rows);
+    assert!(
+        content <= ch + 0.5,
+        "card content {content} is taller than its visible {ch}"
+    );
+}
+
+/// The plot is the tallest flexible row, so the fit cap lands on it before any
+/// padding or gap gives.
+#[test]
+fn the_plot_is_capped_for_the_page() {
+    let rows = frame(outcome(), report());
+    let [_, _, _, h] = rect(&rows, "report-plot");
+    assert!(h <= rt::CHART_MAX_H + 0.5, "plot {h} over the cap");
+}
+
+/// `.report-highlights` is the card's last row: its last tile's bottom edge must
+/// be inside the card, not past the scrollport.
+#[test]
+fn the_last_highlight_tile_ends_inside_the_card() {
+    let rows = frame(outcome(), report());
+    let all = tiles(&rows);
+    let last = all.last().expect("no highlight tile");
+    let bottom = last.rect[1] + last.rect[3];
+    // The card's own bottom padding must clear too, or the tile ends on the
+    // scrollport edge and rounds into a clip.
+    let limit = card_bottom(&rows) - rt::CARD_PAD_B;
+    assert!(
+        bottom <= limit + 0.5,
+        "{:?} ends at {bottom}, past the card's {limit}",
+        last.key
+    );
+    for tile in all {
+        let [_, _, _, h] = tile.rect;
+        let [_, _, _, vh] = tile.visible;
+        assert!(
+            (vh - h).abs() < 0.5,
+            "{:?} is clipped: {vh} of {h}",
+            tile.key
+        );
+    }
+}
+
+/// Every tile's text draws all of its lines: nothing is line-clamped, and the
+/// card's clip leaves the text's whole rect visible.
+#[test]
+fn every_tile_text_is_fully_rendered() {
+    let rows = frame(outcome(), report());
+    let bottom = card_bottom(&rows);
+    let texts: Vec<&ElementInfo> = rows
+        .iter()
+        .filter(|e| {
+            e.key
+                .as_deref()
+                .is_some_and(|k| k.starts_with("report-highlight-text-"))
+        })
+        .collect();
+    assert_eq!(texts.len(), 3, "the captured battle draws three tile texts");
+    for e in texts {
+        let key = e.key.as_deref().unwrap_or("");
+        assert!(!e.text_cut, "{key} is line-clamped");
+        let [_, y, _, h] = e.rect;
+        let [_, vy, _, vh] = e.visible;
+        assert!((vh - h).abs() < 0.5, "{key}: only {vh} of {h} is visible");
+        assert!(
+            (vy - y).abs() < 0.5,
+            "{key}: visible from {vy}, drawn at {y}"
+        );
+        assert!(
+            y + h <= bottom + 0.5,
+            "{key} ends at {}, past {bottom}",
+            y + h
+        );
+        let lines = e.text_size.map(|t| t[1]).unwrap_or(0.0);
+        assert!(lines > 0.0, "{key} laid out no text");
+    }
+}
+
 /// `.report{padding:16px}`: the action row keeps the page inset below it instead
 /// of sitting flush on the window's bottom edge.
 #[test]
@@ -158,9 +268,11 @@ fn the_action_row_clears_the_bottom_edge_by_its_token() {
     let [_, ry, _, rh] = rect(&rows, "result");
     let [_, y, _, h] = rect(&rows, "result-actions");
     let below = ry + rh - (y + h);
+    // The column centres in the page, so once the card fits there is slack to
+    // split; the inset is the floor, not an exact number.
     assert!(
-        (below - rt::PAGE_PAD).abs() < 0.5,
-        "actions leave {below} below them, want {}",
+        below >= rt::PAGE_PAD - 0.5,
+        "actions leave {below} below them, want at least {}",
         rt::PAGE_PAD
     );
 }
