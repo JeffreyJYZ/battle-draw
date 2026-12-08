@@ -30,7 +30,7 @@ pub fn on_key(s: &mut AppState, ev: &KeyEvent, tx: &mut Tx) -> bool {
     };
     match s.screen {
         Screen::Editor => {
-            if editor::on_key(&mut s.editor, ev, tx) {
+            if editor::on_key(s, ev, tx) {
                 s.sync_team_mode();
                 return true;
             }
@@ -143,7 +143,7 @@ pub fn step_once(s: &mut AppState) -> bool {
 /// and a fighting round's units have moved off it.
 pub fn erase_field(s: &mut AppState, x: f32, y: f32) {
     let reach = s.editor.brush_size * 0.5;
-    let circles = editor::sweep::erase_drawing(&mut s.editor, x, y);
+    let circles = editor::sweep::erase_drawing(s, x, y);
     let Some(b) = s.battle.as_mut() else {
         return;
     };

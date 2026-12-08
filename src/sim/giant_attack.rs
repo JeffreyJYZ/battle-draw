@@ -31,6 +31,9 @@ mod throw;
 mod tree;
 
 pub use giant_start::start;
+/// The extracted wall line-of-sight test, the Dragon's leap reads it too
+/// (`c3e6031.pretty.js:1804`).
+pub use throw::line_clear;
 
 /// Extracted `G` (`:21348`): the stomp wind-up length.
 pub const WINDUP: f32 = 0.7;

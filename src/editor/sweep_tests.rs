@@ -14,7 +14,7 @@ fn line(x0: f32, x1: f32, y: f32) -> Stroke {
 fn state_with(stroke: Stroke) -> EditorState {
     let mut s = EditorState::new();
     s.brush_size = 12.0;
-    s.history.push(&mut s.drawing, stroke);
+    s.editor.history.push(&mut s.editor.drawing, stroke);
     s
 }
 

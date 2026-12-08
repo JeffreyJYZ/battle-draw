@@ -24,6 +24,69 @@ pub fn two_unit_world(str_a: f32, str_b: f32) -> (world::World, usize, usize) {
     (w, 0, 1)
 }
 
+/// The fixed step every Dragon test drives `Battle::tick` with.
+pub const DRAGON_DT: f32 = 1.0 / 60.0;
+
+/// A Dragon (or any brush) at (300, 300) engaged on one victim `dx` away.
+pub fn dragon_fight(brush: &str, victim: &str, dx: f32, seed: u64) -> battle::Battle {
+    let empty = Drawing { strokes: vec![] };
+    let mut b = battle::Battle::new_normal(&empty, &empty, seed);
+    b.started = true;
+    let mut d = world::mk_unit(0, 0, defs::index_of(brush), Vec2 { x: 300.0, y: 300.0 });
+    d.state = state::ENGAGE;
+    d.state_time = 1.0;
+    d.next_think = u64::MAX;
+    d.target = Some(1);
+    d.react_target = Some(1);
+    d.react = 0.0;
+    b.world.units.push(d);
+    let mut v = world::mk_unit(
+        1,
+        1,
+        defs::index_of(victim),
+        Vec2 {
+            x: 300.0 + dx,
+            y: 300.0,
+        },
+    );
+    v.hp = 1e6;
+    v.max_hp = 1e6;
+    v.stun = 1e9;
+    v.next_think = u64::MAX;
+    v.target = Some(0);
+    v.react_target = Some(0);
+    v.react = 0.0;
+    b.world.units.push(v);
+    b
+}
+
+/// A stationary Rat `dx`/`dy` from unit 0, added with id `id`.
+pub fn dragon_bystander(b: &mut battle::Battle, id: u32, dx: f32, dy: f32, team: u8) {
+    let at = b.world.units[0].pos;
+    let mut v = world::mk_unit(
+        id,
+        team,
+        defs::index_of("Rat"),
+        Vec2 {
+            x: at.x + dx,
+            y: at.y + dy,
+        },
+    );
+    v.hp = 1e6;
+    v.max_hp = 1e6;
+    v.stun = 1e9;
+    v.next_think = u64::MAX;
+    b.world.units.push(v);
+}
+
+/// Every `Trample` size queued since `from`.
+pub fn dragon_tramples(b: &battle::Battle, from: u64) -> Vec<f32> {
+    (from..b.world.sounds.written())
+        .filter(|&s| b.world.sounds.kind_name(s).as_deref() == Some("Trample"))
+        .filter_map(|s| b.world.sounds.size(s))
+        .collect()
+}
+
 #[cfg(test)]
 #[path = "battle_tests_alarm.rs"]
 mod alarm_tests;
@@ -51,6 +114,12 @@ mod corpse_tests;
 #[cfg(test)]
 #[path = "battle_tests_damage.rs"]
 mod damage_tests;
+#[cfg(test)]
+#[path = "battle_tests_dragon_landing.rs"]
+mod dragon_landing_tests;
+#[cfg(test)]
+#[path = "battle_tests_dragon.rs"]
+mod dragon_tests;
 #[cfg(test)]
 #[path = "battle_tests_flame.rs"]
 mod flame_tests;

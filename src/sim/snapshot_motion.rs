@@ -54,6 +54,14 @@ pub struct SnapMotion {
     /// hoisting, 1..2 the throw's follow-through, 2..3 eating, 3..4 stomping.
     /// 0 for every other brush and at rest.
     pub giant_lift: f32,
+    /// The Dragon's leap pose, the extracted `at(t, i)` channels
+    /// (`c3e6031.pretty.js:2035-2070`): wings out, flap, jaws, tail and head
+    /// turn. All zero for every other brush and for a grounded Dragon.
+    pub dragon_wings: f32,
+    pub dragon_flap: f32,
+    pub dragon_jaws: f32,
+    pub dragon_tail: f32,
+    pub dragon_head: f32,
 }
 
 /// How grown one hill is, parallel to `Snapshot::hills`.

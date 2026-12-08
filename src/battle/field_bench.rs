@@ -76,6 +76,11 @@ fn motion(i: usize) -> SnapMotion {
         hop_lift: if i.is_multiple_of(19) { 4.0 } else { 0.0 },
         giant_tree: (i % 3) as u8,
         giant_lift: (i % 5) as f32 * 0.5,
+        dragon_wings: (i % 2) as f32,
+        dragon_flap: (i % 4) as f32 * 0.25,
+        dragon_jaws: (i % 3) as f32 * 0.3,
+        dragon_tail: (i % 5) as f32 * 0.2,
+        dragon_head: (i % 7) as f32 * 0.1,
     }
 }
 

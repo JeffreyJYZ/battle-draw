@@ -1,21 +1,19 @@
-//! App state machine: Editor -> Battle -> Result, and the view for each screen.
+//! App state machine: Editor -> Battle -> Result. The view lives in `app_view.rs`.
 
 use crate::audio::Sfx;
-use crate::battle::view as battle_view;
 use crate::editor;
 use crate::prefs::MutePref;
 use crate::sim::battle::Battle;
 use crate::sim::clock::Clock;
 use crate::types::Screen;
-use crate::ui::result::{self, Outcome, Report, TeamId};
-use rune::{Cx, El, text};
+use crate::ui::result::{Outcome, Report, TeamId};
 
 /// The dotted midline the two teams are split on.
 pub const MIDLINE_X: f32 = crate::ui::theme::CANVAS_W * 0.5;
 
 pub struct AppState {
     pub screen: Screen,
-    pub editor: editor::EditorState,
+    pub editor: editor::EditorFields,
     pub battle: Option<Battle>,
     pub outcome: Option<Outcome>,
     /// Both teams' per-unit tallies, built once from the finished battle beside
@@ -38,6 +36,23 @@ pub struct AppState {
 impl Default for AppState {
     fn default() -> Self {
         Self::new()
+    }
+}
+
+/// The editor screen's widgets were written against `EditorState`; reaching
+/// its fields from the app state keeps that code unchanged while every handler
+/// still downcasts to the one state the window registers.
+impl std::ops::Deref for AppState {
+    type Target = editor::EditorFields;
+
+    fn deref(&self) -> &Self::Target {
+        &self.editor
+    }
+}
+
+impl std::ops::DerefMut for AppState {
+    fn deref_mut(&mut self) -> &mut Self::Target {
+        &mut self.editor
     }
 }
 
@@ -159,31 +174,9 @@ impl AppState {
 /// Splits strokes by their centroid against the midline: left is Red, right is Blue.
 pub use crate::app_geometry::{split_at_midline, stroke};
 
-pub fn view(s: &AppState, cx: &mut Cx<AppState>) -> El {
-    let viewport = cx.window_size();
-    match s.screen {
-        Screen::Editor => {
-            let mut ecx = cx.retype::<editor::EditorState>();
-            let e = editor::view(&s.editor, &mut ecx);
-            cx.absorb(ecx);
-            e
-        }
-        Screen::Battle => match &s.battle {
-            Some(b) => crate::ui::battle_debug::decorate(
-                battle_view::render(b, s.paused, s.muted, viewport),
-                b,
-                s,
-                viewport,
-            ),
-            None => text("no battle").key("none"),
-        },
-        Screen::Result => match (&s.outcome, &s.report) {
-            (Some(o), Some(r)) => result::view_with(o, r),
-            (Some(o), None) => result::view(o),
-            (None, _) => text("no result").key("none"),
-        },
-    }
-}
+#[path = "app_view.rs"]
+mod app_view;
+pub use app_view::view;
 
 #[cfg(test)]
 #[path = "app_tests.rs"]

@@ -28,7 +28,8 @@ use super::{PHASE_NONE, PHASE_THROW};
 #[path = "giant_throw_pick.rs"]
 mod pick;
 
-use pick::{best_candidate, line_clear};
+use pick::best_candidate;
+pub use pick::line_clear;
 
 /// Extracted `_ = 0.7` (`:21337`): the throw's wind-up.
 pub const THROW_TIME: f32 = 0.7;

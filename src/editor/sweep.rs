@@ -70,7 +70,8 @@ pub fn erase_drawing(s: &mut EditorState, x: f32, y: f32) -> Vec<Vec2> {
         }
         next.extend(pieces);
     }
-    s.history.replace(&mut s.drawing, next);
+    let e = &mut s.editor;
+    e.history.replace(&mut e.drawing, next);
     circles
 }
 

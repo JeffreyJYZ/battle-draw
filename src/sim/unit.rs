@@ -68,8 +68,9 @@ pub struct Unit {
     pub colony: i32,
     pub colony_state: u8,
     /// Extracted `aimX[i]`/`aimY[i]` (`module527.txt:4694`, `:4750`): the point
-    /// an ant is walking to — its forage patch, a dig site, a corpse. Only the
-    /// colony's ants read it.
+    /// an ant is walking to — its forage patch, a dig site, a corpse. The
+    /// colony's ants and the Dragon's leap read it; the leap stores its landing
+    /// point here (`c3e6031.pretty.js:2020-2021`).
     pub aim: Vec2,
     /// The colony's own deadline for an ant, the extracted `u.timer[i]`
     /// (`module527.txt:4694`, `:477`) read from the ant brain. It is a separate
@@ -137,6 +138,10 @@ pub struct Unit {
     /// The Giant's attack sub-state and timer, the extracted `subState`/`timer`
     /// slice the two wind-ups run on (`c3e6031.pretty.js:21467-21567`).
     pub giant: super::giant_attack::Giant,
+    /// The Dragon's leap/kick sub-state and timer, the extracted
+    /// `subState`/`timer` slice its own brain runs on
+    /// (`c3e6031.pretty.js:1555-2069`).
+    pub dragon: super::dragon::Dragon,
     /// Extracted `skeleton[i] = 1` (`c3e6031.pretty.js:18439`): a body a
     /// Necromancer raised from a corpse, which draws as a rib cage rather than
     /// a whole brush. Only the raise sets it.

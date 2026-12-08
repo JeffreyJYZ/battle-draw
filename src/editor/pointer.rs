@@ -41,7 +41,8 @@ pub fn on_drag(st: &mut EditorState, d: &mut rune::Drag, tx: &mut rune::Tx) {
             if !st.erasing
                 && let Some(cs) = st.current_stroke.take()
             {
-                st.history.push(&mut st.drawing, cs);
+                let e = &mut st.editor;
+                e.history.push(&mut e.drawing, cs);
             }
             // Erase mode persists across strokes; only the press-and-erase state clears, and the
             // sweep forgets where the last drag ended so the next press starts a fresh circle.

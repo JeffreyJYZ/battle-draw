@@ -24,6 +24,7 @@ pub mod corpse;
 pub mod damage;
 pub mod defs;
 pub mod defs_table;
+pub mod dragon;
 pub mod dust;
 pub mod explosion;
 pub mod fear;
