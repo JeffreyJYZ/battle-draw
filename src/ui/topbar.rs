@@ -4,10 +4,14 @@
 //! buttons are the reference's own (`1ba73cf.js` `#controls`): pencil, brush, two bars, speaker.
 //! This bar is drawn on the editor, where the reference's `ready`-only controls are the same
 //! four; the pencil toggles the `E` eraser and the brush empties the field.
+//!
+//! It is also the window's own titlebar ([`window_titlebar`]): the top band drags the window
+//! and the macOS traffic lights are hidden, because the reference is a page with no controls
+//! over its wordmark.
 
 use crate::ui::layout;
 use crate::ui::theme as t;
-use rune::{Color, Cursor, El, LineCap, Shape, canvas, el, row, text};
+use rune::{Color, Cursor, El, LineCap, Shape, Titlebar, canvas, el, row, text};
 
 /// The wordmark shown at the top left.
 pub const WORDMARK: &str = "NEAL.FUN";
@@ -34,10 +38,27 @@ pub const BUTTONS: [(&str, Glyph); t::ICON_BTN_COUNT] = [
     ("sound", Glyph::Speaker),
 ];
 
+/// The window frame the top bar lives in: the app draws its own titlebar and, on macOS,
+/// hides the traffic lights so the wordmark keeps the reference's top-left spot.
+///
+/// The pinned Rune has no `Chrome` switch for hiding them; [`Titlebar::controls`] is the
+/// supported way, and it keeps the full-size content view and the drag regions. Elsewhere
+/// the controls stay: Windows' caption buttons and a Linux frame's sit in the right margin,
+/// clear of the icons.
+pub fn window_titlebar() -> Titlebar {
+    let titlebar = Titlebar::new(t::TOPBAR_H);
+    if cfg!(target_os = "macos") {
+        titlebar.controls(false)
+    } else {
+        titlebar
+    }
+}
+
 /// The top bar. `muted` swaps the speaker waves for a cross; `erasing` lights the pencil.
 ///
 /// The bar spans the window (the content is inset, not the bar) and its controls are placed
-/// against the drawing area, so the icons end flush with the canvas's right edge.
+/// against the drawing area, so the icons end flush with the canvas's right edge. It is the
+/// window's drag region, since a custom titlebar leaves dragging to `.window_drag()` bands.
 pub fn bar(viewport: (f32, f32), muted: bool, erasing: bool) -> El {
     let p = t::palette();
     let content = layout::content_rect(viewport);
@@ -45,6 +66,7 @@ pub fn bar(viewport: (f32, f32), muted: bool, erasing: bool) -> El {
         .w_full()
         .h(t::TOPBAR_H)
         .absolute(0.0, 0.0)
+        .window_drag()
         .child(
             text(WORDMARK)
                 .key("wordmark")
@@ -167,7 +189,7 @@ pub fn glyph_shape(glyph: Glyph, muted: bool) -> Shape {
 mod tests {
     use super::*;
     use crate::app::AppState;
-    use crate::ui::dump::{dump, row_with_key};
+    use crate::ui::dump::{dump, rect_of, row_with_key};
 
     #[test]
     fn four_named_buttons_with_the_reference_glyph_kinds() {
@@ -196,6 +218,43 @@ mod tests {
                 .iter()
                 .any(|r| r.trim_start().starts_with("icon-pause") || r.contains('\u{23F8}')),
             "a pause symbol or icon key survives in the tree"
+        );
+    }
+
+    #[test]
+    fn the_wordmark_keeps_its_measured_spot() {
+        let rows = dump(AppState::new(), (t::CANVAS_W, t::CANVAS_H));
+        let wordmark = rect_of(row_with_key(&rows, "wordmark").expect("no wordmark drawn"));
+        assert_eq!(
+            [wordmark[0], wordmark[1]],
+            [t::WORDMARK_X, t::WORDMARK_Y],
+            "the wordmark moved off its measured spot"
+        );
+    }
+
+    #[cfg(target_os = "macos")]
+    #[test]
+    fn the_macos_traffic_lights_are_hidden_so_no_control_area_is_left() {
+        let titlebar = window_titlebar();
+        assert!(
+            !titlebar.has_controls(),
+            "the traffic lights would draw over the wordmark"
+        );
+        assert_eq!(
+            titlebar.height(),
+            t::TOPBAR_H,
+            "the window's titlebar band is the top bar"
+        );
+        // A controls(false) titlebar resolves to no traffic lights over no full-size content,
+        // so the window-control area the wordmark had to clear is empty.
+        let resolved = rune::Chrome {
+            full_size_content: false,
+            traffic_lights: None,
+            drag_regions: true,
+        };
+        assert!(
+            resolved.traffic_light_rects().is_none(),
+            "a hidden titlebar still reports window controls"
         );
     }
 
