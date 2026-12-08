@@ -24,6 +24,11 @@ pub fn card(outcome: &Outcome, report: &Report) -> El {
         .radius(rt::CARD_RADIUS)
         .fill(rt::card())
         .shadow(12.0, 40.0, rt::card_shadow())
+        // `.report-card{max-height:100%;overflow-y:auto}`: the card gives up height
+        // before the banner or the actions leave the page, and its rows scroll.
+        .shrink()
+        .min_h(0.0)
+        .scroll(rune::ScrollSpec::default())
         .child(head(outcome))
         .child(chart_panel(outcome))
         .child(super::result_teams::team_panels(outcome, report));

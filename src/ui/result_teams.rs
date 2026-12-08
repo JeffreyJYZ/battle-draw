@@ -49,16 +49,9 @@ pub fn panel(report: &TeamReport, won: bool) -> El {
                 .enumerate()
                 .map(|(i, unit)| unit_row(side, i, unit, won)),
         );
-    // A tally that was never built draws no total: a `0 → 0` line would claim the team
-    // fielded nothing, which the bundle never says.
-    if report.fielded > 0 || !report.rows.is_empty() {
-        col_panel = col_panel.child(
-            text(counts_text(report.fielded, report.survived))
-                .key(format!("report-team-totals-{side}"))
-                .font(rt::display(rt::BODY_SIZE, 400.0))
-                .color(if won { Color::WHITE } else { rt::ink_3() }),
-        );
-    }
+    // One total per team: `report_for` already appends the reference's
+    // `.report-unit.total` row when a team fielded more than one brush, so a
+    // second totals line here would print the same `from → to` twice.
     col_panel
 }
 

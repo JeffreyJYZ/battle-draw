@@ -28,6 +28,11 @@ pub const CARD_RADIUS: f32 = 16.0;
 pub const CARD_PAD_X: f32 = 22.0;
 pub const CARD_PAD_T: f32 = 20.0;
 pub const CARD_PAD_B: f32 = 22.0;
+/// `.report{padding:16px}`: the page inset around the card, and the space the
+/// action row keeps from the window's bottom edge.
+pub const PAGE_PAD: f32 = 16.0;
+/// `#result{gap:14px}`: between the banner, the card and the actions.
+pub const RESULT_GAP: f32 = 14.0;
 /// `.report-panel{padding:14px 16px;border-radius:10px}`.
 pub const PANEL_PAD_X: f32 = 16.0;
 pub const PANEL_PAD_Y: f32 = 14.0;
@@ -81,6 +86,13 @@ pub fn grid() -> Color {
 
 pub fn card() -> Color {
     lin("#ffffff") // `.report-card` background
+}
+
+/// The page behind the card: the game's own white canvas, sampled `#ffffff` from
+/// `research/screens/05-battle-drawing.png`. `.report` only tints it
+/// (`rgba(20,18,24,.45)`), so the card sits on the light surface, never on black.
+pub fn page() -> Color {
+    theme::palette().canvas
 }
 
 pub fn red() -> Color {

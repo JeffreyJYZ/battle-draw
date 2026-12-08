@@ -66,7 +66,9 @@ pub fn view_with(outcome: &Outcome, report: &Report) -> El {
         .w_full()
         .h_full()
         .center()
-        .gap(rt::HEAD_GAP)
+        .gap(rt::RESULT_GAP)
+        .padding(rt::PAGE_PAD)
+        .fill(rt::page())
         .transition(enter)
         .transition_motion(curve, curve)
         .child(banner(outcome))
@@ -164,3 +166,7 @@ mod anim_tests;
 #[cfg(test)]
 #[path = "result_screen_tests.rs"]
 mod screen_tests;
+
+#[cfg(test)]
+#[path = "result_layout_tests.rs"]
+mod layout_tests;

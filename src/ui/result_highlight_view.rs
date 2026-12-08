@@ -36,6 +36,9 @@ fn tile(i: usize, h: &Highlight) -> El {
     let mut tile = col()
         .key(format!("report-highlight-{i}"))
         .grow(1.0)
+        // `.report-highlights{grid-auto-columns:1fr}`: every tile is one equal share
+        // of the card's inner width, so a long label wraps instead of widening it.
+        .shrink()
         .gap(6.0)
         .py(rt::PANEL_PAD_Y)
         .px(rt::PANEL_PAD_X)
@@ -52,6 +55,7 @@ fn tile(i: usize, h: &Highlight) -> El {
             .child(
                 text(h.label)
                     .key(format!("report-highlight-label-{i}"))
+                    .wrap()
                     .font(rt::display(rt::SECTION_SIZE, 700.0))
                     .text_case(TextCase::Uppercase)
                     .color(rt::ink()),
@@ -60,6 +64,7 @@ fn tile(i: usize, h: &Highlight) -> El {
                 text(h.text.clone())
                     .key(format!("report-highlight-text-{i}"))
                     .mt(3.0)
+                    .wrap()
                     .font(rt::display(rt::BODY_SIZE, 400.0))
                     .color(rt::ink()),
             ),
