@@ -33,6 +33,13 @@ pub fn step(w: &mut World, i: usize, target: Option<usize>, goal: Option<Vec2>, 
     // The render-facing channels (mood, sway, walk phase, meal) step with the
     // body, before any early return, so a stunned or airborne unit still sways.
     super::anim::step(&mut w.units[i], dt);
+    // The Dragon's own machine (`c3e6031.pretty.js:1555-2069`) owns the body
+    // through a leap or a rear kick: its `V` zeroes the goal, the face and the
+    // stun, and sets `z` itself, so neither the toss physics nor the stun pause
+    // may run under it.
+    if super::dragon::tick(w, i, target, dt) {
+        return;
+    }
     // Integrate the z axis every tick, land, and take the extracted fall damage
     // (`c3e6031.pretty.js:17029-17034`, `11434`). Landing also updates the stun.
     super::toss::integrate(w, i, dt);

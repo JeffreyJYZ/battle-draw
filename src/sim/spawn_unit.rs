@@ -70,6 +70,7 @@ pub fn push_unit(
         necro: super::necromancer_state::Necro::default(),
         slime: super::slime::Slime::default(),
         giant: super::giant_attack::Giant::default(),
+        dragon: super::dragon::Dragon::default(),
         skeleton: false,
         anim: super::anim::Anim::seeded(*id),
         generation: 0,

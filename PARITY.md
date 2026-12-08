@@ -76,7 +76,7 @@ Status: **match** behaviour agrees; **differs** present but divergent; **missing
 | 53 | Tree sniper perch | match | `sim/stance_perch.rs`, `sim/pose.rs:90` | `c3:17806-17811` | climb and hang pose 5 |
 | 54 | Perch canopy cutaway | match | `battle/canopy_front.rs:27-94` | `c3:22213` | pass after all units; rows sampled per px |
 | 55 | Wall shading | match | `battle/terrain_wall.rs:60-194` | `c3:22228` | face/top/courses; flat face vs ramp |
-| 56 | Water shading and ripples | differs | `battle/terrain_water.rs:37-47`, `terrain_water_taint.rs:39-78`, `sim/water_taint.rs:28-54`, `sim/terrain_peel.rs:16-32`, `sim/attack.rs:80-90`, `sim/water_fx.rs:58-76` | `c3:22220`, `:24503-24626`, `:52-65`, `:5352-5364`, `:907-911`, `:11180-11204`, `:28009-28048` | taint producer, all four ripple sources and the kind-3 ring are now present; still differs: invented time-drifted shore wobble, line-band waves, cell-quantised fills, aquatic/climb wake gate, no Dragon leap landing ripple |
+| 56 | Water shading and ripples | differs | `battle/terrain_water.rs:37-47`, `terrain_water_taint.rs:39-78`, `sim/water_taint.rs:28-54`, `sim/terrain_peel.rs:16-32`, `sim/attack.rs:80-90`, `sim/water_fx.rs:58-76`, `sim/dragon_landing.rs` | `c3:22220`, `:24503-24626`, `:52-65`, `:5352-5364`, `:907-911`, `:11180-11204`, `:28009-28048` | taint producer, all four ripple sources and the kind-3 ring are now present, the Dragon leap landing included; still differs: invented time-drifted shore wobble, line-band waves, cell-quantised fills, aquatic/climb wake gate |
 | 57 | Ice shading | differs | `battle/terrain_ice.rs:43-109`, `terrain_ice_sheen.rs:14-72` | `c3:22224`, `:24629-24727` | sheen banded to 3 alphas at 8 px, separate lake tint, rim not `smoothstep` |
 | 58 | Grenadier death-drop | match | `sim/specials_apply.rs:133-163` | `c3:5092-5100` | 25%, fuse, blast 125 |
 | 59 | Zombie bite infects and raises | match | `sim/specials_apply.rs:31-70` | `c3:15320`, `:11049` | timers and raise agree |
@@ -107,7 +107,7 @@ Status: **match** behaviour agrees; **differs** present but divergent; **missing
 | 84 | Skeleton rib cage and eye | differs | `visuals/skeleton.rs:22-25`, `:86-90`, `:103-125`, `draw.rs:139` | `c3:22213` (`SKELETON_*`), `:18439`, `:26286` | pinprick pupil exact (`rr*0.28` at `rr*0.15`); gaps still show the body under them (no erase op) |
 | 85 | Slime leap and squash | differs | `sim/slime.rs:93-192`, `effects/squash.rs:30-41`, `visuals/frame.rs:64-89` | `c3:18747-18924`, `:24102-24108`, `:26205-26227` | arc, jelly and whole-body hop squash now drawn; `gt` gait bounce and the `(1±vt)` coil still absent |
 | 86 | Pond electric shock (Frog) | missing | none | `c3:19497-19561` | no Frog prop or water-shock chain; WaterShock arm has no emitter |
-| 87 | Giant attacks | differs | `sim/giant_attack.rs`, `giant_start.rs`, `giant_tree.rs`, `giant_throw.rs`, `giant_hurl.rs`, `giant_swing.rs`, `toss.rs`, `water_fx.rs:58-76`, `battle/effects/blasts.rs:45-64`, `visuals/giant_hoist.rs`, `giant_club.rs` | `c3:21467-21973`, `:11392-11422`, `:11198`, `:27863-27888`, `:22213` | stomp, swing, hurl, tree carry/hoist and the throw now present; the hoist/throw arm and the carried tree are drawn from `SnapMotion::giant_lift`/`giant_tree`, the club stays at its rest angle during a swing (`v_pose` unpublished), and Dragon leap/kick Tramples are absent |
+| 87 | Giant attacks | differs | `sim/giant_attack.rs`, `giant_start.rs`, `giant_tree.rs`, `giant_throw.rs`, `giant_hurl.rs`, `giant_swing.rs`, `sim/dragon.rs`, `dragon_leap.rs`, `dragon_flight.rs`, `dragon_landing.rs`, `dragon_kick.rs`, `toss.rs`, `water_fx.rs:58-76`, `battle/effects/blasts.rs:45-64`, `visuals/giant_hoist.rs`, `giant_club.rs` | `c3:21467-21973`, `:11392-11422`, `:11198`, `:27863-27888`, `:22213`, `:1555-2069` | stomp, swing, hurl, tree carry/hoist and the throw now present; the hoist/throw arm and the carried tree are drawn from `SnapMotion::giant_lift`/`giant_tree`, the club stays at its rest angle during a swing (`v_pose` unpublished); the Dragon's leap and rear kick now emit their Tramples and the leap's blast, but no drawn leap pose reads `SnapMotion::dragon_*` yet |
 
 ## 3. Wave claims, verified
 
@@ -144,7 +144,7 @@ Status: **match** behaviour agrees; **differs** present but divergent; **missing
 7. **The Slime's gait bounce and coil scale are absent** (row 85) - unported behaviour with symbol (`visuals/frame.rs` `jelly`/`squash`, `battle/effects/squash.rs`).
 8. **The rest of the reference water pass is unported** (row 56) - unported behaviour with symbol (`water_taint.rs` covers only taint/Boar): burning-unit and kindled Steam, the AntHill's 30*min(1,depth) water damage and 20-tick Splash puff, and the wake sound (`c3:856-868`, `:870-881`, `:882-892`, `:912-922`).
 9. **The wake ignores aquatic and climbing bodies** (row 56) - unpublished channel: `water_fx`/`terrain_hazards` use `depthAt`, the bundle's `wetAt` reads `depthUnder` and skips `z>0 || climb>0` (`c3:12250-12256`).
-10. **No Dragon leap or rear-kick Trample** (rows 56, 87) - unported behaviour with symbol: no Dragon state exists, so `c3:1695`, `:1738` and the leap landing ripple have no emitter.
+10. **The Dragon's leap and kick are not drawn** (rows 56, 87) - unpublished channels: the sim now runs the leap, its landing blast/Trample and the 2.5 kick (`sim/dragon*`) and publishes the `at()` channels on `SnapMotion::dragon_*`, but no visuals consumer reads them, and the `Flap`/`Descend` sounds have no `Sfx` entry.
 
 ## Blocked fields and primitives
 
@@ -156,4 +156,4 @@ No build, no test run, no GUI launch. Whether the bundle pre-mixes team tint int
 
 ## Verdict
 
-Of 87 rows, 76 match, 9 differ, 1 is missing and 1 is invented. Full parity is not reached: the original mp3 bank cannot ship, the renderer has no per-pixel or erase primitive, the snapshot omits the animation channels the bundle's beast and Giant poses read, and the Frog chain, Dragon states and the remaining water-pass branches stay unported.
+Of 87 rows, 76 match, 9 differ, 1 is missing and 1 is invented. Full parity is not reached: the original mp3 bank cannot ship, the renderer has no per-pixel or erase primitive, the snapshot omits the animation channels the bundle's beast and Giant poses read, and the Frog chain, the Dragon's breath/roar states and the remaining water-pass branches stay unported.

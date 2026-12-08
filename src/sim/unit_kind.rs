@@ -18,6 +18,9 @@ pub enum UnitKind {
     /// Extracted `Y.e.Necromancer`: its brain raises corpses instead of
     /// attacking (`c3e6031.pretty.js:18240-18620`).
     Necromancer,
+    /// Extracted `Y.e.Dragon`: its brain runs the leap and the rear kick
+    /// (`c3e6031.pretty.js:1514-2069`).
+    Dragon,
     Other,
 }
 
@@ -41,6 +44,7 @@ pub fn kind_of(name: &str) -> UnitKind {
         "Giant" => UnitKind::Giant,
         "Zombie" => UnitKind::Zombie,
         "Necromancer" => UnitKind::Necromancer,
+        "Dragon" => UnitKind::Dragon,
         _ => UnitKind::Other,
     }
 }

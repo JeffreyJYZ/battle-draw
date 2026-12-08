@@ -12,3 +12,7 @@
 
 /// Default capture output name.
 pub const DEFAULT_CAPTURE: &str = "capture.png";
+
+#[cfg(test)]
+#[path = "startup_tests.rs"]
+mod startup_tests;

@@ -22,8 +22,13 @@ pub use cursor::BrushCursor;
 pub use history::History;
 pub use keys::on_key;
 
-/// Everything the editor screen holds.
-pub struct EditorState {
+/// Everything the editor screen holds, as fields of the app state.
+///
+/// Rune dispatches every handler against the window's one state type, so
+/// [`EditorState`] is an alias for the app state and these fields are reached
+/// from it through `Deref`. A widget may keep naming `EditorState`; the
+/// downcast at dispatch time then lands on the app state.
+pub struct EditorFields {
     pub drawing: Drawing,
     pub selected_brush: usize,
     pub brush_size: f32,
@@ -49,13 +54,20 @@ pub struct EditorState {
     pub debug_stats: crate::ui::stats::Stats,
 }
 
-impl Default for EditorState {
+/// The editor screen's name for the state its widgets are written against.
+///
+/// One rune window has one state type (`AppState`); this alias keeps every
+/// editor and chrome handler on that type instead of a second one the runtime
+/// never passes.
+pub type EditorState = crate::app::AppState;
+
+impl Default for EditorFields {
     fn default() -> Self {
         Self::new()
     }
 }
 
-impl EditorState {
+impl EditorFields {
     pub fn new() -> Self {
         Self {
             drawing: Drawing::default(),

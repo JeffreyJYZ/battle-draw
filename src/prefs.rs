@@ -126,7 +126,7 @@ impl AppState {
         };
         Self {
             screen: crate::types::Screen::Editor,
-            editor: crate::editor::EditorState::new(),
+            editor: crate::editor::EditorFields::new(),
             battle: None,
             outcome: None,
             report: None,

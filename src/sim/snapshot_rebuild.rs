@@ -49,6 +49,7 @@ impl Snapshot {
                 continue;
             }
             let (pose, pose_variant) = super::super::pose::pose_for(u);
+            let dragon = super::super::dragon::pose(w, i);
             self.units.push(SnapUnit {
                 pos: u.pos,
                 z: u.z,
@@ -81,6 +82,11 @@ impl Snapshot {
                 hop_lift: u.slime.lift,
                 giant_tree: u.giant.role,
                 giant_lift: u.giant.lift(w.time),
+                dragon_wings: dragon.wings,
+                dragon_flap: dragon.flap,
+                dragon_jaws: dragon.jaws,
+                dragon_tail: dragon.tail,
+                dragon_head: dragon.head,
             });
         }
         let ice_cells = if w.ice.cells() > 0 {
