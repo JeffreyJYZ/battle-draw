@@ -104,6 +104,52 @@ fn both_modes_complete() {
     assert!(one_battle(true));
 }
 
+/// The seeded drawing carries a wall stroke and a tree stroke: the merged-build captures
+/// showed neither, so their scale went unchecked.
+#[test]
+fn the_demo_drawing_places_a_wall_and_a_tree() {
+    let state = demo_state(false);
+    let brushes: Vec<u32> = state
+        .editor
+        .drawing
+        .strokes
+        .iter()
+        .map(|s| s.brush)
+        .collect();
+    assert!(brushes.contains(&22), "no wall stroke: {brushes:?}");
+    assert!(brushes.contains(&28), "no tree stroke: {brushes:?}");
+}
+
+/// The terrain list the demo battle builds from that drawing holds both kinds.
+#[test]
+fn the_demo_battle_builds_wall_and_tree_terrain() {
+    let state = demo_state(false);
+    let b = state.battle.as_ref().expect("the demo started no battle");
+    let kinds: Vec<crate::sim::terrain::TerrainKind> =
+        b.world.terrains.iter().map(|t| t.kind).collect();
+    assert!(
+        kinds.contains(&crate::sim::terrain::TerrainKind::Wall),
+        "no wall terrain: {kinds:?}"
+    );
+    assert!(
+        kinds.contains(&crate::sim::terrain::TerrainKind::Tree),
+        "no tree terrain: {kinds:?}"
+    );
+}
+
+/// And the snapshot the renderer reads publishes both, so the capture can draw them.
+#[test]
+fn the_demo_snapshot_publishes_wall_and_tree() {
+    let state = demo_state(false);
+    let b = state.battle.as_ref().expect("the demo started no battle");
+    let mut snap = crate::sim::snapshot::Snapshot::default();
+    snap.rebuild(&b.world);
+    // `snapshot_rebuild` maps Wall to 0 and Tree to 6.
+    let kinds: Vec<u8> = snap.terrains.iter().map(|t| t.kind).collect();
+    assert!(kinds.contains(&0), "snapshot has no wall: {kinds:?}");
+    assert!(kinds.contains(&6), "snapshot has no tree: {kinds:?}");
+}
+
 /// The demo must report the card's rows, not just that a screen exists: a report that was
 /// never built would leave `rows=0` while every layout gate still passed.
 #[test]
