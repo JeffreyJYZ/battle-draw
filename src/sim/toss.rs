@@ -88,6 +88,11 @@ pub fn integrate(w: &mut World, i: usize, dt: f32) -> f32 {
         let impact = (-u.vz).max(0.0);
         u.z = 0.0;
         u.vz = 0.0;
+        // A Giant that died mid-hurl never released its victim; the landing is
+        // where the grabbed radius comes back (`k.c[type].radius`, `:21887`).
+        if let Some(r) = u.held.take() {
+            u.radius = r;
+        }
         u.stun = u.stun.max(LAND_STUN);
         let dmg = FALL_DAMAGE * impact / FALL_REF_SPEED;
         let pos = u.pos;

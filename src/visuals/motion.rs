@@ -16,6 +16,8 @@
 //!   tip travels `(-EAR_FLOP*sway, 0.4*EAR_FLOP*|sway|)`; the gut's middle shifts with the sway and
 //!   wobbles with the stride, `GUT_JIGGLE * sin(2*walk.x - 0.6) * min(walk.y, 1)`.
 
+use super::frame::Part;
+
 /// How far a held weapon lags behind the body, in radians (`WEAPON_LAG`, `:22213`).
 pub const WEAPON_LAG: f32 = 0.3;
 /// How much a held weapon bobs with each step (`WEAPON_BOB`, `:22213`).
@@ -52,7 +54,7 @@ pub const BOAR_PUPIL_AT: [f32; 2] = [1.05, -1.14];
 pub const BOAR_UNDEAD_PUPIL: f32 = 0.06075 / 0.10935;
 
 /// One unit's animation channels for a frame.
-#[derive(Clone, Copy, Debug, Default, PartialEq)]
+#[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Motion {
     /// The sway spring, `v_spring.x`, clamped to +-0.9 by the sim.
     pub sway: f32,
@@ -85,6 +87,16 @@ pub struct Motion {
     /// The Slime's leap height in px (`SnapMotion::hop_lift`, `:24300-24305`): the whole body
     /// is drawn this much above its feet while airborne.
     pub hop_lift: f32,
+    /// The Slime's whole-body squash, the bundle's `gt` hop factor (`:24102-24108`, applied
+    /// at `:26205-26227`): the body is drawn this much wider and `1 / squash` as tall. `1` at
+    /// rest; under it in the air, over it on the landing pulses.
+    pub squash: f32,
+}
+
+impl Default for Motion {
+    fn default() -> Self {
+        Motion::REST
+    }
 }
 
 impl Motion {
@@ -102,6 +114,7 @@ impl Motion {
         time: 0.0,
         dart_seed: 0.0,
         hop_lift: 0.0,
+        squash: 1.0,
     };
 
     /// The raw meal fraction, clamped: the bundle's `eat = lift - 2.0` (`:22213`), which the
@@ -177,24 +190,4 @@ impl Motion {
     pub fn undead_eye(&self) -> Option<(f32, f32, f32)> {
         self.undead.then_some(UNDEAD_EYE)
     }
-}
-
-/// One layer's transform for the frame, in body radii from the feet.
-#[derive(Clone, Copy, Debug, Default, PartialEq)]
-pub struct Part {
-    /// A translation after the layer's own walk offset.
-    pub shift: (f32, f32),
-    /// A turn of `angle` radians about `pivot`, the shader's `rot`.
-    pub turn: Option<([f32; 2], f32)>,
-    /// A scale by `(kx, ky)` about `pivot`, for a part that changes shape in place.
-    pub scale: Option<([f32; 2], [f32; 2])>,
-}
-
-impl Part {
-    /// No transform: the layer draws where the geometry file put it.
-    pub const STILL: Part = Part {
-        shift: (0.0, 0.0),
-        turn: None,
-        scale: None,
-    };
 }

@@ -37,6 +37,9 @@ mod bands_ratio_tests;
 #[path = "battle_tests_bands.rs"]
 mod bands_tests;
 #[cfg(test)]
+#[path = "battle_tests_boar.rs"]
+mod boar_tests;
+#[cfg(test)]
 #[path = "battle_tests_colony_econ.rs"]
 mod colony_econ_tests;
 #[cfg(test)]
@@ -67,6 +70,9 @@ mod hill_fire_tests;
 #[path = "battle_tests_hill.rs"]
 mod hill_tests;
 #[cfg(test)]
+#[path = "battle_tests_hurl.rs"]
+mod hurl_tests;
+#[cfg(test)]
 #[path = "battle_tests_kills.rs"]
 mod kills_tests;
 #[cfg(test)]
@@ -96,6 +102,9 @@ mod state_tests;
 #[cfg(test)]
 #[path = "battle_tests_stomp.rs"]
 mod stomp_tests;
+#[cfg(test)]
+#[path = "battle_tests_taint.rs"]
+mod taint_tests;
 #[cfg(test)]
 #[path = "battle_tests_terrain_kinds.rs"]
 mod terrain_kinds_tests;

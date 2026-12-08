@@ -13,6 +13,7 @@ fn foot(kind: TerrainKind, pos: Vec2, radius: f32) -> Terrain {
         radius,
         hp: 0.4,
         shape: Foot::Circle,
+        afloat: false,
     }
 }
 

@@ -68,5 +68,6 @@ pub fn mk_unit(id: u32, team: u8, def: usize, pos: Vec2) -> Unit {
         skeleton: false,
         anim: crate::sim::anim::Anim::seeded(id),
         generation: 0,
+        held: None,
     }
 }

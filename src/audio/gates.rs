@@ -1,5 +1,5 @@
 //! The start gates in the reference's order: the 8-per-frame cap, the per-second budget,
-//! then each preset's own window.
+//! then each reference name's own window.
 //!
 //! All three come straight from the bundle: `started.length >= 8` (`:8221`), `asked` and
 //! the `perSecond` ratio (`:8201-8237`), and the per-sound `max` inside a 0.1 s window
@@ -8,8 +8,7 @@
 //! (`:8238-8242`). Demand and `asked` are one smoothed quantity each, stepped once per
 //! drained frame (`:8198-8200`).
 
-use super::names::{self, Id};
-use super::presets::COUNT;
+use super::names::{self, Id, Key};
 use super::{FRAME_STARTS, WINDOW};
 
 /// Most starts one gate keeps. A list past this keeps its newest entries, which is exact
@@ -17,11 +16,37 @@ use super::{FRAME_STARTS, WINDOW};
 /// first. The frame gate keeps real start counts far below this.
 const GATE_STARTS: usize = 64;
 
+/// Most distinct names the limiter tracks at once. Every [`Key`] comes from the voice,
+/// event or preset tables, so a run can never ask for more than their sum.
+const MAX_NAMES: usize = 128;
+
+/// One name's recent starts, oldest first.
+#[derive(Clone, Copy)]
+struct Starts {
+    key: Key,
+    at: [f32; GATE_STARTS],
+    len: u8,
+}
+
+impl Starts {
+    const EMPTY: Self = Self {
+        key: Key::Preset(super::presets::Preset::Hit),
+        at: [0.0; GATE_STARTS],
+        len: 0,
+    };
+
+    const fn new(key: Key) -> Self {
+        Self { key, ..Self::EMPTY }
+    }
+}
+
 pub(super) struct Gates {
     frame: [f32; GATE_STARTS],
     frame_len: usize,
-    per_sound: [[f32; GATE_STARTS]; COUNT],
-    per_sound_len: [u8; COUNT],
+    /// The limiter's map (`:7702` `started`): one list per reference name, claimed
+    /// on first use.
+    names: [Starts; MAX_NAMES],
+    names_len: usize,
     /// The reference's `demand` (`:8199`): voices requested with a real buffer,
     /// smoothed with a 1 s time constant. `r` (`:8150`) is read from it.
     demand: f32,
@@ -38,8 +63,8 @@ impl Gates {
         Self {
             frame: [0.0; GATE_STARTS],
             frame_len: 0,
-            per_sound: [[0.0; GATE_STARTS]; COUNT],
-            per_sound_len: [0; COUNT],
+            names: [Starts::EMPTY; MAX_NAMES],
+            names_len: 0,
             demand: 0.0,
             at: 0.0,
             asked: [0.0; names::COUNT],
@@ -95,30 +120,51 @@ impl Gates {
         random < per_second / per_second.max(self.asked[gate as usize])
     }
 
-    /// Starts of `preset` inside the last 0.1 s (`:7723-7729`).
-    pub(super) fn recent(&self, preset: usize, now: f32) -> u8 {
-        in_window(
-            &self.per_sound[preset][..self.per_sound_len[preset] as usize],
-            now,
-        ) as u8
+    /// The name's list, if it has started at all.
+    fn find(&self, key: Key) -> Option<usize> {
+        self.names[..self.names_len]
+            .iter()
+            .position(|s| s.key == key)
     }
 
-    /// May `preset` start under its own window? `max_window` is `max` already scaled by
+    /// The name's list, claimed on first use.
+    fn slot(&mut self, key: Key) -> usize {
+        if let Some(i) = self.find(key) {
+            return i;
+        }
+        let i = self.names_len.min(MAX_NAMES - 1);
+        if self.names_len < MAX_NAMES {
+            self.names[i] = Starts::new(key);
+            self.names_len += 1;
+        }
+        i
+    }
+
+    /// Starts of `key` inside the last 0.1 s (`:7723-7729`).
+    pub(super) fn recent(&self, key: Key, now: f32) -> u8 {
+        match self.find(key) {
+            Some(i) => in_window(&self.names[i].at[..self.names[i].len as usize], now) as u8,
+            None => 0,
+        }
+    }
+
+    /// May `key` start under its own window? `max_window` is `max` already scaled by
     /// the demand factor (`max * (2 - r)`, `:8240`), so it is fractional. Records the
     /// start when the answer is yes, as `:7721` does.
-    pub(super) fn allow(&mut self, preset: usize, max_window: f32, now: f32) -> bool {
+    pub(super) fn allow(&mut self, key: Key, max_window: f32, now: f32) -> bool {
         let cap = (max_window.ceil() as usize).min(GATE_STARTS);
-        if self.recent(preset, now) as usize >= cap {
+        if self.recent(key, now) as usize >= cap {
             return false;
         }
-        let len = self.per_sound_len[preset] as usize;
-        let list = &mut self.per_sound[preset];
+        let i = self.slot(key);
+        let list = &mut self.names[i];
+        let len = list.len as usize;
         if len == GATE_STARTS {
-            list.copy_within(1.., 0);
+            list.at.copy_within(1.., 0);
         }
-        let i = len.min(GATE_STARTS - 1);
-        list[i] = now;
-        self.per_sound_len[preset] = (len + 1).min(GATE_STARTS) as u8;
+        let j = len.min(GATE_STARTS - 1);
+        list.at[j] = now;
+        list.len = (len + 1).min(GATE_STARTS) as u8;
         true
     }
 

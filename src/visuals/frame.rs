@@ -4,7 +4,6 @@
 //! feet; a layer's coordinates are body radii up from there, turned and mirrored by its facing.
 
 use super::Loop;
-use super::motion::Part;
 use crate::types::Vec2;
 use rune::shape::Path;
 
@@ -13,6 +12,10 @@ pub(crate) const BRUSH_SLIME: u32 = 17;
 /// How far a Slime's jelly shears over and stretches up per unit of sway (`SLIME_WOBBLE`,
 /// `:22213`): its top lags its base as it starts, stops and lands.
 pub(crate) const SLIME_WOBBLE: f32 = 0.32;
+
+/// The shader's body lift, `BEAN_LIFT` (`:22213`): a unit's quad is centred this many body radii
+/// above its feet, so a whole-body squash scales about this point.
+pub(crate) const BODY_LIFT: f32 = 1.345;
 
 /// Where a unit's feet frame starts: `pos` is its feet, and a layer's coordinates are body radii
 /// up from there.
@@ -27,6 +30,9 @@ pub(crate) struct Frame {
     shear: f32,
     /// The same jelly's upward stretch, `1 / (1 - |shear| / 2)` (`:22213`).
     stretch: f32,
+    /// A Slime's whole-body squash: x times it, y over it, about [`BODY_LIFT`]
+    /// (`:26205-26227`). 1 for every other brush and at rest.
+    squash: f32,
 }
 
 impl Frame {
@@ -38,6 +44,7 @@ impl Frame {
             sf: facing.sin(),
             shear: 0.0,
             stretch: 1.0,
+            squash: 1.0,
         }
     }
 
@@ -51,16 +58,28 @@ impl Frame {
         self
     }
 
+    /// The Slime's whole-body squash from its hop (`:24102-24108`, applied at `:26205-26227`):
+    /// the quad is drawn `k` wider and `1/k` as tall, about its centre. A non-positive `k` is
+    /// ignored rather than collapsing the body, and `1` is the identity.
+    pub(crate) fn squash(mut self, k: f32) -> Frame {
+        if k > 0.0 {
+            self.squash = k;
+        }
+        self
+    }
+
     /// One body radius in points, `quad / 6`: the scale an ink width is measured at.
     pub(crate) fn body_radius(&self) -> f32 {
         self.r
     }
 
     /// One point of a layer, in body radii, taken into the field: the jelly's shear and stretch
-    /// first (the shader reassigns `g` before it draws any of the Slime's parts), then the turn
-    /// and the feet.
+    /// first (the shader reassigns `g` before it draws any of the Slime's parts), then the hop's
+    /// whole-body squash about the quad's centre, then the turn and the feet.
     pub(crate) fn at(&self, x: f32, y: f32) -> [f32; 2] {
         let (x, y) = (x + self.shear * y, y * self.stretch);
+        let x = x * self.squash;
+        let y = -BODY_LIFT + (y + BODY_LIFT) / self.squash;
         let u = x * self.r;
         let v = y * self.r;
         [
@@ -68,6 +87,25 @@ impl Frame {
             self.feet.y + u * self.sf + v * self.cf,
         ]
     }
+}
+
+/// A point in a layer's own body-radii space after its walk shift and its sway transform, before
+/// the [`Frame`] maps it: the shader's order, the walk moving the part and the spring then turning
+/// or closing it about its pivot.
+pub(crate) fn bend(x: f32, y: f32, shift: (f32, f32), part: Part) -> (f32, f32) {
+    let (mut x, mut y) = (x + shift.0, y + shift.1);
+    if let Some((p, k)) = part.scale {
+        x = p[0] + (x - p[0]) * k[0];
+        y = p[1] + (y - p[1]) * k[1];
+    }
+    if let Some((p, a)) = part.turn {
+        // The shader's `rot(p, a) = (c*x + s*y, -s*x + c*y)` (`:22213`).
+        let (s, c) = a.sin_cos();
+        let (dx, dy) = (x - p[0], y - p[1]);
+        x = p[0] + c * dx + s * dy;
+        y = p[1] - s * dx + c * dy;
+    }
+    (x + part.shift.0, y + part.shift.1)
 }
 
 /// Build `path` from one layer's loops, every loop of the layer in one compound path so its
@@ -87,22 +125,40 @@ pub(crate) fn layer_path(
         // geometrically, so a 65-point body reallocates and copies its points seven times.
         let mut pts = Vec::with_capacity(l.pts.len());
         for &(px, py) in l.pts {
-            let (mut x, mut y) = (px + shift.0, py + shift.1);
-            if let Some((p, k)) = part.scale {
-                x = p[0] + (x - p[0]) * k[0];
-                y = p[1] + (y - p[1]) * k[1];
-            }
-            if let Some((p, a)) = part.turn {
-                // The shader's `rot(p, a) = (c*x + s*y, -s*x + c*y)` (`:22213`).
-                let (s, c) = a.sin_cos();
-                let (dx, dy) = (x - p[0], y - p[1]);
-                x = p[0] + c * dx + s * dy;
-                y = p[1] - s * dx + c * dy;
-            }
-            pts.push(f.at(x + part.shift.0, y + part.shift.1));
+            let (x, y) = bend(px, py, shift, part);
+            pts.push(f.at(x, y));
         }
         if pts.len() >= 3 {
             *path = std::mem::take(path).polygon(pts);
         }
     }
+}
+
+/// The smallest a part may be drawn before it is left out, in points: about half a pixel. A pupil
+/// two points across reads as an eye; one a third of a pixel across is not there at all, and a
+/// crowded field of 5000 units is mostly that. The body layer is never skipped.
+pub(crate) const MIN_PART_PX: f32 = 0.55;
+
+/// The smallest a part's ink rim may be, in points. Below this the rim is the antialiased edge
+/// itself: a rim under a third of a pixel paints nothing the fill's own edge did not.
+pub(crate) const MIN_INK_PX: f32 = 0.3;
+
+/// One layer's transform for the frame, in body radii from the feet.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct Part {
+    /// A translation after the layer's own walk offset.
+    pub shift: (f32, f32),
+    /// A turn of `angle` radians about `pivot`, the shader's `rot`.
+    pub turn: Option<([f32; 2], f32)>,
+    /// A scale by `(kx, ky)` about `pivot`, for a part that changes shape in place.
+    pub scale: Option<([f32; 2], [f32; 2])>,
+}
+
+impl Part {
+    /// No transform: the layer draws where the geometry file put it.
+    pub const STILL: Part = Part {
+        shift: (0.0, 0.0),
+        turn: None,
+        scale: None,
+    };
 }

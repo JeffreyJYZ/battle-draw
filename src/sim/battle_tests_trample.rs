@@ -157,6 +157,51 @@ fn a_trample_hits_every_body_in_the_sweep_with_one_trample_each() {
     assert!(tramples[0].1 > tramples[1].1, "sizes must follow the speed");
 }
 
+/// One trample of a Boar at 200 px/s onto `victim`, facing it, with the
+/// victim unable to swing back. Returns the Boar's HP loss.
+fn trampler_loss(victim: &str) -> f32 {
+    let empty = Drawing { strokes: vec![] };
+    let mut b = battle::Battle::new_normal(&empty, &empty, 3);
+    b.started = true;
+    let mut a = mk_unit(0, 0, defs::index_of("Boar"), Vec2 { x: 300.0, y: 300.0 });
+    a.state = state::ENGAGE;
+    a.state_time = 1.0;
+    a.next_think = u64::MAX;
+    a.vel = Vec2 { x: 200.0, y: 0.0 };
+    a.target = Some(1);
+    a.react_target = Some(1);
+    a.react = 0.0;
+    b.world.units.push(a);
+    let mut v = mk_unit(1, 1, defs::index_of(victim), Vec2 { x: 312.0, y: 300.0 });
+    // Facing the Boar, so its shield arc covers the blow.
+    v.facing = std::f32::consts::PI;
+    v.hp = 1e6;
+    v.max_hp = 1e6;
+    v.cooldown = 1e9;
+    v.next_think = u64::MAX;
+    v.react_target = Some(0);
+    v.react = 0.0;
+    b.world.units.push(v);
+    let hp0 = b.world.units[0].hp;
+    b.tick(1.0 / 60.0);
+    hp0 - b.world.units[0].hp
+}
+
+#[test]
+fn a_shield_brace_recoils_the_trampler() {
+    // The Roman's drilled shield blocks 0.5 and braces 40 (`c3e6031:5549`):
+    // `T < 1 && brace > 0` deals `brace * j` back onto the trampler
+    // (`:341-350`). A Soldier has no shield, so nothing comes back.
+    let braced = trampler_loss("Roman");
+    assert!(braced > 15.0, "the brace recoiled only {braced}");
+    assert!(braced <= 40.0, "the brace recoiled more than its value");
+    assert_eq!(
+        trampler_loss("Soldier"),
+        0.0,
+        "an unshielded victim recoiled"
+    );
+}
+
 #[test]
 fn a_slow_trampler_deals_less_damage_than_a_fast_one() {
     let mut slow = sweep(130.0);

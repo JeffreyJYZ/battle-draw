@@ -16,10 +16,11 @@
 //! The profile's `fullSpeed`/`minSpeed`/toss numbers are the extracted ones in
 //! [`super::specials`]. The bundle's `lastVictim` skip and its undead-infect
 //! branch are not reachable here: the port's cooldown gate is the same window,
-//! and neither mount's look is undead. The shield-brace recoil (`T < 1 &&
-//! brace > 0`, `:341-350`) is not ported: this port's shield block carries
-//! `arc`/`block` but no `brace`, so there is no number to apply.
+//! and neither mount's look is undead. A victim whose shield turned the blow
+//! (`T < 1`) and whose shield carries a `brace` deals it back onto the trampler
+//! (`:341-350`), scaled by the same speed fraction `j`.
 
+use super::defs::UNIT_DEFS;
 use super::specials::{self, Special, special_for};
 use super::world::World;
 
@@ -143,6 +144,14 @@ pub fn run(w: &mut World, i: usize) -> usize {
             );
         } else {
             super::explosion::knockback(w, j, dir, p.knockback * scale * m, p.stun * m);
+        }
+        // Shield-brace recoil (`:341-350`): `T < 1 && P > 0 && T(t, i, P*j, c)`.
+        let brace = UNIT_DEFS[w.units[j].def]
+            .shield
+            .as_ref()
+            .map_or(0.0, |s| s.brace);
+        if m < 1.0 && brace > 0.0 {
+            super::damage::apply(w, i, brace * scale, j as i32);
         }
         w.units[i].stance.attack = 1.0;
         w.units[i].vel.x *= p.slowdown;

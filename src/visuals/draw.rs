@@ -14,10 +14,10 @@
 //! The sway adds what the bundle adds on top: a held weapon lags and bobs, and the headgear rocks
 //! (`super::motion`).
 
-use super::frame::{BRUSH_SLIME, Frame};
+use super::frame::{BRUSH_SLIME, Frame, MIN_INK_PX, MIN_PART_PX, Part};
 use super::giant;
 use super::giant_eye;
-use super::motion::{self, Motion, Part};
+use super::motion::{self, Motion};
 use super::walk::{Step, limb_shift};
 use super::{BrushId, LayerDesc, Pose, layers_pose, walk_of};
 use crate::types::Vec2;
@@ -43,15 +43,6 @@ fn part_of(brush: BrushId, layer: &LayerDesc, m: &Motion) -> Part {
     }
     m.part(layer.part, layer.pivot)
 }
-
-/// The smallest a part may be drawn before it is left out, in points: about half a pixel. A pupil
-/// two points across reads as an eye; one a third of a pixel across is not there at all, and a
-/// crowded field of 5000 units is mostly that. The body layer is never skipped.
-const MIN_PART_PX: f32 = 0.55;
-
-/// The smallest a part's ink rim may be, in points. Below this the rim is the antialiased edge
-/// itself: a rim under a third of a pixel paints nothing the fill's own edge did not.
-const MIN_INK_PX: f32 = 0.3;
 
 /// Draw a brush's layers into `shape`: `quad` points across, its feet on `feet`, turned by `facing`,
 /// each layer in its own colour over `body`. `step` is the walk state; a brush with no walk ignores
@@ -96,7 +87,7 @@ pub fn draw_layers(
     };
     let mut f = Frame::new(feet, facing, quad);
     if brush.0 == BRUSH_SLIME {
-        f = f.jelly(m.sway);
+        f = f.jelly(m.sway).squash(m.squash);
     }
     // A part whose own extent is under half a pixel at this unit's size is not visible; the body
     // layer is always drawn, so a unit is never a hole.
@@ -142,8 +133,10 @@ pub fn draw_layers(
                 },
             );
         }
-        // The body, and its lit-from-above wash, fill the cage when the bones show.
-        let fill = super::skeleton::body_fill(cage, layer, &f, shift, part).unwrap_or(path);
+        // The body, and its lit-from-above wash, fill the cage when the bones show; a skeleton's
+        // pupil is the shader's pinprick instead of the living pupil.
+        let fill =
+            super::skeleton::body_fill(&m, layers, cage, layer, &f, shift, part).unwrap_or(path);
         // A skeleton's eye is a dark socket with a pinprick of light; otherwise a risen unit's
         // eye is the shader's milky white (`:22213`, `undead ? vec3(0.95, 0.94, 0.77) : IVORY`)
         // and a charging boar's pupil is red, never while risen.

@@ -80,7 +80,8 @@ impl Mixer {
                 return;
             }
         }
-        let recent = self.gates.recent(idx, now);
+        let key = layer.key;
+        let recent = self.gates.recent(key, now);
         // Recent-start thinning (`:8238-8239`).
         if thins(recent, r, lcg(&mut self.state), burst) {
             return;
@@ -88,7 +89,7 @@ impl Mixer {
         // The per-sound window, `max * (2 - r)` starts per 0.1 s (`:8240`, `:7704-7722`).
         if !self
             .gates
-            .allow(idx, spec.max_window as f32 * (2.0 - r), now)
+            .allow(key, spec.max_window as f32 * (2.0 - r), now)
         {
             return;
         }

@@ -74,6 +74,8 @@ fn a_landing_in_water_emits_one_splash() {
         radius: 60.0,
         hp: 1.0,
         shape: Shape::Circle,
+
+        afloat: false,
     });
     w.rebuild_water();
     let radius = w.units[0].radius;

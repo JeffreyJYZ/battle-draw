@@ -40,6 +40,7 @@ mod place;
 mod pool;
 mod puffs;
 mod spawn;
+mod squash;
 mod state;
 mod terrain;
 

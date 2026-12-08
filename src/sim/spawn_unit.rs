@@ -73,6 +73,7 @@ pub fn push_unit(
         skeleton: false,
         anim: super::anim::Anim::seeded(*id),
         generation: 0,
+        held: None,
     });
     *id += 1;
 }

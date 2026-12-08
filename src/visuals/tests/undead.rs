@@ -6,6 +6,7 @@
 
 use super::layers_fixture::{draw_moved, fills, row};
 use crate::types::Vec2;
+use crate::visuals::frame::Part;
 use crate::visuals::tests::data::sdf;
 use crate::visuals::*;
 

@@ -5,8 +5,9 @@
 //! which is what a brush with no accent table, or a test that wants a plain silhouette, needs. Both
 //! build their polylines through `Frame` and `layer_path`, so the two cannot drift.
 
+use super::frame::Part;
 use super::frame::{Frame, layer_path};
-use super::motion::{Motion, Part};
+use super::motion::Motion;
 use super::resolved_for;
 use super::walk::Step;
 use super::{BrushId, Pose, draw_unit_pose};

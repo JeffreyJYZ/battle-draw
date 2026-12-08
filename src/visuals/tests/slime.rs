@@ -55,3 +55,41 @@ fn a_landing_wobble_squashes_the_slime_and_settles_back_to_rest() {
     // The spring decays to nothing: at rest the draw is exactly the plain one again.
     assert_eq!(box_of(Motion::REST), rest);
 }
+
+#[test]
+fn a_hop_squash_widens_the_slime_in_the_air_and_on_landing() {
+    let rest = box_of(Motion::REST);
+    let width = |b: (f32, f32, f32, f32)| b.2 - b.0;
+    let height = |b: (f32, f32, f32, f32)| b.3 - b.1;
+    // In the air the bundle narrows and stretches it (`1 - 0.12 sin`), on landing it flattens
+    // (`1 + 0.22`): x times the factor, y over it (`:26205-26227`).
+    let air = box_of(Motion {
+        squash: 0.88,
+        ..Motion::REST
+    });
+    assert!(
+        width(air) < width(rest),
+        "the airborne squash did not narrow it"
+    );
+    assert!(
+        height(air) > height(rest),
+        "the airborne squash did not stretch it"
+    );
+    let land = box_of(Motion {
+        squash: 1.22,
+        ..Motion::REST
+    });
+    assert!(width(land) > width(rest), "the landing did not widen it");
+    assert!(
+        height(land) < height(rest),
+        "the landing did not flatten it"
+    );
+    // A factor of one is exactly the plain draw: the pulse settles back to rest.
+    assert_eq!(
+        box_of(Motion {
+            squash: 1.0,
+            ..Motion::REST
+        }),
+        rest
+    );
+}

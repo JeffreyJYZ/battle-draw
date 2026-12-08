@@ -55,6 +55,11 @@ pub fn behind_units(sh: &mut Shape, e: &Effects) {
     for pop in e.pops.iter() {
         paint_death(sh, pop, e.now);
     }
+}
+
+/// Paint what the reference draws after its units: the Shockwave ring of every kind-3 blast.
+/// The bundle writes its units first and the blasts after them (`:25488` then `:25494`).
+pub fn in_front(sh: &mut Shape, e: &Effects) {
     blast_rings(sh, e);
 }
 

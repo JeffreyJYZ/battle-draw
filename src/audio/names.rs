@@ -4,6 +4,8 @@
 //! every member: `raise` and `teleport` are not `burst`, and `gator-hiss` is not
 //! `always`, though they share a preset with names that are.
 
+use super::catalog::Event;
+use super::presets::Preset;
 use super::voice::Voice;
 
 /// The extracted half of a sound row (`v()`, `:7194-7204`): what the mixer reads
@@ -15,6 +17,22 @@ pub(super) struct Row {
     pub(super) priority: u8,
     pub(super) max_window: u8,
     pub(super) jitter: f32,
+}
+
+/// The reference name a layer counts under in the 0.1 s start limiter
+/// (`:7704-7721`, `:8238-8240`). The bundle's limiter map is keyed by sound
+/// NAME, never by the sample group a name collapses into, so two names sharing
+/// a [`Preset`] never share a window.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) enum Key {
+    /// An arm named this reference sound, so its own name is the key.
+    Voice(Voice),
+    /// An arm routed straight to a preset: this port does not model the names
+    /// it plays, so the event arm that names them is the finest identity left.
+    Event(Event),
+    /// A route that itself picks among sounds (`step`): the preset family is
+    /// the only identity left.
+    Preset(Preset),
 }
 
 /// One name's gate: its `perSecond` budget, its frame-cap exemptions, and the row

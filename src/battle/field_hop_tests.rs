@@ -42,6 +42,23 @@ fn top(s: &Snapshot) -> f32 {
     y
 }
 
+/// The drawn box of a one-unit field as `(width, height)`.
+fn box_of(s: &Snapshot) -> (f32, f32) {
+    let sh = shape(s, &[0], 1280.0, 720.0);
+    let (mut x0, mut x1, mut y0, mut y1) = (f32::MAX, f32::MIN, f32::MAX, f32::MIN);
+    for op in &sh.ops {
+        if let Op::FillCompound { contours, .. } = op {
+            for p in contours.iter().flatten() {
+                x0 = x0.min(p[0]);
+                x1 = x1.max(p[0]);
+                y0 = y0.min(p[1]);
+                y1 = y1.max(p[1]);
+            }
+        }
+    }
+    (x1 - x0, y1 - y0)
+}
+
 #[test]
 fn a_leaping_slime_is_drawn_above_a_resting_one() {
     let rest = top(&slime(0.0));
@@ -50,4 +67,18 @@ fn a_leaping_slime_is_drawn_above_a_resting_one() {
         peak < rest - 7.0,
         "peak {peak} is not above rest {rest} by the lift"
     );
+}
+
+#[test]
+fn the_hop_squash_reaches_the_drawn_slime() {
+    // The effects pass carries `gt` per unit (`effects::squash`); the field hands it to the
+    // renderer, which draws x times it and y over it. A 1.22 landing is wider and flatter.
+    let s = slime(0.0);
+    crate::battle::effects::reset();
+    let rest = box_of(&s);
+    crate::battle::effects::frame(|e| e.squash[0] = 1.22);
+    let landed = box_of(&s);
+    crate::battle::effects::reset();
+    assert!(landed.0 > rest.0, "the landing did not widen it");
+    assert!(landed.1 < rest.1, "the landing did not flatten it");
 }
