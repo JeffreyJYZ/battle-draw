@@ -1,6 +1,6 @@
 # Battle Draw - feature parity audit
 
-Reference: `research/assets/c3e6031.pretty.js` (game), `research/assets/1ba73cf.js` (page/CSS), `research/assets/module527.txt` (ant module), `research/data/*`. Ours: `src/`, read at `origin/main` `a6f1b58ad352101162c2e305cb62464c1523b24e`, the tip fetched for this audit (`git rev-parse origin/main` and `git rev-parse HEAD` both print it); the checkout's tree is that commit's tree, `776b8504d0af4c3664c0da13759a622313506dc4`, clean, so the files were read in place.
+Reference: `research/assets/c3e6031.pretty.js` (game), `research/assets/1ba73cf.js` (page/CSS), `research/assets/module527.txt` (ant module), `research/data/*`. Ours: `src/`, read at `origin/main` `2d1faa1aaaaa3e07dcb6e75f8d0b911e5a5ee7b6`, the tip fetched for this audit (`git rev-parse origin/main` and `git rev-parse HEAD` both print it); the checkout's tree is that commit's tree, `5837bd7f1c3594cf93bcd309c724e1776761556e`, clean, so the files were read in place.
 
 Read-only: no code edited, nothing built or run; every test claim below is a reading of the test's code. Bundle paths relative to `research/assets/`; `c3` = `c3e6031.pretty.js`, `1b` = `1ba73cf.js`, `m527` = `module527.txt`.
 
@@ -10,12 +10,12 @@ Status: **match** behaviour agrees; **differs** present but divergent; **missing
 
 | Status | Count |
 |---|---|
-| match | 76 |
-| differs | 12 |
+| match | 79 |
+| differs | 10 |
 | missing | 1 |
 | invented | 1 |
 
-90 rows. Of the 14 differs or missing rows, the buckets are: accepted divergence 5, accepted by the feature-complete rule 6, open 2 (section 3).
+91 rows. Of the 11 differs or missing rows, the buckets are: accepted divergence 5, accepted by the feature-complete rule 6 (section 3).
 
 ## 2. Feature parity
 
@@ -109,8 +109,9 @@ Status: **match** behaviour agrees; **differs** present but divergent; **missing
 | 86 | Pond electric shock (Frog) | missing | none | `c3:19497-19561` | no Frog prop or water-shock chain; WaterShock arm has no emitter |
 | 87 | Giant attacks | differs | `sim/giant_attack.rs`, `giant_start.rs`, `giant_tree.rs`, `giant_throw.rs`, `giant_hurl.rs`, `giant_swing.rs`, `toss.rs`, `water_fx.rs:58-76`, `battle/effects/blasts.rs:45-64`, `visuals/giant_hoist.rs`, `giant_club.rs` | `c3:21467-21973`, `:11392-11422`, `:11198`, `:27863-27888`, `:22213` | stomp, swing, hurl, tree carry/hoist and the throw present; the hoist/throw arm and the carried tree follow `SnapMotion::giant_lift`/`giant_tree`; the club holds its rest angle during a swing because `v_pose` is unpublished |
 | 88 | Dragon leap and kick drawn pose | differs | `sim/dragon.rs:34-83`, `dragon_leap.rs:38-115`, `dragon_kick.rs:54-162`, `dragon_landing.rs:37-110`, `dragon_pose.rs:23-64`, `snapshot_motion.rs:57-64`, `snapshot_rebuild.rs:85-89`, `battle/field.rs:118-126`, `visuals/dragon.rs:100-133`, `dragon_wing.rs:137-174`, `dragon_jaw.rs:50-114`, `dragon_warp.rs:21-114`, `dragon_beat.rs:34-60`, `visuals/tests/layers_dragon.rs:51-113` | `c3:1555-2069`, `:2035-2070`, `:22213` | all five `at()` channels are drawn: far and near wings with the flap beat, jaws, tail sweep and head turn; the jaw mouth is painted over the closed jaw (a fill cannot cut) and the body bend approximates the shader's rebuilt chain |
-| 89 | Palette chip art (ink and face) | differs | `ui/chip.rs:28-48`, `:95-130`, `ui/chip/tint.rs:16-21` | `1b` `.tool .unit-icon`, `c3:22213` | one flat tint fill of the silhouette on a white tile: no ink rim and no face; a capture of the merged build shows flat fills, and a lane is fixing it |
-| 90 | Hint line centred | differs | `editor/hint.rs:14-25` | `1b` `#hint{...text-align:center...}` | the full-width text is drawn left-aligned with no alignment set, while the bundle centres it; a capture shows it left, and a lane is fixing it |
+| 89 | Palette chip art (ink and face) | match | `ui/chip.rs:31-52`, `ui/chip/unit.rs:14-35`, `visuals/draw.rs:59-177`, `ui/chip_tests.rs:71-110` | `1b` `.tool .unit-icon` (46 x 38), `c3:22213` | the chip is the battlefield's layered unit on the white tile: ink rims, kit and eye/pupil layers in the palette, the body in the brush's chip tint; the tests assert two or more ink rims, the eye and pupil fills and a white first op, and the merged-build capture confirms it by eye |
+| 90 | Hint line centred | match | `editor/hint.rs:19-37`, `ui/theme.rs:40-42`, `editor/hint.rs:67-83` | `1b` `#hint{...text-align:center;top:46px...}` | a canvas-wide row with `justify_center` at y 46 (12 pt); the draw test asserts the text's centre within 1 px of the canvas centre and its y within 1 px of 46, and the merged-build capture confirms it by eye |
+| 91 | Wordmark clear of window chrome | match | `main.rs:36-47`, `ui/topbar.rs:41-62`, `ui/topbar.rs:224-259`, `ui/theme.rs:93-94` | `1b` `#battle-draw` (a page, no titlebar controls) | the top bar is the app's titlebar with `Titlebar::controls(false)`, so macOS draws no traffic lights over the wordmark, which keeps its measured (8, 12) spot; the band is a `.window_drag()` region, and the headless test asserts the controls are hidden and the wordmark unmoved |
 
 ## 3. Buckets for the differs and missing rows
 
@@ -127,13 +128,10 @@ Status: **match** behaviour agrees; **differs** present but divergent; **missing
 | 84 | differs | accepted by the rule | cage and pinprick eye drawn; the rib gaps show the body because `rune::Shape` has no erase op, a composite difference at about 1 px |
 | 85 | differs | accepted by the rule | pulse and coil now drawn; the inverse squash pair differs from the bundle's `x*(1+vt)`, `y*(1-0.5vt)` by about 3% at the 0.07 cap |
 | 88 | differs | accepted by the rule | all five channels are drawn from the same `at()` values; only the shader's jaw cut and rebuilt tail/head chain are approximated by fills and a bend |
-| 89 | differs | open | the chip is a flat tinted silhouette with no ink or face; a lane is fixing it |
-| 90 | differs | open | the hint is left-aligned where the reference centres it; a lane is fixing it |
-
-**Open: rows 89 and 90**, the palette chip art and the hint line's centring.
 
 ## 4. Recently merged work verified
 
+- **Layered chip art and centred hint** (`2d1faa1`): `ui/chip.rs:31-52` paints the white tile and then `unit::draw` (`ui/chip/unit.rs:14-35`), which fits the silhouette and calls `visuals::draw_unit_pose` in `Pose::Rest` with the brush's chip tint, so the chip is the battlefield's layered unit rather than a flat swatch; `visuals/draw.rs:121-137` paints each layer's ink rim under its fill and `:142-155` keeps the eye and pupil colours. `ui/chip_tests.rs:71-91` asserts two or more ink rims and the eye and pupil fills, `:94-110` that the first op is the white tile, and `ui/chip_preview_tests.rs:99-167` prints an ASCII preview under `DUMP_CHIPS=1`. `editor/hint.rs:19-37` centres the hint in a canvas-wide row at `HINT_Y`, and `:67-83` asserts the drawn centre within 1 px of the canvas centre and the y within 1 px of 46.
 - **Startup state fix and its headless boot test** (`0c5c63d`): `Cx::retype` is gone from `src/` (grep finds none), and `AppState` is the one state type, with the editor's fields reached through `Deref`/`DerefMut` (`app.rs:42-57`). `src/dev/startup_tests.rs:8-15` builds `Runtime::new(AppState::new(), app::view, (W, H), Env)`, the same state, view and size `main.rs:36-44` registers, and its three tests render a frame, dispatch a pointer move and a press, assert the `canvas` and `chrome` elements register, and click `team-toggle` through to the state. Wired at `dev/mod.rs:17-18`; `main.rs` is unchanged at this tip, so the test still mirrors it.
 - **Dragon leap and rear kick, sim** (`0c5c63d`): `sim/dragon.rs:34-83` holds the phases and extracted constants (45 px leap, 0.6 s wind-up, 0.5 s descent, 0.9 s kick, 0.45 s lead), with `dragon_leap.rs:38-115` (trigger, crowd, aim roll, takeoff), `dragon_kick.rs:54-162` (2.6-radius crowd, rear arc, 40 damage, `200*m` toss, Trample 2.5), `dragon_landing.rs:37-110` (2.4-radius reach, 20 damage, 1.6-radius kind-3 blast, Trample 3, six puffs), `dragon_flight.rs` and `dragon_pose.rs:23-64`. Tests: `battle_tests_dragon.rs` (trigger, 45 px arc, 0.5 s descent, circling hold, non-dragon, determinism) and `battle_tests_dragon_landing.rs` (blast reach and Trample, kick at 2.5, non-dragon, ripple over water, published wings/flap).
 - **Dragon leap pose drawn** (`a6f1b58`): `battle/field.rs:118-126` maps the five published `SnapMotion::dragon_*` channels into `Motion::dragon`; `visuals/dragon.rs:100-133` draws the far wing behind the layers and the near wing plus jaws over them, `dragon_warp.rs:21-114` bends the tail sweep and head turn, `dragon_beat.rs:34-60` resolves the wingbeat, and `dragon_wing.rs:137-174` / `dragon_jaw.rs:50-114` draw the wing and mouth. `visuals/tests/layers_dragon.rs:51-113` reads the built `Shape` back: wider wing leaping than kicking, none at rest, two flap values differ, an open jaw adds the mouth, the tail and head move the draw, and the resting draw is pinned at 9 ops, 5 fills, 277 points. This is the draw consumer row 88 was missing.
@@ -152,16 +150,14 @@ Status: **match** behaviour agrees; **differs** present but divergent; **missing
 
 ## 6. Remaining player-noticeable differences, most visible first
 
-1. **The palette chips are flat tinted silhouettes** (row 89) - OPEN: no ink rim, no face; a lane is fixing it.
-2. **The hint line is left-aligned** (row 90) - OPEN: the reference centres it; a lane is fixing it.
-3. **Every sound is a reconstruction** (rows 79-80) - accepted: 109 named mp3s are absent, so 24 synth groups stand in and names without a modelled identity share one limiter key.
-4. **Water and ice surfaces are approximate** (rows 56-57) - accepted by the rule: per-pixel shader lighting becomes 8-16 px cell fills and line-band waves.
-5. **A skeleton's rib gaps show the body through them** (row 84) - accepted by the rule: `rune::Shape` has no erase op for the bundle's `acc *= 1.0 - hole`.
-6. **Beast motion stops where the published channels end** (rows 35-36) - accepted: `v_pose.w`, `v_more.y/w`, `v_spring.y/z/w` and the naked bit are never sent by `snapshot_motion.rs`.
-7. **The Giant's swing arc is not drawn** (row 87) - accepted: `v_pose.y/w` never reach the renderer, so the club holds its rest angle mid-swing.
-8. **The Frog's pond shock never fires** (row 86) - accepted: no Frog brush, so the `c3:19497-19561` chain has no source.
-9. **The Slime's gait squash is the inverse pair** (row 85) - accepted by the rule: it differs from the bundle's formula by about 3% at the cap.
-10. **The Dragon's leap pose is approximated at the jaw cut and the tail/head bend** (row 88) - accepted by the rule: all five channels are drawn, and only the shader's composite details differ.
+1. **Every sound is a reconstruction** (rows 79-80) - accepted: 109 named mp3s are absent, so 24 synth groups stand in and names without a modelled identity share one limiter key.
+2. **Water and ice surfaces are approximate** (rows 56-57) - accepted by the rule: per-pixel shader lighting becomes 8-16 px cell fills and line-band waves.
+3. **A skeleton's rib gaps show the body through them** (row 84) - accepted by the rule: `rune::Shape` has no erase op for the bundle's `acc *= 1.0 - hole`.
+4. **Beast motion stops where the published channels end** (rows 35-36) - accepted: `v_pose.w`, `v_more.y/w`, `v_spring.y/z/w` and the naked bit are never sent by `snapshot_motion.rs`.
+5. **The Giant's swing arc is not drawn** (row 87) - accepted: `v_pose.y/w` never reach the renderer, so the club holds its rest angle mid-swing.
+6. **The Frog's pond shock never fires** (row 86) - accepted: no Frog brush, so the `c3:19497-19561` chain has no source.
+7. **The Slime's gait squash is the inverse pair** (row 85) - accepted by the rule: it differs from the bundle's formula by about 3% at the cap.
+8. **The Dragon's leap pose is approximated at the jaw cut and the tail/head bend** (row 88) - accepted by the rule: all five channels are drawn, and only the shader's composite details differ.
 
 ## 7. Blocked fields and primitives
 
@@ -169,8 +165,8 @@ Status: **match** behaviour agrees; **differs** present but divergent; **missing
 
 ## 8. Could not judge
 
-No build, no test run, no GUI launch; everything below is read at the tip. The merged-build capture's two findings (chips flat, hint left-aligned) are recorded from the report, not re-examined here. Whether the bundle pre-mixes team tint into `look.color` (`c3:15788` shows none), whether puffs animate while paused, exact spawn density, original audio timbre, and any regenerated-geometry default silhouette are unmeasured. All test-cited rows are code readings.
+No build, no test run, no GUI launch; everything below is read at the tip. The merged-build capture that shows the layered chips and the centred hint is recorded from the report, not re-examined here. Whether the bundle pre-mixes team tint into `look.color` (`c3:15788` shows none), whether puffs animate while paused, exact spawn density, original audio timbre, and any regenerated-geometry default silhouette are unmeasured. All test-cited rows are code readings.
 
 ## 9. Verdict
 
-Under the user's rule the shipped feature set is complete: every row is a match, one of the three accepted divergences, an approximation the rule accepts, or the two open UI rows a lane is fixing, and the Dragon's leap pose is now drawn from all five published channels.
+Under the user's rule the shipped feature set is complete: every row is a match, one of the three accepted divergences, or an approximation the rule accepts.

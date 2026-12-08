@@ -1,6 +1,6 @@
 //! Battle Draw.
 
-use rune::{AppSpec, Cx, El};
+use rune::{App, AppSpec, Cx, El};
 
 mod app;
 mod app_geometry;
@@ -33,7 +33,7 @@ fn main() {
     if std::env::args().any(|a| a == "--demo") {
         std::process::exit(demo::run());
     }
-    rune::run(AppSpec::<app::AppState> {
+    App::new(AppSpec::<app::AppState> {
         poll: Some(run::poll),
         on_key: Some(run::on_key),
         // Luckiest Guy for the wordmark, title and result banner; Roboto for body text
@@ -41,5 +41,8 @@ fn main() {
         fonts: ui::theme::FONTS,
         families: ("Roboto", "ui-monospace"),
         ..AppSpec::new("Battle Draw", (W, H), app::AppState::new, view)
-    });
+    })
+    // The top bar is the app's titlebar: macOS keeps no traffic lights over the wordmark.
+    .titlebar(ui::topbar::window_titlebar())
+    .run();
 }
