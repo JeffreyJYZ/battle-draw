@@ -51,6 +51,27 @@ pub fn chip_shape(brush: &Brush, size: (f32, f32)) -> Shape {
     sh
 }
 
+/// A brush's unit drawing on its own, with no chip field behind it: the same layered art the
+/// chip paints, so a chip and any other surface that shows the brush can never disagree.
+/// `size` is the side of the square the silhouette is fitted into.
+pub fn sprite_shape(brush: &Brush, size: f32) -> Shape {
+    let side = size.max(1.0);
+    let centre = Vec2 {
+        x: side * 0.5,
+        y: side * 0.5,
+    };
+    let mut sh = Shape::new().view_box(side, side);
+    if visuals::silhouette(brush.id).is_empty() {
+        return sh.rounded_rect(
+            [side * 0.25, side * 0.25, side * 0.5, side * 0.5],
+            side * 0.25,
+            tint(brush.color),
+        );
+    }
+    unit::draw(&mut sh, brush, centre, side, tint(brush.color));
+    sh
+}
+
 /// How much of the chip's square the fitted silhouette spans. Chosen so the drawn outline lands
 /// on the reference tile's 16.1% coverage: a filled shape reaches it by size.
 pub const FIT: f32 = 0.78;
