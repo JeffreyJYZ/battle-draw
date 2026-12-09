@@ -22,6 +22,8 @@ pub enum Launch {
     Normal,
     /// `--demo`: the seeded battles run headless, print their lines and exit.
     Demo,
+    /// `--demo-play`: the UI journey driven by real pointer and key events, headless.
+    Play,
     /// `--demo-window[=result]`: the same seeded battle, kept open in the real window.
     DemoWindow(DemoScreen),
 }
@@ -44,6 +46,7 @@ impl Launch {
         for arg in args {
             launch = match arg.as_str() {
                 "--demo" => Launch::Demo,
+                "--demo-play" => Launch::Play,
                 "--demo-window" => Launch::DemoWindow(DemoScreen::Battle),
                 "--demo-window=result" => Launch::DemoWindow(DemoScreen::Result),
                 _ => launch,
@@ -71,6 +74,34 @@ pub fn run() -> i32 {
     let team = one_battle(true);
     let terrain = terrain_demo();
     if normal && team && terrain { 0 } else { 1 }
+}
+
+/// `--demo-play`: the full UI journey driven by real pointer and key events through
+/// the actual app runtime, headless. Prints every stage's frame count and exits 0;
+/// an assertion in the journey fails the process instead.
+pub fn run_play() -> i32 {
+    let mut rt = crate::dev::e2e_support::app(AppState::headless());
+    let p = crate::dev::play::play(&mut rt);
+    for s in &p.stages {
+        println!("PLAY stage={} frames={}", s.name, s.frames);
+    }
+    let screens: Vec<String> = p.screens.iter().map(|s| format!("{s:?}")).collect();
+    println!(
+        "PLAY ok frames={} screens={} battle_frames={} rematch_frames={} battle_draw={} \
+         result_draw={} chip_clicked={} selected={} team={} cleared={} closed={}",
+        p.frames(),
+        screens.join(","),
+        p.battle_frames,
+        p.rematch_frames,
+        p.battle_drew,
+        p.result_drew,
+        p.chip_clicked,
+        p.selected_after_chip,
+        p.team_after_toggle,
+        p.cleared_by_team,
+        p.closed_to_editor,
+    );
+    0
 }
 
 /// Proof that a terrain brush in the drawing creates terrain, and that a unit

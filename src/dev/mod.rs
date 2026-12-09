@@ -13,6 +13,9 @@
 /// Default capture output name.
 pub const DEFAULT_CAPTURE: &str = "capture.png";
 
+pub mod e2e_support;
+pub mod play;
+
 #[cfg(test)]
 #[path = "startup_tests.rs"]
 mod startup_tests;
@@ -20,3 +23,7 @@ mod startup_tests;
 #[cfg(test)]
 #[path = "e2e_tests.rs"]
 mod e2e_tests;
+
+#[cfg(test)]
+#[path = "play_tests.rs"]
+mod play_tests;

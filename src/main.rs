@@ -31,8 +31,10 @@ fn view(s: &app::AppState, cx: &mut Cx<app::AppState>) -> El {
 
 fn main() {
     let launch = demo::Launch::parse(std::env::args().skip(1));
-    if launch == demo::Launch::Demo {
-        std::process::exit(demo::run());
+    match launch {
+        demo::Launch::Demo => std::process::exit(demo::run()),
+        demo::Launch::Play => std::process::exit(demo::run_play()),
+        _ => {}
     }
     let app = App::new(AppSpec::<app::AppState> {
         poll: Some(run::poll),
