@@ -19,21 +19,28 @@ use crate::sim::snapshot::Snapshot;
 use crate::visuals;
 use rune::Shape;
 
-/// One tree's front canopy: its terrain index, the holes cut into it, and the edges to ink.
-type Cuts = Vec<(usize, Vec<Poly>, Vec<Vec<[f32; 2]>>)>;
+/// One tree's front canopy: its terrain index, the canopy outline drawn for it, the holes cut
+/// into it, and the edges to ink.
+type Cuts = Vec<(usize, Vec<[f32; 2]>, Vec<Poly>, Vec<Vec<[f32; 2]>>)>;
 
 /// Draw the canopy in front of the units, one fill per tree, with a perched or hanging unit's
 /// section cut out of it.
 pub fn draw(sh: &mut Shape, snap: &Snapshot, order: &[usize]) {
     let green = super::ground::terrain_color(kind_of(6));
-    // One row per tree: its terrain index, the holes cut into its front canopy, and the edges to
-    // ink. Built from the units first so the cost is the climbers the field has, not every tree.
-    let mut rows: Cuts = Vec::new();
-    for (ti, t) in snap.terrains.iter().enumerate() {
-        if t.kind == 6 && t.canopy > 0.0 {
-            rows.push((ti, Vec::new(), Vec::new()));
-        }
-    }
+    // One row per tree: its terrain index, its canopy outline (walked once here, reused by the
+    // cut and the fill), the holes cut into its front canopy, and the edges to ink. Built from
+    // the units first so the cost is the climbers the field has, not every tree.
+    let mut rows: Cuts = snap
+        .terrains
+        .iter()
+        .enumerate()
+        .filter(|(_, t)| t.kind == 6 && t.canopy > 0.0)
+        .map(|(ti, t)| {
+            let canopy =
+                visuals::canopy_points(t.pos, super::terrain_layer::prop_scale(t.kind, t.radius));
+            (ti, canopy, Vec::new(), Vec::new())
+        })
+        .collect();
     if rows.is_empty() {
         return;
     }
@@ -58,27 +65,22 @@ pub fn draw(sh: &mut Shape, snap: &Snapshot, order: &[usize]) {
         let Some((row, _)) = best else {
             continue;
         };
-        let t = &snap.terrains[rows[row].0];
         // The tree's own drawn frame, never a smaller canopy: the cut has to land where the
         // leaves in the back pass are, or a climber is cut outside its tree.
-        let canopy =
-            visuals::canopy_points(t.pos, super::terrain_layer::prop_scale(t.kind, t.radius));
-        let h = hole(&canopy, u);
+        let h = hole(&rows[row].1, u);
         if h.len() >= 3 {
-            rows[row].1.push(h);
-            rows[row].2.push(leaf_edge(u));
+            let e = leaf_edge(u);
+            rows[row].2.push(h);
+            rows[row].3.push(e);
         }
     }
-    for (ti, holes, edges) in &rows {
-        let t = &snap.terrains[*ti];
-        let canopy =
-            visuals::canopy_points(t.pos, super::terrain_layer::prop_scale(t.kind, t.radius));
+    for (_, canopy, holes, edges) in rows {
         if canopy.len() < 3 {
             continue;
         }
         let mut path = rune::shape::Path::new().polygon(canopy);
         for h in holes {
-            path = std::mem::take(&mut path).polygon(h.clone());
+            path = std::mem::take(&mut path).polygon(h);
         }
         *sh = std::mem::take(sh).fill_path_with(
             &path,
@@ -92,7 +94,7 @@ pub fn draw(sh: &mut Shape, snap: &Snapshot, order: &[usize]) {
         );
         // The leaves' edge last, over the cut, as the shader paints it over the unit.
         for edge in edges {
-            line(sh, edge, 1.0, ink());
+            line(sh, &edge, 1.0, ink());
         }
     }
 }

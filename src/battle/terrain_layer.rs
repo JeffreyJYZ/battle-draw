@@ -35,14 +35,15 @@ pub fn brush_of(t: &SnapTerrain) -> crate::types::BrushId {
 /// later stamp covers an earlier one as it does in the reference's layer pass). `time` is the
 /// battle clock, for the shaders whose surface moves.
 pub fn draw(sh: &mut Shape, snap: &Snapshot, time: f32) {
-    // One merge of the water field per frame, read by every ice sheet over it (and skipped on a
-    // field with no ice, so a water-heavy map pays nothing for it).
-    let deep = snap
+    // One merge of the water field per frame, read by every ice sheet over it. The merged grid
+    // is only read by an ice sheet with no water window of its own that tints its lake from the
+    // water around it, so a field with no ice (or where every lake sheet carries its own window,
+    // or sits on land) skips the merge entirely.
+    let needs_deep = snap
         .terrains
         .iter()
-        .any(|t| t.kind == KIND_ICE)
-        .then(|| terrain_ice::deep_grid(snap))
-        .flatten();
+        .any(|t| t.kind == KIND_ICE && t.water.is_none() && t.ice.as_ref().is_some_and(|s| s.lake));
+    let deep = needs_deep.then(|| terrain_ice::deep_grid(snap)).flatten();
     // The water shader samples one mask over the whole battle and draws it once
     // (`c3e6031.pretty.js:24503-24516`), so the layer is drawn once from the merged field at the
     // first water row's place in the order; overlapping dabs cannot double-paint.

@@ -14,7 +14,6 @@ use crate::sim::terrain::TerrainKind;
 use crate::types::Vec2;
 use crate::ui::theme;
 use rune::Shape;
-use rune::shape::{FillRule, Path};
 
 /// Ground colour: the reference field is the white canvas (sampled #ffffff).
 pub const GROUND_COLOR: (f32, f32, f32) = (1.0, 1.0, 1.0);
@@ -59,14 +58,18 @@ pub fn shadow_color(alpha: f32) -> rune::Color {
     }
 }
 
-/// One ellipse, as a polygon.
-fn ellipse(c: Vec2, rx: f32, ry: f32) -> Vec<[f32; 2]> {
-    (0..SHADOW_PTS)
-        .map(|i| {
+/// The unit circle at [`SHADOW_PTS`] points, walked once: every ring is this scaled, so the
+/// 80 trig calls a body used to pay per shadow run one time per process.
+fn unit_ring() -> &'static [[f32; 2]; SHADOW_PTS] {
+    static RING: std::sync::OnceLock<[[f32; 2]; SHADOW_PTS]> = std::sync::OnceLock::new();
+    RING.get_or_init(|| {
+        let mut out = [[0.0f32; 2]; SHADOW_PTS];
+        for (i, p) in out.iter_mut().enumerate() {
             let a = i as f32 / SHADOW_PTS as f32 * std::f32::consts::TAU;
-            [c.x + a.cos() * rx, c.y + a.sin() * ry]
-        })
-        .collect()
+            *p = [a.cos(), a.sin()];
+        }
+        out
+    })
 }
 
 /// Paint a body's contact shadow: a soft ellipse on the ground under `feet`, `across` points
@@ -80,9 +83,16 @@ pub fn unit_shadow(sh: &mut Shape, feet: Vec2, across: f32) {
         x: feet.x,
         y: feet.y + ry * 0.6,
     };
+    let ring = unit_ring();
     for &(k, a) in &SHADOW_RINGS {
-        let path = Path::new().polygon(ellipse(c, rx * k, ry * k));
-        *sh = std::mem::take(sh).fill_path_with(&path, FillRule::EvenOdd, shadow_color(a));
+        let (kx, ky) = (rx * k, ry * k);
+        // A ring is a simple convex polygon, so its plain fill is the same region its even-odd
+        // compound fill drew, with one point buffer instead of three.
+        let pts: Vec<[f32; 2]> = ring
+            .iter()
+            .map(|p| [c.x + p[0] * kx, c.y + p[1] * ky])
+            .collect();
+        *sh = std::mem::take(sh).fill(pts, shadow_color(a));
     }
 }
 
@@ -178,7 +188,7 @@ mod tests {
         let fills = sh
             .ops
             .iter()
-            .filter(|op| matches!(op, Op::FillCompound { .. }))
+            .filter(|op| matches!(op, Op::Fill { .. }))
             .count();
         assert_eq!(
             fills,

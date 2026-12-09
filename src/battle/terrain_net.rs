@@ -5,6 +5,10 @@
 //! per-pixel noise, so it is rebuilt exactly here from the shaders' own hash and cell constants.
 
 use super::terrain_detail::{POINT_BUDGET, Poly, bbox, inside};
+use crate::types::{BrushId, Vec2};
+use std::cell::RefCell;
+use std::collections::HashMap;
+use std::rc::Rc;
 
 /// GLSL `fract`: the positive fractional part, where Rust's `%` keeps the sign.
 pub fn fract(x: f32) -> f32 {
@@ -56,6 +60,57 @@ fn on_edge(a: [f32; 2], b: [f32; 2], p: [f32; 2]) -> bool {
         }
     }
     true
+}
+
+/// The identity of a prop's mask as the net sees it: the brush, the footprint's centre and the
+/// drawn frame size (the three values `terrain_outline` turns into loops), plus the net's cell
+/// size. Two rows with the same identity draw the same outline, so they share one net.
+#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
+pub struct MaskKey {
+    brush: u32,
+    pos: [u32; 2],
+    quad: u32,
+    size: u32,
+}
+
+impl MaskKey {
+    /// The identity of the outline `(brush, pos, quad)` draws, at net `size`. Exact f32 bits:
+    /// any change in the frame is a different key, and an equal key is an equal outline.
+    pub fn of(brush: BrushId, pos: Vec2, quad: f32, size: f32) -> MaskKey {
+        MaskKey {
+            brush: brush.0,
+            pos: [pos.x.to_bits(), pos.y.to_bits()],
+            quad: quad.to_bits(),
+            size: size.to_bits(),
+        }
+    }
+}
+
+thread_local! {
+    /// The nets built this process, by mask identity. A static prop's outline does not change
+    /// between frames, so its Voronoi net is walked once and read from here after that.
+    static NETS: RefCell<HashMap<MaskKey, Rc<Vec<(f32, Poly)>>>> = RefCell::new(HashMap::new());
+}
+
+/// Most nets kept: a battle's props are bounded and a drifting peel adds a few entries, so past
+/// this the cache starts over instead of growing without limit.
+const MAX_NETS: usize = 512;
+
+/// [`voronoi_edges`] kept by [`MaskKey`]: the same prop at the same size reuses its net instead
+/// of rebuilding the Voronoi every frame.
+pub fn voronoi_edges_cached(key: MaskKey, loops: &[Poly], size: f32) -> Rc<Vec<(f32, Poly)>> {
+    if let Some(hit) = NETS.with(|c| c.borrow().get(&key).cloned()) {
+        return hit;
+    }
+    let edges = Rc::new(voronoi_edges(loops, size));
+    NETS.with(|c| {
+        let mut c = c.borrow_mut();
+        if c.len() >= MAX_NETS {
+            c.clear();
+        }
+        c.insert(key, Rc::clone(&edges));
+    });
+    edges
 }
 
 /// The Voronoi edge net of cells `size` px across, as polylines clipped to the mask, each with
