@@ -60,6 +60,12 @@ pub fn view(outcome: &Outcome) -> El {
 
 /// The screen for an outcome and both teams' tallies.
 pub fn view_with(outcome: &Outcome, report: &Report) -> El {
+    view_with_at(outcome, report, (t::CANVAS_W, t::CANVAS_H))
+}
+
+/// The same screen, measured against an explicit viewport so the card's chart
+/// can give up height before its tiles leave the card.
+pub fn view_with_at(outcome: &Outcome, report: &Report, viewport: (f32, f32)) -> El {
     let (enter, curve) = result_in();
     col()
         .key("result")
@@ -72,7 +78,7 @@ pub fn view_with(outcome: &Outcome, report: &Report) -> El {
         .transition(enter)
         .transition_motion(curve, curve)
         .child(banner(outcome))
-        .child(super::result_card::card(outcome, report))
+        .child(super::result_card::card_at(outcome, report, viewport))
         .child(actions())
 }
 

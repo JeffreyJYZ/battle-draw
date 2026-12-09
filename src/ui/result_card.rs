@@ -13,6 +13,20 @@ use rune::{El, TextCase, col, el, row, text};
 
 /// `.report-card`: white, 580 wide, 16 pt radius, its own header.
 pub fn card(outcome: &Outcome, report: &Report) -> El {
+    card_at(outcome, report, (crate::ui::theme::CANVAS_W, crate::ui::theme::CANVAS_H))
+}
+
+/// The same card, measured against an explicit viewport so the chart gives up
+/// height before the highlight tiles leave the card at a small window size.
+pub fn card_at(outcome: &Outcome, report: &Report, viewport: (f32, f32)) -> El {
+    let card_h = (viewport.1 - 2.0 * rt::PAGE_PAD - 2.0 * rt::RESULT_GAP
+        - crate::ui::theme::RESULT_TEXT_SIZE * 1.25
+        - crate::ui::theme::START_BTN_H)
+        .max(0.0);
+    const FIXED: f32 = 390.0;
+    let plot_w = rt::CARD_W - 2.0 * (rt::CARD_PAD_X + rt::PANEL_PAD_X);
+    let plot_h = (chart_scale::height_for(plot_w).min(rt::CHART_MAX_H))
+        .min((card_h - FIXED).max(0.0));
     let mut card = col()
         .key("report-card")
         .role("dialog")
@@ -30,7 +44,7 @@ pub fn card(outcome: &Outcome, report: &Report) -> El {
         .min_h(0.0)
         .scroll(rune::ScrollSpec::default())
         .child(head(outcome))
-        .child(chart_panel(outcome))
+        .child(chart_panel(outcome, plot_h))
         .child(super::result_teams::team_panels(outcome, report));
     // `.report-highlights` comes after the team panels (`1ba73cf.js`, module 2201).
     if let Some(tiles) = super::result_highlight_view::tiles(outcome, report) {
@@ -66,7 +80,7 @@ fn head(outcome: &Outcome) -> El {
 }
 
 /// `.report-chart`: the `Units standing` caption, its legend, and the plot.
-fn chart_panel(outcome: &Outcome) -> El {
+fn chart_panel(outcome: &Outcome, plot_h: f32) -> El {
     let plot_w = rt::CARD_W - 2.0 * (rt::CARD_PAD_X + rt::PANEL_PAD_X);
     col()
         .key("report-chart")
@@ -79,15 +93,13 @@ fn chart_panel(outcome: &Outcome) -> El {
         .border(1.0, rt::line())
         .shadow(2.0, 10.0, rt::panel_shadow())
         .child(chart_head())
-        .child(plot(outcome, plot_w))
+        .child(plot(outcome, plot_w, plot_h))
 }
 
 /// The plot itself, or an empty placeholder when nothing has been sampled yet.
-fn plot(outcome: &Outcome, plot_w: f32) -> El {
+fn plot(outcome: &Outcome, plot_w: f32, plot_h: f32) -> El {
     let host = col().key("report-plot").w(plot_w);
-    // The reference's plot height at this width, capped so the card's last row (the
-    // highlight tiles) stays inside the card at 1280x720.
-    let plot_h = chart_scale::height_for(plot_w).min(rt::CHART_MAX_H);
+    let plot_h = plot_h.min(rt::CHART_MAX_H).max(0.0);
     let Some(layout) = chart::layout(&outcome.series, plot_w, plot_h) else {
         return host.h(chart_scale::H_NARROW);
     };

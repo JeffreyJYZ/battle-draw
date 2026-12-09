@@ -305,6 +305,90 @@ fn layout_rows(state: AppState) -> Option<Vec<rune::ElementInfo>> {
     Some(rt.elements())
 }
 
+/// The three states a headless `--snap` run can render, selected by `--snap-state=...`.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum SnapState {
+    Paused,
+    Stats,
+    Team,
+}
+
+impl SnapState {
+    pub fn from_str(s: &str) -> Option<Self> {
+        match s {
+            "paused" => Some(Self::Paused),
+            "stats" => Some(Self::Stats),
+            "team" => Some(Self::Team),
+            _ => None,
+        }
+    }
+}
+
+pub fn snap_state(state: SnapState) -> AppState {
+    match state {
+        SnapState::Paused => {
+            let mut s = demo_state(false);
+            s.paused = true;
+            s
+        }
+        SnapState::Stats => {
+            let mut s = demo_state(false);
+            s.editor.debug_stats.toggle();
+            s
+        }
+        SnapState::Team => demo_state(true),
+    }
+}
+
+pub fn snap_state_from_str(s: &str) -> Option<AppState> {
+    SnapState::from_str(s).map(snap_state)
+}
+
+pub fn capture_state(state: SnapState) -> AppState {
+    snap_state(state)
+}
+
+pub fn state_for_snap(state: SnapState) -> AppState {
+    snap_state(state)
+}
+
+pub fn scene_paused(s: &mut AppState) {
+    s.editor.team_battle = false;
+    for (brush, x0, x1, y) in [
+        (0u32, 200.0f32, 420.0f32, 320.0f32),
+        (0, 860.0, 1080.0, 320.0),
+        (2, 240.0, 380.0, 430.0),
+        (2, 900.0, 1040.0, 430.0),
+        (22, 380.0, 560.0, 200.0),
+        (28, 40.0, 160.0, 620.0),
+    ] {
+        s.editor.drawing.strokes.push(app::stroke(brush, x0, x1, y));
+    }
+    s.start_battle();
+    s.paused = true;
+}
+
+pub fn scene_stats(s: &mut AppState) {
+    scene_paused(s);
+    s.paused = false;
+    s.editor.debug_stats.toggle();
+}
+
+pub fn scene_team(s: &mut AppState) {
+    s.editor.team_battle = true;
+    for (brush, x0, x1, y) in [
+        (0u32, 200.0f32, 420.0f32, 320.0f32),
+        (0, 860.0, 1080.0, 320.0),
+        (2, 240.0, 380.0, 430.0),
+        (2, 900.0, 1040.0, 430.0),
+        (22, 380.0, 560.0, 200.0),
+        (28, 40.0, 160.0, 620.0),
+    ] {
+        s.editor.drawing.strokes.push(app::stroke(brush, x0, x1, y));
+    }
+    s.start_battle();
+}
+
 #[cfg(test)]
 #[path = "demo_tests.rs"]
 mod tests;

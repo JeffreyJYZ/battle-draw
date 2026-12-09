@@ -60,9 +60,12 @@ pub fn erase_ring() -> Color {
     rune::color::hex(palette::hex::ERASE_RING).unwrap_or(palette().chip_selected_border)
 }
 
-/// Body faces, tried in order: the reference self-hosts **Roboto** and names it first
-/// (`25fb375.js`), and Switzer, General Sans and the built-in sans are the fallbacks.
-pub const DISPLAY: Family = Family::Named("Roboto, Switzer Variable, General Sans Variable, Inter");
+/// Body faces, tried in order: the platform's own UI face (`System Font`, the name rune
+/// resolves to the system UI face on every platform) leads, then the reference's fallbacks.
+/// Roboto stays a fallback, never the lead; SF is reached by name, never bundled.
+pub const DISPLAY: Family = Family::Named(
+    "System Font, Segoe UI, Roboto, Ubuntu, Cantarell, Noto Sans, sans-serif, \"Segoe UI\"",
+);
 
 /// The display face: the reference's headings are **Luckiest Guy** (`.big-button`,
 /// `#result-text`, `.report-title`), bundled under `assets/fonts/`. The body stays on the

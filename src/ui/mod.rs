@@ -39,6 +39,9 @@ mod hit_tests;
 #[path = "result_copy_tests.rs"]
 mod result_copy_tests;
 #[cfg(test)]
+#[path = "result_reconcile_tests.rs"]
+mod result_reconcile_tests;
+#[cfg(test)]
 mod tests;
 #[cfg(test)]
 mod tests_content;
