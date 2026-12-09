@@ -76,6 +76,28 @@ pub fn canopy_loop() -> &'static [[f32; 2]] {
     })
 }
 
+/// The trunk's half-width at its base, in body radii: `treeBean`'s trunk taper starts at
+/// `ra = 0.25` and ends at `0.13` (`c3e6031.pretty.js:22213`, `sdTaper(g, vec2(0, -0.02),
+/// vec2(0, -1.75), 0.25, 0.13)`).
+pub const TRUNK_BASE_R: f32 = 0.25;
+
+/// The canopy's width in body radii, its widest span across.
+pub fn canopy_width() -> f32 {
+    let mut lo = f32::MAX;
+    let mut hi = f32::MIN;
+    for p in canopy_loop() {
+        lo = lo.min(p[0]);
+        hi = hi.max(p[0]);
+    }
+    hi - lo
+}
+
+/// The reference's canopy-to-trunk ratio: the canopy's full width over the trunk's width at
+/// its base, both from `treeBean`'s own SDF.
+pub fn canopy_trunk_ratio() -> f32 {
+    canopy_width() / (2.0 * TRUNK_BASE_R)
+}
+
 /// The canopy in field points, on the same frame `draw_terrain` draws the tree in: centred on the
 /// tree's footprint `pos`, `scale` points across.
 pub fn canopy_points(pos: Vec2, scale: f32) -> Vec<[f32; 2]> {

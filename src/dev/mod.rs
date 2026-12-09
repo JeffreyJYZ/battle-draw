@@ -16,3 +16,7 @@ pub const DEFAULT_CAPTURE: &str = "capture.png";
 #[cfg(test)]
 #[path = "startup_tests.rs"]
 mod startup_tests;
+
+#[cfg(test)]
+#[path = "e2e_tests.rs"]
+mod e2e_tests;

@@ -69,6 +69,54 @@ fn canopy(sh: &Shape) -> Vec<usize> {
         .collect()
 }
 
+/// The bounding box `[x0, width, y0, height]` of every fill in the tree's own green, in paint
+/// order: the back canopy, then the front one.
+fn canopy_boxes(sh: &Shape) -> Vec<[f32; 4]> {
+    sh.ops
+        .iter()
+        .filter_map(|op| match op {
+            Op::FillCompound {
+                contours, color, ..
+            } if (color.r - green().0).abs() < 0.01
+                && (color.g - green().1).abs() < 0.01
+                && (color.b - green().2).abs() < 0.01 =>
+            {
+                let (mut x0, mut x1) = (f32::MAX, f32::MIN);
+                let (mut y0, mut y1) = (f32::MAX, f32::MIN);
+                for p in contours.iter().flatten() {
+                    x0 = x0.min(p[0]);
+                    x1 = x1.max(p[0]);
+                    y0 = y0.min(p[1]);
+                    y1 = y1.max(p[1]);
+                }
+                Some([x0, x1 - x0, y0, y1 - y0])
+            }
+            _ => None,
+        })
+        .collect()
+}
+
+/// The front pass is the same canopy at the same size as the back one: a smaller front canopy
+/// would cut a climber outside its tree.
+#[test]
+fn the_front_canopy_is_drawn_at_the_trees_own_size() {
+    let b = canopy_boxes(&render(vec![unit(
+        0,
+        400.0,
+        401.0,
+        8.63,
+        crate::sim::pose::POSE_REST,
+    )]));
+    assert_eq!(b.len(), 2, "a tree drew {} canopy fills", b.len());
+    let (back, front) = (b[0], b[1]);
+    for k in 0..4 {
+        assert!(
+            (back[k] - front[k]).abs() < 0.5,
+            "the front canopy {front:?} is not the back one {back:?}"
+        );
+    }
+}
+
 #[test]
 fn a_non_climber_keeps_the_whole_canopy_front() {
     let c = canopy(&render(vec![unit(

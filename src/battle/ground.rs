@@ -26,8 +26,24 @@ pub const GROUND_SHADOW: f32 = 0.144;
 pub const SHADOW_SPREAD: f32 = 0.97;
 /// The same shadow's depth, over the quad width (~7 px at radius 8.63).
 pub const SHADOW_DEPTH: f32 = 0.13;
-/// Points around the shadow ellipse: one flat fill, so smoothness is only its edge.
-const SHADOW_PTS: usize = 28;
+/// Points around each shadow ellipse: its rings are small, so twenty keeps them smooth.
+const SHADOW_PTS: usize = 20;
+
+/// The soft contact shadow as concentric ellipses from the rim inward: each ring's scale of
+/// the shadow's radii, and its alpha. The reference's shadow is a radial gradient (the unit
+/// program's shadow quad, `(1 - smoothstep(0.5, 1.5, length(p))) * 0.3`), and a vector fill
+/// only carries linear gradients, so a few rings stand in for it.
+///
+/// The alphas follow a linear ramp of cumulative darkness, `GROUND_SHADOW * i / 4` at each
+/// ring's edge, each solved so it composites to its target over the rings before it. The stack
+/// therefore keeps the shader's total darkness at the centre exactly:
+/// `1 - (1 - 0.036)(1 - 0.0373444)(1 - 0.0387931)(1 - 0.0403587) = 0.144`.
+pub const SHADOW_RINGS: [(f32, f32); 4] = [
+    (1.0, 0.036),
+    (0.85, 0.037_344_4),
+    (0.7, 0.038_793_1),
+    (0.55, 0.040_358_7),
+];
 
 pub fn ground_color() -> rune::Color {
     theme::color(GROUND_COLOR)
@@ -53,9 +69,9 @@ fn ellipse(c: Vec2, rx: f32, ry: f32) -> Vec<[f32; 2]> {
         .collect()
 }
 
-/// Paint a body's contact shadow: a soft flat ellipse on the ground under `feet`, `across`
-/// points wide (a unit's quad width). Two fills stand in for the reference's fade, the wider one
-/// fainter, so the edge is not a hard line.
+/// Paint a body's contact shadow: a soft ellipse on the ground under `feet`, `across` points
+/// wide (a unit's quad width). [`SHADOW_RINGS`] fills it from the faint rim inwards, so the
+/// edge fades instead of ending on a hard line.
 pub fn unit_shadow(sh: &mut Shape, feet: Vec2, across: f32) {
     let rx = across * SHADOW_SPREAD * 0.5;
     let ry = across * SHADOW_DEPTH * 0.5;
@@ -64,13 +80,9 @@ pub fn unit_shadow(sh: &mut Shape, feet: Vec2, across: f32) {
         x: feet.x,
         y: feet.y + ry * 0.6,
     };
-    for (k, a) in [(1.0_f32, 0.45_f32), (0.68, 0.55)] {
+    for &(k, a) in &SHADOW_RINGS {
         let path = Path::new().polygon(ellipse(c, rx * k, ry * k));
-        *sh = std::mem::take(sh).fill_path_with(
-            &path,
-            FillRule::EvenOdd,
-            shadow_color(GROUND_SHADOW * a),
-        );
+        *sh = std::mem::take(sh).fill_path_with(&path, FillRule::EvenOdd, shadow_color(a));
     }
 }
 
@@ -134,5 +146,44 @@ mod tests {
     fn the_ground_is_the_reference_white() {
         assert_eq!(GROUND_COLOR, (1.0, 1.0, 1.0));
         assert_eq!(GROUND_COLOR, SKY_COLOR);
+    }
+
+    /// The shadow is a bounded stack of rings whose composite at the centre is still the
+    /// shader's 0.144: a soft edge must not darken or lighten the mark it stands for.
+    #[test]
+    fn the_shadow_is_a_bounded_stack_that_keeps_its_darkness() {
+        assert!(
+            (3..=4).contains(&SHADOW_RINGS.len()),
+            "{} shadow fills is not a handful",
+            SHADOW_RINGS.len()
+        );
+        let total = 1.0 - SHADOW_RINGS.iter().map(|&(_, a)| 1.0 - a).product::<f32>();
+        assert!(
+            (total - GROUND_SHADOW).abs() < 1e-6,
+            "the stack composites to {total}, not {GROUND_SHADOW}"
+        );
+        for w in SHADOW_RINGS.windows(2) {
+            assert!(w[1].0 < w[0].0, "a ring did not shrink inward");
+            assert!(w[1].1 > w[0].1, "an inner ring is not darker");
+        }
+    }
+
+    /// And the drawn shadow really is that stack: one translucent fill per ring, no more.
+    #[test]
+    fn a_unit_shadow_paints_one_fill_per_ring() {
+        use rune::Shape;
+        use rune::shape::Op;
+        let mut sh = Shape::new();
+        unit_shadow(&mut sh, Vec2 { x: 10.0, y: 20.0 }, 51.8);
+        let fills = sh
+            .ops
+            .iter()
+            .filter(|op| matches!(op, Op::FillCompound { .. }))
+            .count();
+        assert_eq!(
+            fills,
+            SHADOW_RINGS.len(),
+            "the shadow painted {fills} fills"
+        );
     }
 }

@@ -13,8 +13,10 @@
 //! closest static form.
 
 use crate::sim::snapshot::{SnapTerrain, Snapshot};
+use crate::sim::terrain::TerrainKind;
 use crate::visuals;
 use rune::Shape;
+use rune::shape::{FillRule, Path};
 
 use super::{terrain_detail, terrain_ice, terrain_wall, terrain_water};
 
@@ -92,10 +94,47 @@ pub fn prop_scale(kind: u8, radius: f32) -> f32 {
 
 /// A destructible prop draws as its own silhouette: a mine, a peel, a barrel, a tree. Their
 /// shading is per-primitive in the shader (a mine's lid and plate, a peel's three flaps), so
-/// this is one fill in the prop's colour.
+/// this is one fill in the prop's colour - two for a tree, bark under its canopy.
 fn prop(sh: &mut Shape, brush: crate::types::BrushId, t: &SnapTerrain, quad: f32) {
-    let rgb = crate::battle::ground::terrain_color(kind_of(t.kind));
+    let kind = kind_of(t.kind);
+    let rgb = crate::battle::ground::terrain_color(kind);
+    if kind == TerrainKind::Tree {
+        tree(sh, brush, t, quad, rgb);
+        return;
+    }
     visuals::draw_terrain(sh, brush, t.pos, quad, terrain_detail::tint(rgb, 1.0));
+}
+
+/// The tree's bark, `treeBean`'s `vec3(0.45, 0.31, 0.2)` (`c3e6031.pretty.js:22213`).
+const TREE_BARK: (f32, f32, f32) = (0.45, 0.31, 0.2);
+
+/// A tree is two inks, not one green blob: its whole mask in bark, then its canopy over it in
+/// leaf. The canopy is the reference's five `smin`'d circles at the tree's drawn size
+/// (`visuals::canopy_points`, the same frame the mask uses), so one stamp reads as a tree -
+/// canopy over trunk at [`visuals::canopy_trunk_ratio`] - even where the next stamp touches it.
+fn tree(
+    sh: &mut Shape,
+    brush: crate::types::BrushId,
+    t: &SnapTerrain,
+    quad: f32,
+    leaf: (f32, f32, f32),
+) {
+    let bark = rune::Color {
+        r: TREE_BARK.0,
+        g: TREE_BARK.1,
+        b: TREE_BARK.2,
+        a: 1.0,
+    };
+    visuals::draw_terrain(sh, brush, t.pos, quad, bark);
+    let canopy = visuals::canopy_points(t.pos, quad);
+    if canopy.len() < 3 {
+        return;
+    }
+    *sh = std::mem::take(sh).fill_path_with(
+        &Path::new().polygon(canopy),
+        FillRule::EvenOdd,
+        terrain_detail::tint(leaf, 1.0),
+    );
 }
 
 /// Map a snapshot kind back onto the sim's enum, for the palette lookup.

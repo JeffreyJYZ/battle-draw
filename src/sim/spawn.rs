@@ -7,9 +7,11 @@
 //! `brushSpacing` along the stroke, starting half a spacing in, and stop when
 //! either the area budget or the stroke's length runs out.
 //!
-//! Terrain uses the same walk with the brush's own painted size, so a wall, a
-//! pool of water or a mine field is drawn exactly the way a line of soldiers
-//! is: same `PI*d*d + 2*d*len` area, same half-spacing first stamp.
+//! Terrain uses the same walk with the kind's own stamp spacing
+//! (`terrain::stamp_spacing`: a ground layer's painted size, a prop's
+//! `brushSpacing`), so a wall, a pool of water or a mine field is drawn exactly
+//! the way a line of soldiers is: same `PI*d*d + 2*d*len` area, same
+//! half-spacing first stamp.
 
 use crate::types::{Drawing, Stroke, Vec2};
 
@@ -120,7 +122,7 @@ pub fn spawn_terrain(drawing: &Drawing) -> Vec<Terrain> {
         let Some(kind) = terrain::kind_for_brush(stroke.brush) else {
             continue;
         };
-        let spacing = (terrain::terrain_radius(kind) * 2.0).max(6.0);
+        let spacing = terrain::stamp_spacing(kind);
         let cell = spacing * spacing * UNIT_AREA_FACTOR;
         let count = (stroke_area(stroke) / cell).floor() as usize;
         // The painted body is the drawn brush's own radius, never smaller than
