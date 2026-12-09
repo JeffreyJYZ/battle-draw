@@ -33,6 +33,7 @@ fn the_demo_flags_parse_to_their_modes() {
     let parse = |args: &[&str]| Launch::parse(args.iter().map(|a| a.to_string()));
     assert_eq!(parse(&[]), Launch::Normal);
     assert_eq!(parse(&["--demo"]), Launch::Demo);
+    assert_eq!(parse(&["--demo-play"]), Launch::Play);
     assert_eq!(
         parse(&["--demo-window"]),
         Launch::DemoWindow(DemoScreen::Battle)

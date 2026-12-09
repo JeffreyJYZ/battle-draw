@@ -6,18 +6,17 @@
 //! event loop for Rune's headless renderer. Every press below is a queued input event
 //! dispatched by a frame, never a direct call into `AppState`.
 
+use super::e2e_support::*;
+use crate::app::AppState;
+use crate::prefs::MutePref;
 use crate::types::Screen;
 use rune::Key;
-
-#[path = "e2e_support.rs"]
-mod support;
-use support::*;
 
 #[test]
 fn the_player_journey_through_every_screen() {
     let dir = std::env::temp_dir().join(format!("battle-draw-e2e-{}", std::process::id()));
     std::fs::create_dir_all(&dir).unwrap();
-    let mut rt = app(dir.join("prefs.json"));
+    let mut rt = app(AppState::for_test(MutePref::at(dir.join("prefs.json"))));
     rt.frame(0.0);
     step(&rt, Screen::Editor, "canvas");
 
