@@ -220,7 +220,10 @@ differences:
   `tools/geom`, never copied art.
 - Audio is synthesised from scratch. No recorded sample ships.
 - Fonts are bundled under their licences: Luckiest Guy and Roboto, both
-  Apache-2.0, with the licence files in `assets/fonts/`.
+  Apache-2.0, with the licence files in `assets/fonts/`. Body text uses the
+  platform's own UI face, resolved by name, as the reference does with
+  `system-ui`; Luckiest Guy draws the wordmark, the title and the result
+  banner, and Roboto stays as a fallback.
 
 ## Architecture
 
