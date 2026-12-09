@@ -13,20 +13,26 @@ use rune::{El, TextCase, col, el, row, text};
 
 /// `.report-card`: white, 580 wide, 16 pt radius, its own header.
 pub fn card(outcome: &Outcome, report: &Report) -> El {
-    card_at(outcome, report, (crate::ui::theme::CANVAS_W, crate::ui::theme::CANVAS_H))
+    card_at(
+        outcome,
+        report,
+        (crate::ui::theme::CANVAS_W, crate::ui::theme::CANVAS_H),
+    )
 }
 
 /// The same card, measured against an explicit viewport so the chart gives up
 /// height before the highlight tiles leave the card at a small window size.
 pub fn card_at(outcome: &Outcome, report: &Report, viewport: (f32, f32)) -> El {
-    let card_h = (viewport.1 - 2.0 * rt::PAGE_PAD - 2.0 * rt::RESULT_GAP
+    let card_h = (viewport.1
+        - 2.0 * rt::PAGE_PAD
+        - 2.0 * rt::RESULT_GAP
         - crate::ui::theme::RESULT_TEXT_SIZE * 1.25
         - crate::ui::theme::START_BTN_H)
         .max(0.0);
     const FIXED: f32 = 390.0;
     let plot_w = rt::CARD_W - 2.0 * (rt::CARD_PAD_X + rt::PANEL_PAD_X);
-    let plot_h = (chart_scale::height_for(plot_w).min(rt::CHART_MAX_H))
-        .min((card_h - FIXED).max(0.0));
+    let plot_h =
+        (chart_scale::height_for(plot_w).min(rt::CHART_MAX_H)).min((card_h - FIXED).max(0.0));
     let mut card = col()
         .key("report-card")
         .role("dialog")

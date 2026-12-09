@@ -42,4 +42,3 @@ fn the_stats_block_prints_five_lines() {
     assert!(l[3].starts_with("shots "), "{}", l[3]);
     assert!(l[4].starts_with("infected "), "{}", l[4]);
 }
-

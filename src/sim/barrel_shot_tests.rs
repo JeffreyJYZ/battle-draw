@@ -10,10 +10,10 @@ use crate::sim::blasts;
 use crate::sim::defs::index_of;
 use crate::sim::projectile::Projectile;
 use crate::sim::projectile_step::projectile_hits;
-use crate::sim::world::{World, mk_terrain, mk_unit};
 use crate::sim::specials::BARREL_BLAST_DAMAGE;
 use crate::sim::terrain::{MINE_RADIUS, TerrainKind};
 use crate::sim::terrain_consts::{BARREL_RADIUS, MINE_DAMAGE};
+use crate::sim::world::{World, mk_terrain, mk_unit};
 use crate::types::Vec2;
 
 fn shot(pos: Vec2, vel: Vec2) -> Projectile {
@@ -48,12 +48,8 @@ fn a_shot_that_reaches_a_barrel_detonates_it() {
         .push(mk_terrain(TerrainKind::Barrel, centre, 9.0));
     // A body on the barrel, one 55 px out, one outside the radius.
     let near = w.units.len();
-    w.units.push(mk_unit(
-        near as u32,
-        1,
-        index_of("Soldier"),
-        centre,
-    ));
+    w.units
+        .push(mk_unit(near as u32, 1, index_of("Soldier"), centre));
     w.units[near].hp = 1e6;
     w.units[near].max_hp = 1e6;
     let mid = w.units.len();
@@ -61,7 +57,10 @@ fn a_shot_that_reaches_a_barrel_detonates_it() {
         mid as u32,
         1,
         index_of("Soldier"),
-        Vec2 { x: centre.x + 55.0, y: centre.y },
+        Vec2 {
+            x: centre.x + 55.0,
+            y: centre.y,
+        },
     ));
     w.units[mid].hp = 1e6;
     w.units[mid].max_hp = 1e6;
@@ -70,15 +69,16 @@ fn a_shot_that_reaches_a_barrel_detonates_it() {
         far as u32,
         1,
         index_of("Soldier"),
-        Vec2 { x: centre.x + BARREL_RADIUS + 50.0, y: centre.y },
+        Vec2 {
+            x: centre.x + BARREL_RADIUS + 50.0,
+            y: centre.y,
+        },
     ));
     w.units[far].hp = 1e6;
     w.units[far].max_hp = 1e6;
 
-    w.projectiles.push(shot(
-        Vec2 { x: 200.0, y: 300.0 },
-        Vec2 { x: 600.0, y: 0.0 },
-    ));
+    w.projectiles
+        .push(shot(Vec2 { x: 200.0, y: 300.0 }, Vec2 { x: 600.0, y: 0.0 }));
     projectile_hits(&mut w, 0.3); // reaches x ~380, crosses the barrel at 300
 
     assert!(
@@ -104,24 +104,21 @@ fn a_second_shot_finds_the_barrel_gone() {
     w.terrains
         .push(mk_terrain(TerrainKind::Barrel, centre, 9.0));
     let body = w.units.len();
-    w.units.push(mk_unit(body as u32, 1, index_of("Soldier"), centre));
+    w.units
+        .push(mk_unit(body as u32, 1, index_of("Soldier"), centre));
     w.units[body].hp = 1e6;
     w.units[body].max_hp = 1e6;
 
     // First shot detonates the barrel.
-    w.projectiles.push(shot(
-        Vec2 { x: 200.0, y: 300.0 },
-        Vec2 { x: 600.0, y: 0.0 },
-    ));
+    w.projectiles
+        .push(shot(Vec2 { x: 200.0, y: 300.0 }, Vec2 { x: 600.0, y: 0.0 }));
     projectile_hits(&mut w, 0.3);
     assert!(!w.terrains.iter().any(|t| t.kind == TerrainKind::Barrel));
 
     let hp_after_first = w.units[body].hp;
     // Second shot: no barrel, so the body keeps its HP.
-    w.projectiles.push(shot(
-        Vec2 { x: 200.0, y: 300.0 },
-        Vec2 { x: 600.0, y: 0.0 },
-    ));
+    w.projectiles
+        .push(shot(Vec2 { x: 200.0, y: 300.0 }, Vec2 { x: 600.0, y: 0.0 }));
     projectile_hits(&mut w, 0.3);
     assert_eq!(
         w.units[body].hp, hp_after_first,
@@ -136,10 +133,8 @@ fn a_shot_outside_the_barrel_radius_does_nothing() {
     w.terrains
         .push(mk_terrain(TerrainKind::Barrel, centre, 9.0));
     // Shot passes 100 px above the barrel.
-    w.projectiles.push(shot(
-        Vec2 { x: 200.0, y: 400.0 },
-        Vec2 { x: 600.0, y: 0.0 },
-    ));
+    w.projectiles
+        .push(shot(Vec2 { x: 200.0, y: 400.0 }, Vec2 { x: 600.0, y: 0.0 }));
     projectile_hits(&mut w, 0.3);
     assert!(
         w.terrains.iter().any(|t| t.kind == TerrainKind::Barrel),
@@ -155,14 +150,13 @@ fn a_shot_does_not_set_off_a_mine() {
     w.terrains
         .push(mk_terrain(TerrainKind::Mines, centre, MINE_RADIUS));
     let body = w.units.len();
-    w.units.push(mk_unit(body as u32, 1, index_of("Soldier"), centre));
+    w.units
+        .push(mk_unit(body as u32, 1, index_of("Soldier"), centre));
     w.units[body].hp = 1e6;
     w.units[body].max_hp = 1e6;
 
-    w.projectiles.push(shot(
-        Vec2 { x: 200.0, y: 300.0 },
-        Vec2 { x: 600.0, y: 0.0 },
-    ));
+    w.projectiles
+        .push(shot(Vec2 { x: 200.0, y: 300.0 }, Vec2 { x: 600.0, y: 0.0 }));
     projectile_hits(&mut w, 0.3);
     assert!(
         w.terrains.iter().any(|t| t.kind == TerrainKind::Mines),

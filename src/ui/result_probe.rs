@@ -23,7 +23,11 @@ pub fn frame(outcome: Outcome, report: Report) -> Vec<ElementInfo> {
 /// One settled frame at an explicit size.
 pub fn frame_at(outcome: Outcome, report: Report, size: (f32, f32)) -> Vec<ElementInfo> {
     let mut rt = Runtime::new(
-        Screen { outcome, report, viewport: size },
+        Screen {
+            outcome,
+            report,
+            viewport: size,
+        },
         render,
         size,
         Env::default(),

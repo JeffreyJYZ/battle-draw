@@ -88,7 +88,10 @@ fn the_stats_block_draws_the_frame_instance_count() {
     let drawn = state.editor.debug_stats.drawn();
     assert!(drawn > 0, "drawn must come from the render path");
     let units = battle.world.units.len();
-    assert!(drawn > units, "drawn {drawn} must exceed the unit count {units}");
+    assert!(
+        drawn > units,
+        "drawn {drawn} must exceed the unit count {units}"
+    );
     let lines = lines(battle, &state.editor.debug_stats);
     assert!(lines[2].starts_with("bullets "), "{}", lines[2]);
     assert!(

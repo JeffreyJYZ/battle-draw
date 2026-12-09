@@ -141,11 +141,12 @@ impl Mixer {
         };
         #[cfg(test)]
         if self.recording {
-            self.started_log.push(crate::audio::mixer::test_impl::StartedVoice {
-                voice: layer.voice,
-                preset: layer.preset,
-                pan: pan_at(x, width),
-            });
+            self.started_log
+                .push(crate::audio::mixer::test_impl::StartedVoice {
+                    voice: layer.voice,
+                    preset: layer.preset,
+                    pan: pan_at(x, width),
+                });
         }
         self.played += 1;
     }

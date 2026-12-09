@@ -87,11 +87,11 @@ pub mod world;
 pub use defs::UNIT_DEFS;
 
 #[cfg(test)]
-#[path = "robustness_tests.rs"]
-mod robustness_tests;
-#[cfg(test)]
 #[path = "barrel_shot_tests.rs"]
 mod barrel_shot_tests;
+#[cfg(test)]
+#[path = "robustness_tests.rs"]
+mod robustness_tests;
 #[cfg(test)]
 #[path = "stats_lines_tests.rs"]
 mod stats_lines_tests;

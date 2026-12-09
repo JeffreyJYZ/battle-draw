@@ -13,7 +13,7 @@ use super::projectile::{
     BOUNCE_LIFE_FRACTION, BOUNCE_MIN_LIFE, BOUNCE_SCALE, BOUNCE_SCATTER, ICE_BOUNCE_SCALE,
     ICE_BOUNCE_SCATTER, WALL_RESTITUTION,
 };
-use super::projectile_hit::{first_hit, shield_density, PLASMA_HIT_RADIUS};
+use super::projectile_hit::{PLASMA_HIT_RADIUS, first_hit, shield_density};
 use super::terrain::TerrainKind;
 use super::world::{Projectile, World};
 use crate::types::Vec2;
@@ -73,9 +73,7 @@ fn step_one(w: &mut World, i: usize, dt: f32) {
         let cx = dx - sx * tt;
         let cy = dy - sy * tt;
         let reach = t.radius + extra;
-        if cx * cx + cy * cy < reach * reach
-            && barrel_hit.is_none_or(|(_, bt)| tt < bt)
-        {
+        if cx * cx + cy * cy < reach * reach && barrel_hit.is_none_or(|(_, bt)| tt < bt) {
             barrel_hit = Some((ti, tt));
         }
     }

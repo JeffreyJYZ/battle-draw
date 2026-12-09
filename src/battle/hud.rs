@@ -72,10 +72,7 @@ pub fn counts_panel(snap: &Snapshot, viewport: (f32, f32)) -> El {
 }
 
 fn count_row(brush: u32, n: u32, ink: Color, muted: Color) -> El {
-    let mut r = row()
-        .key(format!("count-{brush}"))
-        .center_y()
-        .gap(6.0);
+    let mut r = row().key(format!("count-{brush}")).center_y().gap(6.0);
     if let Some(b) = crate::data::brush_by_id(BrushId(brush)) {
         r = r.child(
             canvas(chip::sprite_shape(b, SPRITE))
@@ -162,18 +159,31 @@ mod tests {
         use crate::ui::dump;
         let mut s = crate::app::AppState::new();
         s.editor.drawing.strokes.push(crate::types::Stroke {
-            points: vec![crate::types::Vec2 { x: 100.0, y: 400.0 }, crate::types::Vec2 { x: 500.0, y: 400.0 }],
+            points: vec![
+                crate::types::Vec2 { x: 100.0, y: 400.0 },
+                crate::types::Vec2 { x: 500.0, y: 400.0 },
+            ],
             width: 12.0,
             brush: 0,
         });
         s.editor.drawing.strokes.push(crate::types::Stroke {
-            points: vec![crate::types::Vec2 { x: 100.0, y: 500.0 }, crate::types::Vec2 { x: 500.0, y: 500.0 }],
+            points: vec![
+                crate::types::Vec2 { x: 100.0, y: 500.0 },
+                crate::types::Vec2 { x: 500.0, y: 500.0 },
+            ],
             width: 12.0,
             brush: 2,
         });
         s.start_battle();
         let rows = dump::dump(s, (1280.0, 720.0));
-        let sprites: Vec<&String> = rows.iter().filter(|r| r.trim_start().starts_with("count-sprite")).collect();
-        assert!(sprites.len() >= 2, "expected a sprite per row, got {}", sprites.len());
+        let sprites: Vec<&String> = rows
+            .iter()
+            .filter(|r| r.trim_start().starts_with("count-sprite"))
+            .collect();
+        assert!(
+            sprites.len() >= 2,
+            "expected a sprite per row, got {}",
+            sprites.len()
+        );
     }
 }

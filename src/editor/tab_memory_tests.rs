@@ -70,7 +70,10 @@ fn cycling_tabs_all_the_way_round_restores_each_brush() {
     e.cycle_category(); // Terrain
     e.cycle_category(); // Army again
     assert_eq!(e.tab_index, 0);
-    assert_eq!(e.selected_brush, army, "Army lost its brush after a full cycle");
+    assert_eq!(
+        e.selected_brush, army,
+        "Army lost its brush after a full cycle"
+    );
 
     // Terrain still remembered after the round trip.
     e.open_tab(3);

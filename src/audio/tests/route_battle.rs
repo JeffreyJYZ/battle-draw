@@ -27,7 +27,11 @@ fn demo_state() -> AppState {
         (22, 380.0, 560.0, 200.0),
         (28, 40.0, 160.0, 620.0),
     ] {
-        state.editor.drawing.strokes.push(app::stroke(brush, x0, x1, y));
+        state
+            .editor
+            .drawing
+            .strokes
+            .push(app::stroke(brush, x0, x1, y));
     }
     state.start_battle();
     state
@@ -53,7 +57,10 @@ fn battle_routes_events_to_the_mixer() {
 
     // Deaths: no extra voices beyond kills; suppressed ones are explained by the
     // routing rules (props/Giants/Slime empty banks, fire/plague deaths).
-    let death_voices = voices.iter().filter(|(n, _, _)| *n == Some("Death".to_string())).count();
+    let death_voices = voices
+        .iter()
+        .filter(|(n, _, _)| *n == Some("Death".to_string()))
+        .count();
     assert!(
         death_voices <= kills,
         "more Death voices ({death_voices}) than kills ({kills})"
@@ -68,8 +75,15 @@ fn battle_routes_events_to_the_mixer() {
     );
 
     // Pan range and a left-side event pans left.
-    assert!(voices.iter().all(|(_, _, pan)| (-0.75..=0.75).contains(pan)));
-    assert!(voices.iter().any(|(_, _, pan)| *pan < 0.0), "nothing panned left");
+    assert!(
+        voices
+            .iter()
+            .all(|(_, _, pan)| (-0.75..=0.75).contains(pan))
+    );
+    assert!(
+        voices.iter().any(|(_, _, pan)| *pan < 0.0),
+        "nothing panned left"
+    );
 
     // Mine/barrel explosions: once per detonation (none in this drawing).
     let blasts = voices.iter().filter(|(_, p, _)| p == "Blast").count();

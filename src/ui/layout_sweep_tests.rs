@@ -4,10 +4,10 @@
 use crate::app::AppState;
 use crate::sim::battle::Band;
 use crate::types::Screen;
+use crate::ui::dump::dump;
 use crate::ui::result_probe::frame_at;
 use crate::ui::result_state::{Outcome, Report, TeamId};
 use crate::ui::theme as t;
-use crate::ui::dump::dump;
 use rune::{Env, Runtime};
 
 const SIZES: [(f32, f32); 5] = [
@@ -44,7 +44,10 @@ fn battle_state() -> AppState {
     s.editor.drawing.strokes.push(crate::types::Stroke {
         points: vec![
             crate::types::Vec2 { x: 900.0, y: 420.0 },
-            crate::types::Vec2 { x: 1000.0, y: 420.0 },
+            crate::types::Vec2 {
+                x: 1000.0,
+                y: 420.0,
+            },
         ],
         width: 12.0,
         brush: 1,
@@ -104,7 +107,13 @@ fn editor_no_overflow_at_all_sizes() {
                     assert!(
                         x >= -0.5 && y >= -0.5 && x + ww <= w + 0.5 && y + hh <= h + 0.5,
                         "EDITOR {}x{} overflow: {} rect=({},{},{},{})",
-                        w, h, r.trim(), x, y, ww, hh
+                        w,
+                        h,
+                        r.trim(),
+                        x,
+                        y,
+                        ww,
+                        hh
                     );
                 }
             }
@@ -124,9 +133,26 @@ fn editor_fixed_chrome_sizes() {
         let mut rt = Runtime::new(editor_state(), crate::app::view, (w, h), Env::default());
         rt.frame(0.0);
         for e in rt.elements() {
-            if e.key.as_deref().map(|k| k.starts_with("icon-")).unwrap_or(false) && e.role == "button" {
-                assert!((e.rect[2] - t::ICON_BTN).abs() < 0.5, "icon width {} at {}x{}", e.rect[2], w, h);
-                assert!((e.rect[3] - t::ICON_BTN).abs() < 0.5, "icon height {} at {}x{}", e.rect[3], w, h);
+            if e.key
+                .as_deref()
+                .map(|k| k.starts_with("icon-"))
+                .unwrap_or(false)
+                && e.role == "button"
+            {
+                assert!(
+                    (e.rect[2] - t::ICON_BTN).abs() < 0.5,
+                    "icon width {} at {}x{}",
+                    e.rect[2],
+                    w,
+                    h
+                );
+                assert!(
+                    (e.rect[3] - t::ICON_BTN).abs() < 0.5,
+                    "icon height {} at {}x{}",
+                    e.rect[3],
+                    w,
+                    h
+                );
             }
             if e.key.as_deref() == Some("unit-pill") {
                 // width >= min
@@ -140,15 +166,38 @@ fn editor_fixed_chrome_sizes() {
         // chips fixed
         // palette chips have width CHIP_W
         for e in rt.elements() {
-            if e.key.as_deref().map(|k| k.starts_with("chip-")).unwrap_or(false) && e.role == "button" {
-                assert!((e.rect[2] - t::CHIP_W).abs() < 0.5, "chip width {} at {}x{}", e.rect[2], w, h);
-                assert!((e.rect[3] - t::CHIP_H).abs() < 0.5, "chip height {} at {}x{}", e.rect[3], w, h);
+            if e.key
+                .as_deref()
+                .map(|k| k.starts_with("chip-"))
+                .unwrap_or(false)
+                && e.role == "button"
+            {
+                assert!(
+                    (e.rect[2] - t::CHIP_W).abs() < 0.5,
+                    "chip width {} at {}x{}",
+                    e.rect[2],
+                    w,
+                    h
+                );
+                assert!(
+                    (e.rect[3] - t::CHIP_H).abs() < 0.5,
+                    "chip height {} at {}x{}",
+                    e.rect[3],
+                    w,
+                    h
+                );
             }
         }
         // tabs fixed height
         for e in rt.elements() {
             if e.role == "tab" {
-                assert!((e.rect[3] - t::TAB_H).abs() < 0.5, "tab height {} at {}x{}", e.rect[3], w, h);
+                assert!(
+                    (e.rect[3] - t::TAB_H).abs() < 0.5,
+                    "tab height {} at {}x{}",
+                    e.rect[3],
+                    w,
+                    h
+                );
             }
         }
     }
@@ -164,7 +213,11 @@ fn editor_text_fits() {
                 assert!(
                     ts[0] <= e.rect[2] + 0.5,
                     "EDITOR {}x{} text {:?} width {:.1} > container {:.1}",
-                    w, h, e.text, ts[0], e.rect[2]
+                    w,
+                    h,
+                    e.text,
+                    ts[0],
+                    e.rect[2]
                 );
             }
         }
@@ -178,11 +231,22 @@ fn battle_no_overflow() {
         let rows = dump(s, (w, h));
         for r in &rows {
             if let Some(at) = r.find("rect=(") {
-                let nums: Vec<f32> = r[at + 6..].split(')').next().unwrap().split(',').filter_map(|n| n.trim().parse().ok()).collect();
+                let nums: Vec<f32> = r[at + 6..]
+                    .split(')')
+                    .next()
+                    .unwrap()
+                    .split(',')
+                    .filter_map(|n| n.trim().parse().ok())
+                    .collect();
                 if nums.len() == 4 {
                     let (x, y, ww, hh) = (nums[0], nums[1], nums[2], nums[3]);
-                    assert!(x >= -0.5 && y >= -0.5 && x + ww <= w + 0.5 && y + hh <= h + 0.5,
-                        "BATTLE {}x{} overflow {}", w, h, r.trim());
+                    assert!(
+                        x >= -0.5 && y >= -0.5 && x + ww <= w + 0.5 && y + hh <= h + 0.5,
+                        "BATTLE {}x{} overflow {}",
+                        w,
+                        h,
+                        r.trim()
+                    );
                 }
             }
         }
@@ -194,28 +258,67 @@ fn result_card_fits_at_all_sizes() {
     let (o, r) = result_state();
     for (w, h) in SIZES {
         let rows = frame_at(o.clone(), r.clone(), (w, h));
-        let mut card_y = 0.0; let mut card_h = 0.0; let mut lowest = 0.0f32;
+        let mut card_y = 0.0;
+        let mut card_h = 0.0;
+        let mut lowest = 0.0f32;
         for e in &rows {
             if e.key.as_deref() == Some("report-card") {
-                card_y = e.rect[1]; card_h = e.rect[3];
+                card_y = e.rect[1];
+                card_h = e.rect[3];
             }
-            if e.key.as_deref().map(|k| k.starts_with("report-") && k != "report-card").unwrap_or(false) {
+            if e.key
+                .as_deref()
+                .map(|k| k.starts_with("report-") && k != "report-card")
+                .unwrap_or(false)
+            {
                 lowest = lowest.max(e.rect[1] + e.rect[3]);
             }
         }
         let content_h = lowest + 22.0 - card_y;
-        assert!(content_h <= card_h + 0.5, "RESULT {}x{} content {:.1} > card {:.1}", w, h, content_h, card_h);
+        assert!(
+            content_h <= card_h + 0.5,
+            "RESULT {}x{} content {:.1} > card {:.1}",
+            w,
+            h,
+            content_h,
+            card_h
+        );
         // card inside viewport
         // card rect
-        let card = rows.iter().find(|e| e.key.as_deref() == Some("report-card")).unwrap();
+        let card = rows
+            .iter()
+            .find(|e| e.key.as_deref() == Some("report-card"))
+            .unwrap();
         let [cx, cy, cw, ch] = card.rect;
-        assert!(cx >= -0.5 && cy >= -0.5 && cx + cw <= w + 0.5 && cy + ch <= h + 0.5,
-            "RESULT {}x{} card outside viewport", w, h);
+        assert!(
+            cx >= -0.5 && cy >= -0.5 && cx + cw <= w + 0.5 && cy + ch <= h + 0.5,
+            "RESULT {}x{} card outside viewport",
+            w,
+            h
+        );
         // highlights inside card
         for e in &rows {
-            if e.key.as_deref().map(|k| k.starts_with("report-highlight-") && k.chars().last().map(|c| c.is_ascii_digit()).unwrap_or(false)).unwrap_or(false) {
+            if e.key
+                .as_deref()
+                .map(|k| {
+                    k.starts_with("report-highlight-")
+                        && k.chars()
+                            .last()
+                            .map(|c| c.is_ascii_digit())
+                            .unwrap_or(false)
+                })
+                .unwrap_or(false)
+            {
                 let bottom = e.rect[1] + e.rect[3];
-                assert!(bottom <= cy + ch + 0.5, "RESULT {}x{} {:?} bottom {:.1} past card {:.1}", w, h, e.key, bottom, cy + ch);
+                assert!(
+                    bottom <= cy + ch + 0.5,
+                    "RESULT {}x{} {:?} bottom {:.1} past card {:.1}",
+                    w,
+                    h,
+                    e.key,
+                    bottom,
+                    cy + ch
+                );
             }
         }
     }
@@ -227,12 +330,23 @@ fn result_text_fits() {
     for (w, h) in SIZES {
         let rows = frame_at(o.clone(), r.clone(), (w, h));
         let mut rt = Runtime::new(
-            crate::app::AppState::new(), crate::app::view, (w, h), Env::default()
+            crate::app::AppState::new(),
+            crate::app::view,
+            (w, h),
+            Env::default(),
         );
         // reuse rows already; check text_size not in rows? rows is ElementInfo with text_size? ElementInfo has text_size field but dump? frame_at returns ElementInfo, yes.
         for e in &rows {
             if let Some(ts) = e.text_size {
-                assert!(ts[0] <= e.rect[2] + 0.5, "RESULT {}x{} {:?} text {:.1} > {:.1}", w, h, e.text, ts[0], e.rect[2]);
+                assert!(
+                    ts[0] <= e.rect[2] + 0.5,
+                    "RESULT {}x{} {:?} text {:.1} > {:.1}",
+                    w,
+                    h,
+                    e.text,
+                    ts[0],
+                    e.rect[2]
+                );
             }
         }
     }
