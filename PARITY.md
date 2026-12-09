@@ -1,6 +1,6 @@
 # Battle Draw - feature parity audit
 
-Reference: `docs/research/assets/c3e6031.pretty.js` (game), `docs/research/assets/1ba73cf.js` (page/CSS), `docs/research/assets/module527.txt` (ant module), `docs/research/data/*`. Ours: `src/`, read at `origin/main` `5cda094567649bb43915f47bc41557a1335d75a6`, the tip fetched for this audit (`git fetch origin main` then `git rev-parse origin/main`); the checkout is `6805edc0f6d07f9d68058a92acedb9616685d2ec` on `main`, a descendant whose only change over the tip is `AGENTS.md` (one docs line), clean, so the code read is the tip's. The previous audit's tip was `293b72c`; since then `4bdb5ee` (demo window, result fit) and `5cda094` (field scale, ground, chrome, result cap) landed, and every row they touch is re-read below while every other row's code is byte-identical, its citation carried forward from the previous audit.
+Reference: `docs/research/assets/c3e6031.pretty.js` (game), `docs/research/assets/1ba73cf.js` (page/CSS), `docs/research/assets/module527.txt` (ant module), `docs/research/data/*`. Ours: `src/`, read at `origin/main` `fe25f4dcdf78719f3f22b1911cc600b023804826`, the tip fetched for this audit (`git fetch origin main` then `git rev-parse origin/main`); the checkout is `feccf937be34d4dc2d132097bf43af1b4e1a9781` on `main`, clean, so the code read is the tip's. The previous audit's tip was `5cda094`; since then `fe25f4d` (keys, tabs, stats, barrels, counts pill) landed, and every row it touches is re-read below while every other row's code is byte-identical, its citation carried forward from the previous audit.
 
 Read-only: no code edited, nothing built or run; every test claim below is a reading of the test's code. Bundle paths relative to `docs/research/assets/`; `c3` = `c3e6031.pretty.js`, `1b` = `1ba73cf.js`, `m527` = `module527.txt`.
 
@@ -10,12 +10,12 @@ Status: **match** behaviour agrees; **differs** present but divergent; **missing
 
 | Status | Count |
 |---|---|
-| match | 81 |
-| differs | 12 |
+| match | 87 |
+| differs | 14 |
 | missing | 1 |
 | invented | 1 |
 
-95 rows. Of the 13 differs or missing rows, the buckets are: accepted divergence 5, accepted by the feature-complete rule 8, open 0 (section 3).
+103 rows. Of the 15 differs or missing rows, the buckets are: accepted divergence 6, accepted by the feature-complete rule 9, open 0 (section 3).
 
 ## 2. Feature parity
 
@@ -89,7 +89,7 @@ Status: **match** behaviour agrees; **differs** present but divergent; **missing
 | 66 | Result-in animation | match | `ui/result.rs:139-156` | `1b` `@keyframes result-in` | duration, curve, scale |
 | 67 | Speed controls | match | none | none | both pause-only |
 | 68 | Period steps one tick | match | `run_keys.rs:59-65`, `:115-130` | `1b` `"Period"===t.code` | no banking |
-| 69 | Digit slots and Backquote | match | `editor/keys.rs:25-31`, `ui/stats.rs` | `1b` `Digit[1-9]` | nth chip, three stat lines |
+| 69 | Digit slots and Backquote | match | `editor/keys.rs:25-31`, `ui/stats.rs` | `1b` `Digit[1-9]` | nth chip, five stat lines |
 | 70 | Mute persisted | match | `prefs.rs:32-77`, `app.rs:141-175` | `c3:7780`, `:7880` | same key and values |
 | 71 | Save/load drawing | match | none | bundle: mute only | both absent |
 | 72 | Undo/redo strokes | invented | `editor/history.rs`, `keys.rs:44-53` | zero `undo`/`ctrlKey` in `c3` | kept by user |
@@ -97,7 +97,7 @@ Status: **match** behaviour agrees; **differs** present but divergent; **missing
 | 74 | Erase as field sweep | match | `run_keys.rs:144`, `editor/sweep.rs:37-90` | `c3:6959-6969` | circle walk, cohort recount |
 | 75 | Brush cursor ring | match | `editor/cursor.rs`, `theme.rs:59-61` | `1b` `#brush`, `.erasing` | dashed erase ring |
 | 76 | Start pill style | match | `battle/chrome.rs:52-75` | `1b` `#start`, `.big-button` | fill/ink/type agree |
-| 77 | Fonts and theme | match | `ui/theme.rs:63-88` | `1b` Luckiest Guy + Roboto | fonts bundled, palette asserted |
+| 77 | Fonts and theme | match | `ui/theme.rs:63-68` | `1b` Luckiest Guy + Roboto | body text resolves to the platform UI face (`System Font` leads); Luckiest Guy never on body |
 | 78 | Determinism and 5000x600 | match | `sim/battle_tests_sim.rs` | `REPORT.md` | code read, not run |
 | 79 | Audio mixer and gates | differs | `audio/mixer/play.rs:83-95`, `gates.rs:143-159`, `names.rs:22-36` | `c3:7205-7356`, `:7704-7729`, `:8150-8242` | 0.1 s window keyed by voice/event/preset name; names without a modelled identity still share a key, and only 24 preset rows exist |
 | 80 | Audio sound set | differs | `audio/presets.rs`, `synth.rs`, `catalog.rs` | `c3:7205-7356` | 24 synth groups with 4 takes for 109 named mp3s; unshippable originals |
@@ -115,7 +115,15 @@ Status: **match** behaviour agrees; **differs** present but divergent; **missing
 | 92 | Ground plane: white field, no horizon | match | `battle/ground.rs:16-33`, `battle/backdrop.rs:1-15` | screens `05`/`06`, `c3:22228` | the field is the white canvas edge to edge; the old 0.75-height horizon band and its #e6e6e6 edge were inventions and are gone, and the ground colour is asserted equal to the sky (`ground.rs:132-136`) |
 | 93 | Unit contact shadow | differs | `battle/ground.rs:75-87`, `battle/field.rs:142` | `c3:22213` (shape 9: `(1-smoothstep(0.5,1.5,\|p\|))*0.3`) | four flat ellipse fills from the rim in, compositing to 0.144 at the centre against the shader's radial 0.3; spread 0.97 and depth 0.13 of the quad are measured from `05-battle-drawing.png` (~50 x 7 px at radius 8.63) |
 | 94 | Terrain prop drawn at its footprint | match | `battle/terrain_layer.rs:72`, `:85-91`, `terrain_layer_tests.rs:170-183` | `c3:22209` (`MINE_HALF` = 2 x `MINE_SIZE`) | masks draw at their authored radius units on a `6*radius` frame (a mine `12*radius`, the bundle's 37.8 px mine quad); the wall top spans its 2.5:1 footprint instead of a third of it |
-| 95 | Result card fits its page | differs | `ui/result_theme.rs:36`, `:44`, `:47`, `:69`, `ui/result_card.rs:90` | `c3:9972` | the plot is capped at 160 where the reference takes 180 at this width, and the result/highlight gaps are 10/8 where the bundle has 14/10, so every tile stays inside the card at 1280x720 (the reference scrolls instead, `.report-card{overflow-y:auto}`) |
+| 95 | Result card fits its page | differs | `ui/result_theme.rs:36`, `:44`, `:47`, `:69`, `ui/result_card.rs:90`, `card_at` | `c3:9972` | the plot is capped at 160 where the reference takes 180 at this width, and the result/highlight gaps are 10/8 where the bundle has 14/10, so every tile stays inside the card at 1280x720 (the reference scrolls instead, `.report-card{overflow-y:auto}`); `card_at` now measures the plot against five viewport sizes |
+| 96 | One global key chain, no screen gating | match | `run_keys.rs:47-123` | `1b` module 326 `onKey` | chain runs on every screen with no screen in any condition; `Space`, `Enter`, `C`/`E`/`M`/Backquote, `.` while paused, `Tab`, digits; additions hold Enter-building, Escape-leaves, `R` rematch and undo chords |
+| 97 | Per-tab remembered brush | match | `editor/mod.rs:43,117-136` | `1b` `lastPicked`, `openTab` | `last_picked: [Option<usize>; 4]`; `open_tab` restores the last pick, `remember_pick` stores it |
+| 98 | Five-line stats block, `draw` as drawn instances | match | `ui/stats.rs:126-155` | `c3:10481-10497`, `:10235` | fps/tick, units with per-brush tally, bullets/draw, shots/hits/charges, infected/turned/alight; `draw` is `Runtime::instances.len()` |
+| 99 | A shot detonates a barrel; mines stay contact-only | match | `sim/projectile_step.rs:58-102`, `blasts.rs:83-106` | `c3:18098-18145`, `:18224-18233` | a shot crossing a barrel runs its onDeath blast; a mine is painted terrain with no onDeath, so a shot does not set it off |
+| 100 | Counts pill per-row sprite | match | `battle/hud.rs:74-82`, `ui/chip.rs:57-73` | `1b` counts panel | each row paints its brush's layered unit via the shared `sprite_shape` routine |
+| 101 | Body text on the platform UI face | match | `ui/theme.rs:63-68` | `1b` Roboto/system | `System Font` leads the list; Luckiest Guy never appears on body text |
+| 102 | Result card fitting at five viewport sizes | differs | `ui/result_card.rs:15-35`, `card_at` | `c3:9972` | the plot height is derived from the viewport so the highlight tiles stay inside the card at five sizes; the reference scrolls instead |
+| 103 | Held battle field is erase-only | differs | `run_keys.rs:206-219`, `run_keys_tests_pointer_battle.rs:63-70` | `c3:6959-6969` | a left drag on a held field draws nothing and only the eraser acts; kept divergence, see section 5 |
 
 ## 3. Buckets for the differs and missing rows
 
@@ -134,6 +142,8 @@ Status: **match** behaviour agrees; **differs** present but divergent; **missing
 | 88 | differs | accepted by the rule | all five channels are drawn from the same `at()` values; only the shader's jaw cut and rebuilt tail/head chain are approximated by fills and a bend |
 | 93 | differs | accepted by the rule | shader-exact pixels: the shadow's radial falloff has no Shape primitive (linear gradients only), so four flat ellipses stand in at the measured extent, and the mark is present under every body |
 | 95 | differs | accepted by the rule | the card keeps every row and tile and fits 1280x720; the 20-point plot cap and the 4/2-point gap trims are surfacing, not a missing feature, and the reference's own answer is a scrollbar |
+| 102 | differs | accepted by the rule | same as row 95: the plot gives up height at small sizes so the highlight tiles stay inside the card, where the reference scrolls |
+| 103 | differs | accepted divergence | the held field has no draw gesture at all, only the eraser; our held field matches that (erase-only), and the divergence is recorded as kept |
 
 **Open: none** - the open list is empty.
 
@@ -155,7 +165,7 @@ Status: **match** behaviour agrees; **differs** present but divergent; **missing
 ## 5. Kept divergences
 
 - **Accepted divergences** (user, 2026-12-08): the recorded sound bank (rows 79-80), the unpublished pose channels (rows 35, 87), the Frog (rows 35, 86).
-- **Kept by the user**: undo/redo (row 72), app-side history the reference never had; reduced fear amplitude (row 9), `fear::SCALE = 0.3`.
+- **Kept by the user**: undo/redo (row 72), app-side history the reference never had; reduced fear amplitude (row 9), `fear::SCALE = 0.3`; held field erase-only (row 103), the battle canvas has no draw gesture, so only the eraser acts.
 - **Deliberate improvements**: water wobble drift (row 56), `WOBBLE_DRIFT` at `battle/terrain_water.rs:33-47`, the shader's wobble has no time term; plague corpse seepage (row 6), `water_taint.rs:10-13`, an extension to the bundle's `alive` guard; the Slime's walking pulse (row 85), the reference's `gait.bounce` is zero.
 - **Accepted by the feature-complete rule**: the shader-exact water and ice surfaces (rows 56-57), the skeleton rib gaps behind the no-erase-op limit (row 84), the Slime's inverse squash pair (row 85), the fear team-layer collapse and floor (row 9), the Dragon's jaw cut and body-chain approximation (row 88), the contact shadow's stepped falloff (row 93), the capped plot and trimmed result gaps (row 95).
 
