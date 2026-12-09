@@ -7,6 +7,20 @@ use super::synth::{VARIANTS, variant};
 use super::*;
 use crate::test_alloc;
 
+/// Every rendered sample finite and strictly inside full scale: the master
+/// stage's contract, shared by the render-heavy tests.
+pub(super) fn check_block(buf: &[f32], label: &str) {
+    for (i, s) in buf.iter().enumerate() {
+        assert!(s.is_finite(), "{label}: sample {i} is {s}");
+        assert!(s.abs() < 1.0, "{label}: sample {i} is {s}, past full scale");
+    }
+}
+
+/// Energy of one interleaved channel: how a stereo image is measured.
+pub(super) fn energy(buf: &[f32], channel: usize) -> f32 {
+    buf.iter().skip(channel).step_by(2).map(|s| s * s).sum()
+}
+
 /// The seven legacy sounds, in discriminant order.
 pub(super) fn all_sfx() -> [Sfx; 7] {
     [
@@ -131,3 +145,14 @@ fn no_allocation_after_startup() {
     assert_eq!(allocated, 0, "allocated while playing");
     assert!(n > 0, "nothing played");
 }
+
+#[path = "tests/burst.rs"]
+mod burst;
+#[path = "tests/engine.rs"]
+mod engine;
+#[path = "tests/events.rs"]
+mod events;
+#[path = "tests/fuzz.rs"]
+mod fuzz;
+#[path = "tests/limits.rs"]
+mod limits;
