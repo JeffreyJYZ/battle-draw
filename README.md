@@ -53,6 +53,8 @@ Neal Agarwal.
   feeding the report.
 - Headless proof path: `--demo` runs a normal, a team and a terrain battle to a
   result without a window.
+- `--demo-window` holds the same seeded battle open for a capture, with a wall
+  and a tree in the field beside the units, so their scale is checked too.
 
 ### Rendering
 

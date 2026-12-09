@@ -200,7 +200,9 @@ fn one_battle(teams: bool) -> bool {
 }
 
 /// The battle `--demo` fights and `--demo-window` shows: two blocks a side, soldiers in
-/// front, snipers behind, where a player would draw, seeded by the app's own seed.
+/// front, snipers behind, where a player would draw, seeded by the app's own seed. A wall
+/// and a tree sit in the same field off the unit lanes (brushes 22 and 28), so a capture
+/// checks their scale as well as the units'.
 fn demo_state(teams: bool) -> AppState {
     let mut state = AppState::headless();
     state.editor.team_battle = teams;
@@ -209,6 +211,8 @@ fn demo_state(teams: bool) -> AppState {
         (0, 860.0, 1080.0, 320.0),
         (2, 240.0, 380.0, 430.0),
         (2, 900.0, 1040.0, 430.0),
+        (22, 380.0, 560.0, 200.0),
+        (28, 40.0, 160.0, 620.0),
     ] {
         state
             .editor
