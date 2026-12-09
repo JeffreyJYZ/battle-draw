@@ -55,6 +55,10 @@ pub struct Mixer {
     state: u32,
     bus: Bus,
     played: u64,
+    #[cfg(test)]
+    pub(crate) started_log: Vec<crate::audio::mixer::test_impl::StartedVoice>,
+    #[cfg(test)]
+    pub(crate) recording: bool,
 }
 
 impl Default for Mixer {
@@ -82,6 +86,10 @@ impl Mixer {
             state: 0x1234_5678,
             bus: Bus::new(),
             played: 0,
+            #[cfg(test)]
+            started_log: Vec::new(),
+            #[cfg(test)]
+            recording: false,
         }
     }
 

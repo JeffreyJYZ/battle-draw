@@ -95,3 +95,28 @@ mod barrel_shot_tests;
 #[cfg(test)]
 #[path = "stats_lines_tests.rs"]
 mod stats_lines_tests;
+
+#[cfg(test)]
+#[path = "behaviour_colony_tests.rs"]
+mod behaviour_colony_tests;
+#[cfg(test)]
+#[path = "behaviour_dragon_tests.rs"]
+mod behaviour_dragon_tests;
+#[cfg(test)]
+#[path = "behaviour_giant_tests.rs"]
+mod behaviour_giant_tests;
+#[cfg(test)]
+#[path = "behaviour_hazards_tests.rs"]
+mod behaviour_hazards_tests;
+#[cfg(test)]
+#[path = "behaviour_ice_tests.rs"]
+mod behaviour_ice_tests;
+#[cfg(test)]
+#[path = "behaviour_necromancer_tests.rs"]
+mod behaviour_necromancer_tests;
+#[cfg(test)]
+#[path = "behaviour_plague_tests.rs"]
+mod behaviour_plague_tests;
+#[cfg(test)]
+#[path = "behaviour_water_tests.rs"]
+mod behaviour_water_tests;

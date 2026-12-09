@@ -4,7 +4,16 @@
 use super::super::VOICES;
 use super::super::presets::{PRESETS, Preset};
 use super::super::synth::VARIANTS;
+use super::super::voice::Voice as NamedVoice;
 use super::{Mixer, Voice};
+
+/// One voice the mixer actually started, recorded for tests.
+#[derive(Clone, Copy, Debug)]
+pub(crate) struct StartedVoice {
+    pub(crate) voice: Option<NamedVoice>,
+    pub(crate) preset: Preset,
+    pub(crate) pan: f32,
+}
 
 /// One live voice as a test can see it.
 #[derive(Clone, Copy, Debug)]
@@ -22,6 +31,17 @@ impl Mixer {
 
     pub(crate) fn live_voices(&self) -> usize {
         self.voices.iter().filter(|v| v.live).count()
+    }
+
+    pub(crate) fn started_voices(&self) -> &[StartedVoice] {
+        &self.started_log
+    }
+
+    pub(crate) fn set_recording(&mut self, on: bool) {
+        if on {
+            self.started_log.clear();
+        }
+        self.recording = on;
     }
 
     /// Gain and stereo gains of the most recently started live voice.
