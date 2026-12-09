@@ -4,13 +4,14 @@
 
 - `src/types.rs` - shared contract (see below).
 - `src/data.rs` - 29 brushes (8 Army, 8 Animals, 6 Mythical, 7 Terrain) with name, category, kind, colour, sprite_ref.
-- `src/editor/mod.rs` - `EditorState`, the canvas surface, freehand draw, radius erase, scroll resize, keys (Tab cycle category, E erase mode, C clear, T teams).
+- `src/editor/mod.rs` - `EditorState`, the canvas surface, freehand draw, radius erase, scroll resize, keys (Tab cycle category, E erase mode, C clear, T teams), and one `forget_in_flight` helper that undo, redo and clear call to drop the half-drawn stroke and the erase sweep's last point, so an erase after an undo starts at the pointer.
 - `src/editor/erase.rs` - the radius eraser: cuts a circle out of a stroke and splits it.
 - `src/editor/hint.rs` - the reference's hint line, verbatim.
 - `src/editor/cursor.rs` - the brush ring, one brush diameter across, red and dashed in erase mode.
 - `src/editor/history.rs` - undo/redo (`Change::{Push, Clear, Replace}`).
 - `src/ui/theme.rs` - named constants (sizes, colours, spacings, the Luckiest Guy face).
 - `src/ui/topbar.rs` - wordmark, title, the four round buttons (erase/clear/pause/sound).
+- `src/ui/palette.rs` - the panel, tabs and brush chips. The opaque panel is a press target, so a click on its padding or in a chip gap stops there and draws nothing.
 - `assets/fonts/` - Luckiest Guy (`LuckiestGuy-Regular.ttf`) and `LICENSE.txt` (Apache-2.0).
 
 ## types.rs contract (sim lane codes against this)

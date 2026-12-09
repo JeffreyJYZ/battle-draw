@@ -54,7 +54,11 @@ Neal Agarwal.
 - Headless proof path: `--demo` runs a normal, a team and a terrain battle to a
   result without a window.
 - `--demo-window` holds the same seeded battle open for a capture, with a wall
-  and a tree in the field beside the units, so their scale is checked too.
+  and a tree in the field beside the units, so their scale is checked too. Under
+  an inactive launch (`RUNE_OPEN_INACTIVE`) it renders through Rune's CPU
+  painter, because a GPU surface never reaches the window server while the window
+  is hidden; every other launch keeps the GPU path. A demo-window capture proves
+  the scene draws, not that GPU compositing presents.
 
 ### Rendering
 
@@ -149,14 +153,17 @@ Toolchain: Rust 2024 edition, a recent stable toolchain.
 cargo run --release
 ```
 
-Headless self-check, with no window, GPU surface or focus:
+Headless self-checks, with no window, GPU surface or focus:
 
 ```sh
 cargo run --release -- --demo
+cargo run --release -- --demo-play
 ```
 
-`--no-audio` starts without an output device. Tests and the demo already run
-without one.
+`--demo` runs the seeded battles and prints their result. `--demo-play` drives
+the whole UI with queued pointer and key events, from a drag through the result
+and back. `--no-audio` starts without an output device. Tests and the demos
+already run without one.
 
 macOS-first: rendering goes through wgpu/Metal. Linux and Windows are
 untested.

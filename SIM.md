@@ -72,6 +72,25 @@ circle (a wall is 2.5× as wide as it is tall).
 pool, mine field or peel pile drawn anywhere on the canvas is part of the field
 (the midline split applies to units only).
 
+## Drawing data the sim rejects
+
+A stroke carries whatever the editor recorded, so a handful of guards keep a corrupt drawing from
+hanging the spawner or exhausting memory. These are port guards with no reference counterpart, in
+`spawn.rs` and `grid.rs`.
+
+- `stamp_points` returns empty for a stroke with any non-finite point, and for a stroke whose
+  squared segment sums overflow `stroke_length` to a non-finite number. Either would otherwise
+  walk the length forever (`src/sim/spawn.rs:55-68`).
+- Stamps per stroke are capped at `MAX_STAMPS` 8192 (`spawn.rs:41-45`, `:70`), so a finite but
+  absurd length terminates too. A real stroke is bounded by the canvas; the densest 4K stroke is
+  under 500.
+- `FieldGrid::around` clamps its local radius to `MAX_LOCAL_RADIUS` 1024 (`src/sim/grid.rs:42-46`,
+  `:114-116`), because the shore distance saturates after three cells and a wider window is all
+  interior.
+- Lattice spans and indices are computed in `i64` (`grid.rs:52-53`, `:81-83`, `:119-120`): an
+  infinite width saturates `tile` at the i32 bounds, and an i32 subtraction would overflow. A
+  window can no longer allocate unbounded memory.
+
 ## Morale and flee — extracted
 Extracted per-unit block (`module466.txt:68-84` for Soldier, the same shape per
 unit) and the system pass (`c3e6031.pretty.js:6098-6146`):
