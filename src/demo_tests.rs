@@ -38,6 +38,8 @@ fn the_demo_flags_parse_to_their_modes() {
         parse(&["--demo-window"]),
         Launch::DemoWindow(DemoScreen::Battle)
     );
+    // The `=` form with a screen name is a near miss: exact matches only.
+    assert_eq!(parse(&["--demo-window=battle"]), Launch::Normal);
     assert_eq!(
         parse(&["--demo-window=result"]),
         Launch::DemoWindow(DemoScreen::Result)

@@ -11,8 +11,14 @@
 use crate::app::{self, AppState};
 use crate::run;
 use crate::sim::battle::Mode;
+use crate::types::Screen;
 use crate::ui::result::TeamId;
 use crate::{H, W};
+
+/// The title every Battle Draw window opens with.
+pub const WINDOW_TITLE: &str = "Battle Draw";
+/// The logical size every Battle Draw window opens at: the canvas the chrome is laid out for.
+pub const WINDOW_SIZE: (f32, f32) = (W, H);
 
 /// What the command line asks for: the normal app, the headless demo, or the demo kept
 /// open in a window.
@@ -35,6 +41,17 @@ pub enum DemoScreen {
     Battle,
     /// The result screen, reached by running the same battle to its end first.
     Result,
+}
+
+impl DemoScreen {
+    /// The app screen this window demo holds, as `Launch::window_screen` selects it.
+    #[cfg_attr(not(test), allow(dead_code))]
+    pub fn screen(self) -> Screen {
+        match self {
+            DemoScreen::Battle => Screen::Battle,
+            DemoScreen::Result => Screen::Result,
+        }
+    }
 }
 
 impl Launch {
