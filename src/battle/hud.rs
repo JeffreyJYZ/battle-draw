@@ -6,8 +6,10 @@
 
 use crate::data::BRUSHES;
 use crate::sim::snapshot::Snapshot;
+use crate::types::BrushId;
+use crate::ui::chip;
 use crate::ui::theme as t;
-use rune::{Color, El, col, row, text};
+use rune::{Color, El, canvas, col, row, text};
 
 /// Rows the counts panel shows before folding the rest into `+N more` (reference: 7).
 pub const MAX_ROWS: usize = 7;
@@ -15,6 +17,8 @@ pub const MAX_ROWS: usize = 7;
 const PANEL_INSET: f32 = 14.0;
 /// One count row's height.
 const ROW_H: f32 = 20.0;
+/// Side of the brush sprite drawn at the head of a count row.
+const SPRITE: f32 = 18.0;
 
 /// Alive units per brush, heaviest first; ties keep brush order.
 pub fn counts(snap: &Snapshot) -> Vec<(u32, u32)> {
@@ -68,22 +72,35 @@ pub fn counts_panel(snap: &Snapshot, viewport: (f32, f32)) -> El {
 }
 
 fn count_row(brush: u32, n: u32, ink: Color, muted: Color) -> El {
-    row()
+    let mut r = row()
         .key(format!("count-{brush}"))
         .center_y()
-        .gap(6.0)
-        .child(
-            text(n.to_string())
-                .key("count-n")
-                .font(t::display(12.0, 700.0))
-                .color(ink),
-        )
-        .child(
-            text(brush_name(brush))
-                .key("count-name")
-                .font(t::display(12.0, 500.0))
-                .color(muted),
-        )
+        .gap(6.0);
+    if let Some(b) = crate::data::brush_by_id(BrushId(brush)) {
+        r = r.child(
+            canvas(chip::sprite_shape(b, SPRITE))
+                .key("count-sprite")
+                .size(SPRITE, SPRITE),
+        );
+    }
+    r.child(
+        text(n.to_string())
+            .key("count-n")
+            .font(t::display(12.0, 700.0))
+            .color(ink),
+    )
+    .child(
+        text(brush_name(brush))
+            .key("count-name")
+            .font(t::display(12.0, 500.0))
+            .color(muted),
+    )
+}
+
+/// The sprite a count row draws for `brush`, if the brush is known. Exposed so a test can check
+/// that a row carries its brush's art and that two brushes differ.
+pub fn row_sprite(brush: u32) -> Option<rune::Shape> {
+    crate::data::brush_by_id(BrushId(brush)).map(|b| chip::sprite_shape(b, SPRITE))
 }
 
 fn brush_name(id: u32) -> &'static str {
@@ -128,5 +145,35 @@ mod tests {
     fn the_panel_grows_with_rows_and_stops_at_the_cap() {
         assert!(panel_height(2) < panel_height(5));
         assert_eq!(panel_height(MAX_ROWS), panel_height(MAX_ROWS + 9));
+    }
+
+    #[test]
+    fn every_count_row_carries_its_brush_sprite() {
+        for id in [0u32, 2, 22] {
+            let sh = row_sprite(id).expect("known brush");
+            assert!(!sh.is_empty(), "brush {id} drew nothing");
+        }
+        // Two different brushes produce two different sprites.
+        let a = row_sprite(0).unwrap();
+        let b = row_sprite(2).unwrap();
+        assert_ne!(a.ops, b.ops, "brushes 0 and 2 share one sprite");
+
+        // Rendered rows each carry a sprite image child keyed count-sprite.
+        use crate::ui::dump;
+        let mut s = crate::app::AppState::new();
+        s.editor.drawing.strokes.push(crate::types::Stroke {
+            points: vec![crate::types::Vec2 { x: 100.0, y: 400.0 }, crate::types::Vec2 { x: 500.0, y: 400.0 }],
+            width: 12.0,
+            brush: 0,
+        });
+        s.editor.drawing.strokes.push(crate::types::Stroke {
+            points: vec![crate::types::Vec2 { x: 100.0, y: 500.0 }, crate::types::Vec2 { x: 500.0, y: 500.0 }],
+            width: 12.0,
+            brush: 2,
+        });
+        s.start_battle();
+        let rows = dump::dump(s, (1280.0, 720.0));
+        let sprites: Vec<&String> = rows.iter().filter(|r| r.trim_start().starts_with("count-sprite")).collect();
+        assert!(sprites.len() >= 2, "expected a sprite per row, got {}", sprites.len());
     }
 }
