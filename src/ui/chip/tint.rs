@@ -8,7 +8,7 @@ use rune::Color;
 /// HSL saturation the tile is drawn at. HSL and painted saturation differ: at [`TINT_VALUE`]
 /// this renders as [`TINT_SATURATION_PAINTED`], the reference's own ink saturation.
 ///
-/// Measured from `research/screens/05-battle-drawing.png`, the eight Army tiles: the
+/// Measured from `docs/research/screens/05-battle-drawing.png`, the eight Army tiles: the
 /// colour-bearing ink (background and neutral outline excluded) has mean saturation 0.333 and a
 /// 90th percentile of 0.550, and the per-chip dominant colour averages 0.360. A flat silhouette
 /// adopts the paint-core 0.550: at the mean it reproduced the washed-out tile the capture

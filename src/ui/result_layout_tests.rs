@@ -1,7 +1,7 @@
 //! The result screen's geometry against the reference: the page behind the card,
 //! the banner, the highlight row, one total per team, and the action row's bottom inset.
 //!
-//! Values are the reference's own CSS (`research/assets/1ba73cf.js`): `.report`
+//! Values are the reference's own CSS (`docs/research/assets/1ba73cf.js`): `.report`
 //! pads the page 16, `#result` gaps its children 14, `.report-card` is 580 wide
 //! with 22 side padding and `overflow-y:auto`, and `.report-highlights` is a row
 //! of equal `1fr` columns gapped 10.

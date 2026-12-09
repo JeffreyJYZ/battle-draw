@@ -14,7 +14,7 @@
 //!
 //! A unit also carries an eat timer here: a Giant that brings down a small
 //! victim holds its meal for [`EAT_TIME`], which is the port's cut of the
-//! bundle's grab-and-eat carry (`research/data/unit_giant.js` `carry`).
+//! bundle's grab-and-eat carry (`docs/research/data/unit_giant.js` `carry`).
 
 use super::defs::UNIT_DEFS;
 use super::state;
@@ -25,11 +25,11 @@ use std::f32::consts::TAU;
 /// (`c3e6031.pretty.js:24199`).
 pub const MOOD_RATE: f32 = 7.0;
 /// How long a Giant holds its meal after a kill, in seconds. The bundle's eat
-/// runs through its carry sub-state (`carry: function`, `research/data/unit_giant.js`);
+/// runs through its carry sub-state (`carry: function`, `docs/research/data/unit_giant.js`);
 /// this port has no giant carry, so the hold is the render-visible span of it.
 pub const EAT_TIME: f32 = 1.0;
 /// The victim mass a Giant can eat: the bundle's grab test is `mass < 2.5`
-/// (`research/data/unit_giant.js`, `u.mass[e] < 2.5`).
+/// (`docs/research/data/unit_giant.js`, `u.mass[e] < 2.5`).
 pub const EAT_MASS: f32 = 2.5;
 
 /// The walk and face state a unit integrates every tick.
