@@ -2,7 +2,10 @@
 
 /// Extracted pan (`c3e6031.pretty.js:8498-8501`): `0.75 * clamp(2x/width - 1, -1, 1)`.
 /// `width` is floored at 1 exactly as the reference's `Math.max(1, width)` does.
+/// A non-finite `x` is treated as the centre: `clamp` passes NaN through, and
+/// one NaN would poison every later sample of the master bus.
 pub(crate) fn pan_at(x: f32, width: f32) -> f32 {
+    let x = if x.is_finite() { x } else { 0.0 };
     0.75 * ((x / width.max(1.0)) * 2.0 - 1.0).clamp(-1.0, 1.0)
 }
 

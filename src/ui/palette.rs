@@ -77,7 +77,10 @@ pub fn panel(viewport: (f32, f32), tab: usize, selected_brush: u32) -> El {
         .radius(t::PANEL_RADIUS)
         .fill(p.panel)
         .border(1.0, p.hairline)
-        .shadow(3.0, 16.0, p.panel_shadow);
+        .shadow(3.0, 16.0, p.panel_shadow)
+        // The panel is opaque, so a press on its background must stop here. Without a
+        // handler the press falls through to the canvas under it and draws a stray stroke.
+        .on_press(|_: &mut EditorState| {});
 
     let mut tab_row = row().key("palette-tabs").absolute(0.0, 0.0);
     for (i, label) in TAB_LABELS.iter().enumerate() {

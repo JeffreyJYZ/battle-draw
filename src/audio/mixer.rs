@@ -94,7 +94,10 @@ impl Mixer {
     }
 
     pub fn set_master(&mut self, gain: f32) {
-        self.master = gain.clamp(0.0, 1.0);
+        // A NaN gain would poison the compressor's envelope for good; ignore it.
+        if gain.is_finite() {
+            self.master = gain.clamp(0.0, 1.0);
+        }
     }
 
     /// Sounds handed to a voice since startup: the reference's `played` (`:8551`).
