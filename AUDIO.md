@@ -166,6 +166,10 @@ the clip table and the synthesiser; `src/audio/mixer.rs` the voice pool and mast
   approximation.
 - **A safety soft limiter before the master** (`x/(1+|x|)`, `mixer.rs:168-170`) that the reference
   does not have. It is an addition, not a port.
+- **A non-finite input guard** on the pan and the master gain (`src/audio/mixer/pan.rs:5-9`,
+  `mixer.rs:96-101`). `f32::clamp` passes NaN through, so one non-finite pan left every later
+  sample of the master bus NaN; a non-finite `x` is treated as the centre and a non-finite gain
+  is ignored. An addition, not a port.
 - **Event payload.** The ring carries kind and size only; the reference ring carries kind, x, y,
   size and who (`:11650-11677`), and the position is what feeds its panning.
 
