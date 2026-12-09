@@ -61,6 +61,7 @@ pub mod specials;
 pub mod specials_apply;
 pub mod stance;
 pub mod state;
+pub mod stats_counters;
 pub mod step;
 pub mod step_move;
 pub mod step_sound;
@@ -86,8 +87,14 @@ pub mod world;
 pub use defs::UNIT_DEFS;
 
 #[cfg(test)]
+#[path = "barrel_shot_tests.rs"]
+mod barrel_shot_tests;
+#[cfg(test)]
 #[path = "robustness_tests.rs"]
 mod robustness_tests;
+#[cfg(test)]
+#[path = "stats_lines_tests.rs"]
+mod stats_lines_tests;
 
 #[cfg(test)]
 #[path = "behaviour_colony_tests.rs"]

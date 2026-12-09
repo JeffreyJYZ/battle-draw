@@ -101,7 +101,7 @@ pub fn panel(viewport: (f32, f32), tab: usize, selected_brush: u32) -> El {
                 })
                 .cursor(Cursor::Pointer)
                 .on_press(move |s: &mut EditorState| {
-                    s.tab_index = i;
+                    s.open_tab(i);
                 })
                 .child(
                     text(*label)
@@ -138,6 +138,7 @@ pub fn panel(viewport: (f32, f32), tab: usize, selected_brush: u32) -> El {
                 .cursor(Cursor::Pointer)
                 .on_press(move |s: &mut EditorState| {
                     s.selected_brush = id as usize;
+                    s.remember_pick(id as usize);
                 })
                 .child(chip_interior(brush, r)),
         );

@@ -20,7 +20,7 @@ pub fn view(s: &AppState, cx: &mut Cx<AppState>) -> El {
             None => text("no battle").key("none"),
         },
         Screen::Result => match (&s.outcome, &s.report) {
-            (Some(o), Some(r)) => result::view_with(o, r),
+            (Some(o), Some(r)) => result::view_with_at(o, r, viewport),
             (Some(o), None) => result::view(o),
             (None, _) => text("no result").key("none"),
         },

@@ -112,6 +112,7 @@ pub fn fire(w: &mut World, i: usize, t: usize, p: &ProjectileDef, cd: f32) {
         w.sounds
             .emit_source(crate::audio::Sfx::Flame, size, from.x, w.w, who);
     }
+    w.stats.shots += 1;
     w.units[i].ammo -= 1.0;
     w.units[i].cooldown = cd + w.rng.next_f32() * def.attack_cooldown_jitter.unwrap_or(0.0);
 }

@@ -305,6 +305,101 @@ fn layout_rows(state: AppState) -> Option<Vec<rune::ElementInfo>> {
     Some(rt.elements())
 }
 
+/// The three states a headless `--snap` run can render, selected by `--snap-state=...`.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum SnapState {
+    Paused,
+    Stats,
+    Team,
+}
+
+impl SnapState {
+    pub fn from_str(s: &str) -> Option<Self> {
+        match s {
+            "paused" => Some(Self::Paused),
+            "stats" => Some(Self::Stats),
+            "team" => Some(Self::Team),
+            _ => None,
+        }
+    }
+}
+
+pub fn snap_state(state: SnapState) -> AppState {
+    match state {
+        SnapState::Paused => {
+            let mut s = demo_state(false);
+            s.paused = true;
+            s
+        }
+        SnapState::Stats => {
+            let mut s = demo_state(false);
+            s.editor.debug_stats.toggle();
+            s
+        }
+        SnapState::Team => demo_state(true),
+    }
+}
+
+pub fn snap_state_from_str(s: &str) -> Option<AppState> {
+    SnapState::from_str(s).map(snap_state)
+}
+
+pub fn capture_state(state: SnapState) -> AppState {
+    snap_state(state)
+}
+
+pub fn state_for_snap(state: SnapState) -> AppState {
+    snap_state(state)
+}
+
+pub fn scene_paused(s: &mut AppState) {
+    s.editor.team_battle = false;
+    for (brush, x0, x1, y) in [
+        (0u32, 200.0f32, 420.0f32, 320.0f32),
+        (0, 860.0, 1080.0, 320.0),
+        (2, 240.0, 380.0, 430.0),
+        (2, 900.0, 1040.0, 430.0),
+        (22, 380.0, 560.0, 200.0),
+        (28, 40.0, 160.0, 620.0),
+    ] {
+        s.editor.drawing.strokes.push(app::stroke(brush, x0, x1, y));
+    }
+    s.start_battle();
+    s.paused = true;
+}
+
+pub fn scene_stats(s: &mut AppState) {
+    scene_paused(s);
+    s.paused = false;
+    // Rune's `--snap` path renders a single frame, so `on_frame_drawn` (which
+    // fires after that frame) never gets a chance to populate `Stats.drawn`
+    // before the `#stats` block is laid out. Pre-render one headless frame of
+    // this same state to capture Rune's own instance count, then hand the
+    // state back and record it, so the block prints the frame's real figure.
+    let mut tmp = std::mem::take(s);
+    let mut rt = rune::Runtime::new(tmp, app::view, (crate::W, crate::H), rune::Env::default());
+    rt.frame(1.0 / 60.0);
+    let n = rt.instances.len();
+    *s = rt.state;
+    s.editor.debug_stats.record_drawn(n);
+    s.editor.debug_stats.toggle();
+}
+
+pub fn scene_team(s: &mut AppState) {
+    s.editor.team_battle = true;
+    for (brush, x0, x1, y) in [
+        (0u32, 200.0f32, 420.0f32, 320.0f32),
+        (0, 860.0, 1080.0, 320.0),
+        (2, 240.0, 380.0, 430.0),
+        (2, 900.0, 1040.0, 430.0),
+        (22, 380.0, 560.0, 200.0),
+        (28, 40.0, 160.0, 620.0),
+    ] {
+        s.editor.drawing.strokes.push(app::stroke(brush, x0, x1, y));
+    }
+    s.start_battle();
+}
+
 #[cfg(test)]
 #[path = "demo_tests.rs"]
 mod tests;

@@ -150,3 +150,7 @@ fn tab_hit_test_round_trips() {
     }
     assert_eq!(hit_tab(&rects, p[0] + 1.0, p[1] + 1.0), None);
 }
+
+#[cfg(test)]
+#[path = "layout_sweep_tests.rs"]
+mod layout_sweep_tests;

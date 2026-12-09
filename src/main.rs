@@ -35,6 +35,11 @@ fn app_spec() -> AppSpec<app::AppState> {
     AppSpec::<app::AppState> {
         poll: Some(run::poll),
         on_key: Some(run::on_key),
+        scenes: &[
+            ("paused", demo::scene_paused),
+            ("stats", demo::scene_stats),
+            ("team", demo::scene_team),
+        ],
         // Luckiest Guy for the wordmark, title and result banner; Roboto for body text
         // (`ui::theme::DISPLAY`).
         fonts: ui::theme::FONTS,
@@ -49,24 +54,46 @@ fn app_spec() -> AppSpec<app::AppState> {
 }
 
 fn main() {
-    let launch = demo::Launch::parse(std::env::args().skip(1));
+    let args: Vec<String> = std::env::args().skip(1).collect();
+    let launch = demo::Launch::parse(args.clone());
     match launch {
         demo::Launch::Demo => std::process::exit(demo::run()),
         demo::Launch::Play => std::process::exit(demo::run_play()),
         _ => {}
     }
+    // Translate `--snap-state=NAME` into Rune's `--scene NAME` so the headless
+    // capture renders the requested state.
+    let snap_state = args.iter().find_map(|a| {
+        a.strip_prefix("--snap-state=")
+            .or_else(|| a.strip_prefix("--snap-state "))
+    });
+    if let Some(name) = snap_state {
+        if demo::SnapState::from_str(name).is_some() {
+            let mut new_args: Vec<String> = args
+                .iter()
+                .filter(|a| !a.starts_with("--snap-state"))
+                .cloned()
+                .collect();
+            new_args.push("--scene".to_string());
+            new_args.push(name.to_string());
+            let status = std::process::Command::new(std::env::current_exe().unwrap())
+                .args(&new_args)
+                .status()
+                .expect("failed to relaunch for snap state");
+            std::process::exit(status.code().unwrap_or(1));
+        }
+    }
     let app = App::new(app_spec())
+        // Record Rune's drawn-instance count for the `#stats` block's `draw` line
+        // (`crates/rune/src/app/observability.rs:76`, `Runtime::instances`).
+        .on_frame_drawn(|rt| {
+            rt.state.editor.debug_stats.record_drawn(rt.instances.len());
+        })
         // The top bar is the app's titlebar: macOS keeps no traffic lights over the wordmark.
         .titlebar(ui::topbar::window_titlebar());
     match launch.window_screen() {
-        // The window demo opens on a pre-built state instead of a fresh editor: the same
-        // seeded battle `--demo` fights, still on its battle screen, or held on the result.
         Some(screen) => {
             let state = demo::window_state(screen);
-            // This window is a capture path (README): an inactive launch never reveals
-            // its GPU surface to the window server, so a capture of it reads an empty
-            // layer. The CPU painter draws where a capture can read, and only an
-            // inactive launch takes this branch.
             let app = if std::env::var_os("RUNE_OPEN_INACTIVE").is_some() {
                 app.cpu_first(rune::CpuFirst::Only)
             } else {
@@ -81,3 +108,10 @@ fn main() {
 #[cfg(test)]
 #[path = "dev/launch_tests.rs"]
 mod launch_tests;
+
+/// The input matrix lives here, not under `run`, because it drives the app through
+/// `dev::e2e_support`, and `dev` is a binary-only module: declaring it from `run` breaks
+/// `cargo test --lib`, where that path does not exist.
+#[cfg(test)]
+#[path = "run_keys_tests.rs"]
+mod input_tests;

@@ -1,4 +1,4 @@
-//! The bundled body face must really resolve to Roboto, not to a fallback.
+//! Body text resolves through the platform UI face; display strings stay Luckiest Guy.
 
 use super::theme as t;
 use rune::{Family, TextStyle};
@@ -11,24 +11,53 @@ fn width(style: TextStyle) -> f32 {
 }
 
 #[test]
-fn body_text_resolves_to_the_bundled_roboto_at_every_named_weight() {
-    // The sans slot is a bundled face, so a machine without Switzer falls back to
-    // Luckiest Guy instead of to a system font that could itself be Roboto.
+fn body_text_leads_with_the_system_font_face() {
+    let Family::Named(list) = t::DISPLAY else {
+        panic!("the display face must be a named list");
+    };
+    assert!(list.starts_with("System Font"), "body list is {list}");
+}
+
+#[test]
+fn body_text_resolves_to_the_system_face_not_a_fallback() {
+    // `System Font` is the name rune resolves to the platform UI face. The comma list must
+    // resolve to the same face, otherwise the fallback list swallowed the lead.
     let _fonts = rune::text::with_fonts(t::FONTS, ("Luckiest Guy", "ui-monospace"));
-    for weight in [400.0, 500.0, 600.0, 700.0] {
-        let body = width(t::display(16.0, weight));
-        let roboto = width(TextStyle::new(16.0, weight).family(Family::Named("Roboto")));
-        let fallback = width(TextStyle::new(16.0, weight).family(Family::Named(
-            "Switzer Variable, General Sans Variable, Inter",
-        )));
-        assert!(
-            (body - roboto).abs() < 1e-3,
-            "{weight}: body text measures {body}, Roboto {roboto}"
-        );
-        assert!(
-            (body - fallback).abs() > 1.0,
-            "{weight}: Roboto {body} and the Switzer fallback {fallback} measure alike, \
-             so the bundled face is not in use"
-        );
-    }
+    let system = width(TextStyle::new(16.0, 400.0).family(Family::Named("System Font")));
+    let list = width(t::display(16.0, 400.0));
+    let junk = width(TextStyle::new(16.0, 400.0).family(Family::Named("No Such Family Xyz 42")));
+    println!("SYSTEM_FONT_WIDTH_16_400 = {}", system);
+    println!("LIST_WIDTH_16_400 = {}", list);
+    println!("JUNK_WIDTH_16_400 = {}", junk);
+    let roboto = width(TextStyle::new(16.0, 400.0).family(Family::Named("Roboto")));
+    println!("ROBOTO_WIDTH_16_400 = {}", roboto);
+    // The system face and the list must agree.
+    assert!(
+        (system - list).abs() < 1e-3,
+        "list ({list}) does not resolve to System Font ({system})"
+    );
+    // The list must NOT be the junk fallback: otherwise nothing resolves.
+    assert!(
+        (list - junk).abs() > 1e-3,
+        "list ({list}) matches the junk fallback ({junk}): no face resolves"
+    );
+    // And it must differ from the old Roboto lead.
+    assert!(
+        (list - roboto).abs() > 1e-3,
+        "body still measures the old Roboto width: {list}"
+    );
+}
+
+#[test]
+fn display_strings_are_metrically_unchanged() {
+    let _fonts = rune::text::with_fonts(t::FONTS, ("Luckiest Guy", "ui-monospace"));
+    let w28 = width(t::title(28.0));
+    let w24 = width(t::title(24.0));
+    let rb = width(TextStyle::new(56.0, 400.0).family(t::TITLE_FACE));
+    println!("TITLE_WIDTH_28 = {}", w28);
+    println!("TITLE_WIDTH_24 = {}", w24);
+    println!("RESULT_BANNER_WIDTH = {}", rb);
+    assert!((w28 - 334.60938).abs() < 1e-2, "title 28 changed: {w28}");
+    assert!((w24 - 286.8125).abs() < 1e-2, "title 24 changed: {w24}");
+    assert!((rb - 669.21875).abs() < 1e-2, "banner changed: {rb}");
 }

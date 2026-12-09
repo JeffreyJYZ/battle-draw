@@ -128,6 +128,7 @@ pub fn kindle(w: &mut World, i: usize, seconds: f32) -> bool {
     // not already burning emits, with its own brush so the switch can pick
     // `scream` or `boar-hit` (`:7542-7549`).
     if was <= 0.0 {
+        w.stats.ignitions += 1;
         let who = super::voices::who(&w.units[i]);
         let (x, width) = (w.units[i].pos.x, w.w);
         w.sounds

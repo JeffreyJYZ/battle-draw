@@ -49,6 +49,7 @@ pub struct World {
     /// `1 - alive/joined`.
     pub cohorts: Vec<Cohort>,
     pub records: super::records::Records,
+    pub stats: super::stats_counters::StatsCounters,
 }
 
 /// One extracted cohort (`groups`). `size` is the live count, `joined` the total
@@ -95,6 +96,7 @@ impl World {
             steps_due: 0.0,
             cohorts: Vec::new(),
             records: super::records::Records::new(w, h),
+            stats: super::stats_counters::StatsCounters::new(),
         }
     }
 

@@ -121,6 +121,7 @@ pub fn run(w: &mut World, i: usize) -> usize {
         }
         let scale = (speed / p.full_speed).min(1.0);
         let m = super::damage::apply(w, j, p.damage * scale, i as i32);
+        w.stats.impacts += 1;
         w.sounds.emit_source(
             crate::audio::Sfx::Trample,
             scale,

@@ -1,6 +1,8 @@
 //! The `#stats` block: its lines, its metres, and its toggle.
 
 use super::*;
+use crate::app::AppState;
+use crate::demo;
 use crate::types::{Drawing, Stroke, Vec2};
 
 fn stroke(x0: f32, x1: f32) -> Stroke {
@@ -24,7 +26,7 @@ fn the_block_prints_the_reference_lines_it_can_measure() {
     let mut st = Stats::new();
     st.sample_frame(1.0 / 60.0);
     let lines = lines(&b, &st);
-    assert_eq!(lines.len(), 3, "three measured lines, no invented counters");
+    assert_eq!(lines.len(), 5, "five measured lines");
     assert!(lines[0].contains(" fps  tick "), "{}", lines[0]);
     assert!(lines[0].ends_with(" ms"), "{}", lines[0]);
     assert!(lines[1].starts_with("units "), "{}", lines[1]);
@@ -76,4 +78,25 @@ fn the_tick_metre_is_the_same_average() {
     assert!((st.tick_ms() - 0.2).abs() < 1e-4, "got {}", st.tick_ms());
     st.sample_tick(4.0);
     assert!(st.tick_ms() > 0.2 && st.tick_ms() < 4.0);
+}
+
+#[test]
+fn the_stats_block_draws_the_frame_instance_count() {
+    let mut state = AppState::headless();
+    demo::scene_stats(&mut state);
+    let battle = state.battle.as_ref().expect("scene_stats made a battle");
+    let drawn = state.editor.debug_stats.drawn();
+    assert!(drawn > 0, "drawn must come from the render path");
+    let units = battle.world.units.len();
+    assert!(
+        drawn > units,
+        "drawn {drawn} must exceed the unit count {units}"
+    );
+    let lines = lines(battle, &state.editor.debug_stats);
+    assert!(lines[2].starts_with("bullets "), "{}", lines[2]);
+    assert!(
+        lines[2].contains(&format!("draw {drawn}")),
+        "line and value drifted: {} vs {drawn}",
+        lines[2]
+    );
 }

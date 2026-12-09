@@ -100,7 +100,7 @@ Neal Agarwal.
 - Per-team panels listing each brush fielded and still standing, with totals.
 - Up to three highlight tiles chosen from 15 reference kinds (MVP, deadliest,
   multi-kill, comeback, flawless and so on).
-- `New battle` (Enter or R) and `Close` (Escape or E).
+- `New battle` (Enter or R) and `Close` (Escape).
 
 ## Controls
 
@@ -143,7 +143,7 @@ editor, those two buttons are drawn but not wired.
 | Input | Action |
 |---|---|
 | Enter, `R` | New battle |
-| Escape, `E` | Close, back to the editor |
+| Escape | Close, back to the editor |
 
 ## Build and run
 
@@ -220,7 +220,10 @@ differences:
   `tools/geom`, never copied art.
 - Audio is synthesised from scratch. No recorded sample ships.
 - Fonts are bundled under their licences: Luckiest Guy and Roboto, both
-  Apache-2.0, with the licence files in `assets/fonts/`.
+  Apache-2.0, with the licence files in `assets/fonts/`. Body text uses the
+  platform's own UI face, resolved by name, as the reference does with
+  `system-ui`; Luckiest Guy draws the wordmark, the title and the result
+  banner, and Roboto stays as a fallback.
 
 ## Architecture
 

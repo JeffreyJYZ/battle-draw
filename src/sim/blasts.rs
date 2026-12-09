@@ -79,3 +79,39 @@ pub fn apply_mines(w: &mut World) {
         w.terrains.remove(ti);
     }
 }
+
+pub fn apply_barrel_shot(w: &mut World, seed: usize) {
+    if seed >= w.terrains.len() || w.terrains[seed].kind != TerrainKind::Barrel {
+        return;
+    }
+    const R: f32 = specials::BARREL_BLAST_RADIUS;
+    let mut exploded: Vec<usize> = vec![seed];
+    specials_apply::barrel_death(w, w.terrains[seed].pos);
+    let mut changed = true;
+    while changed {
+        changed = false;
+        for ti in 0..w.terrains.len() {
+            if w.terrains[ti].kind != TerrainKind::Barrel || exploded.contains(&ti) {
+                continue;
+            }
+            let c = w.terrains[ti].pos;
+            let chain = exploded.iter().any(|&ei| {
+                let a = w.terrains[ei].pos;
+                (c.x - a.x).powi(2) + (c.y - a.y).powi(2) <= R * R
+            });
+            if chain {
+                exploded.push(ti);
+                specials_apply::barrel_death(w, c);
+                changed = true;
+            }
+        }
+    }
+    let mut idxs = exploded;
+    idxs.sort();
+    idxs.reverse();
+    for &ti in &idxs {
+        if ti < w.terrains.len() {
+            w.terrains.remove(ti);
+        }
+    }
+}
