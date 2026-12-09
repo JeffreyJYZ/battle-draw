@@ -38,6 +38,12 @@ pub fn stroke_area(stroke: &Stroke) -> f32 {
     area
 }
 
+/// The most stamps one stroke may place. A real stroke is bounded by the
+/// canvas: even a 4K canvas's densest stroke is under 500. This cap only bites
+/// on a corrupt drawing whose points are millions of px apart, where an
+/// unbounded walk would never return.
+const MAX_STAMPS: usize = 8192;
+
 /// Points to stamp along `stroke`: one every `spacing`, starting at
 /// `spacing/2`, at most `budget` of them, never past the stroke's own length.
 /// Empty when the stroke is a single point and the budget is zero.
@@ -46,7 +52,22 @@ pub fn stamp_points(stroke: &Stroke, spacing: f32, budget: usize) -> Vec<(Vec2, 
     if stroke.points.is_empty() || budget == 0 || spacing <= 0.0 {
         return out;
     }
+    // A non-finite point would put a unit at NaN/Inf and poison every later
+    // sample; there is no meaningful stamp for it.
+    if stroke
+        .points
+        .iter()
+        .any(|p| !p.x.is_finite() || !p.y.is_finite())
+    {
+        return out;
+    }
     let total_len = crate::types::stroke_length(stroke);
+    // Squared distances can overflow f32 to infinity even between finite
+    // points; walking that length would never return.
+    if !total_len.is_finite() {
+        return out;
+    }
+    let budget = budget.min(MAX_STAMPS);
     if total_len <= 0.0 {
         // A dot still stamps once when its area covered a cell.
         out.push((stroke.points[0], 0.0));

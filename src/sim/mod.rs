@@ -84,3 +84,7 @@ pub mod water_taint;
 pub mod world;
 
 pub use defs::UNIT_DEFS;
+
+#[cfg(test)]
+#[path = "robustness_tests.rs"]
+mod robustness_tests;
