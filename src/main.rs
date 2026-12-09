@@ -81,3 +81,10 @@ fn main() {
 #[cfg(test)]
 #[path = "dev/launch_tests.rs"]
 mod launch_tests;
+
+/// The input matrix lives here, not under `run`, because it drives the app through
+/// `dev::e2e_support`, and `dev` is a binary-only module: declaring it from `run` breaks
+/// `cargo test --lib`, where that path does not exist.
+#[cfg(test)]
+#[path = "run_keys_tests.rs"]
+mod input_tests;
