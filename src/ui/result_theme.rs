@@ -1,7 +1,7 @@
 //! Tokens for the result screen, exact to the reference's report card.
 //!
 //! Every hex is the reference's own: `.report-card`, `.report-title`, `.report-sub`,
-//! `.report-panel`, `.report-plot` and `#result-text` in `research/assets/1ba73cf.js`. They
+//! `.report-panel`, `.report-plot` and `#result-text` in `docs/research/assets/1ba73cf.js`. They
 //! are declared as sRGB hex and converted to linear, because the renderer encodes linear to
 //! sRGB on output: a token typed as a raw float paints a different byte.
 
@@ -98,7 +98,7 @@ pub fn card() -> Color {
 }
 
 /// The page behind the card: the game's own white canvas, sampled `#ffffff` from
-/// `research/screens/05-battle-drawing.png`. `.report` only tints it
+/// `docs/research/screens/05-battle-drawing.png`. `.report` only tints it
 /// (`rgba(20,18,24,.45)`), so the card sits on the light surface, never on black.
 pub fn page() -> Color {
     theme::palette().canvas

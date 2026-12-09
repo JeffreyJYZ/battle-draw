@@ -6,5 +6,7 @@
 .idea/
 *.swp
 *~
-# local research artefacts (reference bundles, screenshots, extracted data)
-/research
+
+# local research artefacts (reference bundles, screenshots, extracted data,
+# and the historical dispatch briefs): not ours to publish
+/docs/research

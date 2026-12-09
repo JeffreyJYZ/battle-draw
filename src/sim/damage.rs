@@ -132,7 +132,7 @@ pub fn apply_cause(w: &mut World, target: usize, base: f32, attacker: i32, cause
             .fear
             .splat(team, pos.x, pos.y, death_fear, super::fear::DEATH_RADIUS);
         // A Giant that brings down something small enough to hold starts its
-        // meal, the bundle's grab-and-eat carry (`research/data/unit_giant.js`,
+        // meal, the bundle's grab-and-eat carry (`docs/research/data/unit_giant.js`,
         // `u.mass[e] < 2.5`). The port keeps the visible hold, not the heal.
         if attacker >= 0 {
             let a = attacker as usize;

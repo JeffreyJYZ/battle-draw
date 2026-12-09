@@ -52,7 +52,7 @@ pub const LIFE_FACTOR: f32 = 1.3;
 
 /// The Archer's arrow damage and scatter are code constants in the bundle,
 /// not config fields (`45 + 6 * rng.signed()`,
-/// `research/data/unit_archer.js:129`), so the JSON has `damagePerHit: null`
+/// `docs/research/data/unit_archer.js:129`), so the JSON has `damagePerHit: null`
 /// and `damageJitter: null` for it.
 pub const ARCHER_DAMAGE: f32 = 45.0;
 pub const ARCHER_DAMAGE_JITTER: f32 = 6.0;
