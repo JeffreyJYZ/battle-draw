@@ -129,10 +129,10 @@ pub fn block(stats: &Stats, battle: &Battle, viewport: (f32, f32)) -> El {
         .label("Debug stats")
         .absolute(X, Y)
         .w((viewport.0 - 2.0 * X).max(1.0));
-    for line in lines(battle, stats) {
+    for (i, line) in lines(battle, stats).into_iter().enumerate() {
         root = root.child(
             text(line.clone())
-                .key("stats-line")
+                .key(format!("stats-line-{i}"))
                 .w((viewport.0 - 2.0 * X).max(1.0))
                 .h(LINE_H)
                 .font(rune::TextStyle::new(SIZE, 400.0).family(FACE))
