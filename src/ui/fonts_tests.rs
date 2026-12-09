@@ -19,18 +19,19 @@ fn body_text_leads_with_the_system_font_face() {
 }
 
 #[test]
+#[cfg(target_os = "macos")]
 fn body_text_resolves_to_the_system_face_not_a_fallback() {
     // `System Font` is the name rune resolves to the platform UI face. The comma list must
     // resolve to the same face, otherwise the fallback list swallowed the lead.
+    //
+    // macOS only: the assertion is about the face this app ships on. A CI host without the
+    // platform UI font resolves both names to the same fallback, which proves nothing either
+    // way, so the widths are not compared there.
     let _fonts = rune::text::with_fonts(t::FONTS, ("Luckiest Guy", "ui-monospace"));
     let system = width(TextStyle::new(16.0, 400.0).family(Family::Named("System Font")));
     let list = width(t::display(16.0, 400.0));
     let junk = width(TextStyle::new(16.0, 400.0).family(Family::Named("No Such Family Xyz 42")));
-    println!("SYSTEM_FONT_WIDTH_16_400 = {}", system);
-    println!("LIST_WIDTH_16_400 = {}", list);
-    println!("JUNK_WIDTH_16_400 = {}", junk);
     let roboto = width(TextStyle::new(16.0, 400.0).family(Family::Named("Roboto")));
-    println!("ROBOTO_WIDTH_16_400 = {}", roboto);
     // The system face and the list must agree.
     assert!(
         (system - list).abs() < 1e-3,
