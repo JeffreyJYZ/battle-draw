@@ -18,7 +18,9 @@ use self::cells::{MASK_CUT, edge_crack, holes, in_loops, mask_at};
 use super::terrain_cells::{Lattice, depth_key, runs, runs_with};
 use super::terrain_detail::{alpha, bbox, line, mask, mix, rgba, smoothstep};
 use super::terrain_ice_sheen;
+#[cfg(test)]
 use super::terrain_net::voronoi_edges;
+use super::terrain_net::{MaskKey, voronoi_edges_cached};
 use crate::sim::snapshot::SnapTerrain;
 use crate::sim::terrain_ice::IceCells;
 use crate::sim::terrain_mask::WaterCells;
@@ -96,10 +98,11 @@ pub fn draw(
     // Cracks: the net's edges, each cell showing by its own roll against the crack level
     // where it lies, or the sheet's mean when the row carries no per-cell channel.
     if sheet.crack > 0.0 || cells.is_some() {
-        for (roll, edge) in voronoi_edges(&loops, ICE_CELL) {
-            let level = cells.map_or(sheet.crack, |ic| edge_crack(ic, &edge));
-            if roll <= level * ICE_SHOW {
-                line(sh, &edge, 1.0, alpha(CRACK_INK, 0.85));
+        let key = MaskKey::of(brush, t.pos, quad, ICE_CELL);
+        for (roll, edge) in voronoi_edges_cached(key, &loops, ICE_CELL).iter() {
+            let level = cells.map_or(sheet.crack, |ic| edge_crack(ic, edge));
+            if *roll <= level * ICE_SHOW {
+                line(sh, edge, 1.0, alpha(CRACK_INK, 0.85));
             }
         }
     }

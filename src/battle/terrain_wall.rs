@@ -13,7 +13,9 @@
 
 use super::terrain_chips::chips;
 use super::terrain_detail::{Poly, alpha, bbox, inside, line, mask, mix, rgba, spans_y};
+#[cfg(test)]
 use super::terrain_net::voronoi_edges;
+use super::terrain_net::{MaskKey, voronoi_edges_cached};
 use crate::sim::snapshot::SnapTerrain;
 use crate::types::{BrushId, Vec2};
 use crate::visuals;
@@ -102,8 +104,8 @@ pub fn draw(sh: &mut Shape, brush: BrushId, t: &SnapTerrain, quad: f32) {
     );
     visuals::draw_terrain_cut(sh, brush, t.pos, quad, rgba(top), &bites);
     courses(sh, &loops, face);
-    flagstones(sh, &loops, top);
-    cracks(sh, &loops, d, top);
+    flagstones(sh, &loops, top, MaskKey::of(brush, t.pos, quad, FLAG));
+    cracks(sh, &loops, d, top, MaskKey::of(brush, t.pos, quad, CRACK));
 }
 
 /// The face's courses: one horizontal joint halfway down it, and block joints every `BLOCK` px,
@@ -167,28 +169,28 @@ fn courses(sh: &mut Shape, loops: &[Poly], face: (f32, f32, f32)) {
 }
 
 /// The top's flagstones: the Voronoi joint net at `FLAG` px, faint over the stone.
-fn flagstones(sh: &mut Shape, loops: &[Poly], top: (f32, f32, f32)) {
+fn flagstones(sh: &mut Shape, loops: &[Poly], top: (f32, f32, f32), key: MaskKey) {
     let joint = alpha(
         (top.0 * FLAG_JOINT, top.1 * FLAG_JOINT, top.2 * FLAG_JOINT),
         1.0,
     );
-    for (_, edge) in voronoi_edges(loops, FLAG) {
-        line(sh, &edge, 1.0, joint);
+    for (_, edge) in voronoi_edges_cached(key, loops, FLAG).iter() {
+        line(sh, edge, 1.0, joint);
     }
 }
 
 /// The crack net: the same cells at `CRACK` px, each edge showing by its own roll, the worse the
 /// wall is hurt the more of them (`walls.frag:162-168`).
-fn cracks(sh: &mut Shape, loops: &[Poly], d: f32, top: (f32, f32, f32)) {
+fn cracks(sh: &mut Shape, loops: &[Poly], d: f32, top: (f32, f32, f32), key: MaskKey) {
     let shows = CRACK_MOST.min(d * 0.8 - 0.08);
     if shows <= 0.0 {
         return;
     }
     let ink = (0.114, 0.102, 0.133);
     let c = mix(top, ink, 0.85);
-    for (roll, edge) in voronoi_edges(loops, CRACK) {
-        if roll <= shows {
-            line(sh, &edge, 1.2, rgba(c));
+    for (roll, edge) in voronoi_edges_cached(key, loops, CRACK).iter() {
+        if *roll <= shows {
+            line(sh, edge, 1.2, rgba(c));
         }
     }
 }
