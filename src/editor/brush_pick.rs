@@ -12,12 +12,16 @@ impl EditorState {
     /// Jump the panel to the tab holding the selected brush.
     pub fn show_selected_brush(&mut self) {
         self.tab_index = self.tab_for_selected();
+        let b = self.selected_brush;
+        self.remember_pick(b);
     }
 
     /// Selects the `slot`th chip of the open tab, 0-based; out of range selects nothing.
     pub fn select_slot(&mut self, slot: usize) {
         if let Some(b) = crate::ui::palette::brushes_for_tab(self.tab_index).get(slot) {
             self.selected_brush = b.id.0 as usize;
+            let s = self.selected_brush;
+            self.remember_pick(s);
         }
     }
 

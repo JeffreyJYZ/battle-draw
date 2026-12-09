@@ -40,6 +40,9 @@ pub struct EditorFields {
     pub erase_mode: bool,
     pub screen: Screen,
     pub tab_index: usize,
+    /// Last brush chosen in each tab, keyed by tab index (`1ba73cf.js` `lastPicked`).
+    /// `None` means the tab has never been opened, so its first chip is used.
+    pub last_picked: [Option<usize>; 4],
     /// `Team battle` toggle.
     pub team_battle: bool,
     /// Stroke-level undo/redo. App-side only: the reference has none.
@@ -78,6 +81,7 @@ impl EditorFields {
             erase_mode: false,
             screen: Screen::Editor,
             tab_index: 0,
+            last_picked: [None; 4],
             team_battle: false,
             history: History::new(),
             cursor: BrushCursor::hidden(),
@@ -110,8 +114,25 @@ impl EditorFields {
             .unwrap_or(0)
     }
 
+    pub fn open_tab(&mut self, tab: usize) {
+        let tab = tab % crate::ui::palette::TAB_LABELS.len();
+        self.tab_index = tab;
+        let fallback = crate::ui::palette::brushes_for_tab(tab)
+            .first()
+            .map(|b| b.id.0 as usize)
+            .unwrap_or(self.selected_brush);
+        let brush = self.last_picked[tab].unwrap_or(fallback);
+        self.selected_brush = brush;
+    }
+
     pub fn cycle_category(&mut self) {
-        self.tab_index = (self.tab_index + 1) % crate::ui::palette::TAB_LABELS.len();
+        let next = (self.tab_index + 1) % crate::ui::palette::TAB_LABELS.len();
+        self.open_tab(next);
+    }
+
+    /// Remember the brush just picked as the last pick for the open tab.
+    pub fn remember_pick(&mut self, brush: usize) {
+        self.last_picked[self.tab_index] = Some(brush);
     }
 
     /// Empties the canvas as one undoable step.
@@ -208,3 +229,7 @@ mod tests;
 #[cfg(test)]
 #[path = "undo_redo_tests.rs"]
 mod undo_redo_tests;
+
+#[cfg(test)]
+#[path = "tab_memory_tests.rs"]
+mod tab_memory_tests;
