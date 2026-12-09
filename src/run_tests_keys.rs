@@ -112,7 +112,7 @@ fn backquote_toggles_the_stats_block() {
         .filter(|r| r.trim_start().starts_with("stats-line"))
         .map(|r| text_of(r))
         .collect();
-    assert_eq!(lines.len(), 3, "three measured lines: {lines:?}");
+    assert_eq!(lines.len(), 5, "five measured lines: {lines:?}");
     assert!(lines[0].contains(" fps  tick "), "{}", lines[0]);
     assert!(lines[1].starts_with("units "), "{}", lines[1]);
     assert!(lines[2].starts_with("bullets "), "{}", lines[2]);

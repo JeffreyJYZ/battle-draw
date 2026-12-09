@@ -1,5 +1,11 @@
+pub const W: f32 = 1280.0;
+pub const H: f32 = 720.0;
+
 pub mod app;
 pub mod app_geometry;
+pub mod demo;
+pub mod demo_rows;
+pub mod dev;
 pub mod audio;
 pub mod battle;
 pub mod data;

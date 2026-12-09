@@ -371,6 +371,17 @@ pub fn scene_paused(s: &mut AppState) {
 pub fn scene_stats(s: &mut AppState) {
     scene_paused(s);
     s.paused = false;
+    // Rune's `--snap` path renders a single frame, so `on_frame_drawn` (which
+    // fires after that frame) never gets a chance to populate `Stats.drawn`
+    // before the `#stats` block is laid out. Pre-render one headless frame of
+    // this same state to capture Rune's own instance count, then hand the
+    // state back and record it, so the block prints the frame's real figure.
+    let mut tmp = std::mem::take(s);
+    let mut rt = rune::Runtime::new(tmp, app::view, (crate::W, crate::H), rune::Env::default());
+    rt.frame(1.0 / 60.0);
+    let n = rt.instances.len();
+    *s = rt.state;
+    s.editor.debug_stats.record_drawn(n);
     s.editor.debug_stats.toggle();
 }
 

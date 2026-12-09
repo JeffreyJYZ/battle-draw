@@ -84,6 +84,11 @@ fn main() {
         }
     }
     let app = App::new(app_spec())
+        // Record Rune's drawn-instance count for the `#stats` block's `draw` line
+        // (`crates/rune/src/app/observability.rs:76`, `Runtime::instances`).
+        .on_frame_drawn(|rt| {
+            rt.state.editor.debug_stats.record_drawn(rt.instances.len());
+        })
         // The top bar is the app's titlebar: macOS keeps no traffic lights over the wordmark.
         .titlebar(ui::topbar::window_titlebar());
     match launch.window_screen() {

@@ -44,6 +44,7 @@ pub fn raise_if_infected(w: &mut World, i: usize) {
         return;
     }
     w.units[i].infection = 0.0;
+    w.stats.turned += 1;
     let mut z = mk_unit(0, team, index_of("Zombie"), pos);
     z.id = w.units.len() as u32;
     w.units.push(z);

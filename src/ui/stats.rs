@@ -14,6 +14,7 @@
 use crate::data::BRUSHES;
 use crate::sim::battle::Battle;
 use rune::{El, Family, col, text};
+use std::cell::Cell;
 
 /// `#stats{color:#8a8a8a;font:11px/1.5 ui-monospace,"SF Mono",Menlo,monospace}` (`1ba73cf.js`).
 const SIZE: f32 = 11.0;
@@ -32,6 +33,12 @@ pub struct Stats {
     open: bool,
     frame_ms: f32,
     tick_ms: f32,
+    /// Drawn instance count for the most recent frame, recorded by the
+    /// `on_frame_drawn` observer in `main.rs` from `Runtime::instances.len()`
+    /// (`crates/rune/src/app/observability.rs:76`). This is the reference's
+    /// `this.instances` (`c3e6031.pretty.js:10235`). Interior mutability so
+    /// the observer, which only sees `&Runtime`, can write it.
+    instances: Cell<usize>,
 }
 
 impl Default for Stats {
@@ -46,6 +53,7 @@ impl Stats {
             open: false,
             frame_ms: 16.7,
             tick_ms: 0.0,
+            instances: Cell::new(0),
         }
     }
 
@@ -82,6 +90,18 @@ impl Stats {
     pub fn tick_ms(&self) -> f32 {
         self.tick_ms
     }
+
+    /// Records the number of quads Rune drew for a frame, as reported by the
+    /// `on_frame_drawn` observer (`main.rs`), which reaches the app's own
+    /// `Stats` through `Runtime::state`.
+    pub fn record_drawn(&self, n: usize) {
+        self.instances.set(n);
+    }
+
+    /// The most recently recorded drawn-instance count.
+    pub fn drawn(&self) -> usize {
+        self.instances.get()
+    }
 }
 
 /// Live units per brush id, in catalogue order; empty brushes are dropped.
@@ -106,6 +126,11 @@ fn tallies(battle: &Battle) -> Vec<(usize, u32)> {
 pub fn lines(battle: &Battle, stats: &Stats) -> Vec<String> {
     let alive = battle.world.units.iter().filter(|u| u.alive).count();
     let bullets = battle.world.projectiles.iter().filter(|p| p.alive).count();
+    // `draw` is Rune's drawn-instance count for the frame
+    // (`this.instances`, `c3e6031.pretty.js:10235`), recorded by the
+    // `on_frame_drawn` observer in `main.rs` from `Runtime::instances.len()`.
+    let drawn = stats.drawn();
+    let sc = &battle.world.stats;
     let names: Vec<String> = tallies(battle)
         .into_iter()
         .map(|(id, n)| format!("{}s {n}", BRUSHES[id].name.to_lowercase()))
@@ -117,7 +142,15 @@ pub fn lines(battle: &Battle, stats: &Stats) -> Vec<String> {
             stats.tick_ms()
         ),
         format!("units {alive}  ({})", names.join("  ")),
-        format!("bullets {bullets}  draw {alive}"),
+        format!("bullets {bullets}  draw {drawn}"),
+        format!(
+            "shots {}  hits {}  charges landed {}",
+            sc.shots, sc.hits, sc.impacts
+        ),
+        format!(
+            "infected {}  turned {}  set alight {}",
+            sc.infections, sc.turned, sc.ignitions
+        ),
     ]
 }
 

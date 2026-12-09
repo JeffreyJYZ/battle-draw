@@ -78,6 +78,7 @@ pub fn infect(w: &mut World, i: usize) -> bool {
     u.plague = ONSET + DURATION * scale;
     u.plague_at = w.time;
     u.plague_free = false;
+    w.stats.infections += 1;
     true
 }
 

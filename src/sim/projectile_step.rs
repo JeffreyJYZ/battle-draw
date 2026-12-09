@@ -13,7 +13,7 @@ use super::projectile::{
     BOUNCE_LIFE_FRACTION, BOUNCE_MIN_LIFE, BOUNCE_SCALE, BOUNCE_SCATTER, ICE_BOUNCE_SCALE,
     ICE_BOUNCE_SCATTER, WALL_RESTITUTION,
 };
-use super::projectile_hit::{first_hit, shield_density};
+use super::projectile_hit::{first_hit, shield_density, PLASMA_HIT_RADIUS};
 use super::terrain::TerrainKind;
 use super::world::{Projectile, World};
 use crate::types::Vec2;
@@ -58,9 +58,58 @@ fn step_one(w: &mut World, i: usize, dt: f32) {
         }
         return;
     }
+    let extra = if p.plasma { PLASMA_HIT_RADIUS } else { 0.0 };
+    let sx = to.x - from.x;
+    let sy = to.y - from.y;
+    let len2 = (sx * sx + sy * sy).max(1e-6);
+    let mut barrel_hit: Option<(usize, f32)> = None;
+    for (ti, t) in w.terrains.iter().enumerate() {
+        if t.kind != TerrainKind::Barrel {
+            continue;
+        }
+        let dx = t.pos.x - from.x;
+        let dy = t.pos.y - from.y;
+        let tt = ((dx * sx + dy * sy) / len2).clamp(0.0, 1.0);
+        let cx = dx - sx * tt;
+        let cy = dy - sy * tt;
+        let reach = t.radius + extra;
+        if cx * cx + cy * cy < reach * reach
+            && barrel_hit.is_none_or(|(_, bt)| tt < bt)
+        {
+            barrel_hit = Some((ti, tt));
+        }
+    }
+    let unit_hit = if !p.lobbed() {
+        first_hit(w, &p, from, to)
+    } else {
+        None
+    };
+    let unit_t = unit_hit.map(|(_, at)| {
+        if sx.abs() > 1e-6 {
+            ((at.x - from.x) / sx).clamp(0.0, 1.0)
+        } else if sy.abs() > 1e-6 {
+            ((at.y - from.y) / sy).clamp(0.0, 1.0)
+        } else {
+            0.0
+        }
+    });
+    let barrel_t = barrel_hit.map(|(_, t)| t);
+    let barrel_first = match (barrel_t, unit_t) {
+        (Some(bt), Some(ut)) => bt <= ut,
+        (Some(_), None) => true,
+        _ => false,
+    };
+    if barrel_first {
+        if let Some((ti, _)) = barrel_hit {
+            super::blasts::apply_barrel_shot(w, ti);
+        }
+        w.projectiles[i].alive = false;
+        return;
+    }
     if !p.lobbed()
-        && let Some((j, at)) = first_hit(w, &p, from, to)
+        && let Some((j, at)) = unit_hit
     {
+        w.stats.hits += 1;
         if p.plasma {
             burst(w, i, at);
             return;
