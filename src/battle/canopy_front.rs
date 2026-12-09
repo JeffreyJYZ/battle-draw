@@ -59,7 +59,10 @@ pub fn draw(sh: &mut Shape, snap: &Snapshot, order: &[usize]) {
             continue;
         };
         let t = &snap.terrains[rows[row].0];
-        let canopy = visuals::canopy_points(t.pos, t.radius * 2.0);
+        // The tree's own drawn frame, never a smaller canopy: the cut has to land where the
+        // leaves in the back pass are, or a climber is cut outside its tree.
+        let canopy =
+            visuals::canopy_points(t.pos, super::terrain_layer::prop_scale(t.kind, t.radius));
         let h = hole(&canopy, u);
         if h.len() >= 3 {
             rows[row].1.push(h);
@@ -68,7 +71,8 @@ pub fn draw(sh: &mut Shape, snap: &Snapshot, order: &[usize]) {
     }
     for (ti, holes, edges) in &rows {
         let t = &snap.terrains[*ti];
-        let canopy = visuals::canopy_points(t.pos, t.radius * 2.0);
+        let canopy =
+            visuals::canopy_points(t.pos, super::terrain_layer::prop_scale(t.kind, t.radius));
         if canopy.len() < 3 {
             continue;
         }

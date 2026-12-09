@@ -151,6 +151,18 @@ pub fn blocks(kind: TerrainKind) -> bool {
     matches!(kind, TerrainKind::Wall)
 }
 
+/// Distance between the stamps of a terrain stroke, px.
+///
+/// A ground layer is stamped at twice its footprint radius. The tree is a unit
+/// prop in the bundle (`unit_tree.js`) with its own `brushSpacing` 30, wider
+/// than its 5.5 footprint: at 2 radii a stroke of trees merges into a hedge.
+pub fn stamp_spacing(kind: TerrainKind) -> f32 {
+    match kind {
+        TerrainKind::Tree => 30.0,
+        _ => (terrain_radius(kind) * 2.0).max(6.0),
+    }
+}
+
 #[cfg(test)]
 #[path = "terrain_tests.rs"]
 mod tests;

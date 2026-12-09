@@ -137,11 +137,46 @@ fn the_three_layers_keep_their_own_masks() {
 
 #[test]
 fn a_prop_draws_its_own_silhouette_in_its_own_colour() {
-    // A tree is a prop, not a ground layer: one fill, its own green.
+    // A tree is a prop, not a ground layer: its mask in bark, then its canopy in leaf green.
     let f = fills(&rendered(vec![terrain(6, 100.0, 5.5)]));
-    assert_eq!(f.len(), 1, "a tree drew {} fills", f.len());
+    assert_eq!(f.len(), 2, "a tree drew {} fills", f.len());
     let tree = crate::battle::ground::terrain_color(crate::sim::terrain::TerrainKind::Tree);
-    assert!((f[0].0.g - tree.1).abs() < 1e-3, "a tree lost its green");
+    assert!((f[1].0.g - tree.1).abs() < 1e-3, "a tree lost its green");
+    assert!(
+        f[0].0.r > f[0].0.g && f[0].0.g > f[0].0.b,
+        "the trunk is not bark: {:?}",
+        f[0].0
+    );
+}
+
+/// One stamp reads as one tree: its canopy sits over its trunk at the reference's ratio, so a
+/// stroke at the bundle's spacing is a line of trees, not a hedge.
+#[test]
+fn a_tree_stamp_is_canopy_over_trunk_at_the_reference_ratio() {
+    let r = 5.5;
+    let sh = rendered(vec![terrain(6, 400.0, r)]);
+    let e = extents(&sh);
+    assert_eq!(e.len(), 2, "a tree is not two inks");
+    // The canopy is drawn in the tree's own frame, at its real width.
+    let want = crate::visuals::canopy_width() * r;
+    assert!(
+        (e[1].0 - want).abs() < 0.5,
+        "canopy {:.2} px, want {want:.2}",
+        e[1].0
+    );
+    // Canopy over trunk at the reference's ratio.
+    let ratio = e[1].0 / (2.0 * crate::visuals::TRUNK_BASE_R * r);
+    assert!(
+        (ratio - crate::visuals::canopy_trunk_ratio()).abs() < 0.05,
+        "stamp ratio {ratio:.2}, reference {:.2}",
+        crate::visuals::canopy_trunk_ratio()
+    );
+    // The reference's own numbers: a 2.56-radius canopy over a 0.5-wide trunk.
+    assert!(
+        (crate::visuals::canopy_trunk_ratio() - 5.04).abs() < 0.1,
+        "the extracted ratio moved: {:.2}",
+        crate::visuals::canopy_trunk_ratio()
+    );
 }
 
 /// Every fill's outline size, as `(width, height)`.

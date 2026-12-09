@@ -1,0 +1,128 @@
+//! End-to-end: the app built exactly as `main` builds it, driven only through the
+//! real pointer and key dispatch, through every screen and back.
+//!
+//! No window is opened: `App::headless_runtime` takes the same `AppSpec` `main` hands
+//! to `App::run` (the app fonts, `run::poll`, `run::on_key`, `app::view`) and swaps the
+//! event loop for Rune's headless renderer. Every press below is a queued input event
+//! dispatched by a frame, never a direct call into `AppState`.
+
+use crate::types::Screen;
+use rune::Key;
+
+#[path = "e2e_support.rs"]
+mod support;
+use support::*;
+
+#[test]
+fn the_player_journey_through_every_screen() {
+    let dir = std::env::temp_dir().join(format!("battle-draw-e2e-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let mut rt = app(dir.join("prefs.json"));
+    rt.frame(0.0);
+    step(&rt, Screen::Editor, "canvas");
+
+    // Draw with pointer down, move, up; twice, one squad a side.
+    draw_two_squads(&mut rt);
+    step(&rt, Screen::Editor, "canvas");
+
+    // A digit key picks the second chip of the Army row: Flamethrower.
+    text(&mut rt, "2");
+    assert_eq!(
+        rt.state.editor.selected_brush, 1,
+        "digit 2 picked the wrong chip"
+    );
+    step(&rt, Screen::Editor, "canvas");
+
+    // Enter starts a normal battle, which is never held.
+    press(&mut rt, Key::Enter);
+    step(&rt, Screen::Battle, "battle");
+    assert!(
+        rt.state.battle.as_ref().unwrap().started,
+        "a normal round starts on the drawing"
+    );
+    run_to_result(&mut rt);
+
+    // New battle is a real press on the result banner, and Enter is its shortcut.
+    rt.click("result-action-New battle");
+    step(&rt, Screen::Battle, "battle");
+
+    // Escape goes back to the editor.
+    press(&mut rt, Key::Escape);
+    step(&rt, Screen::Editor, "canvas");
+
+    // Team battle clears the drawing and holds the next round.
+    text(&mut rt, "t");
+    rt.frame(DT);
+    assert!(rt.state.editor.team_battle, "T did not toggle team mode");
+    assert!(
+        rt.state.editor.drawing.strokes.is_empty(),
+        "team mode must clear the drawing"
+    );
+    draw_two_squads(&mut rt);
+    press(&mut rt, Key::Enter);
+    step(&rt, Screen::Battle, "battle");
+    assert!(
+        !rt.state.battle.as_ref().unwrap().started,
+        "a team round comes up held"
+    );
+    assert!(has(&rt, "start"), "a held round must show Start");
+    press(&mut rt, Key::Enter);
+    assert!(
+        rt.state.battle.as_ref().unwrap().started,
+        "Enter must release the hold"
+    );
+
+    // Space pauses: the clock stops, the pill shows, and Period steps exactly one fixed tick.
+    press(&mut rt, Key::Text(" ".into()));
+    assert!(rt.state.paused, "Space did not pause");
+    assert!(has(&rt, "paused"), "the paused pill is not drawn");
+    step(&rt, Screen::Battle, "battle");
+    let before = rt.state.battle.as_ref().unwrap().world.time;
+    for _ in 0..3 {
+        rt.frame(DT);
+    }
+    assert_eq!(
+        rt.state.battle.as_ref().unwrap().world.time,
+        before,
+        "a paused round must not advance"
+    );
+    let ticks = rt.state.ticks;
+    text(&mut rt, ".");
+    let after = rt.state.battle.as_ref().unwrap().world.time;
+    assert!(
+        (after - before - 1.0 / 60.0).abs() < 1e-4,
+        "Period must step one tick: {before} -> {after}"
+    );
+    assert_eq!(rt.state.ticks, ticks + 1, "the tick counter must follow");
+
+    // M toggles mute and persists it once, on the isolated file.
+    let muted = rt.state.muted;
+    text(&mut rt, "m");
+    assert_eq!(rt.state.muted, !muted, "M did not toggle mute");
+    assert_eq!(
+        rt.state.mute_pref.writes(),
+        1,
+        "the toggle must persist once"
+    );
+
+    // Backquote toggles the stats block both ways.
+    text(&mut rt, "`");
+    assert!(
+        rt.state.editor.debug_stats.open(),
+        "Backquote did not open stats"
+    );
+    assert!(has(&rt, "stats"), "no stats block after Backquote");
+    text(&mut rt, "`");
+    assert!(
+        !rt.state.editor.debug_stats.open(),
+        "the second press must close stats"
+    );
+    assert!(!has(&rt, "stats"), "the closed block is still drawn");
+
+    // Unpause and fight the team round to its result, then back out.
+    press(&mut rt, Key::Text(" ".into()));
+    assert!(!rt.state.paused);
+    run_to_result(&mut rt);
+    press(&mut rt, Key::Escape);
+    step(&rt, Screen::Editor, "canvas");
+}
