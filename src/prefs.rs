@@ -35,6 +35,24 @@ use crate::audio::Engine;
 pub const APP_ID: &str = "battle-draw";
 pub const KEY: &str = "battle-draw:muted";
 
+#[cfg(test)]
+std::thread_local! {
+    /// Whether this thread has opened the real settings file, so a test can prove it did not.
+    static OPENED_DEFAULT: Cell<bool> = const { Cell::new(false) };
+}
+
+/// Whether this thread opened the user's real settings file. Tests only.
+#[cfg(test)]
+pub fn opened_default_path() -> bool {
+    OPENED_DEFAULT.with(Cell::get)
+}
+
+/// Forgets an earlier open on this thread, so one test's witness is its own.
+#[cfg(test)]
+pub fn reset_opened_default_path() {
+    OPENED_DEFAULT.with(|opened| opened.set(false));
+}
+
 /// The mute flag and the store behind it. `writes` counts store attempts, which is how
 /// a test proves the frame loop never persists anything.
 #[derive(Debug)]
@@ -46,6 +64,8 @@ pub struct MutePref {
 impl MutePref {
     /// The real settings file for this app.
     pub fn open() -> Self {
+        #[cfg(test)]
+        OPENED_DEFAULT.with(|opened| opened.set(true));
         Self::wrap(Prefs::open(APP_ID))
     }
 
@@ -146,3 +166,7 @@ impl AppState {
 #[cfg(test)]
 #[path = "prefs_tests.rs"]
 mod tests;
+
+#[cfg(test)]
+#[path = "prefs_store_tests.rs"]
+mod store_tests;

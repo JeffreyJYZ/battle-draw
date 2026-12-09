@@ -117,8 +117,7 @@ impl EditorFields {
     /// Empties the canvas as one undoable step.
     pub fn clear(&mut self) {
         self.history.clear(&mut self.drawing);
-        self.current_stroke = None;
-        self.last_erase = None;
+        self.forget_in_flight();
     }
 
     /// Appends `stroke` to the drawing as a recorded, undoable step. The real path is the
@@ -132,7 +131,7 @@ impl EditorFields {
     pub fn undo(&mut self) -> bool {
         let changed = self.history.undo(&mut self.drawing);
         if changed {
-            self.current_stroke = None;
+            self.forget_in_flight();
         }
         changed
     }
@@ -141,9 +140,17 @@ impl EditorFields {
     pub fn redo(&mut self) -> bool {
         let changed = self.history.redo(&mut self.drawing);
         if changed {
-            self.current_stroke = None;
+            self.forget_in_flight();
         }
         changed
+    }
+
+    /// Drops the transient gesture state: a half-drawn stroke, and the sweep's last point.
+    /// A stale sweep point would make the next erase cut the segment between the pre-undo
+    /// anchor and the pointer, a path the pointer never crossed.
+    fn forget_in_flight(&mut self) {
+        self.current_stroke = None;
+        self.last_erase = None;
     }
 
     /// Units this drawing would spawn, counted the way the sim stamps them.
@@ -197,3 +204,7 @@ pub fn view(s: &EditorState, cx: &mut Cx<EditorState>) -> El {
 
 #[cfg(test)]
 mod tests;
+
+#[cfg(test)]
+#[path = "undo_redo_tests.rs"]
+mod undo_redo_tests;
