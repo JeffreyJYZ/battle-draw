@@ -134,6 +134,32 @@ impl Engine {
         self.mixer.try_lock().map(|m| m.played()).unwrap_or(0)
     }
 
+    #[cfg(test)]
+    pub fn set_recording(&self, on: bool) {
+        if let Ok(mut m) = self.mixer.try_lock() {
+            m.set_recording(on);
+        }
+    }
+
+    #[cfg(test)]
+    pub fn started_voices(&self) -> Vec<(Option<String>, String, f32)> {
+        self.mixer
+            .try_lock()
+            .map(|m| {
+                m.started_voices()
+                    .iter()
+                    .map(|v| {
+                        (
+                            v.voice.map(|n| format!("{n:?}")),
+                            format!("{:?}", v.preset),
+                            v.pan,
+                        )
+                    })
+                    .collect()
+            })
+            .unwrap_or_default()
+    }
+
     pub fn enabled(&self) -> bool {
         self.enabled
     }
@@ -159,6 +185,10 @@ mod coverage;
 #[cfg(test)]
 #[path = "audio/tests/route.rs"]
 mod route_tests;
+
+#[cfg(test)]
+#[path = "audio/tests/route_battle.rs"]
+mod route_battle;
 
 #[cfg(test)]
 #[path = "audio/tests/pan.rs"]
