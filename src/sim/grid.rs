@@ -40,14 +40,17 @@ impl FieldGrid {
     /// [`over`](Self::over) widened by `margin` px on every side, so a field
     /// read near the edge is not cut by its own window's shore.
     pub fn around(pos: Vec2, radius: f32, margin: f32) -> Self {
-        let r = radius.max(0.0) + margin.max(0.0);
+        // A local window past this is all interior: the shore distance
+        // saturates after three cells, so more cells carry no information and
+        // only cost memory.
+        let r = radius.clamp(0.0, MAX_LOCAL_RADIUS) + margin.max(0.0);
         let x0 = tile(pos.x - r);
         let y0 = tile(pos.y - r);
         Self {
             x0,
             y0,
-            cols: (tile(pos.x + r) - x0 + 1).max(1) as usize,
-            rows: (tile(pos.y + r) - y0 + 1).max(1) as usize,
+            cols: (tile(pos.x + r) as i64 - x0 as i64 + 1).max(1) as usize,
+            rows: (tile(pos.y + r) as i64 - y0 as i64 + 1).max(1) as usize,
         }
     }
 
@@ -73,9 +76,11 @@ impl FieldGrid {
 
     /// The cell holding `p`, if the lattice covers it.
     pub fn index(&self, p: Vec2) -> Option<usize> {
-        let c = tile(p.x) - self.x0;
-        let r = tile(p.y) - self.y0;
-        if c < 0 || r < 0 || c >= self.cols as i32 || r >= self.rows as i32 {
+        // i64 for the same reason as [`span`]: a saturated `tile` minus an
+        // opposite-saturated origin would overflow i32.
+        let c = tile(p.x) as i64 - self.x0 as i64;
+        let r = tile(p.y) as i64 - self.y0 as i64;
+        if c < 0 || r < 0 || c >= self.cols as i64 || r >= self.rows as i64 {
             None
         } else {
             Some(r as usize * self.cols + c as usize)
@@ -86,10 +91,12 @@ impl FieldGrid {
     /// `(col0, row0, cols, rows)`, clamped to the lattice.
     pub fn window(&self, pos: Vec2, radius: f32) -> (usize, usize, usize, usize) {
         let r = radius.max(0.0);
-        let c0 = (tile(pos.x - r) - self.x0).clamp(0, self.cols as i32) as usize;
-        let r0 = (tile(pos.y - r) - self.y0).clamp(0, self.rows as i32) as usize;
-        let c1 = (tile(pos.x + r) - self.x0 + 1).clamp(0, self.cols as i32) as usize;
-        let r1 = (tile(pos.y + r) - self.y0 + 1).clamp(0, self.rows as i32) as usize;
+        // i64: an infinite or absurd radius saturates `tile` at the i32 bounds,
+        // and the subtraction in i32 would overflow.
+        let c0 = span(pos.x - r, self.x0, self.cols, 0);
+        let r0 = span(pos.y - r, self.y0, self.rows, 0);
+        let c1 = span(pos.x + r, self.x0, self.cols, 1);
+        let r1 = span(pos.y + r, self.y0, self.rows, 1);
         (c0, r0, c1.saturating_sub(c0), r1.saturating_sub(r0))
     }
 
@@ -102,6 +109,15 @@ impl FieldGrid {
 
 fn tile(v: f32) -> i32 {
     (v / TILE).floor() as i32
+}
+
+/// A local lattice never spans more than this radius: the shore distance
+/// saturates after three cells, so a bigger window is all interior.
+const MAX_LOCAL_RADIUS: f32 = 1024.0;
+
+/// `tile(v)` as an offset from `base`, clamped to `0..=n` and shifted by `plus`.
+fn span(v: f32, base: i32, n: usize, plus: i64) -> usize {
+    (tile(v) as i64 - base as i64 + plus).clamp(0, n as i64) as usize
 }
 
 fn tiles(v: f32) -> usize {
