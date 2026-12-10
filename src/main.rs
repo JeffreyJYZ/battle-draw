@@ -44,6 +44,9 @@ fn app_spec() -> AppSpec<app::AppState> {
             ("terrain-field", demo::scene_terrain_field),
             ("paused-editor", demo::scene_paused_editor),
             ("moved-palette", demo::scene_moved_palette),
+            ("cursor", demo::scene_cursor),
+            ("cursor-max", demo::scene_cursor_max),
+            ("cursor-wall", demo::scene_cursor_wall),
         ],
         // Luckiest Guy for the wordmark, title and result banner; Roboto for body text
         // (`ui::theme::DISPLAY`).

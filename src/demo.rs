@@ -316,6 +316,9 @@ pub enum SnapState {
     TerrainEditor,
     TerrainField,
     MovedPalette,
+    Cursor,
+    CursorMax,
+    CursorWall,
 }
 
 impl SnapState {
@@ -329,6 +332,9 @@ impl SnapState {
             "terrain-editor" => Some(Self::TerrainEditor),
             "terrain-field" => Some(Self::TerrainField),
             "moved-palette" => Some(Self::MovedPalette),
+            "cursor" => Some(Self::Cursor),
+            "cursor-max" => Some(Self::CursorMax),
+            "cursor-wall" => Some(Self::CursorWall),
             _ => None,
         }
     }
@@ -395,6 +401,21 @@ pub fn snap_state(state: SnapState) -> AppState {
                 .strokes
                 .push(app::stroke(0, 200.0, 420.0, 320.0));
             s.editor.palette_pos = Some((820.0, 90.0));
+            s
+        }
+        SnapState::Cursor => {
+            let mut s = AppState::headless();
+            scene_cursor(&mut s);
+            s
+        }
+        SnapState::CursorMax => {
+            let mut s = AppState::headless();
+            scene_cursor_max(&mut s);
+            s
+        }
+        SnapState::CursorWall => {
+            let mut s = AppState::headless();
+            scene_cursor_wall(&mut s);
             s
         }
     }
@@ -499,6 +520,30 @@ pub fn scene_team(s: &mut AppState) {
     s.start_battle();
 }
 
+/// A cursor over the empty canvas, so the brush ring renders at the current size
+/// and tool without a real pointer. The size and tool come from the state's own
+/// `brush_size` / `selected_brush`, which the scene leaves at their defaults.
+pub fn scene_cursor(s: &mut AppState) {
+    s.editor.cursor = crate::editor::BrushCursor::at(true, 640.0, 360.0);
+}
+
+/// The largest brush size, default (non-wall) tool.
+pub fn scene_cursor_max(s: &mut AppState) {
+    s.editor.brush_size = crate::ui::theme::MAX_BRUSH_SIZE;
+    s.editor.cursor = crate::editor::BrushCursor::at(true, 640.0, 360.0);
+}
+
+/// The wall tool at the largest brush size, so the ring shows the 0.75 factor.
+pub fn scene_cursor_wall(s: &mut AppState) {
+    s.editor.brush_size = crate::ui::theme::MAX_BRUSH_SIZE;
+    s.editor.selected_brush = 22;
+    s.editor.cursor = crate::editor::BrushCursor::at(true, 640.0, 360.0);
+}
+
 #[cfg(test)]
 #[path = "demo_tests.rs"]
 mod tests;
+
+#[cfg(test)]
+#[path = "ring_capture_tests.rs"]
+mod ring_capture_tests;
