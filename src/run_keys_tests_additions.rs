@@ -78,7 +78,7 @@ fn the_editors_own_keys_act_once() {
     let before = snap(&rt);
     text(&mut rt, "t");
     rt.frame(DT);
-    only_on("editor", &before, &snap(&rt), &["team", "strokes"]);
+    only_on("editor", &before, &snap(&rt), &["team"]);
     assert!(rt.state.editor.team_battle, "T must toggle team mode");
 
     let mut rt = editor();
