@@ -7,6 +7,7 @@
 //! unit it covers leaves the field.
 
 use super::{BrushCursor, EditorState, sweep};
+use crate::sim::terrain;
 use crate::types::{Stroke, Vec2};
 use crate::ui::theme;
 
@@ -23,7 +24,7 @@ pub fn on_drag(st: &mut EditorState, d: &mut rune::Drag, tx: &mut rune::Tx) {
                 let brush = st.selected_brush as u32;
                 st.current_stroke = Some(Stroke {
                     points: vec![Vec2 { x: d.x, y: d.y }],
-                    width: st.brush_size,
+                    width: stroke_width(st),
                     brush,
                 });
             }
@@ -81,16 +82,46 @@ pub fn erase_near(st: &mut EditorState, x: f32, y: f32) {
     sweep::erase_drawing(st, x, y);
 }
 
-/// Wheel over the canvas resizes the brush by one step.
+/// Wheel over the canvas resizes the brush by the reference's multiplicative law:
+/// `radius * exp(0.0015 * -deltaY)` clamped to the ring's range (`c3:9471-9477`). A
+/// multiplicative step keeps the ratio constant whatever the size, where an additive step
+/// would move a small brush and a large one by the same amount.
 pub fn on_wheel(st: &mut EditorState, dy: f32, tx: &mut rune::Tx) -> bool {
-    let delta = if dy > 0.0 {
-        -theme::BRUSH_SCROLL_STEP
-    } else {
-        theme::BRUSH_SCROLL_STEP
-    };
-    st.brush_size = (st.brush_size + delta).clamp(theme::MIN_BRUSH_SIZE, theme::MAX_BRUSH_SIZE);
+    st.brush_size = wheel_size(st.brush_size, dy);
     tx.live_only();
     true
+}
+
+/// The size one wheel event produces, clamped to the ring's range. Split out so the law can be
+/// tested without a `Tx`.
+pub fn wheel_size(size: f32, dy: f32) -> f32 {
+    (size * (0.0015 * -dy).exp()).clamp(theme::MIN_BRUSH_SIZE, theme::MAX_BRUSH_SIZE)
+}
+
+/// The width the selected tool paints at: the wall brush paints at
+/// `theme::WALL_BRUSH_FACTOR` of the size (`c3:9427`, `:9539`).
+pub fn stroke_width(st: &EditorState) -> f32 {
+    if is_wall_brush(st) {
+        st.brush_size * theme::WALL_BRUSH_FACTOR
+    } else {
+        st.brush_size
+    }
+}
+
+/// The cursor ring's diameter: it shows the wall tool's smaller stroke, and the eraser keeps
+/// the full size (`c3:9704-9705`).
+pub fn ring_diameter(st: &EditorState) -> f32 {
+    if !st.shows_erase_ring() && is_wall_brush(st) {
+        st.brush_size * theme::WALL_BRUSH_FACTOR
+    } else {
+        st.brush_size
+    }
+}
+
+/// Whether the currently selected brush is the wall tool, which paints at
+/// `theme::WALL_BRUSH_FACTOR` of the brush size.
+fn is_wall_brush(st: &EditorState) -> bool {
+    terrain::kind_for_brush(st.selected_brush as u32) == Some(terrain::TerrainKind::Wall)
 }
 
 #[cfg(test)]
@@ -161,5 +192,93 @@ mod tests {
         set_cursor(&mut s, 42.0, 84.0, &mut tx);
         assert!(s.cursor.visible);
         assert_eq!((s.cursor.x, s.cursor.y), (42.0, 84.0));
+    }
+
+    #[test]
+    fn a_delta_of_100_multiplies_by_exp_neg_0_15() {
+        let mut s = EditorState::new();
+        s.brush_size = 28.0;
+        let mut tx = rune::Tx::default();
+        on_wheel(&mut s, 100.0, &mut tx);
+        let expected = 28.0 * (0.0015_f32 * -100.0).exp();
+        assert!(
+            (s.brush_size - expected).abs() < 1e-3,
+            "got {}",
+            s.brush_size
+        );
+    }
+
+    #[test]
+    fn two_deltas_of_50_are_not_an_additive_100() {
+        // Multiplicative law: two +50 deltas compose to exp(-0.15), which is the same
+        // factor as one +100, but the intermediate is not an additive step.
+        let mut s = EditorState::new();
+        s.brush_size = 28.0;
+        let mut tx = rune::Tx::default();
+        on_wheel(&mut s, 50.0, &mut tx);
+        let mid = s.brush_size;
+        on_wheel(&mut s, 50.0, &mut tx);
+        let two = s.brush_size;
+        let mut t = EditorState::new();
+        t.brush_size = 28.0;
+        on_wheel(&mut t, 100.0, &mut tx);
+        assert!((two - t.brush_size).abs() < 1e-3);
+        // The intermediate is not a fixed additive step away from the start.
+        assert!((mid - 28.0).abs() > 1e-3);
+    }
+
+    #[test]
+    fn repeated_large_deltas_clamp_to_320_and_8() {
+        let mut s = EditorState::new();
+        s.brush_size = 28.0;
+        let mut tx = rune::Tx::default();
+        for _ in 0..10 {
+            on_wheel(&mut s, -1000.0, &mut tx);
+        }
+        assert_eq!(s.brush_size, theme::MAX_BRUSH_SIZE);
+        assert_eq!(theme::MAX_BRUSH_SIZE, 320.0);
+        for _ in 0..10 {
+            on_wheel(&mut s, 1000.0, &mut tx);
+        }
+        assert_eq!(s.brush_size, theme::MIN_BRUSH_SIZE);
+        assert_eq!(theme::MIN_BRUSH_SIZE, 8.0);
+    }
+
+    #[test]
+    fn a_wall_stroke_stores_0_75_of_the_brush_size() {
+        // `Drag` has private fields, so the width rule is tested through the function the drag
+        // path uses rather than by building an event.
+        let mut s = EditorState::new();
+        s.selected_brush = 22;
+        s.brush_size = 28.0;
+        assert!((stroke_width(&s) - 28.0 * theme::WALL_BRUSH_FACTOR).abs() < 1e-6);
+        // A soldier stroke keeps the full size.
+        s.selected_brush = 0;
+        assert!((stroke_width(&s) - 28.0).abs() < 1e-6);
+    }
+
+    #[test]
+    fn the_wall_ring_shows_its_smaller_stroke_and_the_eraser_does_not() {
+        let mut s = EditorState::new();
+        s.brush_size = 28.0;
+        s.selected_brush = 22;
+        assert!((ring_diameter(&s) - 21.0).abs() < 1e-6, "wall ring is 0.75");
+        s.selected_brush = 0;
+        assert!(
+            (ring_diameter(&s) - 28.0).abs() < 1e-6,
+            "a soldier ring is full size"
+        );
+        s.selected_brush = 22;
+        s.erasing = true;
+        assert!(
+            (ring_diameter(&s) - 28.0).abs() < 1e-6,
+            "the eraser keeps the full size"
+        );
+    }
+
+    #[test]
+    fn the_default_brush_is_28_points_across() {
+        assert_eq!(EditorState::new().brush_size, 28.0);
+        assert_eq!(theme::DEFAULT_BRUSH_SIZE, 28.0);
     }
 }
