@@ -1,8 +1,8 @@
 //! Editor preview vs field for terrain: sprite count equals spawned prop count.
 
+use crate::editor::canvas::stroke_sprites;
 use crate::sim::spawn::spawn_terrain;
 use crate::types::{Drawing, Stroke, Vec2};
-use crate::editor::canvas::stroke_sprites;
 
 #[test]
 fn terrain_preview_count_matches_spawned_props() {
@@ -33,8 +33,14 @@ fn terrain_brushes_each_get_their_own_count_row() {
     for (i, brush) in (22u32..=28).enumerate() {
         s.editor.drawing.strokes.push(crate::types::Stroke {
             points: vec![
-                crate::types::Vec2 { x: 100.0, y: 120.0 + i as f32 * 80.0 },
-                crate::types::Vec2 { x: 900.0, y: 120.0 + i as f32 * 80.0 },
+                crate::types::Vec2 {
+                    x: 100.0,
+                    y: 120.0 + i as f32 * 80.0,
+                },
+                crate::types::Vec2 {
+                    x: 900.0,
+                    y: 120.0 + i as f32 * 80.0,
+                },
             ],
             width: 12.0,
             brush,
@@ -78,9 +84,7 @@ fn terrain_preview_empty_stroke_spawns_nothing() {
             brush,
         };
         assert_eq!(stroke_sprites(&st), 0);
-        let d = Drawing {
-            strokes: vec![st],
-        };
+        let d = Drawing { strokes: vec![st] };
         assert!(spawn_terrain(&d).is_empty());
     }
 }

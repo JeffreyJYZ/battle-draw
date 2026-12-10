@@ -53,7 +53,12 @@ pub fn canvas_shape(strokes: &[Stroke], current: Option<&Stroke>, w: f32, h: f32
 /// terrain entry, minus the world-level water/ice fields the editor does not
 /// carry; those fall back to the per-footprint path the field uses when no
 /// neighbour exists.
-fn snap_terrain(kind: terrain::TerrainKind, pos: crate::types::Vec2, radius: f32, _width: f32) -> crate::sim::snapshot::SnapTerrain {
+fn snap_terrain(
+    kind: terrain::TerrainKind,
+    pos: crate::types::Vec2,
+    radius: f32,
+    _width: f32,
+) -> crate::sim::snapshot::SnapTerrain {
     use crate::sim::snapshot::SnapTerrain;
     use crate::sim::terrain::Terrain;
     // Construct a sim Terrain to ask for its water cells / ice sheet, the same
@@ -164,12 +169,15 @@ pub fn draw_stroke(sh: &mut Shape, st: &Stroke) {
         };
         let stamps = spawn::stamp_points(st, spacing, budget);
         match kind {
-            terrain::TerrainKind::Wall | terrain::TerrainKind::Water | terrain::TerrainKind::Ice => {
+            terrain::TerrainKind::Wall
+            | terrain::TerrainKind::Water
+            | terrain::TerrainKind::Ice => {
                 // Use the field's own draw path (shaded wall, water union, ice sheet)
                 // via a snapshot of this stroke's stamps, so the preview matches.
                 let mut snap = crate::sim::snapshot::Snapshot::default();
                 for (pt, _) in &stamps {
-                    snap.terrains.push(snap_terrain(kind, *pt, radius, st.width));
+                    snap.terrains
+                        .push(snap_terrain(kind, *pt, radius, st.width));
                 }
                 crate::battle::terrain_layer::draw(sh, &snap, 0.0);
             }
