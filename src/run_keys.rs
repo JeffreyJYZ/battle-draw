@@ -186,7 +186,8 @@ pub fn step_once(s: &mut AppState) -> bool {
 /// The field sweep: erase cuts the drawing and frees the units a held round already holds
 /// (`eraseCircle`, `c3e6031.pretty.js:6959-6969`); a started round's units have left the field.
 pub fn erase_field(s: &mut AppState, x: f32, y: f32) {
-    let reach = s.editor.brush_size * 0.5;
+    // Full brush radius, as in sweep::erase_drawing (`c3:9679`).
+    let reach = s.editor.brush_size;
     let circles = editor::sweep::erase_drawing(s, x, y);
     let Some(b) = s.battle.as_mut() else {
         return;

@@ -54,7 +54,10 @@ pub fn erase_units(units: &mut [Unit], centre: Vec2, radius: f32) -> usize {
 /// One call is one undo step, however many circles the drag covered, and the sweep starts where
 /// the previous call ended so a fast drag leaves no gap between two pointer events.
 pub fn erase_drawing(s: &mut EditorState, x: f32, y: f32) -> Vec<Vec2> {
-    let reach = s.brush_size * 0.5;
+    // `brush_size` is a radius (pointer.rs:103-114), and the bundle erases with
+    // the full `this.radius` (`c3e6031.pretty.js:9679` eraseCircle(x, y, radius)).
+    // Halving it let a jittered stamp's circle miss the ink line entirely.
+    let reach = s.brush_size;
     let to = Vec2 { x, y };
     let from = s.last_erase.unwrap_or(to);
     s.last_erase = Some(to);

@@ -163,7 +163,7 @@ fn erasing_a_held_field_frees_the_units_in_the_circle() {
         after_ink < before_ink,
         "the drawing must lose the ink the circle covered: {before_ink} then {after_ink}"
     );
-    let reach = s.editor.brush_size * 0.5;
+    let reach = s.editor.brush_size;
     let stamps = crate::sim::spawn::spawn_units(&s.editor.drawing, 0);
     assert!(!stamps.is_empty(), "the rest of the line must still spawn");
     assert!(
