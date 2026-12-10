@@ -311,6 +311,8 @@ pub enum SnapState {
     Paused,
     Stats,
     Team,
+    Drawn,
+    PausedEditor,
 }
 
 impl SnapState {
@@ -319,6 +321,8 @@ impl SnapState {
             "paused" => Some(Self::Paused),
             "stats" => Some(Self::Stats),
             "team" => Some(Self::Team),
+            "drawn" => Some(Self::Drawn),
+            "paused-editor" => Some(Self::PausedEditor),
             _ => None,
         }
     }
@@ -337,6 +341,23 @@ pub fn snap_state(state: SnapState) -> AppState {
             s
         }
         SnapState::Team => demo_state(true),
+        SnapState::Drawn => {
+            let mut s = AppState::headless();
+            for (brush, x0, x1, y) in [
+                (0u32, 200.0f32, 420.0f32, 320.0f32),
+                (0, 860.0, 1080.0, 320.0),
+                (2, 240.0, 380.0, 430.0),
+                (2, 900.0, 1040.0, 430.0),
+            ] {
+                s.editor.drawing.strokes.push(app::stroke(brush, x0, x1, y));
+            }
+            s
+        }
+        SnapState::PausedEditor => {
+            let mut s = AppState::headless();
+            s.paused = true;
+            s
+        }
     }
 }
 
@@ -383,6 +404,21 @@ pub fn scene_stats(s: &mut AppState) {
     *s = rt.state;
     s.editor.debug_stats.record_drawn(n);
     s.editor.debug_stats.toggle();
+}
+
+pub fn scene_drawn(s: &mut AppState) {
+    for (brush, x0, x1, y) in [
+        (0u32, 200.0f32, 420.0f32, 320.0f32),
+        (0, 860.0, 1080.0, 320.0),
+        (2, 240.0, 380.0, 430.0),
+        (2, 900.0, 1040.0, 430.0),
+    ] {
+        s.editor.drawing.strokes.push(app::stroke(brush, x0, x1, y));
+    }
+}
+
+pub fn scene_paused_editor(s: &mut AppState) {
+    s.paused = true;
 }
 
 pub fn scene_team(s: &mut AppState) {

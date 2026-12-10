@@ -41,8 +41,15 @@ pub fn panel_height(rows: usize) -> f32 {
 
 /// The bottom-left counts panel.
 pub fn counts_panel(snap: &Snapshot, viewport: (f32, f32)) -> El {
+    counts_panel_with(counts(snap).as_slice(), viewport)
+}
+
+/// The bottom-left counts panel, built from an already-computed per-brush count list
+/// (brush id, count), heaviest first. Used by the editor, whose counts come from the
+/// drawing's strokes rather than a live snapshot.
+pub fn counts_panel_with(counts: &[(u32, u32)], viewport: (f32, f32)) -> El {
     let p = t::palette();
-    let all = counts(snap);
+    let all = counts;
     let mut panel = col()
         .key("counts")
         .role("status")
@@ -69,6 +76,21 @@ pub fn counts_panel(snap: &Snapshot, viewport: (f32, f32)) -> El {
         );
     }
     panel
+}
+
+/// Alias for [`counts_panel_with`].
+pub fn counts_panel_for(counts: &[(u32, u32)], viewport: (f32, f32)) -> El {
+    counts_panel_with(counts, viewport)
+}
+
+/// Alias for [`counts_panel_with`].
+pub fn counts_panel_from_counts(counts: &[(u32, u32)], viewport: (f32, f32)) -> El {
+    counts_panel_with(counts, viewport)
+}
+
+/// Alias for [`counts_panel_with`].
+pub fn counts_panel_counts(counts: &[(u32, u32)], viewport: (f32, f32)) -> El {
+    counts_panel_with(counts, viewport)
 }
 
 fn count_row(brush: u32, n: u32, ink: Color, muted: Color) -> El {

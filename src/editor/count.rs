@@ -64,6 +64,25 @@ pub fn drawing_unit_count(drawing: &Drawing) -> u32 {
     drawing.strokes.iter().map(stroke_units).sum()
 }
 
+/// Per-brush unit counts the drawing would spawn, sorted heaviest first (ties by brush id),
+/// matching the battle counts panel's order.
+pub fn drawing_unit_counts(drawing: &Drawing) -> Vec<(u32, u32)> {
+    let mut per: Vec<(u32, u32)> = Vec::new();
+    for stroke in &drawing.strokes {
+        let n = stroke_units(stroke);
+        if n == 0 {
+            continue;
+        }
+        let id = stroke.brush;
+        match per.iter_mut().find(|(b, _)| *b == id) {
+            Some((_, c)) => *c += n,
+            None => per.push((id, n)),
+        }
+    }
+    per.sort_by(|a, b| b.1.cmp(&a.1).then(a.0.cmp(&b.0)));
+    per
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
