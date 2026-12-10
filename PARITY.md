@@ -10,12 +10,12 @@ Status: **match** behaviour agrees; **differs** present but divergent; **missing
 
 | Status | Count |
 |---|---|
-| match | 85 |
-| differs | 12 |
+| match | 86 |
+| differs | 13 |
 | missing | 1 |
 | invented | 1 |
 
-99 rows. Of the 13 differs or missing rows, the buckets are: accepted divergence 5, accepted by the feature-complete rule 8, open 0 (section 3).
+101 rows. Of the 14 differs or missing rows, the buckets are: accepted divergence 5, accepted by the feature-complete rule 9, open 0 (section 3).
 
 ## 2. Feature parity
 
@@ -120,6 +120,8 @@ Status: **match** behaviour agrees; **differs** present but divergent; **missing
 | 97 | Editor counts pill | match | `editor/count.rs:35-84`, `editor/chrome.rs:25-28`, `editor/mod.rs` | `1b` counts pill | per-brush, sorted heaviest-first, hidden when empty (`chrome.rs:25-28` `if s.has_units()`); count equals sim spawn (`count.rs:106-122`) |
 | 98 | Paused pill on the editor | match | `editor/mod.rs:232-233`, `battle/chrome.rs:129-149` | `1b` `#paused` | reuses the battle paused pill at `PAUSED_Y` 52.0 (`chrome.rs:23`) while un-teamed |
 | 99 | Chip hover tooltip | match | `ui/palette.rs:161-220` | `1b` `.tool-tip` | name plus digit for slots 1..9 (`palette.rs:166-171`), white tool-tip, 1 px `#e7e7e7` border, 8 px rotated arrow, digit in muted ink; takes no pointer (`palette.rs:300-325`) |
+| 100 | Editor preview paints the army it will spawn | match | `editor/canvas.rs:149-200`, `editor/count.rs:16`, `sim/spawn.rs` | `c3:9438-9600`, `:10535-10536` | each stroke stamps the units the spawner makes, from `spawn::stamp_points` and `spawn::stroke_area` rather than copied numbers, so a preview count equals the spawned count (`canvas.rs:294`, `terrain_preview_tests.rs:8`); geometry cached per committed stroke (200 strokes 0.58 ms, 500 strokes 1.68 ms, 4000 strokes 17.7 ms at 31041 units, recorded out of scope) |
+| 101 | Editor terrain preview | differs | `editor/canvas.rs:120-190` | `c3:9427`, `:9539`, `:9704-9712` | size follows the field's rule (stroke width or half the kind's silhouette), colours through `battle::ground::terrain_color`, trees as bark under canopy, and wall, water and ice drawn through `battle::terrain_layer::draw` (`canvas.rs:182`); differs where the field's own state is absent: ice cracks fall back to the sheet's mean level because the editor has no `World` (`snapshot_rebuild.rs:92`), and water crests are sampled at `t = 0`, so they are static in the preview |
 
 ## 3. Buckets for the differs and missing rows
 
@@ -178,6 +180,7 @@ Status: **match** behaviour agrees; **differs** present but divergent; **missing
 8. **The Dragon's leap pose is approximated at the jaw cut and the tail/head bend** (row 88) - accepted by the rule: all five channels are drawn, and only the shader's composite details differ.
 9. **The contact shadow is a four-fill ellipse stack at about half the reference's darkest alpha** (row 93) - accepted by the rule: the shader's radial falloff has no Shape primitive (linear gradients only), and the extent is measured from the screenshot.
 10. **The result plot gives up 20 of its 180 points** (row 95) - accepted by the rule: the cap and two gap trims keep every tile inside the card at 1280x720, where the reference scrolls.
+11. **The editor's terrain preview cannot show battle-time state** (row 101) - accepted by the rule: ice cracks and animated water crests need the round's own `World`, and the preview draws the same geometry, colours and shading the field draws, from the same `terrain_layer::draw`.
 
 ## 7. Blocked fields and primitives
 
