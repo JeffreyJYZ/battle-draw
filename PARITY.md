@@ -1,6 +1,6 @@
 # Battle Draw - feature parity audit
 
-Reference: `docs/research/assets/c3e6031.pretty.js` (game), `docs/research/assets/1ba73cf.js` (page/CSS), `docs/research/assets/module527.txt` (ant module), `docs/research/data/*`. Ours: `src/`, read at `origin/main` `5cda094567649bb43915f47bc41557a1335d75a6`, the tip fetched for this audit (`git fetch origin main` then `git rev-parse origin/main`); the checkout is `6805edc0f6d07f9d68058a92acedb9616685d2ec` on `main`, a descendant whose only change over the tip is `AGENTS.md` (one docs line), clean, so the code read is the tip's. The previous audit's tip was `293b72c`; since then `4bdb5ee` (demo window, result fit) and `5cda094` (field scale, ground, chrome, result cap) landed, and every row they touch is re-read below while every other row's code is byte-identical, its citation carried forward from the previous audit.
+Reference: `docs/research/assets/c3e6031.pretty.js` (game), `docs/research/assets/1ba73cf.js` (page/CSS), `docs/research/assets/module527.txt` (ant module), `docs/research/data/*`. Ours: `src/`, read at `87c7a759e0564295cda1b33f97450fef69f81f3e`, PR #44's head, which is the tip audited for this pass and whose tree `062a25607ca9ec23a12b7387a5f0a2771cfd8ffe` is byte-identical to `origin/main` `97f54cd8c8532d81ec3b560c3ddd95d83a671c6e` after the squash merge (verified with `git rev-parse 87c7a75^{tree} origin/main^{tree}`). The previous audit's tip was `5cda094`; since then `96b9add` (editor counts pill and paused pill), `e6e4cf2` (editor stamps the spawned army and caches its geometry) and `610be01` (chip tooltips and the brush ring's fill) landed, and every row they touch is re-read below while every other row's code is byte-identical, its citation carried forward from the previous audit.
 
 Read-only: no code edited, nothing built or run; every test claim below is a reading of the test's code. Bundle paths relative to `docs/research/assets/`; `c3` = `c3e6031.pretty.js`, `1b` = `1ba73cf.js`, `m527` = `module527.txt`.
 
@@ -10,12 +10,12 @@ Status: **match** behaviour agrees; **differs** present but divergent; **missing
 
 | Status | Count |
 |---|---|
-| match | 81 |
+| match | 85 |
 | differs | 12 |
 | missing | 1 |
 | invented | 1 |
 
-95 rows. Of the 13 differs or missing rows, the buckets are: accepted divergence 5, accepted by the feature-complete rule 8, open 0 (section 3).
+99 rows. Of the 13 differs or missing rows, the buckets are: accepted divergence 5, accepted by the feature-complete rule 8, open 0 (section 3).
 
 ## 2. Feature parity
 
@@ -95,7 +95,7 @@ Status: **match** behaviour agrees; **differs** present but divergent; **missing
 | 72 | Undo/redo strokes | invented | `editor/history.rs`, `keys.rs:44-53` | zero `undo`/`ctrlKey` in `c3` | kept by user |
 | 73 | Draw/erase/wheel/C/Tab | match | `editor/pointer.rs`, `keys.rs:19-56` | `1b` hint, `c3:6959-6969` | bindings agree |
 | 74 | Erase as field sweep | match | `run_keys.rs:144`, `editor/sweep.rs:37-90` | `c3:6959-6969` | circle walk, cohort recount |
-| 75 | Brush cursor ring | match | `editor/cursor.rs`, `theme.rs:59-61` | `1b` `#brush`, `.erasing` | dashed erase ring |
+| 75 | Brush cursor ring | match | `editor/cursor.rs:58-76`, `theme.rs:59-61` | `1b` `#brush`, `.erasing` | dashed erase ring; fill brush colour at 7% (alpha 0.07) while drawing and eraser red at 6% (alpha 0.06) while erasing (`cursor.rs:68-76`); the reference also sets `#brush.visible{opacity:.8}` |
 | 76 | Start pill style | match | `battle/chrome.rs:52-75` | `1b` `#start`, `.big-button` | fill/ink/type agree |
 | 77 | Fonts and theme | match | `ui/theme.rs:63-88` | `1b` Luckiest Guy + Roboto | fonts bundled, palette asserted |
 | 78 | Determinism and 5000x600 | match | `sim/battle_tests_sim.rs` | `REPORT.md` | code read, not run |
@@ -116,6 +116,10 @@ Status: **match** behaviour agrees; **differs** present but divergent; **missing
 | 93 | Unit contact shadow | differs | `battle/ground.rs:75-87`, `battle/field.rs:142` | `c3:22213` (shape 9: `(1-smoothstep(0.5,1.5,\|p\|))*0.3`) | four flat ellipse fills from the rim in, compositing to 0.144 at the centre against the shader's radial 0.3; spread 0.97 and depth 0.13 of the quad are measured from `05-battle-drawing.png` (~50 x 7 px at radius 8.63) |
 | 94 | Terrain prop drawn at its footprint | match | `battle/terrain_layer.rs:72`, `:85-91`, `terrain_layer_tests.rs:170-183` | `c3:22209` (`MINE_HALF` = 2 x `MINE_SIZE`) | masks draw at their authored radius units on a `6*radius` frame (a mine `12*radius`, the bundle's 37.8 px mine quad); the wall top spans its 2.5:1 footprint instead of a third of it |
 | 95 | Result card fits its page | differs | `ui/result_theme.rs:36`, `:44`, `:47`, `:69`, `ui/result_card.rs:90` | `c3:9972` | the plot is capped at 160 where the reference takes 180 at this width, and the result/highlight gaps are 10/8 where the bundle has 14/10, so every tile stays inside the card at 1280x720 (the reference scrolls instead, `.report-card{overflow-y:auto}`) |
+| 96 | Editor preview paints the spawned army | match | `editor/canvas.rs:60-163`, `sim/spawn.rs` | `c3:6959-6969`, screen `05` | stamps from `spawn::stamp_points`/`stroke_area`; sprite count equals spawned count (`canvas.rs:201-226`); thread-local cache keyed on slice/len/viewport, 200 strokes 0.58 ms, 500 strokes 1.68 ms, 4000 strokes 17.7 ms recorded out of scope (`canvas.rs:14-49`, `:230-315`) |
+| 97 | Editor counts pill | match | `editor/count.rs:35-84`, `editor/chrome.rs:25-28`, `editor/mod.rs` | `1b` counts pill | per-brush, sorted heaviest-first, hidden when empty (`chrome.rs:25-28` `if s.has_units()`); count equals sim spawn (`count.rs:106-122`) |
+| 98 | Paused pill on the editor | match | `editor/mod.rs:232-233`, `battle/chrome.rs:129-149` | `1b` `#paused` | reuses the battle paused pill at `PAUSED_Y` 52.0 (`chrome.rs:23`) while un-teamed |
+| 99 | Chip hover tooltip | match | `ui/palette.rs:161-220` | `1b` `.tool-tip` | name plus digit for slots 1..9 (`palette.rs:166-171`), white tool-tip, 1 px `#e7e7e7` border, 8 px rotated arrow, digit in muted ink; takes no pointer (`palette.rs:300-325`) |
 
 ## 3. Buckets for the differs and missing rows
 
@@ -151,6 +155,9 @@ Status: **match** behaviour agrees; **differs** present but divergent; **missing
 - **Chip tint at 0.55** (`a6f1b58`): `ui/chip/tint.rs:16-21` sets the HSL saturation 0.6189, the painted saturation 0.55 and value 0.62, measured from the reference screenshot's Army tiles; `tint_tests.rs:7-17` asserts the painted result is 0.55 within 0.01, `:19-45` that every Army chip keeps visible colour in one value band, and `chip_tests.rs:55-105` that the tile stays white and the hues stay distinct.
 - **Deterministic 5000-unit budget test** (`20472f1`): `visuals/tests/layers_budget.rs:121-143` is the always-run test, asserting one unit's ops, layers and points against the generator's budgets and then `counts(5000) == 5000 * counts(1)` for the resting crowd and the worst unit (a risen Roman at full stride); the wall-clock check is `#[ignore]`d (`:145-175`) with the 16.7 ms local and 100 ms CI budget. `layers_fixture.rs:78-93` holds the shared `counts`, and `skeleton_bench.rs` reuses it.
 - **Accepted-divergence record** (`20472f1`): `AGENTS.md` carries "The sample bank, the unpublished pose channels and the Frog are accepted divergences (user, 2026-12-08)", README's "Where it differs" lists all three, and section 5 here records them.
+- **Editor counts pill and paused pill** (`96b9add`): `editor/count.rs:35-84` mirrors `spawn::spawn_units` step for step (spacing, area, budget, walk at half-spacing); `editor/chrome.rs:25-28` hides the pill when `!s.has_units()`; `editor/mod.rs:232-233` draws `battle::chrome::paused_pill(false, viewport)` at `PAUSED_Y` 52.0 (`battle/chrome.rs:23`). Tests: `editor/editor_counts_tests.rs:61-73` (paused pill appears and disappears) and `:33-40` (counts panel absent until spawn).
+- **Editor stamps the spawned army** (`e6e4cf2`): `editor/canvas.rs:93-163` paints each stroke as the stamps `spawn::stamp_points` produces, via `visuals::draw_unit`/`draw_terrain` on the same `6*radius` frame the field uses; `canvas.rs:60-63` exposes `stroke_sprites` and `:201-226` asserts it equals `spawn_units(...).len()`. Geometry caches in a thread-local keyed on slice pointer/length/viewport (`canvas.rs:14-49`); measured 200 strokes (1445 units) 0.58 ms, 500 strokes (3471 units) 1.68 ms, 4000 strokes (31041 units) 17.7 ms recorded out of scope (`canvas.rs:230-315`).
+- **Chip tooltips and brush ring fill** (`610be01`): `ui/palette.rs:161-220` builds the `.tool-tip` element (white, 1 px `#e7e7e7` border, radius 8, shadow, 8 px rotated arrow, digit in muted ink at margin-left 6) with the name plus the slot digit for slots 1..9 (`palette.rs:166-171`); `editor/cursor.rs:68-76` fills the ring at 7% brush colour (alpha 0.07) while drawing and 6% eraser red (alpha 0.06) while erasing; the reference also sets `#brush.visible{opacity:.8}`. Tests: `ui/palette.rs:280-356` (tooltip shown with name and digit, none past slot 9, removed on leave, takes no pointer) and `editor/cursor_tests.rs`.
 
 ## 5. Kept divergences
 
@@ -182,4 +189,4 @@ No build, no test run, no GUI launch; everything below is read at the tip. Captu
 
 ## 9. Verdict
 
-Under the user's rule the shipped feature set is complete: every row is a match, one of the three accepted divergences, or an approximation the rule accepts, and no row is open.
+Under the user's rule the shipped feature set is complete: every row is a match, one of the three accepted divergences, or an approximation the rule accepts, and no row is open. 99 rows: 85 match, 12 differs, 1 missing, 1 invented; of the 13 differs or missing rows, 5 accepted divergence, 8 accepted by the feature-complete rule, 0 open.
