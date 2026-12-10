@@ -33,7 +33,16 @@ pub fn fire(w: &mut World, i: usize, t: usize, p: &ProjectileDef, cd: f32) {
     }
     let from = w.units[i].pos;
     let to = w.units[t].pos;
-    let aim = (to.y - from.y).atan2(to.x - from.x);
+    // Extracted lead (`c3e6031.pretty.js:12904-12906`): the aim point is the
+    // target's position advanced by its own velocity over the flight time
+    // `m = d / projectileSpeed`, then `atan2(dy + vy*m, dx + vx*m)`. Firing at
+    // where the target stands now made every arrow trail a moving target, so a
+    // ranged mirror could trade shots forever without a hit.
+    let flight = (to.x - from.x).hypot(to.y - from.y)
+        / p.speed_at((to.x - from.x).hypot(to.y - from.y)).max(1.0);
+    let vx = w.units[t].vel.x;
+    let vy = w.units[t].vel.y;
+    let aim = (to.y - from.y + vy * flight).atan2(to.x - from.x + vx * flight);
     // Extracted aim gate (`c3:12949`): no shot until the body faces the aim.
     if angle_diff(w.units[i].facing, aim).abs() > p.aim_tolerance() {
         return;
@@ -114,6 +123,8 @@ pub fn fire(w: &mut World, i: usize, t: usize, p: &ProjectileDef, cd: f32) {
     }
     w.stats.shots += 1;
     w.units[i].ammo -= 1.0;
+    // Extracted `u.firedAt[i] = t.time` (`c3e6031.pretty.js:11492`).
+    w.units[i].fired_at = w.time;
     w.units[i].cooldown = cd + w.rng.next_f32() * def.attack_cooldown_jitter.unwrap_or(0.0);
 }
 

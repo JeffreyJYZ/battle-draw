@@ -23,7 +23,12 @@ impl Battle {
 
     /// Extracted win watch (`c3e6031.pretty.js:10446-10457`): both sides must
     /// have fielded a unit before an empty side counts, and a side at zero must
-    /// stay there for [`WIN_GRACE`] seconds.
+    /// stay there for [`WIN_GRACE`] seconds. Both sides at zero is `"draw"`
+    /// (`:10454`).
+    ///
+    /// No clock ends a round. A round that neither side can finish is a
+    /// simulation defect to fix in the mechanism that traps it, never a
+    /// result to declare early.
     pub(super) fn check_win(&mut self) {
         if !self.started {
             return;
@@ -68,6 +73,9 @@ impl Battle {
 
     /// The extracted outcome band for the current result
     /// (`c3e6031.pretty.js:9938-9943`).
+    ///
+    /// `MutualDestruction` is the extracted both-at-zero ending (`:10454`,
+    /// `"draw"`), the only way a finished round has no winner.
     pub fn band(&self) -> Band {
         if !self.done {
             return Band::Ongoing;

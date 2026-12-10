@@ -34,11 +34,34 @@ pub(super) fn move_by_state(
         motion::apply(w, i, goal, dt);
     };
     match st {
+        // A hold that has outlived [`HOLD_PATIENCE`] closes on its target
+        // instead of standing forever. This is the port's one divergence here:
+        // the bundle leaves such a unit with no goal (`:12976-12995`), so two
+        // units in the band between weapon reach and sight stand at each other
+        // for the rest of the round.
+        state::ALERT
+            if holds_ground(&w.units[i]) && w.time - w.units[i].fired_at >= HOLD_PATIENCE =>
+        {
+            match target {
+                Some(t) => {
+                    let p = w.units[t].pos;
+                    let speed = step_speed(&w.units[i]);
+                    let want = toward(w, i, p, 1.0, speed);
+                    seek(w, want, dt);
+                }
+                None => brake(w, i, dt),
+            }
+        }
         // Extracted `holdsGround` (`c3e6031.pretty.js:12898-12901`): a unit that holds its ground
         // does not walk at its target at all. `z()` (`:12976-12995`) gives it no goal unless the
         // target is inside `minDistance`, where it backs off; otherwise it stands and faces its
         // enemy. That standing still is what lets its brain's no-goal gate open.
-        state::ADVANCE | state::ENGAGE if holds_ground(&w.units[i]) => match target {
+        // A holds-ground unit in `Engage` stands and fights. In `Advance` it
+        // walks its target down like anyone else: that only happens when the
+        // hold has expired (see `HOLD_PATIENCE`), which is this port's one
+        // deliberate divergence from the bundle, whose `z()`
+        // (`c3e6031.pretty.js:12976-12995`) never sets a closing goal.
+        state::ENGAGE if holds_ground(&w.units[i]) => match target {
             // A target inside weapon range: stand, or back off if it is inside the hold.
             Some(t) => {
                 let p = w.units[t].pos;
@@ -105,12 +128,49 @@ pub(super) fn move_by_state(
                 .or(goal)
                 .unwrap_or(Vec2 { x: 0.0, y: 0.0 });
             let speed = step_speed(&w.units[i]);
-            let want = toward(w, i, away, -1.0, speed);
+            let want = flee_goal(w, i, away, speed);
             seek(w, want, dt);
         }
         _ => brake(w, i, dt),
     }
     integrate(w, i, dt);
+}
+
+/// Extracted flee goal (`c3e6031.pretty.js:11500-11535`): away from the threat,
+/// then pushed back inside a 90 px band at each edge and renormalised, so a
+/// routing unit turns along the boundary instead of walking into the field
+/// clamp and stopping there. The bundle adds the same bias for every edge
+/// (`r < y`, `r > width - y`, and the same on the other axis, `y = 90`).
+pub(super) fn flee_goal(w: &World, i: usize, away: Vec2, speed: f32) -> Vec2 {
+    /// Extracted `y` (`:11526`): the edge band the bias reaches in from.
+    const BAND: f32 = 90.0;
+    let p = w.units[i].pos;
+    let mut h = p.x - away.x;
+    let mut d = p.y - away.y;
+    let len = (h * h + d * d).sqrt();
+    if len < 1e-3 {
+        // No usable direction (standing on the threat): keep facing outward.
+        h = w.units[i].facing.cos();
+        d = w.units[i].facing.sin();
+    }
+    let len = (h * h + d * d).sqrt().max(1e-6);
+    h /= len;
+    d /= len;
+    if p.x < BAND {
+        h += (BAND - p.x) / BAND;
+    } else if p.x > w.w - BAND {
+        h -= (p.x - (w.w - BAND)) / BAND;
+    }
+    if p.y < BAND {
+        d += (BAND - p.y) / BAND;
+    } else if p.y > w.h - BAND {
+        d -= (p.y - (w.h - BAND)) / BAND;
+    }
+    let n = (h * h + d * d).sqrt().max(1e-6);
+    Vec2 {
+        x: h / n * speed,
+        y: d / n * speed,
+    }
 }
 
 /// A velocity of `speed` toward `p`, or away from it when `sign` is `-1`.
@@ -129,10 +189,32 @@ pub(super) fn holds_ground(u: &Unit) -> bool {
     UNIT_DEFS[u.def].name == "Sniper"
 }
 
+/// How long a holds-ground unit will stand in `Alert` without getting a shot
+/// off before it walks in.
+///
+/// Measured from the unit's last attack (`fired_at`, the extracted
+/// `u.firedAt[i]`), never from the time spent in the state: a Sniper firing
+/// every cooldown keeps resetting it and holds its ground indefinitely, exactly
+/// as the bundle does. Only a unit whose target sits outside its reach can
+/// reach this age.
+///
+/// This is a **deliberate divergence**. The bundle's `z()`
+/// (`c3e6031.pretty.js:12976-12995`) sets no goal for a holds-ground unit once
+/// its target is past `minDistance`, and the brain leaves it in `Alert`
+/// (`:12898-12901`), so two such units in the band between weapon reach and
+/// sight stand at each other forever and the round never ends. The port keeps
+/// the hold, which is the visible behaviour a player expects from a Sniper,
+/// but it expires: past this patience the unit advances, closes to its
+/// standoff and fights. Six seconds is comfortably longer than a reload
+/// (`Sniper` 3.6 s) and a couple of shots, so a normal exchange never trips
+/// it, while a dead stand-off ends inside the round's budget.
+pub const HOLD_PATIENCE: f32 = 6.0;
+
 /// Extracted `:12893-12903`: with a target a holds-ground unit holds in `Alert` until the target is
 /// inside its weapon range, then `Engage`. It never walks a target down (`Advance`), which is what
 /// the bundle's `holdsGround` arm skips. Without a target it keeps the state machine's answer,
 /// the `Advance` that brings it into sight range in the first place.
+///
 pub(super) fn ground_state(next: u8, has_target: bool, in_range: bool) -> u8 {
     if has_target && !in_range && next == state::ADVANCE {
         state::ALERT

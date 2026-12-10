@@ -165,12 +165,15 @@ fn battles_terminate() {
         b.started = true;
         let units = b.world.units.len();
         let mut t = 0;
-        // 200s at 60 Hz. On this machine seed 2 ends at 2164 ticks, and seed 0 at 2405, so this
-        // is not a close margin: the Linux run of the same seed reported never finishing inside
-        // 6000 with the same 2004 units, which is the simulation diverging between platforms
-        // through f32 transcendentals rather than a slow fight. The bound leaves room for that
-        // drift and the printed line records how long each seed actually took.
-        while !b.done && t < 12_000 {
+        // 100 s at 60 Hz: the working assumption that a battle is over. This
+        // is deliberately not a tolerance for a slow round. On this machine
+        // seed 2 ends at 2164 ticks and seed 0 at 2405; the Linux run of seed 2
+        // ran 12000 ticks with the same 2004 units without ending, which is
+        // the simulation taking a different trajectory through f32
+        // transcendentals and reaching a state it cannot leave. A round that
+        // needs more than 100 s is telling us something is stuck, and the fix
+        // belongs in the mechanism, never in this bound.
+        while !b.done && t < 6_000 {
             b.tick(DT);
             t += 1;
         }
