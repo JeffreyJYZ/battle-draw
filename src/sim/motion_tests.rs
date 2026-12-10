@@ -1,6 +1,7 @@
 //! Tests for `motion`, split out to keep the file under 200 lines.
 
 use super::*;
+use crate::sim::fmath::Det;
 
 use super::*;
 use crate::sim::defs::index_of;
@@ -59,6 +60,6 @@ fn turn_rate_is_a_speed_limit_on_heading() {
         vehicle: true,
     };
     steer_vehicle(&mut u, Vec2 { x: 0.0, y: -200.0 }, &m, 1.0 / 60.0);
-    let heading = u.vel.y.atan2(u.vel.x);
+    let heading = u.vel.y.det_atan2(u.vel.x);
     assert!(heading.abs() <= 3.0 / 60.0 + 1e-4, "turned {heading}");
 }

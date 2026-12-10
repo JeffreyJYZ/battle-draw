@@ -4,6 +4,7 @@
 
 use crate::sim::battle;
 use crate::sim::defs;
+use crate::sim::fmath::Det;
 use crate::sim::state;
 use crate::sim::world::mk_unit;
 use crate::types::{Drawing, Stroke, Vec2};
@@ -94,7 +95,7 @@ fn an_alarm_records_its_foe_and_defenders_engage_it() {
         .units
         .iter()
         .filter(|u| u.alive && u.sub_state == state::ANT_DEFENDING)
-        .map(|u| (u.pos.x - foe_pos.x).hypot(u.pos.y - foe_pos.y))
+        .map(|u| (u.pos.x - foe_pos.x).det_hypot(u.pos.y - foe_pos.y))
         .fold(f32::INFINITY, f32::min);
     let engaged = b
         .world
@@ -102,7 +103,7 @@ fn an_alarm_records_its_foe_and_defenders_engage_it() {
         .iter()
         .filter(|u| u.alive && u.sub_state == state::ANT_DEFENDING && u.state == state::ENGAGE)
         .count();
-    let moved = (foe_pos.x - pos0.x).hypot(foe_pos.y - pos0.y);
+    let moved = (foe_pos.x - pos0.x).det_hypot(foe_pos.y - pos0.y);
     assert!(
         moved > 1.0,
         "the defenders never reached the foe: closest {closest}, engaged {engaged}, \

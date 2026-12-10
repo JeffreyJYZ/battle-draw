@@ -9,6 +9,9 @@
 #[path = "robustness_harness.rs"]
 mod harness;
 
+#[path = "robustness_bench.rs"]
+mod bench;
+
 use self::harness::{DT, TERRAIN_BRUSHES, W, digest, drawing, run};
 use crate::sim::battle::Battle;
 use crate::sim::defs::index_of;
@@ -166,13 +169,14 @@ fn battles_terminate() {
         let units = b.world.units.len();
         let mut t = 0;
         // 100 s at 60 Hz: the working assumption that a battle is over. This
-        // is deliberately not a tolerance for a slow round. On this machine
-        // seed 2 ends at 2164 ticks and seed 0 at 2405; the Linux run of seed 2
-        // ran 12000 ticks with the same 2004 units without ending, which is
-        // the simulation taking a different trajectory through f32
-        // transcendentals and reaching a state it cannot leave. A round that
-        // needs more than 100 s is telling us something is stuck, and the fix
-        // belongs in the mechanism, never in this bound.
+        // is deliberately not a tolerance for a slow round. Before `src/sim`
+        // moved onto `fmath`, the same run took 2405/3361/2164 ticks here and
+        // seed 2 never ended on Linux at 12000: the trajectory diverged on the
+        // platform's libm. That class is closed by the golden digest in
+        // `determinism_tests`, which pins one trajectory across machines; these
+        // three seeds are the broad smoke test over it. A round that needs more
+        // than 100 s is telling us something is stuck, and the fix belongs in
+        // the mechanism, never in this bound.
         while !b.done && t < 6_000 {
             b.tick(DT);
             t += 1;

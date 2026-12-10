@@ -13,6 +13,7 @@
 //! The descent and landing are [`super::landing`].
 
 use super::{LEAP_HEIGHT, MELEE_REACH, WINDUP};
+use crate::sim::fmath::Det;
 use crate::sim::motion;
 use crate::sim::step_move;
 use crate::sim::world::World;
@@ -49,8 +50,8 @@ fn wind_up(w: &mut World, i: usize) -> Option<Vec2> {
     let aim = w.units[i].aim;
     let p = w.units[i].pos;
     let (dx, dy) = (aim.x - p.x, aim.y - p.y);
-    let h = dx.hypot(dy).max(0.001);
-    w.units[i].facing = dy.atan2(dx);
+    let h = dx.det_hypot(dy).max(0.001);
+    w.units[i].facing = dy.det_atan2(dx);
     if time >= w.units[i].dragon.timer {
         w.units[i].dragon.phase = super::PHASE_AIR;
         if w.units[i].dragon.role >= 2 {
@@ -75,7 +76,7 @@ fn air(w: &mut World, i: usize, target: Option<usize>) -> Option<Vec2> {
     let aim = w.units[i].aim;
     let p = w.units[i].pos;
     let (dx, dy) = (aim.x - p.x, aim.y - p.y);
-    let h = dx.hypot(dy).max(0.001);
+    let h = dx.det_hypot(dy).max(0.001);
     let max = motion::motion_for(w.units[i].def).max_speed;
     let role = w.units[i].dragon.role;
     let circling = role == 2 || role == 3;
@@ -85,16 +86,16 @@ fn air(w: &mut World, i: usize, target: Option<usize>) -> Option<Vec2> {
             None => (aim.x, aim.y),
         };
         let (cx, cy) = (p.x - tx, p.y - ty);
-        let ch = cx.hypot(cy).max(0.001);
+        let ch = cx.det_hypot(cy).max(0.001);
         let side = if role == 2 { 1.0 } else { -1.0 };
         // Tangential flight at full speed plus a radial correction toward the
         // 110 px ring (`:1600-1603`).
         let radial = (2.5 * (CIRCLE_HOLD - ch)).clamp(-max, max);
         let vx = (-cy / ch) * side * max + (cx / ch) * radial;
         let vy = (cx / ch) * side * max + (cy / ch) * radial;
-        let norm = vx.hypot(vy).max(0.001);
+        let norm = vx.det_hypot(vy).max(0.001);
         let (vx, vy) = (vx / norm * max, vy / norm * max);
-        w.units[i].facing = vy.atan2(vx);
+        w.units[i].facing = vy.det_atan2(vx);
         if time >= w.units[i].dragon.timer {
             let reach = w.units[i].radius * MELEE_REACH + target.map_or(0.0, |e| w.units[e].radius);
             let (r, ww, hh) = {

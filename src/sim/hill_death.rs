@@ -10,6 +10,7 @@ use super::dust::DustKind;
 use super::hill::is_hill;
 use super::state;
 use super::world::{World, mk_unit};
+use crate::sim::fmath::Det;
 use crate::types::Vec2;
 
 /// Radial speed every spilled reserve ant leaves with, the extracted
@@ -92,14 +93,14 @@ fn spill(w: &mut World, colony: &Colony, hill: usize) {
             team,
             def,
             Vec2 {
-                x: hx + a.cos() * r * 0.6,
-                y: hy + a.sin() * r * 0.4,
+                x: hx + a.det_cos() * r * 0.6,
+                y: hy + a.det_sin() * r * 0.4,
             },
         );
         u.facing = a;
         u.vel = Vec2 {
-            x: SPILL_SPEED * a.cos(),
-            y: SPILL_SPEED * a.sin(),
+            x: SPILL_SPEED * a.det_cos(),
+            y: SPILL_SPEED * a.det_sin(),
         };
         // `u.colony[i] = 0` (`:4547`): a spilled ant belongs to no colony.
         u.colony = 0;

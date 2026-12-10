@@ -19,6 +19,7 @@ use super::colony::Colony;
 use super::defs::{HILL, index_of};
 use super::state;
 use super::world::{Unit, UnitKind, World, mk_unit};
+use crate::sim::fmath::Det;
 use crate::types::Vec2;
 
 /// Extracted alarm hold `N = 5` (`module527.txt:375`, read by the hill's
@@ -157,7 +158,7 @@ pub fn foe_target(w: &World, colony: &Colony) -> Option<usize> {
     if !u.alive || u.hp <= 0.0 || u.generation != colony.foe_gen {
         return None;
     }
-    let d = (u.pos.x - colony.hill.x).hypot(u.pos.y - colony.hill.y);
+    let d = (u.pos.x - colony.hill.x).det_hypot(u.pos.y - colony.hill.y);
     (d <= FOE_FORGET).then_some(f)
 }
 

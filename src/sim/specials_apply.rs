@@ -12,6 +12,7 @@ use super::specials::{
 };
 use super::terrain::BANANA_SLIP;
 use super::world::{Projectile, Unit, World, mk_unit};
+use crate::sim::fmath::Det;
 use crate::types::Vec2;
 
 fn unit_name(w: &World, i: usize) -> String {
@@ -97,7 +98,7 @@ pub fn split_slime(w: &mut World, i: usize) {
     }
     let generation = split + 1;
     let hp = w.units[i].hp * 0.5;
-    let max = w.units[i].max_hp * 0.5f32.powi(i32::from(generation));
+    let max = w.units[i].max_hp * 0.5f32.det_powi(i32::from(generation));
     let radius = w.units[i].radius * std::f32::consts::FRAC_1_SQRT_2;
     let strength = w.units[i].strength * 0.5;
     let team = w.units[i].team;
@@ -143,8 +144,8 @@ pub fn grenadier_death_drop(w: &mut World, i: usize) {
     w.projectiles.push(Projectile {
         pos: p,
         vel: Vec2 {
-            x: yaw.cos() * speed,
-            y: yaw.sin() * speed,
+            x: yaw.det_cos() * speed,
+            y: yaw.det_sin() * speed,
         },
         damage: specials::GRENADE_BLAST_DAMAGE,
         team,

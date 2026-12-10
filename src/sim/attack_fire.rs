@@ -4,6 +4,7 @@
 use super::defs::UNIT_DEFS;
 use super::projectile_def::ProjectileDef;
 use super::world::{Projectile, World};
+use crate::sim::fmath::Det;
 use crate::types::Vec2;
 
 /// One ranged shot: the extracted `Lt` (`c3e6031.pretty.js:11437-11495`)
@@ -38,11 +39,12 @@ pub fn fire(w: &mut World, i: usize, t: usize, p: &ProjectileDef, cd: f32) {
     // `m = d / projectileSpeed`, then `atan2(dy + vy*m, dx + vx*m)`. Firing at
     // where the target stands now made every arrow trail a moving target, so a
     // ranged mirror could trade shots forever without a hit.
-    let flight = (to.x - from.x).hypot(to.y - from.y)
-        / p.speed_at((to.x - from.x).hypot(to.y - from.y)).max(1.0);
+    let flight = (to.x - from.x).det_hypot(to.y - from.y)
+        / p.speed_at((to.x - from.x).det_hypot(to.y - from.y))
+            .max(1.0);
     let vx = w.units[t].vel.x;
     let vy = w.units[t].vel.y;
-    let aim = (to.y - from.y + vy * flight).atan2(to.x - from.x + vx * flight);
+    let aim = (to.y - from.y + vy * flight).det_atan2(to.x - from.x + vx * flight);
     // Extracted aim gate (`c3:12949`): no shot until the body faces the aim.
     if angle_diff(w.units[i].facing, aim).abs() > p.aim_tolerance() {
         return;
@@ -63,15 +65,15 @@ pub fn fire(w: &mut World, i: usize, t: usize, p: &ProjectileDef, cd: f32) {
     let scale = p.spread_scale(morale, moving, walk);
     let angle = aim + w.rng.tri() * p.spread() * scale;
     let dir = Vec2 {
-        x: angle.cos(),
-        y: angle.sin(),
+        x: angle.det_cos(),
+        y: angle.det_sin(),
     };
     let r = w.units[i].radius;
     let pos = Vec2 {
         x: from.x + dir.x * r * 1.6,
         y: from.y + dir.y * r * 1.6,
     };
-    let dist = (to.x - from.x).hypot(to.y - from.y);
+    let dist = (to.x - from.x).det_hypot(to.y - from.y);
     let speed = p.speed_at(dist);
     let (shot, jitter) =
         super::projectile_def::shot_damage(&def.name, p, def.damage_per_hit, def.damage_jitter);
@@ -130,7 +132,7 @@ pub fn fire(w: &mut World, i: usize, t: usize, p: &ProjectileDef, cd: f32) {
 
 /// The extracted shortest angular difference `r.b` (`c3e6031.pretty.js:380`).
 fn angle_diff(a: f32, b: f32) -> f32 {
-    (a - b + std::f32::consts::PI).rem_euclid(std::f32::consts::TAU) - std::f32::consts::PI
+    (a - b + std::f32::consts::PI).det_rem_euclid(std::f32::consts::TAU) - std::f32::consts::PI
 }
 
 #[cfg(test)]

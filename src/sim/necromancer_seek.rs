@@ -9,6 +9,7 @@ use super::super::necromancer_consts::{EVADE_ANGLES, EVADE_CLEAR, EVADE_DISTANCE
 use super::super::terrain::{Shape, blocks};
 use super::super::world::World;
 use super::{ENEMY_SIGHT, HOP_GAP};
+use crate::sim::fmath::Det;
 use crate::types::Vec2;
 
 /// The radius of the blast a hop raises at each end (`:19241`, `:19245`).
@@ -25,7 +26,7 @@ pub(super) fn nearest_enemy(w: &World, i: usize, at: Vec2, range: f32) -> Option
         if j == i || !v.alive || v.hp <= 0.0 || v.team == team || v.is_prop() {
             continue;
         }
-        let d2 = (v.pos.x - at.x).powi(2) + (v.pos.y - at.y).powi(2);
+        let d2 = (v.pos.x - at.x).det_powi(2) + (v.pos.y - at.y).det_powi(2);
         if d2 < best_d2 {
             best_d2 = d2;
             best = Some(j);
@@ -40,7 +41,7 @@ pub(super) fn hop_to(w: &mut World, i: usize, s: usize) {
     let c = w.units[s].pos;
     let p = w.units[i].pos;
     let (dx, dy) = (p.x - c.x, p.y - c.y);
-    let d = dx.hypot(dy).max(0.001);
+    let d = dx.det_hypot(dy).max(0.001);
     let clr = w.units[i].radius;
     teleport(w, i, c.x + dx / d * HOP_GAP, c.y + dy / d * HOP_GAP, clr);
 }
@@ -52,13 +53,13 @@ pub(super) fn hop_to(w: &mut World, i: usize, s: usize) {
 pub(super) fn evade_hop(w: &mut World, i: usize, enemy: usize) -> bool {
     let p = w.units[i].pos;
     let q = w.units[enemy].pos;
-    let away = (p.y - q.y).atan2(p.x - q.x);
+    let away = (p.y - q.y).det_atan2(p.x - q.x);
     let clr = w.units[i].radius + EVADE_PAD;
     for off in EVADE_ANGLES {
         let a = away + off;
         let at = Vec2 {
-            x: p.x + a.cos() * EVADE_DISTANCE,
-            y: p.y + a.sin() * EVADE_DISTANCE,
+            x: p.x + a.det_cos() * EVADE_DISTANCE,
+            y: p.y + a.det_sin() * EVADE_DISTANCE,
         };
         if nearest_enemy(w, i, at, EVADE_CLEAR).is_some() {
             continue;
@@ -115,7 +116,7 @@ fn solid_at(w: &World, x: f32, y: f32) -> bool {
         }
         let (dx, dy) = (x - tr.pos.x, y - tr.pos.y);
         match tr.shape {
-            Shape::Circle => dx.hypot(dy) < tr.radius,
+            Shape::Circle => dx.det_hypot(dy) < tr.radius,
             Shape::Box { aspect } => {
                 dx.abs() < tr.radius && dy.abs() < tr.radius / aspect.max(0.01)
             }
@@ -137,7 +138,7 @@ pub(super) fn push_away(w: &mut World, i: usize, e: Option<usize>, goal: &mut Ve
     let p = w.units[i].pos;
     let q = w.units[e].pos;
     let (mut nx, mut ny) = (p.x - q.x, p.y - q.y);
-    let r = nx.hypot(ny).max(0.001);
+    let r = nx.det_hypot(ny).max(0.001);
     nx /= r;
     ny /= r;
     let inward = -(goal.x * nx + goal.y * ny);
@@ -168,7 +169,7 @@ pub(super) fn face(w: &mut World, i: usize, p: Vec2) {
     let dx = p.x - w.units[i].pos.x;
     let dy = p.y - w.units[i].pos.y;
     if dx.abs() > 1e-3 || dy.abs() > 1e-3 {
-        w.units[i].facing = dy.atan2(dx);
+        w.units[i].facing = dy.det_atan2(dx);
     }
 }
 

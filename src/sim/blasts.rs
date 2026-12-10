@@ -8,6 +8,7 @@ use super::specials;
 use super::specials_apply;
 use super::terrain::{MINE_RADIUS, TerrainKind};
 use super::world::World;
+use crate::sim::fmath::Det;
 
 pub fn apply_barrels(w: &mut World) {
     let mut exploded: Vec<usize> = Vec::new();
@@ -25,7 +26,7 @@ pub fn apply_barrels(w: &mut World) {
                 .any(|u| u.alive && !u.airborne() && w.terrains[ti].contains_inflated(u.pos, 8.0));
             let chain = exploded.iter().any(|&ei| {
                 let a = w.terrains[ei].pos;
-                (c.x - a.x).powi(2) + (c.y - a.y).powi(2)
+                (c.x - a.x).det_powi(2) + (c.y - a.y).det_powi(2)
                     <= specials::BARREL_BLAST_RADIUS * specials::BARREL_BLAST_RADIUS
             });
             if trigger || chain {
@@ -97,7 +98,7 @@ pub fn apply_barrel_shot(w: &mut World, seed: usize) {
             let c = w.terrains[ti].pos;
             let chain = exploded.iter().any(|&ei| {
                 let a = w.terrains[ei].pos;
-                (c.x - a.x).powi(2) + (c.y - a.y).powi(2) <= R * R
+                (c.x - a.x).det_powi(2) + (c.y - a.y).det_powi(2) <= R * R
             });
             if chain {
                 exploded.push(ti);

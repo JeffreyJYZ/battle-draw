@@ -17,6 +17,7 @@ use super::motion;
 use super::state;
 use super::step_move;
 use super::world::{Unit, World};
+use crate::sim::fmath::Det;
 use crate::types::Vec2;
 
 /// What one ant did this tick, for the colony loop to act on.
@@ -116,8 +117,8 @@ pub fn pick_point(w: &mut World, hill: Vec2) -> Vec2 {
     let a = w.rng.next_f32() * std::f32::consts::TAU;
     let c = FORAGE_MIN + FORAGE_SPAN * w.rng.next_f32().sqrt();
     Vec2 {
-        x: (hill.x + a.cos() * c).clamp(10.0, w.w - 10.0),
-        y: (hill.y + a.sin() * c).clamp(10.0, w.h - 10.0),
+        x: (hill.x + a.det_cos() * c).clamp(10.0, w.w - 10.0),
+        y: (hill.y + a.det_sin() * c).clamp(10.0, w.h - 10.0),
     }
 }
 

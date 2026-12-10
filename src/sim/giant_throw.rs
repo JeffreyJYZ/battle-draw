@@ -16,6 +16,7 @@
 //! Giant's `firedAt`/`nextThrow`/cooldown stamped (`:21439-21462`). The landing
 //! collision is in [`crate::sim::toss`] (`:11392-11422`).
 
+use crate::sim::fmath::Det;
 use crate::sim::giant_swing::{CLUB_REACH, SWING_REACH};
 use crate::sim::motion;
 use crate::sim::step_move;
@@ -71,7 +72,7 @@ pub fn search(w: &mut World, i: usize, target: Option<usize>, dt: f32) -> bool {
     let p = w.units[e].pos;
     let dx = p.x - gx;
     let dy = p.y - gy;
-    let d = dx.hypot(dy).max(0.001);
+    let d = dx.det_hypot(dy).max(0.001);
     let reach =
         gr + w.units[e].radius + 0.8 * (SWING_REACH + if role > 0 { CLUB_REACH } else { 0.0 });
     if !(d > MIN_RANGE + reach && d < MAX_RANGE && w.time >= due) {
@@ -84,7 +85,7 @@ pub fn search(w: &mut World, i: usize, target: Option<usize>, dt: f32) -> bool {
         return false;
     };
     let vp = w.units[v].pos;
-    let vd = (vp.x - gx).hypot(vp.y - gy).max(0.001);
+    let vd = (vp.x - gx).det_hypot(vp.y - gy).max(0.001);
     if vd - gr - w.units[v].radius <= CONTACT {
         let g = &mut w.units[i].giant;
         g.phase = PHASE_THROW;
@@ -104,7 +105,7 @@ pub fn search(w: &mut World, i: usize, target: Option<usize>, dt: f32) -> bool {
         y: (vp.y - gy) / vd * speed,
     };
     motion::apply(w, i, want, dt);
-    w.units[i].facing = (vp.y - gy).atan2(vp.x - gx);
+    w.units[i].facing = (vp.y - gy).det_atan2(vp.x - gx);
     step_move::integrate(w, i, dt);
     true
 }
@@ -132,7 +133,7 @@ pub fn run(w: &mut World, i: usize, target: Option<usize>, dt: f32) -> bool {
         (u.pos.x, u.pos.y, u.radius, u.facing)
     };
     let tp = w.units[e].pos;
-    w.units[i].facing = (tp.y - gy).atan2(tp.x - gx);
+    w.units[i].facing = (tp.y - gy).det_atan2(tp.x - gx);
     // The carry (`:21835-21843`): the body rides in front of the Giant, on the
     // rising arc, sharing its velocity, stunned.
     let progress = (1.0 - (w.units[i].giant.timer - w.time) / THROW_TIME).clamp(0.0, 1.0);
@@ -142,7 +143,7 @@ pub fn run(w: &mut World, i: usize, target: Option<usize>, dt: f32) -> bool {
     };
     {
         let u = &mut w.units[v];
-        u.pos.x = gx + heading.cos() * gr * 0.15;
+        u.pos.x = gx + heading.det_cos() * gr * 0.15;
         u.pos.y = gy - 1.0;
         u.vel.x = gvx;
         u.vel.y = gvy;
@@ -165,7 +166,7 @@ pub fn run(w: &mut World, i: usize, target: Option<usize>, dt: f32) -> bool {
 fn launch(w: &mut World, i: usize, v: usize, e: usize) {
     let o = w.units[e].pos.x - w.units[v].pos.x;
     let r = w.units[e].pos.y - w.units[v].pos.y;
-    let l = (o.hypot(r) / ARC_DIST).clamp(ARC_MIN, ARC_MAX);
+    let l = (o.det_hypot(r) / ARC_DIST).clamp(ARC_MIN, ARC_MAX);
     let d = o + w.units[e].vel.x * l;
     let f = r + w.units[e].vel.y * l;
     {

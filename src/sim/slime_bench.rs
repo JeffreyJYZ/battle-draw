@@ -2,6 +2,7 @@
 //! times, so the per-tick cost is measured on the real path.
 
 use super::*;
+use crate::sim::fmath::Det;
 use crate::sim::{battle, world};
 use crate::types::{Drawing, Vec2};
 use std::time::Instant;
@@ -18,8 +19,8 @@ fn bench_slime_2000() {
             if i % 2 == 0 { 0 } else { 1 },
             slime,
             Vec2 {
-                x: (i as f32) * 0.61 % 1280.0,
-                y: (i as f32) * 0.37 % 720.0,
+                x: ((i as f32) * 0.61).det_fmod(1280.0),
+                y: ((i as f32) * 0.37).det_fmod(720.0),
             },
         );
         u.id = i;

@@ -6,6 +6,7 @@ use super::defs::UNIT_DEFS;
 use super::motion;
 use super::state;
 use super::world::{Unit, World};
+use crate::sim::fmath::Det;
 use crate::types::Vec2;
 
 pub(super) fn move_by_state(
@@ -72,7 +73,7 @@ pub(super) fn move_by_state(
                 let dx = p.x - w.units[i].pos.x;
                 let dy = p.y - w.units[i].pos.y;
                 if dx.abs() > 1e-3 || dy.abs() > 1e-3 {
-                    w.units[i].facing = dy.atan2(dx);
+                    w.units[i].facing = dy.det_atan2(dx);
                 }
             }
             // No target yet: it still has to close on the enemy centroid to reach its own
@@ -85,7 +86,7 @@ pub(super) fn move_by_state(
                     seek(w, want, dt);
                     let dx = g.x - w.units[i].pos.x;
                     let dy = g.y - w.units[i].pos.y;
-                    w.units[i].facing = dy.atan2(dx);
+                    w.units[i].facing = dy.det_atan2(dx);
                 }
                 None => brake(w, i, dt),
             },
@@ -106,7 +107,7 @@ pub(super) fn move_by_state(
                     seek(w, want, dt);
                     let dx = g.x - w.units[i].pos.x;
                     let dy = g.y - w.units[i].pos.y;
-                    w.units[i].facing = dy.atan2(dx);
+                    w.units[i].facing = dy.det_atan2(dx);
                 } else {
                     brake(w, i, dt);
                 }
@@ -150,8 +151,8 @@ pub(super) fn flee_goal(w: &World, i: usize, away: Vec2, speed: f32) -> Vec2 {
     let len = (h * h + d * d).sqrt();
     if len < 1e-3 {
         // No usable direction (standing on the threat): keep facing outward.
-        h = w.units[i].facing.cos();
-        d = w.units[i].facing.sin();
+        h = w.units[i].facing.det_cos();
+        d = w.units[i].facing.det_sin();
     }
     let len = (h * h + d * d).sqrt().max(1e-6);
     h /= len;
@@ -251,7 +252,7 @@ const HOLD_BACK: f32 = 0.5;
 pub(super) fn brake(w: &mut World, i: usize, dt: f32) {
     let m = motion::motion_for(w.units[i].def);
     let drop = m.decel * dt;
-    let speed = (w.units[i].vel.x.powi(2) + w.units[i].vel.y.powi(2)).sqrt();
+    let speed = (w.units[i].vel.x.det_powi(2) + w.units[i].vel.y.det_powi(2)).sqrt();
     if speed <= drop || speed < 1e-6 {
         w.units[i].vel.x = 0.0;
         w.units[i].vel.y = 0.0;

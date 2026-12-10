@@ -7,6 +7,7 @@
 //! [`super`] so the state machine and the pose stay separate files.
 
 use super::{Dragon, KICK_TIME, PHASE_KICK};
+use crate::sim::fmath::Det;
 use crate::sim::world::World;
 
 /// The Dragon's five draw channels.
@@ -29,7 +30,7 @@ pub fn pose(w: &World, i: usize) -> Pose {
     let towards = u
         .target
         .filter(|&t| t < w.units.len())
-        .map(|t| (w.units[t].pos.y - u.pos.y).atan2(w.units[t].pos.x - u.pos.x));
+        .map(|t| (w.units[t].pos.y - u.pos.y).det_atan2(w.units[t].pos.x - u.pos.x));
     Pose {
         // `o` (`:2041-2046`): 1 through every leap phase, 0.35 through the kick.
         wings: if leap {
@@ -47,7 +48,7 @@ pub fn pose(w: &World, i: usize) -> Pose {
         } else if leap {
             0.8
         } else {
-            (std::f32::consts::PI * attack).sin()
+            (std::f32::consts::PI * attack).det_sin()
         },
         // `c` (`:2057`): the kick's tail settles as its timer runs out.
         tail: if kick {
@@ -66,6 +67,6 @@ pub fn pose(w: &World, i: usize) -> Pose {
 /// Extracted `Q` (`:1920-1923`): the head's limited turn toward `a`, `I = 0.85`
 /// of it, clamped to `H = 0.8`.
 fn head_turn(side: f32, a: f32) -> f32 {
-    let p = a.sin().atan2(a.cos() * side) * 0.85;
+    let p = a.det_sin().det_atan2(a.det_cos() * side) * 0.85;
     p.clamp(-0.8, 0.8)
 }

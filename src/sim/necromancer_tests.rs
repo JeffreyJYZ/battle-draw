@@ -3,6 +3,7 @@
 use super::*;
 use crate::sim::battle::Battle;
 use crate::sim::defs::index_of;
+use crate::sim::fmath::Det;
 use crate::sim::world::mk_unit;
 use crate::types::{Drawing, Vec2};
 
@@ -112,7 +113,7 @@ fn the_risen_body_is_owned_by_the_necromancer() {
         .expect("nothing rose");
     assert_eq!(body.team, 0, "risen body took the corpse's team");
     assert_eq!(body.radius, 20.0);
-    let area = (20.0 / crate::sim::defs::UNIT_DEFS[z].radius).powi(2);
+    let area = (20.0 / crate::sim::defs::UNIT_DEFS[z].radius).det_powi(2);
     assert!((body.max_hp - crate::sim::defs::UNIT_DEFS[z].hp * area).abs() < 1e-3);
 }
 

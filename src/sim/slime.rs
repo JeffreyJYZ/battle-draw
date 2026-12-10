@@ -15,6 +15,7 @@
 use super::defs::UNIT_DEFS;
 use super::world::{Unit, World};
 use crate::audio::Sfx;
+use crate::sim::fmath::Det;
 use crate::types::Vec2;
 use std::f32::consts::TAU;
 
@@ -69,7 +70,7 @@ fn is_slime(u: &Unit) -> bool {
 
 /// Extracted `L(t, i) = Math.pow(Math.SQRT1_2, subState[i])` (`:19033-19035`).
 pub fn split_scale(u: &Unit) -> f32 {
-    std::f32::consts::FRAC_1_SQRT_2.powi(i32::from(u.split))
+    std::f32::consts::FRAC_1_SQRT_2.det_powi(i32::from(u.split))
 }
 
 /// The extracted lift `elapsed` seconds into a leap (`:24300-24305`):
@@ -170,7 +171,7 @@ fn goal(w: &mut World, i: usize, target: Option<usize>) -> (Vec2, f32) {
     if let Some(t) = target {
         let dx = w.units[t].pos.x - w.units[i].pos.x;
         let dy = w.units[t].pos.y - w.units[i].pos.y;
-        let d = dx.hypot(dy);
+        let d = dx.det_hypot(dy);
         if d > 1e-3 {
             return (
                 Vec2 {
@@ -184,8 +185,8 @@ fn goal(w: &mut World, i: usize, target: Option<usize>) -> (Vec2, f32) {
     let a = w.rng.next_f32() * TAU;
     (
         Vec2 {
-            x: a.cos(),
-            y: a.sin(),
+            x: a.det_cos(),
+            y: a.det_sin(),
         },
         IDLE_REACH,
     )

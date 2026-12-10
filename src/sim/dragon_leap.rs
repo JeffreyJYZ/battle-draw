@@ -17,6 +17,7 @@
 
 use super::{MELEE_REACH, WINDUP};
 use crate::sim::dust::DustKind;
+use crate::sim::fmath::Det;
 use crate::sim::world::World;
 use crate::sim::{damage, giant_attack};
 use crate::types::Vec2;
@@ -46,18 +47,18 @@ pub fn trigger(w: &mut World, i: usize, target: Option<usize>) -> bool {
     };
     let tp = w.units[e].pos;
     let (dx, dy) = (tp.x - x, tp.y - y);
-    let h = dx.hypot(dy).max(0.001);
+    let h = dx.det_hypot(dy).max(0.001);
     // Extracted `:1793-1797`: seven bodies close in and the Dragon leaves
     // away from their centre instead of at its target.
     let crowd = super::kick::crowd(w, i, 1.9 * radius);
     if crowd.total >= 7 {
         let (cx, cy) = (x - crowd.cx, y - crowd.cy);
-        let a = if cx.hypot(cy) > 1.0 {
-            cy.atan2(cx)
+        let a = if cx.det_hypot(cy) > 1.0 {
+            cy.det_atan2(cx)
         } else {
-            dy.atan2(dx) + PI
+            dy.det_atan2(dx) + PI
         };
-        start(w, i, x + 180.0 * a.cos(), y + 180.0 * a.sin(), 0);
+        start(w, i, x + 180.0 * a.det_cos(), y + 180.0 * a.det_sin(), 0);
         return true;
     }
     if h <= 3.0 * radius {

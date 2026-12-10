@@ -32,6 +32,7 @@
 use super::damage;
 use super::defs::UNIT_DEFS;
 use super::world::World;
+use crate::sim::fmath::Det;
 
 /// Extracted gravity `lt` = 900 px/s² (`c3e6031.pretty.js:11269`).
 pub const GRAVITY: f32 = 900.0;
@@ -172,7 +173,7 @@ fn impact_hit(w: &mut World, i: usize, impact: f32, mass: f32) {
         let q = w.units[k].pos;
         let dx = q.x - p.x;
         let dy = q.y - p.y;
-        let d = dx.hypot(dy).max(0.001);
+        let d = dx.det_hypot(dy).max(0.001);
         if d > r + w.units[k].radius + IMPACT_REACH {
             continue;
         }

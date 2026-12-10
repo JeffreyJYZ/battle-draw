@@ -20,6 +20,7 @@
 use super::defs::UNIT_DEFS;
 use super::terrain::TerrainKind;
 use super::world::World;
+use crate::sim::fmath::Det;
 
 #[path = "stance_perch.rs"]
 mod perch;
@@ -89,13 +90,13 @@ pub(super) fn target_distance(w: &World, i: usize, target: Option<usize>) -> f32
     target.map_or(f32::INFINITY, |t| {
         let a = w.units[i].pos;
         let b = w.units[t].pos;
-        (b.x - a.x).hypot(b.y - a.y)
+        (b.x - a.x).det_hypot(b.y - a.y)
     })
 }
 
 /// A body with no movement goal this tick (`:20704`, `0 !== goalX || 0 !== goalY` inverted).
 pub(super) fn is_still(u: &super::unit::Unit) -> bool {
-    u.vel.x.hypot(u.vel.y) <= STILL_EPS
+    u.vel.x.det_hypot(u.vel.y) <= STILL_EPS
 }
 
 /// True when a water patch covers this body (`:20717`, `water.wetAt`).

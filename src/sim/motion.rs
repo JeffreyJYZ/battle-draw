@@ -26,6 +26,7 @@
 
 use super::defs::UNIT_DEFS;
 use super::world::{Unit, World};
+use crate::sim::fmath::Det;
 use crate::types::Vec2;
 
 /// Extracted: the least acceleration a stunned unit gets while it coasts
@@ -96,26 +97,26 @@ pub fn steer(u: &mut Unit, want: Vec2, m: &Motion, dt: f32) {
 /// `decel` on braking, heading turned at `turn_rate`.
 pub fn steer_vehicle(u: &mut Unit, want: Vec2, m: &Motion, dt: f32) {
     let target = (want.x * want.x + want.y * want.y).sqrt().min(m.max_speed);
-    let heading = (u.vel.y).atan2(u.vel.x);
+    let heading = (u.vel.y).det_atan2(u.vel.x);
     let want_heading = if target > 1e-3 {
-        want.y.atan2(want.x)
+        want.y.det_atan2(want.x)
     } else {
         heading
     };
     let diff = shortest_angle(want_heading - heading);
     let turn = m.turn_rate * dt;
     let turned = heading + diff.clamp(-turn, turn);
-    let along = u.vel.x * turned.cos() + u.vel.y * turned.sin();
-    let across = u.vel.y * turned.cos() - u.vel.x * turned.sin();
-    let desired = target * (diff.cos()).max(0.0);
+    let along = u.vel.x * turned.det_cos() + u.vel.y * turned.det_sin();
+    let across = u.vel.y * turned.det_cos() - u.vel.x * turned.det_sin();
+    let desired = target * (diff.det_cos()).max(0.0);
     let along = if desired > along {
         (along + m.accel * dt).min(desired)
     } else {
         (along - m.decel * dt).max(desired)
     };
     let across = across * (1.0 - 8.0 * dt).max(0.0);
-    u.vel.x = turned.cos() * along - turned.sin() * across;
-    u.vel.y = turned.sin() * along + turned.cos() * across;
+    u.vel.x = turned.det_cos() * along - turned.det_sin() * across;
+    u.vel.y = turned.det_sin() * along + turned.det_cos() * across;
 }
 
 /// Clamp an angle into [-PI, PI].

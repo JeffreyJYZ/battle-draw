@@ -9,6 +9,7 @@
 //! tile fields (`:12050-12087`) and mines/peels a jittered lattice (`:14398`),
 //! neither of which this port reproduces; recorded as a divergence.
 
+use crate::sim::fmath::Det;
 use crate::types::{Drawing, Stroke, Vec2};
 
 use super::defs::UNIT_DEFS;
@@ -98,7 +99,7 @@ pub fn stamp_points(stroke: &Stroke, spacing: f32, budget: usize) -> Vec<(Vec2, 
         .windows(2)
         .find_map(|w| {
             let (dx, dy) = (w[1].x - w[0].x, w[1].y - w[0].y);
-            (dx * dx + dy * dy > 0.0).then(|| dy.atan2(dx))
+            (dx * dx + dy * dy > 0.0).then(|| dy.det_atan2(dx))
         })
         .unwrap_or(0.0);
     let (mut carry, mut dirx, mut diry) = (0.0f32, 0.0f32, 0.0f32);
@@ -112,7 +113,7 @@ pub fn stamp_points(stroke: &Stroke, spacing: f32, budget: usize) -> Vec<(Vec2, 
         (
             w[0],
             w[1],
-            2.0 * d * (w[1].x - w[0].x).hypot(w[1].y - w[0].y),
+            2.0 * d * (w[1].x - w[0].x).det_hypot(w[1].y - w[0].y),
         )
     }));
     let nseg = segs.len();
@@ -127,12 +128,12 @@ pub fn stamp_points(stroke: &Stroke, spacing: f32, budget: usize) -> Vec<(Vec2, 
         } else {
             dirx += dx;
             diry += dy;
-            let mag = dirx.hypot(diry);
+            let mag = dirx.det_hypot(diry);
             if mag > 24.0 {
                 dirx *= 24.0 / mag;
                 diry *= 24.0 / mag;
             }
-            (mag >= 6.0).then(|| diry.atan2(dirx))
+            (mag >= 6.0).then(|| diry.det_atan2(dirx))
         };
         if let Some(r) = facing {
             for i in deferred.drain(..) {
@@ -153,8 +154,8 @@ pub fn stamp_points(stroke: &Stroke, spacing: f32, budget: usize) -> Vec<(Vec2, 
             let ang = rng.next_f32() * std::f32::consts::TAU;
             let rad = d * rng.next_f32().sqrt();
             let pos = Vec2 {
-                x: a.x + dx * c + ang.cos() * rad,
-                y: a.y + dy * c + ang.sin() * rad,
+                x: a.x + dx * c + ang.det_cos() * rad,
+                y: a.y + dy * c + ang.det_sin() * rad,
             };
             let base = facing.unwrap_or(fallback);
             if facing.is_none() {
@@ -223,7 +224,7 @@ pub fn spacing_stamp_points(stroke: &Stroke, spacing: f32, budget: usize) -> Vec
 fn point_at(stroke: &Stroke, at: f32) -> Vec2 {
     let mut acc = 0.0f32;
     for w in stroke.points.windows(2) {
-        let seg = ((w[1].x - w[0].x).powi(2) + (w[1].y - w[0].y).powi(2)).sqrt();
+        let seg = ((w[1].x - w[0].x).det_powi(2) + (w[1].y - w[0].y).det_powi(2)).sqrt();
         if acc + seg >= at {
             let t = (at - acc) / seg.max(1e-6);
             return Vec2 {
@@ -239,9 +240,9 @@ fn point_at(stroke: &Stroke, at: f32) -> Vec2 {
 fn dir_at(stroke: &Stroke, at: f32) -> f32 {
     let mut acc = 0.0f32;
     for w in stroke.points.windows(2) {
-        let seg = ((w[1].x - w[0].x).powi(2) + (w[1].y - w[0].y).powi(2)).sqrt();
+        let seg = ((w[1].x - w[0].x).det_powi(2) + (w[1].y - w[0].y).det_powi(2)).sqrt();
         if acc + seg >= at {
-            return (w[1].y - w[0].y).atan2(w[1].x - w[0].x);
+            return (w[1].y - w[0].y).det_atan2(w[1].x - w[0].x);
         }
         acc += seg;
     }

@@ -23,6 +23,7 @@
 use super::defs::UNIT_DEFS;
 use super::specials::{self, Special, special_for};
 use super::world::World;
+use crate::sim::fmath::Det;
 
 /// Extracted `m = 1.5` (`:305`, `:329`): the pad on both reach tests.
 pub const REACH_PAD: f32 = 1.5;
@@ -92,8 +93,8 @@ pub fn run(w: &mut World, i: usize) -> usize {
         let u = &w.units[i];
         (u.pos.x, u.pos.y, u.facing, u.radius, u.team)
     };
-    let (hx, hy) = (heading.cos(), heading.sin());
-    let mut speed = w.units[i].vel.x.hypot(w.units[i].vel.y);
+    let (hx, hy) = (heading.det_cos(), heading.det_sin());
+    let mut speed = w.units[i].vel.x.det_hypot(w.units[i].vel.y);
     // The bundle only calls the trample above the profile's minimum speed
     // (`:22556`, `:15681`), so a standing mount does nothing.
     if speed < p.min_speed {
@@ -112,7 +113,7 @@ pub fn run(w: &mut World, i: usize) -> usize {
         }
         let dx = w.units[j].pos.x - x;
         let dy = w.units[j].pos.y - y;
-        let d = dx.hypot(dy).max(0.001);
+        let d = dx.det_hypot(dy).max(0.001);
         if d > radius + w.units[j].radius + REACH_PAD {
             continue;
         }

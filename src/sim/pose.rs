@@ -8,6 +8,7 @@
 //! Split from `snapshot.rs` so the view struct and the state mapping stay separate files.
 
 use super::unit::Unit;
+use crate::sim::fmath::Det;
 
 /// The unit is standing still: the resting silhouette.
 pub const POSE_REST: u8 = 0;
@@ -72,7 +73,7 @@ fn pose_attack(u: &Unit) -> Option<f32> {
 /// otherwise; a Roman always draws its own look; an ape hangs while it holds a tree; a sniper lies
 /// down while it is prone. Every other brush splits on whether it is moving.
 pub fn pose_for(u: &Unit) -> (u8, u8) {
-    let moving = u.vel.x.hypot(u.vel.y) > WALK_EPS;
+    let moving = u.vel.x.det_hypot(u.vel.y) > WALK_EPS;
     let base = if moving { POSE_WALK } else { POSE_REST };
     match u.def {
         BRUSH_ZOMBIE => {

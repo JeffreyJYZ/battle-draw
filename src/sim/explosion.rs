@@ -19,6 +19,7 @@ use super::motion;
 use super::terrain::TerrainKind;
 use super::terrain_ice::{ICE_BLAST_DAMAGE, ICE_BLAST_MIN, ICE_BLAST_REACH};
 use super::world::World;
+use crate::sim::fmath::Det;
 use crate::types::Vec2;
 
 /// Extracted water damping for a non-plasma blast (`c3:11112`, `:11116`):
@@ -113,8 +114,8 @@ pub fn explode(w: &mut World, center: Vec2, b: &Blast) {
         } else {
             let a = w.rng.next_f32() * std::f32::consts::TAU;
             Vec2 {
-                x: a.cos(),
-                y: a.sin(),
+                x: a.det_cos(),
+                y: a.det_sin(),
             }
         };
         knockback(w, k, dir, push * fall * m, b.stun * fall * m);

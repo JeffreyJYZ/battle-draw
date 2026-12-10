@@ -12,6 +12,7 @@ use super::colony_consts::{
 };
 use super::state;
 use super::world::{UnitKind, World};
+use crate::sim::fmath::Det;
 
 /// The extracted forage pour (`c3e6031.pretty.js:4687-4695`), guarded by
 /// `Vt[e] < 4 && l + eggs < 40 && Qt[e] < 15`: spend a worker on a fresh forager
@@ -158,7 +159,7 @@ pub(crate) fn claim_target(w: &mut World, colony: &Colony) -> Option<usize> {
         ) {
             continue;
         }
-        let d = (u.pos.x - hill.x).hypot(u.pos.y - hill.y);
+        let d = (u.pos.x - hill.x).det_hypot(u.pos.y - hill.y);
         if d > CORPSE_RADIUS {
             continue;
         }

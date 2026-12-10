@@ -9,6 +9,7 @@ use super::TerrainKind;
 use super::{
     SnapHill, SnapHillGrowth, SnapMotion, SnapProjectile, SnapTerrain, SnapUnit, Snapshot,
 };
+use crate::sim::fmath::Det;
 use crate::types::BrushId;
 
 /// The extracted eye-dart spread, `0.618034` (`c3e6031.pretty.js:26375`,
@@ -78,7 +79,7 @@ impl Snapshot {
                 undead: u.extracted_undead(),
                 skeleton: u.skeleton,
                 time: w.time,
-                dart_seed: (DART_SPREAD * i as f32) % 1.0,
+                dart_seed: (DART_SPREAD * i as f32).det_fmod(1.0),
                 hop_lift: u.slime.lift,
                 giant_tree: u.giant.role,
                 giant_lift: u.giant.lift(w.time),

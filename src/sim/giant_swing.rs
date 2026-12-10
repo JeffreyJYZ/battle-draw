@@ -18,6 +18,7 @@ use super::defs::UNIT_DEFS;
 use super::motion;
 use super::water_fx;
 use super::world::{UnitKind, World};
+use crate::sim::fmath::Det;
 use crate::types::Vec2;
 
 /// Extracted `d = 22` (`:21521`): reach on top of both radii.
@@ -44,7 +45,7 @@ pub fn swing(w: &mut World, i: usize) -> usize {
         let u = &w.units[i];
         (u.pos.x, u.pos.y, u.facing, u.radius, u.team)
     };
-    let (hx, hy) = (heading.cos(), heading.sin());
+    let (hx, hy) = (heading.det_cos(), heading.det_sin());
     let club = w.units[i].giant.role > 0;
     let reach = SWING_REACH + if club { CLUB_REACH } else { 0.0 };
     let power = if club { CLUB_DAMAGE } else { 1.0 };
@@ -58,11 +59,11 @@ pub fn swing(w: &mut World, i: usize) -> usize {
         }
         let dx = w.units[j].pos.x - x;
         let dy = w.units[j].pos.y - y;
-        let d = dx.hypot(dy).max(0.001);
+        let d = dx.det_hypot(dy).max(0.001);
         if d > radius + w.units[j].radius + reach {
             continue;
         }
-        if motion::shortest_angle(dy.atan2(dx) - heading).abs() > SWING_CONE {
+        if motion::shortest_angle(dy.det_atan2(dx) - heading).abs() > SWING_CONE {
             continue;
         }
         let base = (damage_base + damage_jitter * w.rng.signed()) * power;

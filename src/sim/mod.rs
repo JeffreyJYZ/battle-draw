@@ -30,6 +30,7 @@ pub mod explosion;
 pub mod fear;
 pub mod fire;
 pub mod flock;
+pub mod fmath;
 pub mod giant_attack;
 pub mod giant_swing;
 pub mod grid;
@@ -89,6 +90,9 @@ pub use defs::UNIT_DEFS;
 #[cfg(test)]
 #[path = "barrel_shot_tests.rs"]
 mod barrel_shot_tests;
+#[cfg(test)]
+#[path = "determinism_tests.rs"]
+mod determinism_tests;
 #[cfg(test)]
 #[path = "robustness_tests.rs"]
 mod robustness_tests;

@@ -3,6 +3,7 @@
 //! Split from `battle_tests_terrain.rs` to keep each file inside the line cap.
 
 use super::*;
+use crate::sim::fmath::Det;
 use crate::sim::terrain::{self, TerrainKind};
 use crate::sim::{terrain_hazards, world};
 
@@ -52,7 +53,7 @@ fn ice_keeps_a_unit_sliding() {
     w.rebuild_water();
     let wet_speed = |w: &mut world::World| {
         terrain_hazards::apply(w);
-        (w.units[0].vel.x.powi(2) + w.units[0].vel.y.powi(2)).sqrt()
+        (w.units[0].vel.x.det_powi(2) + w.units[0].vel.y.det_powi(2)).sqrt()
     };
     let before = w.units[0].vel.x;
     let after = wet_speed(&mut w);
@@ -119,6 +120,7 @@ fn wall_keeps_a_unit_out() {
         14.0,
     ));
     terrain_hazards::apply(&mut w);
-    let d = ((w.units[0].pos.x - 100.0).powi(2) + (w.units[0].pos.y - 100.0).powi(2)).sqrt();
+    let d =
+        ((w.units[0].pos.x - 100.0).det_powi(2) + (w.units[0].pos.y - 100.0).det_powi(2)).sqrt();
     assert!(d >= 14.0, "unit still inside the wall at {d}");
 }

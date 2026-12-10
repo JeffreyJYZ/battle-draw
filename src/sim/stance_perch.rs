@@ -5,6 +5,7 @@
 //! `at()` at `20515-20641`). Both publish "how far up" as `more.y = 6 + climb`, which the shader
 //! reads as the hang (`:17943`, `APE_HANG_GRIP`, `:22213`).
 
+use crate::sim::fmath::Det;
 use crate::sim::pose::{BRUSH_APE, BRUSH_SNIPER};
 use crate::sim::stance::target_distance;
 use crate::sim::terrain::TerrainKind;
@@ -90,7 +91,7 @@ pub(super) fn tick(w: &mut World, i: usize, target: Option<usize>, dt: f32) {
     }
     let (ax, ay) = anchor(w, i, ti, spec);
     let p = w.units[i].pos;
-    let gap = (ax - p.x).hypot(ay - p.y);
+    let gap = (ax - p.x).det_hypot(ay - p.y);
     // Extracted `:17847-17854`: while it is still on the ground away from its trunk it walks over
     // instead of climbing, and once it is up a climb that has drifted off is abandoned.
     let reach = w.units[i].radius + w.terrains[ti].radius + 6.0;
@@ -151,7 +152,7 @@ fn assign(w: &mut World, i: usize, dist: f32, spec: &Spec) {
         if t.kind != TerrainKind::Tree || t.hp <= 0.0 {
             continue;
         }
-        let d = (t.pos.x - p.x).hypot(t.pos.y - p.y);
+        let d = (t.pos.x - p.x).det_hypot(t.pos.y - p.y);
         if d <= spec.query && d < best_d && tree_ok(w, i, ti) {
             best_d = d;
             best = Some(ti);

@@ -25,6 +25,7 @@
 
 use super::defs::{UNIT_DEFS, UNLIMITED};
 use super::world::World;
+use crate::sim::fmath::Det;
 use crate::types::Vec2;
 
 pub use super::flock::{DEFAULT_SPREAD, SEPARATION_CAP, steer};
@@ -170,12 +171,12 @@ pub fn face_enemy(w: &mut World, i: usize, target: Option<usize>) {
     // position instead left the gate unsatisfiable for a moving target.
     let flight = match super::defs::UNIT_DEFS[w.units[i].def].projectile.as_ref() {
         Some(p) => {
-            let d = dx.hypot(dy);
+            let d = dx.det_hypot(dy);
             d / p.speed_at(d.max(1.0)).max(1.0)
         }
         None => 0.0,
     };
-    w.units[i].facing = (dy + w.units[t].vel.y * flight).atan2(dx + w.units[t].vel.x * flight);
+    w.units[i].facing = (dy + w.units[t].vel.y * flight).det_atan2(dx + w.units[t].vel.x * flight);
 }
 
 #[cfg(test)]

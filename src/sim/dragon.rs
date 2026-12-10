@@ -15,6 +15,7 @@
 //! state change (the Giant keeps its own the same way, `giant_attack.rs`).
 
 use super::world::{UnitKind, World};
+use crate::sim::fmath::Det;
 
 #[path = "dragon_flight.rs"]
 mod flight;
@@ -128,7 +129,7 @@ pub fn tick(w: &mut World, i: usize, target: Option<usize>, dt: f32) -> bool {
 /// Extracted `J` (`:1907-1919`): the ±1 side the head turns to, held while
 /// the facing stays near vertical and re-chosen once it is clearly sideways.
 fn head_side(side: f32, facing: f32) -> f32 {
-    let n = facing.cos();
+    let n = facing.det_cos();
     if n > 0.2 {
         1.0
     } else if n < -0.2 {

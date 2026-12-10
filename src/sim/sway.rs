@@ -27,6 +27,7 @@
 
 use super::defs::UNIT_DEFS;
 use super::world::Unit;
+use crate::sim::fmath::Det;
 use std::f32::consts::TAU;
 
 /// Spring stiffness, `90` (`c3e6031.pretty.js:26194`).
@@ -60,7 +61,7 @@ pub fn step(u: &mut Unit, dt: f32) {
 
     // The walk cycle advances with distance travelled, `phase += dist / stride * 2PI`
     // (`:23944-23948`); speed * dt is that distance for a body moving at `vel`.
-    let speed = u.vel.x.hypot(u.vel.y);
+    let speed = u.vel.x.det_hypot(u.vel.y);
     let stride = STRIDE_RADII * u.radius.max(1.0);
     let before = u.anim.walk_phase;
     u.anim.walk_phase = (before + speed * dt / stride * TAU) % TAU;
@@ -76,7 +77,7 @@ pub fn step(u: &mut Unit, dt: f32) {
         && amp >= FOOTFALL_AMP
         && speed - 8.0 >= FOOTFALL_AMP * walk * 0.6
         && u.stun <= 0.0;
-    let target = (2.0 * u.anim.walk_phase).sin() * GAIT * amp;
+    let target = (2.0 * u.anim.walk_phase).det_sin() * GAIT * amp;
 
     integrate(&mut u.anim.sway, &mut u.anim.sway_v, target, dt);
     u.anim.sway = u.anim.sway.clamp(-LIMIT, LIMIT);

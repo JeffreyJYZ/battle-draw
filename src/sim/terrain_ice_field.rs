@@ -12,6 +12,7 @@ use super::super::terrain_cells::TILE;
 use super::super::terrain_consts::ICE_HP;
 use super::super::terrain_mask::{FieldGrid, WaterField};
 use super::ICE_CRACK_AT;
+use crate::sim::fmath::Det;
 use crate::types::Vec2;
 
 /// One ice sheet's hp grid: the same lattice as the water field, so the
@@ -84,7 +85,7 @@ impl IceField {
                 if self.hp[i] <= 0.0 {
                     continue;
                 }
-                let d = ((c as f32 + 0.5) * TILE - at.x).hypot((r as f32 + 0.5) * TILE - at.y);
+                let d = ((c as f32 + 0.5) * TILE - at.x).det_hypot((r as f32 + 0.5) * TILE - at.y);
                 if d > h {
                     continue;
                 }

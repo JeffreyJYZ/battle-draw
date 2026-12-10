@@ -3,6 +3,7 @@
 //! `:11392-11422`).
 
 use super::*;
+use crate::sim::fmath::Det;
 use crate::sim::giant_attack::{PHASE_HOIST, PHASE_NONE};
 use crate::sim::terrain::TerrainKind;
 use crate::sim::world::mk_unit;
@@ -27,7 +28,7 @@ fn tree_at(b: &mut battle::Battle, x: f32, y: f32) {
 
 fn dist_to(b: &battle::Battle, x: f32, y: f32) -> f32 {
     let p = b.world.units[0].pos;
-    (p.x - x).hypot(p.y - y)
+    (p.x - x).det_hypot(p.y - y)
 }
 
 #[test]

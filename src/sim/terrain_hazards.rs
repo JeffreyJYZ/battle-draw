@@ -9,6 +9,7 @@ use super::specials_apply;
 use super::terrain::{ICE_FRICTION, TerrainKind, blocks};
 use super::terrain_mask::{SHALLOW_LEVEL, WET_LEVEL};
 use super::world::World;
+use crate::sim::fmath::Det;
 
 /// Extracted `wade` pace (`c3e6031.pretty.js:12131-12138`), in the order the
 /// bundle tests it:
@@ -157,7 +158,7 @@ pub fn apply_fluids(w: &mut World) {
         } else {
             w.depth_at(p)
         };
-        let speed = w.units[i].vel.x.hypot(w.units[i].vel.y);
+        let speed = w.units[i].vel.x.det_hypot(w.units[i].vel.y);
         if wake_depth >= WET_DEPTH && speed >= RIPPLE_WAKE_SPEED {
             w.water.splat(
                 p,

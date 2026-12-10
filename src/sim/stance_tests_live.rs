@@ -6,6 +6,7 @@
 
 #[path = "stance_tests_fixtures.rs"]
 mod fixtures;
+use crate::sim::fmath::Det;
 use fixtures::{live_battle, live_tree};
 
 use crate::sim::battle::Battle;
@@ -54,7 +55,7 @@ fn run(b: &mut Battle, ticks: usize) -> Seen {
             if u.stance.prone > 0.0 {
                 prone_now += 1;
             }
-            if u.vel.x.hypot(u.vel.y) <= STILL_EPS {
+            if u.vel.x.det_hypot(u.vel.y) <= STILL_EPS {
                 still_now += 1;
                 if u.target.is_some() {
                     held_now += 1;

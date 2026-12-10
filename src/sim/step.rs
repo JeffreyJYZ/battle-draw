@@ -5,6 +5,7 @@ use super::combat;
 use super::defs::UNIT_DEFS;
 use super::state;
 use super::world::{Unit, UnitKind, World};
+use crate::sim::fmath::Det;
 use crate::types::Vec2;
 
 /// Attack range plus body radius: the reach at which Engage is entered.
@@ -72,7 +73,7 @@ pub fn step(w: &mut World, i: usize, target: Option<usize>, goal: Option<Vec2>, 
     let alert = super::ai::sight_for(w, i).max(engage);
     let dist = target.map(|t| {
         let tp = w.units[t].pos;
-        (tp.x - w.units[i].pos.x).hypot(tp.y - w.units[i].pos.y)
+        (tp.x - w.units[i].pos.x).det_hypot(tp.y - w.units[i].pos.y)
     });
     let hp_ratio = w.units[i].hp_ratio();
     let cur = w.units[i].state;

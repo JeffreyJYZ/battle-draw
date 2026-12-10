@@ -2,6 +2,7 @@
 //! water's deep mask.
 
 use super::*;
+use crate::sim::fmath::Det;
 use crate::sim::terrain::{Shape, Terrain, TerrainKind};
 use crate::types::Vec2;
 
@@ -42,7 +43,7 @@ fn a_blast_cracks_only_the_cells_it_reached() {
         if !t.contains(p) {
             continue;
         }
-        let d = (p.x - at.x).hypot(p.y - at.y);
+        let d = (p.x - at.x).det_hypot(p.y - at.y);
         if d <= reach {
             assert!(f.hp_at_index(i) < ICE_HP, "cell at {d:.1} px kept full hp");
             near += 1;
