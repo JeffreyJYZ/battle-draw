@@ -38,6 +38,19 @@ pub fn panel_rect(viewport: (f32, f32)) -> Rect {
     [x, y, t::PANEL_W, t::PANEL_H]
 }
 
+/// The palette panel at an explicit top-left, in window points.
+pub fn panel_rect_at(pos: (f32, f32)) -> Rect {
+    [pos.0, pos.1, t::PANEL_W, t::PANEL_H]
+}
+
+/// Clamps a palette top-left so the whole panel stays inside the window.
+pub fn clamp_panel_pos(viewport: (f32, f32), pos: (f32, f32)) -> (f32, f32) {
+    let (w, h) = viewport;
+    let x = pos.0.clamp(0.0, (w - t::PANEL_W).max(0.0));
+    let y = pos.1.clamp(0.0, (h - t::PANEL_H).max(0.0));
+    (x, y)
+}
+
 /// The bottom-left unit-count pill, flush to the drawing area's bottom-left corner.
 pub fn unit_pill_rect(viewport: (f32, f32), width: f32) -> Rect {
     let c = content_rect(viewport);

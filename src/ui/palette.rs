@@ -68,9 +68,13 @@ pub fn panel(
     tab: usize,
     selected_brush: u32,
     hovered_brush: Option<u32>,
+    pos: Option<(f32, f32)>,
 ) -> El {
     let p = t::palette();
-    let rect = layout::panel_rect(viewport);
+    let rect = match pos {
+        Some(p) => layout::panel_rect_at(layout::clamp_panel_pos(viewport, p)),
+        None => layout::panel_rect(viewport),
+    };
     let tabs = layout::tab_rects(rect, &TAB_LABELS);
     let brushes = brushes_for_tab(tab);
     let chips = layout::chip_rects(rect, brushes.len());
@@ -85,7 +89,11 @@ pub fn panel(
         .shadow(3.0, 16.0, p.panel_shadow)
         // The panel is opaque, so a press on its background must stop here. Without a
         // handler the press falls through to the canvas under it and draws a stray stroke.
-        .on_press(|_: &mut EditorState| {});
+        .on_press(|_: &mut EditorState| {})
+        // Dragging the panel's padding (or any non-chip, non-tab surface) moves it. Chips and
+        // tabs carry their own `on_drag` (a no-op) so a press that starts on them never moves
+        // the panel: a chip drag still selects the chip.
+        .on_drag(on_palette_drag);
 
     let mut tab_row = row().key("palette-tabs").absolute(0.0, 0.0);
     for (i, label) in TAB_LABELS.iter().enumerate() {
@@ -153,6 +161,9 @@ pub fn panel(
                     s.selected_brush = id as usize;
                     s.remember_pick(id as usize);
                 })
+                // A chip owns its own (empty) drag so a press that starts on it never
+                // propagates to the panel's move handler: the chip still selects.
+                .on_drag(|_: &mut EditorState, _d: &mut rune::Drag, _tx: &mut rune::Tx| {})
                 .child(chip_interior(brush, r)),
         );
     }
@@ -233,6 +244,36 @@ fn chip_interior(brush: &Brush, rect: layout::Rect) -> El {
                 .absolute(0.0, 0.0),
         )
 }
+
+/// Drag handler for the palette panel: moves it by its padding or tab strip, never by a chip.
+/// Chips carry their own (empty) `on_drag`, so a press that starts on one never reaches here.
+pub fn on_palette_drag(st: &mut EditorState, d: &mut rune::Drag, _tx: &mut rune::Tx) {
+    let viewport = (t::CANVAS_W, t::CANVAS_H);
+    match d.phase {
+        rune::Phase::Down => {
+            let origin = st.palette_pos.unwrap_or_else(|| {
+                let r = layout::panel_rect(viewport);
+                (r[0], r[1])
+            });
+            d.set_data_xy([
+                d.window_point()[0] - origin.0,
+                d.window_point()[1] - origin.1,
+            ]);
+        }
+        rune::Phase::Move => {
+            let grab = d.data_xy();
+            let new_x = d.window_point()[0] - grab[0];
+            let new_y = d.window_point()[1] - grab[1];
+            let (cx, cy) = layout::clamp_panel_pos(viewport, (new_x, new_y));
+            st.palette_pos = Some((cx, cy));
+        }
+        rune::Phase::Up => {}
+    }
+}
+
+#[cfg(test)]
+#[path = "palette_move_tests.rs"]
+mod palette_move_tests;
 
 #[cfg(test)]
 mod tests {

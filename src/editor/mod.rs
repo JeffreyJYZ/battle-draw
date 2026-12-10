@@ -37,6 +37,9 @@ pub struct EditorFields {
     pub hovered_chip: Option<u32>,
     /// A drag is erasing right now: the secondary button, or erase mode with any button.
     pub erasing: bool,
+    /// Where the palette panel has been dragged to, in window points. `None` means the default
+    /// centred spot; session only, never persisted.
+    pub palette_pos: Option<(f32, f32)>,
     /// The `E` erser toggle: while on, a primary drag erases instead of drawing, and the brush
     /// ring shows the reference's red dashed state (`1ba73cf.js` `#brush.erasing`).
     pub erase_mode: bool,
@@ -81,6 +84,7 @@ impl EditorFields {
             current_stroke: None,
             hovered_chip: None,
             erasing: false,
+            palette_pos: None,
             erase_mode: false,
             screen: Screen::Editor,
             tab_index: 0,

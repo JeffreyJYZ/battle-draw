@@ -13,8 +13,6 @@ use crate::ui::layout;
 use crate::ui::theme as t;
 use rune::{Color, Cursor, El, LineCap, Shape, Titlebar, canvas, el, row, text};
 
-/// The wordmark shown at the top left.
-pub const WORDMARK: &str = "NEAL.FUN";
 /// The centred product title.
 pub const TITLE: &str = "BATTLE DRAW";
 
@@ -67,13 +65,6 @@ pub fn bar(viewport: (f32, f32), muted: bool, erasing: bool) -> El {
         .h(t::TOPBAR_H)
         .absolute(0.0, 0.0)
         .window_drag()
-        .child(
-            text(WORDMARK)
-                .key("wordmark")
-                .absolute(t::WORDMARK_X, t::WORDMARK_Y)
-                .font(t::wordmark(t::WORDMARK_SIZE))
-                .color(p.ink),
-        )
         .child(outlined_title(content))
         .children(buttons(viewport, muted, erasing))
 }
@@ -218,17 +209,6 @@ mod tests {
                 .iter()
                 .any(|r| r.trim_start().starts_with("icon-pause") || r.contains('\u{23F8}')),
             "a pause symbol or icon key survives in the tree"
-        );
-    }
-
-    #[test]
-    fn the_wordmark_keeps_its_measured_spot() {
-        let rows = dump(AppState::new(), (t::CANVAS_W, t::CANVAS_H));
-        let wordmark = rect_of(row_with_key(&rows, "wordmark").expect("no wordmark drawn"));
-        assert_eq!(
-            [wordmark[0], wordmark[1]],
-            [t::WORDMARK_X, t::WORDMARK_Y],
-            "the wordmark moved off its measured spot"
         );
     }
 
