@@ -166,8 +166,9 @@ mod tests {
     fn the_circle_covers_what_the_ring_shows() {
         let mut s = state_with(vec![Vec2 { x: 100.0, y: 100.0 }]);
         s.brush_size = theme::MAX_BRUSH_SIZE;
-        // Brush radius is half the size; just outside it the stroke survives, inside it goes.
-        let edge = theme::MAX_BRUSH_SIZE * 0.5;
+        // `brush_size` is the radius itself (4..160, `c3:9473-9477`; the ring
+        // shows twice it); just outside the radius the stroke survives.
+        let edge = theme::MAX_BRUSH_SIZE;
         let mut outside = state_with(vec![Vec2 {
             x: 100.0 + edge + 4.0,
             y: 100.0,
