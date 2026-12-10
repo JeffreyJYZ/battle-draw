@@ -33,6 +33,8 @@ pub struct EditorFields {
     pub selected_brush: usize,
     pub brush_size: f32,
     pub current_stroke: Option<Stroke>,
+    /// The palette chip currently under the pointer, if any, for the hover tooltip.
+    pub hovered_chip: Option<u32>,
     /// A drag is erasing right now: the secondary button, or erase mode with any button.
     pub erasing: bool,
     /// The `E` erser toggle: while on, a primary drag erases instead of drawing, and the brush
@@ -77,6 +79,7 @@ impl EditorFields {
             selected_brush: 0,
             brush_size: theme::DEFAULT_BRUSH_SIZE,
             current_stroke: None,
+            hovered_chip: None,
             erasing: false,
             erase_mode: false,
             screen: Screen::Editor,

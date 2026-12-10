@@ -21,6 +21,7 @@ pub fn layer(s: &EditorState, viewport: (f32, f32)) -> El {
             viewport,
             s.tab_index,
             s.selected_brush as u32,
+            s.hovered_chip,
         ));
     if s.has_units() {
         root = root.child(hud::counts_panel_with(s.unit_counts().as_slice(), viewport));
