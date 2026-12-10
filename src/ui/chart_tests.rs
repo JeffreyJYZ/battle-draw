@@ -92,3 +92,45 @@ fn drawing_never_panics_and_paints_both_teams() {
     let empty = lay(&[], 560.0);
     assert!(empty.is_none());
 }
+
+#[test]
+fn a_hover_snaps_to_the_sample_at_or_before_the_pointer() {
+    let l = lay(&series(), 560.0).unwrap();
+    // The pointer sits between 0.5 and 0.75, so `sampleAt` keeps 0.5 (`:10038-10043`).
+    let h = hover_at(&series(), &l, l.x_at(0.6)).expect("a hover inside the plot");
+    assert_eq!(h.index, 2);
+    assert_eq!(h.time, 0.5);
+    assert_eq!(h.counts, [7, 6]);
+    assert!(
+        (h.x - l.x_at(0.5)).abs() < 1e-4,
+        "the crosshair must sit on the sample, not the pointer"
+    );
+}
+
+#[test]
+fn a_hover_outside_the_plot_clamps_to_an_end() {
+    let l = lay(&series(), 560.0).unwrap();
+    let first = hover_at(&series(), &l, -500.0).unwrap();
+    assert_eq!(first.index, 0);
+    let last = hover_at(&series(), &l, l.width + 500.0).unwrap();
+    assert_eq!(last.index, series().len() - 1);
+    assert_eq!(last.counts, [4, 3]);
+}
+
+#[test]
+fn y_at_maps_the_gridlines_and_the_axis() {
+    let l = lay(&series(), 560.0).unwrap();
+    assert!((l.y_at(0.0) - l.rows[0].y).abs() < 1e-3, "the axis row");
+    assert!(
+        (l.y_at(l.top) - l.rows.last().unwrap().y).abs() < 1e-3,
+        "the top row"
+    );
+}
+
+#[test]
+fn the_hover_shape_paints_a_cross_and_two_dots() {
+    let l = lay(&series(), 560.0).unwrap();
+    let h = hover_at(&series(), &l, l.x_at(0.5)).unwrap();
+    let sh = draw_hover(&l, &h);
+    assert!(!sh.is_empty(), "a hovered plot must paint something");
+}

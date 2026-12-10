@@ -5,14 +5,18 @@
 //! is about to start (`c3e6031.pretty.js:6959-6969`, `:9644-9647`). This port draws in the editor
 //! and fights here, so the same eraser is offered on the held field: a right-drag sweeps the
 //! circle, the drawing is cut with it, and Start fights exactly the survivors.
+//!
+//! The field also shows the reference's `#brush` ring while it is held, built from the same
+//! `cursor` the editor uses. The pointer move writes that state, so it must commit: an
+//! `Tx::live_only` here would leave the ring one move behind (docs/reports/2026-12-10-battle-screen-audit.md, F3).
 
 use crate::app::AppState;
 use crate::editor;
 use crate::sim::battle::Battle;
 use crate::ui::stats;
-use rune::El;
+use rune::{El, canvas};
 
-/// Appends the held field's eraser and, once toggled on, the `#stats` block to `el`.
+/// Appends the held field's eraser, its ring, and once toggled on, the `#stats` block to `el`.
 pub fn decorate(el: El, battle: &Battle, s: &AppState, viewport: (f32, f32)) -> El {
     let mut el = el;
     if !battle.started {
@@ -24,12 +28,18 @@ pub fn decorate(el: El, battle: &Battle, s: &AppState, viewport: (f32, f32)) -> 
                 crate::run::on_field_drag(s, d, tx)
             })
             .on_pointer_move_local(
-                |s: &mut AppState, p: rune::PointerEvent, tx: &mut rune::Tx| {
-                    // The battle view puts no ring on top of the field and reads no cursor,
-                    // so this move genuinely changes nothing the view draws.
+                |s: &mut AppState, p: rune::PointerEvent, _tx: &mut rune::Tx| {
+                    // The ring below is built from this cursor, so the move must commit or it
+                    // draws at the previous position.
                     s.editor.cursor = editor::BrushCursor::at(true, p.x, p.y);
-                    tx.live_only();
                 },
+            )
+            .child(
+                canvas(s.editor.field_ring_shape())
+                    .key("brush-cursor")
+                    .w_full()
+                    .h_full()
+                    .absolute(0.0, 0.0),
             );
     }
     if s.editor.debug_stats.open() {

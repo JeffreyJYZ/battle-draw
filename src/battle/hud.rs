@@ -9,10 +9,38 @@ use crate::sim::snapshot::Snapshot;
 use crate::types::BrushId;
 use crate::ui::chip;
 use crate::ui::theme as t;
-use rune::{Color, El, canvas, col, row, text};
+use rune::{Color, Cursor, El, canvas, col, row, text};
+use std::cell::Cell;
 
 /// Rows the counts panel shows before folding the rest into `+N more` (reference: 7).
 pub const MAX_ROWS: usize = 7;
+
+// The reference keeps `expanded` as component data (`1ba73cf.js` `UnitCounts`:
+// `data(){return{…,expanded:!1}}`, `computed:{listed(){return this.expanded?this.order:…}}`).
+// The port builds its view from `AppState`, whose editor fields belong to another lane and
+// whose `src/app.rs` is owned elsewhere, so the one transient flag these two surfaces need
+// lives here, beside the only code that reads it. Thread-local, not process-wide: a test
+// thread and the live window each get their own toggle, so parallel tests cannot flip each
+// other's panel.
+thread_local! {
+    static EXPANDED: Cell<bool> = const { Cell::new(false) };
+}
+
+/// Whether the counts panel is showing every brush rather than the first [`MAX_ROWS`].
+pub fn expanded() -> bool {
+    EXPANDED.with(Cell::get)
+}
+
+/// Sets the expanded state. Only tests call it, to start from a known collapse.
+#[cfg(test)]
+pub fn set_expanded(value: bool) {
+    EXPANDED.with(|cell| cell.set(value));
+}
+
+fn toggle_expanded() {
+    EXPANDED.with(|cell| cell.set(!cell.get()));
+}
+
 /// Distance the panel keeps from the window's left and bottom edges (reference: 14).
 const PANEL_INSET: f32 = 14.0;
 /// One count row's height.
@@ -50,32 +78,59 @@ pub fn counts_panel(snap: &Snapshot, viewport: (f32, f32)) -> El {
 pub fn counts_panel_with(counts: &[(u32, u32)], viewport: (f32, f32)) -> El {
     let p = t::palette();
     let all = counts;
+    let open = expanded();
+    let listed = if open {
+        all.len()
+    } else {
+        all.len().min(MAX_ROWS)
+    };
     let mut panel = col()
         .key("counts")
         .role("status")
         .label("Units on the field")
-        .absolute(
-            PANEL_INSET,
-            viewport.1 - PANEL_INSET - panel_height(all.len()),
-        )
+        .absolute(PANEL_INSET, viewport.1 - PANEL_INSET - list_height(listed))
         .gap(2.0)
         .px(6.0)
         .py(6.0)
         .radius(10.0)
         .fill(p.panel)
         .border(1.0, p.hairline);
-    for (id, n) in all.iter().take(MAX_ROWS) {
+    for (id, n) in all.iter().take(listed) {
         panel = panel.child(count_row(*id, *n, p.ink, p.ink_muted));
     }
     if all.len() > MAX_ROWS {
+        // `button.count-more` (`1ba73cf.js` `UnitCounts`): `click` flips `expanded`, the label
+        // reads `Show less` while it is open, and `.count-more` carries `cursor:pointer`.
+        let label = if open {
+            "Show less".to_string()
+        } else {
+            format!("+{} more", all.len() - MAX_ROWS)
+        };
         panel = panel.child(
-            text(format!("+{} more", all.len() - MAX_ROWS))
+            text(label.clone())
                 .key("count-more")
-                .font(t::display(t::LABEL_SIZE, 500.0))
-                .color(p.ink_muted),
+                .role("button")
+                .label(label)
+                .px(6.0)
+                .py(2.0)
+                .radius(6.0)
+                .cursor(Cursor::Pointer)
+                .font(t::display(12.0, 500.0))
+                .color(p.ink_muted)
+                .on_press(|_: &mut crate::app::AppState| toggle_expanded()),
         );
     }
     panel
+}
+
+/// The panel's height for a listed row count. Unlike [`panel_height`] this does not cap, so
+/// the expanded panel is tall enough for every row it draws.
+fn list_height(rows: usize) -> f32 {
+    if rows <= MAX_ROWS {
+        panel_height(rows)
+    } else {
+        rows as f32 * ROW_H + 12.0
+    }
 }
 
 /// Alias for [`counts_panel_with`].

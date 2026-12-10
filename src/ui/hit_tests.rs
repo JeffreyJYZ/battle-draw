@@ -12,5 +12,6 @@
 
 mod chrome;
 mod controls;
+mod counts;
 mod geometry;
 mod support;
