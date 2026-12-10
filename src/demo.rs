@@ -313,6 +313,8 @@ pub enum SnapState {
     Team,
     Drawn,
     PausedEditor,
+    TerrainEditor,
+    TerrainField,
 }
 
 impl SnapState {
@@ -323,6 +325,8 @@ impl SnapState {
             "team" => Some(Self::Team),
             "drawn" => Some(Self::Drawn),
             "paused-editor" => Some(Self::PausedEditor),
+            "terrain-editor" => Some(Self::TerrainEditor),
+            "terrain-field" => Some(Self::TerrainField),
             _ => None,
         }
     }
@@ -355,6 +359,30 @@ pub fn snap_state(state: SnapState) -> AppState {
         }
         SnapState::PausedEditor => {
             let mut s = AppState::headless();
+            s.paused = true;
+            s
+        }
+        SnapState::TerrainEditor => {
+            let mut s = AppState::headless();
+            for (i, brush) in (22u32..=28).enumerate() {
+                let y = 120.0 + i as f32 * 80.0;
+                s.editor
+                    .drawing
+                    .strokes
+                    .push(app::stroke(brush, 200.0, 900.0, y));
+            }
+            s
+        }
+        SnapState::TerrainField => {
+            let mut s = AppState::headless();
+            for (i, brush) in (22u32..=28).enumerate() {
+                let y = 120.0 + i as f32 * 80.0;
+                s.editor
+                    .drawing
+                    .strokes
+                    .push(app::stroke(brush, 200.0, 900.0, y));
+            }
+            s.start_battle();
             s.paused = true;
             s
         }
@@ -415,6 +443,22 @@ pub fn scene_drawn(s: &mut AppState) {
     ] {
         s.editor.drawing.strokes.push(app::stroke(brush, x0, x1, y));
     }
+}
+
+pub fn scene_terrain_editor(s: &mut AppState) {
+    for (i, brush) in (22u32..=28).enumerate() {
+        let y = 120.0 + i as f32 * 80.0;
+        s.editor
+            .drawing
+            .strokes
+            .push(app::stroke(brush, 200.0, 900.0, y));
+    }
+}
+
+pub fn scene_terrain_field(s: &mut AppState) {
+    scene_terrain_editor(s);
+    s.start_battle();
+    s.paused = true;
 }
 
 pub fn scene_paused_editor(s: &mut AppState) {
