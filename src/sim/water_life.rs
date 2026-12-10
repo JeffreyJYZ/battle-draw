@@ -20,6 +20,7 @@ use super::voices;
 use super::water_fx;
 use super::world::{UnitKind, World};
 use crate::audio::Sfx;
+use crate::sim::fmath::Det;
 use crate::types::Vec2;
 use std::f32::consts::FRAC_PI_2;
 
@@ -117,12 +118,12 @@ pub fn tick(w: &mut World, dt: f32) {
                 }
             }
         }
-        let speed = u.vel.x.hypot(u.vel.y);
+        let speed = u.vel.x.det_hypot(u.vel.y);
         if speed > WAKE_SPEED && (w.tick + i as u64) % WAKE_TICKS == 0 {
             // `:912-922`: the body's own Splash puff and sound, once on the
             // cadence. `splash_puff` also splats the surface the draw pass
             // later reads, as `makeRipples` does (`:28028-28035`).
-            let angle = -FRAC_PI_2 + 0.15 * u.vel.y.atan2(u.vel.x);
+            let angle = -FRAC_PI_2 + 0.15 * u.vel.y.det_atan2(u.vel.x);
             water_fx::splash_puff(w, p, angle, WAKE_PUFF_BASE + radius / WAKE_PUFF_DIV);
             let who = voices::who(&u);
             w.sounds.emit_source(

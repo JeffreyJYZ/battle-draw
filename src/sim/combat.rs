@@ -2,6 +2,7 @@
 //! `projectile_step.rs`.
 
 use super::world::World;
+use crate::sim::fmath::Det;
 use crate::types::Vec2;
 
 pub fn dist(a: Vec2, b: Vec2) -> f32 {
@@ -20,7 +21,8 @@ pub fn nearest_enemy(w: &World, i: usize, range: f32) -> Option<usize> {
             if j == i || !v.alive || v.team == w.units[i].team || v.is_prop() {
                 continue;
             }
-            let d2 = (w.units[i].pos.x - v.pos.x).powi(2) + (w.units[i].pos.y - v.pos.y).powi(2);
+            let d2 =
+                (w.units[i].pos.x - v.pos.x).det_powi(2) + (w.units[i].pos.y - v.pos.y).det_powi(2);
             if d2 < best_d2 {
                 best_d2 = d2;
                 best = Some(j);
@@ -55,7 +57,7 @@ pub fn nearest_enemy(w: &World, i: usize, range: f32) -> Option<usize> {
                 if !v.alive || v.team == u.team {
                     continue;
                 }
-                let d2 = (u.pos.x - v.pos.x).powi(2) + (u.pos.y - v.pos.y).powi(2);
+                let d2 = (u.pos.x - v.pos.x).det_powi(2) + (u.pos.y - v.pos.y).det_powi(2);
                 if d2 < best_d2 {
                     best_d2 = d2;
                     best = Some(j);

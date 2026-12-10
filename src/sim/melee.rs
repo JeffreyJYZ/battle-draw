@@ -8,6 +8,7 @@
 
 use super::state::{self, CHARGE};
 use super::world::{Unit, World};
+use crate::sim::fmath::Det;
 
 /// Extracted: carried/grab push force.
 pub const PUSH_CARRY: f32 = 60.0;
@@ -40,7 +41,7 @@ pub fn strike(w: &mut World, att: usize, target: usize, weak: bool) -> bool {
     let tx = w.units[target].pos.x;
     let ty = w.units[target].pos.y;
     let reach = w.units[att].radius + w.units[target].radius + 6.0;
-    let d = ((tx - ax).powi(2) + (ty - ay).powi(2)).sqrt();
+    let d = ((tx - ax).det_powi(2) + (ty - ay).det_powi(2)).sqrt();
     if d > reach {
         return false;
     }

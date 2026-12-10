@@ -14,6 +14,7 @@
 //! the gap is 6 px, hoists for `F = 0.8 s`, then uproots it: four Dust puffs,
 //! `role` set, the tree gone from the terrain list.
 
+use crate::sim::fmath::Det;
 use crate::sim::motion;
 use crate::sim::step_move;
 use crate::sim::terrain::TerrainKind;
@@ -60,7 +61,7 @@ pub fn search(w: &mut World, i: usize, target: Option<usize>) -> bool {
     }
     if let Some(t) = target {
         let p = w.units[t].pos;
-        if (p.x - u.pos.x).hypot(p.y - u.pos.y) <= BUSY_RANGE {
+        if (p.x - u.pos.x).det_hypot(p.y - u.pos.y) <= BUSY_RANGE {
             return false;
         }
     }
@@ -71,7 +72,7 @@ pub fn search(w: &mut World, i: usize, target: Option<usize>) -> bool {
         if t.kind != TerrainKind::Tree || t.hp <= 0.0 {
             continue;
         }
-        let d = (t.pos.x - gx).hypot(t.pos.y - gy);
+        let d = (t.pos.x - gx).det_hypot(t.pos.y - gy);
         if d < best_d && d - gr - t.radius <= TREE_QUERY {
             best = Some(ti);
             best_d = d;
@@ -118,7 +119,7 @@ pub fn run(w: &mut World, i: usize, target: Option<usize>, dt: f32) -> bool {
         .map(|t| (t.pos, t.radius));
     let busy = target.is_some_and(|t| {
         let p = w.units[t].pos;
-        (p.x - gx).hypot(p.y - gy) < HOLD_RANGE
+        (p.x - gx).det_hypot(p.y - gy) < HOLD_RANGE
     });
     let Some((tp, tr)) = tree else {
         drop_carry(w, i);
@@ -130,8 +131,8 @@ pub fn run(w: &mut World, i: usize, target: Option<usize>, dt: f32) -> bool {
     }
     let dx = tp.x - gx;
     let dy = tp.y - gy;
-    let d = dx.hypot(dy).max(0.001);
-    w.units[i].facing = dy.atan2(dx);
+    let d = dx.det_hypot(dy).max(0.001);
+    w.units[i].facing = dy.det_atan2(dx);
     if phase == PHASE_TREE {
         if d - gr - tr > TREE_GRAB {
             let speed = crate::sim::defs::UNIT_DEFS[w.units[i].def]

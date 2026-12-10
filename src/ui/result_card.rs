@@ -10,6 +10,50 @@ use crate::ui::result_copy as copy;
 use crate::ui::result_state::{Outcome, Report};
 use crate::ui::result_theme as rt;
 use rune::{El, TextCase, col, el, row, text};
+use std::cell::Cell;
+use std::collections::hash_map::DefaultHasher;
+use std::hash::{Hash, Hasher};
+
+// The reference keeps the hovered sample as component data (`1ba73cf.js` module 2201:
+// `data(){return{chart:null,hover:null,…}}`, reset in `layOut()`), and the port's result view
+// is a pure function of `&Outcome` + `&Report`, so this one transient flag lives beside the
+// only code that reads it. Thread-local, like the counts panel's `expanded`: a test thread
+// and the live window never share it. The stored signature is the chart it was taken on, so
+// a new round or a resized plot discards the previous hover instead of drawing a stale tip.
+thread_local! {
+    static HOVER: Cell<Option<(f32, u64)>> = const { Cell::new(None) };
+}
+
+fn set_hover(x: f32, signature: u64) {
+    HOVER.with(|cell| cell.set(Some((x, signature))));
+}
+
+/// Drops the hover, as `pointerleave` does in the reference (`1ba73cf.js` module 2201).
+pub fn clear_hover() {
+    HOVER.with(|cell| cell.set(None));
+}
+
+fn hover_px(signature: u64) -> Option<f32> {
+    HOVER.with(|cell| {
+        cell.get()
+            .and_then(|(x, sig)| (sig == signature).then_some(x))
+    })
+}
+
+/// Identifies the chart a hover belongs to: its series and its measured plot. A new round,
+/// or a resize that rewrites the geometry, changes it and the old hover no longer draws.
+fn plot_signature(series: &[(f32, u32, u32)], layout: &chart::Layout) -> u64 {
+    let mut h = DefaultHasher::new();
+    for (t, red, blue) in series {
+        t.to_bits().hash(&mut h);
+        red.hash(&mut h);
+        blue.hash(&mut h);
+    }
+    layout.width.to_bits().hash(&mut h);
+    layout.height.to_bits().hash(&mut h);
+    layout.t_end.to_bits().hash(&mut h);
+    h.finish()
+}
 
 /// `.report-card`: white, 580 wide, 16 pt radius, its own header.
 pub fn card(outcome: &Outcome, report: &Report) -> El {
@@ -109,7 +153,10 @@ fn plot(outcome: &Outcome, plot_w: f32, plot_h: f32) -> El {
     let Some(layout) = chart::layout(&outcome.series, plot_w, plot_h) else {
         return host.h(chart_scale::H_NARROW);
     };
-    host.h(layout.height)
+    let signature = plot_signature(&outcome.series, &layout);
+    let hover = hover_px(signature).and_then(|x| chart::hover_at(&outcome.series, &layout, x));
+    let host = host
+        .h(layout.height)
         .child(
             rune::canvas(chart::draw(&layout))
                 .key("report-chart-svg")
@@ -120,7 +167,98 @@ fn plot(outcome: &Outcome, plot_w: f32, plot_h: f32) -> El {
         )
         .children(grid_labels(&layout))
         .children(time_labels(&layout))
-        .children(end_labels(&layout))
+        .children(end_labels(&layout));
+    let host = match &hover {
+        Some(h) => host.child(
+            rune::canvas(chart::draw_hover(&layout, h))
+                .key("report-hover")
+                .role("image")
+                .size(layout.width, layout.height)
+                .absolute(0.0, 0.0),
+        ),
+        None => host,
+    };
+    // The transparent `<rect on:{pointermove:onHover,pointerleave:…}>` over the plot
+    // (`1ba73cf.js` module 2201): last over the plot so it receives the pointer, before the
+    // tip so the tip's own text cannot steal it.
+    let host = host.child(hover_zone(&layout, signature));
+    match hover {
+        Some(h) => host.child(tip(&layout, &h)),
+        None => host,
+    }
+}
+
+/// The plot's pointer surface: moving tracks the nearest sample, leaving clears it.
+fn hover_zone(layout: &chart::Layout, signature: u64) -> El {
+    el().key("report-hover-zone")
+        .size(layout.width, layout.height)
+        .absolute(0.0, 0.0)
+        .on_pointer_move_any(move |e, _tx| set_hover(e.x, signature))
+        .on_hover_change_any(|inside, _tx| {
+            if !inside {
+                clear_hover();
+            }
+        })
+}
+
+/// `report-tip`: the hovered sample's clock and both teams' counts, beside the crosshair.
+///
+/// `left = x + 12`, flipped to `x - 12 - width` when it would leave the plot, as `onHover`
+/// does with `tip.offsetWidth` (`1ba73cf.js` module 2201).
+fn tip(layout: &chart::Layout, hover: &chart::Hover) -> El {
+    const TIP_W: f32 = 128.0;
+    let left = if hover.x + 12.0 + TIP_W > layout.width {
+        (hover.x - 12.0 - TIP_W).max(0.0)
+    } else {
+        hover.x + 12.0
+    };
+    col()
+        .key("report-tip")
+        .role("tooltip")
+        .absolute(left, chart_scale::PAD[2])
+        .min_w(TIP_W)
+        .px(9.0)
+        .py(6.0)
+        .gap(3.0)
+        .radius(8.0)
+        .fill(rt::card())
+        .border(1.0, rt::line())
+        .shadow(4.0, 14.0, rt::tip_shadow())
+        .child(
+            text(chart_scale::clock_label(hover.time))
+                .key("report-tip-time")
+                .font(rt::display(12.0, 400.0))
+                .color(rt::ink_3()),
+        )
+        .child(tip_row(0, hover.counts[0]))
+        .child(tip_row(1, hover.counts[1]))
+}
+
+/// One `.report-tip-row`: the team's swatch and name, then its count.
+fn tip_row(side: usize, count: u32) -> El {
+    row()
+        .key(format!("report-tip-row-{side}"))
+        .gap(6.0)
+        .center_y()
+        .child(
+            el().key(format!("report-tip-swatch-{side}"))
+                .size(14.0, 3.0)
+                .radius(2.0)
+                .fill(rt::team(side)),
+        )
+        .child(
+            text(copy::TEAM_NAMES[side])
+                .key(format!("report-tip-name-{side}"))
+                .font(rt::display(12.0, 400.0))
+                .color(rt::ink_2()),
+        )
+        .child(
+            text(count.to_string())
+                .key(format!("report-tip-count-{side}"))
+                .font(rt::display(12.0, 700.0))
+                .color(rt::ink())
+                .ml(10.0),
+        )
 }
 
 /// `figcaption.report-chart-head`: the section title and a swatch per team.
@@ -213,3 +351,7 @@ fn end_labels(layout: &chart::Layout) -> Vec<El> {
         })
         .collect()
 }
+
+#[cfg(test)]
+#[path = "chart_hover_tests.rs"]
+mod hover_tests;

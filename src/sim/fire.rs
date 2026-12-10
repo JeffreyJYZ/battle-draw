@@ -23,6 +23,7 @@ use super::damage;
 use super::defs::UNIT_DEFS;
 use super::morale;
 use super::world::World;
+use crate::sim::fmath::Det;
 
 /// Extracted HP drain per second while burning, `m = 18`
 /// (`c3e6031.pretty.js:13675`).
@@ -84,7 +85,7 @@ pub fn tick(w: &mut World, dt: f32) {
             if j == i || !w.units[j].alive || w.units[j].burning > 0.0 {
                 continue;
             }
-            let gap = (w.units[j].pos.x - from.x).hypot(w.units[j].pos.y - from.y);
+            let gap = (w.units[j].pos.x - from.x).det_hypot(w.units[j].pos.y - from.y);
             if gap > reach + w.units[j].radius {
                 continue;
             }

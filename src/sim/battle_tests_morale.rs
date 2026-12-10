@@ -4,8 +4,12 @@
 use super::*;
 use crate::sim::{defs, morale, state, step, world};
 
+/// Wounds do not force Flee: `c3e6031.pretty.js:4319` is the `Gt` threat
+/// weight, and the bundle's only generic Flee entry is the morale break
+/// (`:6123-6132`). A wounded unit with steady nerve keeps fighting, which is
+/// what lets it recover instead of routing forever.
 #[test]
-fn a_unit_below_half_hp_leaves_engage_and_flees() {
+fn a_unit_below_half_hp_keeps_fighting_until_its_nerve_breaks() {
     let mut w = world::World::new(600.0, 600.0, 1);
     let soldier = defs::index_of("Soldier");
     w.units
@@ -14,11 +18,14 @@ fn a_unit_below_half_hp_leaves_engage_and_flees() {
         .push(world::mk_unit(1, 1, soldier, Vec2 { x: 260.0, y: 300.0 }));
     w.units[0].state = state::ENGAGE;
     w.time = 10.0;
-    // Drop it below half: 0.4 * maxHp.
     w.units[0].hp = w.units[0].max_hp * 0.4;
     let goal = Some(Vec2 { x: 260.0, y: 300.0 });
     step::step(&mut w, 0, Some(1), goal, 1.0 / 60.0);
-    assert_eq!(w.units[0].state, state::FLEE, "below half must flee");
+    assert_ne!(w.units[0].state, state::FLEE, "HP alone must not flee");
+    // Broken nerve still does, at the Soldier's breakAt (0.22).
+    w.units[0].morale = 0.1;
+    step::step(&mut w, 0, Some(1), goal, 1.0 / 60.0);
+    assert_eq!(w.units[0].state, state::FLEE, "broken nerve must flee");
 }
 
 #[test]

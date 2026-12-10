@@ -109,6 +109,13 @@ impl EditorFields {
         self.erase_mode || self.erasing
     }
 
+    /// The ring a held field draws at the pointer: the editor's full-size eraser ring, always in
+    /// its dashed red style because the only gesture the field accepts is an erase
+    /// (`battle_debug::decorate` admits the secondary button alone).
+    pub fn field_ring_shape(&self) -> rune::Shape {
+        cursor::cursor_shape(self.cursor, 2.0 * self.brush_size, true)
+    }
+
     /// The tab the selected brush lives on, so selecting a brush elsewhere reveals its row.
     pub fn tab_for_selected(&self) -> usize {
         let id = BRUSHES
@@ -242,6 +249,10 @@ pub fn view(s: &EditorState, cx: &mut Cx<EditorState>) -> El {
 
 #[cfg(test)]
 mod tests;
+
+#[cfg(test)]
+#[path = "pointer_live_tests.rs"]
+mod pointer_live_tests;
 
 #[cfg(test)]
 #[path = "undo_redo_tests.rs"]

@@ -13,6 +13,7 @@
 
 use super::LEAP_HEIGHT;
 use crate::sim::dust::DustKind;
+use crate::sim::fmath::Det;
 use crate::sim::world::World;
 use crate::sim::{damage, explosion, voices, water_fx};
 use crate::types::Vec2;
@@ -47,7 +48,7 @@ pub fn descend(w: &mut World, i: usize) -> Option<Vec2> {
     let aim = w.units[i].aim;
     let p = w.units[i].pos;
     let (dx, dy) = (aim.x - p.x, aim.y - p.y);
-    let h = dx.hypot(dy).max(0.001);
+    let h = dx.det_hypot(dy).max(0.001);
     let speed = (2.0 * h).min(walk_speed(w, i));
     Some(Vec2 {
         x: dx / h * speed,
@@ -78,7 +79,7 @@ fn land(w: &mut World, i: usize) {
             continue;
         }
         let (dx, dy) = (w.units[j].pos.x - x, w.units[j].pos.y - y);
-        let d = dx.hypot(dy).max(0.001);
+        let d = dx.det_hypot(dy).max(0.001);
         // Extracted `:1679`: airborne bodies are skipped.
         if d > reach + w.units[j].radius || w.units[j].z > 0.0 {
             continue;

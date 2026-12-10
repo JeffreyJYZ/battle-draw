@@ -9,8 +9,6 @@ use crate::visuals;
 use rune::{Color, Shape};
 use std::cell::RefCell;
 
-const UNIT_AREA_FACTOR: f32 = 0.866_025_4;
-
 thread_local! {
     /// Cached geometry for the committed strokes, keyed by their slice identity, length and
     /// viewport, so a frame that changes nothing rebuilds nothing.
@@ -119,27 +117,15 @@ pub fn stroke_sprites(st: &Stroke) -> usize {
 fn stamp_count(st: &Stroke) -> usize {
     if let Some(kind) = terrain::kind_for_brush(st.brush) {
         let spacing = terrain::stamp_spacing(kind);
-        let area = spawn::stroke_area(st);
-        let cell = spacing * spacing * UNIT_AREA_FACTOR;
-        let budget = if cell > 0.0 {
-            (area / cell).floor().max(0.0) as usize
-        } else {
-            0
-        };
-        spawn::stamp_points(st, spacing, budget).len()
+        let budget = spawn::stamp_budget(st, spacing);
+        spawn::spacing_stamp_points(st, spacing, budget).len()
     } else {
         let def = crate::sim::defs::UNIT_DEFS.get(st.brush as usize);
         let spacing = def.map(|d| d.brush_spacing).unwrap_or(0.0);
         if spacing <= 0.0 {
             return 0;
         }
-        let area = spawn::stroke_area(st);
-        let cell = spacing * spacing * UNIT_AREA_FACTOR;
-        let budget = if cell > 0.0 {
-            (area / cell).floor().max(0.0) as usize
-        } else {
-            0
-        };
+        let budget = spawn::stamp_budget(st, spacing);
         spawn::stamp_points(st, spacing, budget).len()
     }
 }
@@ -152,13 +138,7 @@ pub fn draw_stroke(sh: &mut Shape, st: &Stroke) {
     let brush = BRUSHES.get(st.brush as usize);
     if let Some(kind) = terrain::kind_for_brush(st.brush) {
         let spacing = terrain::stamp_spacing(kind);
-        let area = spawn::stroke_area(st);
-        let cell = spacing * spacing * UNIT_AREA_FACTOR;
-        let budget = if cell > 0.0 {
-            (area / cell).floor().max(0.0) as usize
-        } else {
-            0
-        };
+        let budget = spawn::stamp_budget(st, spacing);
         // Match the field: the painted body is the drawn brush's own radius,
         // never smaller than half the kind's silhouette (spawn_terrain).
         let radius = st.width.max(terrain::terrain_radius(kind) * 0.5);
@@ -167,7 +147,7 @@ pub fn draw_stroke(sh: &mut Shape, st: &Stroke) {
         } else {
             6.0 * radius
         };
-        let stamps = spawn::stamp_points(st, spacing, budget);
+        let stamps = spawn::spacing_stamp_points(st, spacing, budget);
         match kind {
             terrain::TerrainKind::Wall
             | terrain::TerrainKind::Water
@@ -239,13 +219,7 @@ pub fn draw_stroke(sh: &mut Shape, st: &Stroke) {
         return;
     };
     let spacing = def.brush_spacing;
-    let area = spawn::stroke_area(st);
-    let cell = spacing * spacing * UNIT_AREA_FACTOR;
-    let budget = if cell > 0.0 {
-        (area / cell).floor().max(0.0) as usize
-    } else {
-        0
-    };
+    let budget = spawn::stamp_budget(st, spacing);
     let radius = def.radius;
     let scale = 6.0 * radius;
     let tint = (col.r, col.g, col.b);

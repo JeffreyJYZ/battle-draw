@@ -103,10 +103,11 @@ fn each_tab_switches_its_own_panel_and_the_marker_follows() {
     }
 }
 
-/// The toggle flips once per click both ways; entering team mode clears the field, leaving it
-/// keeps the drawing, and the knob and track follow.
+/// The toggle flips once per click both ways and never touches the drawing: the reference
+/// clears its sim on entry (`c3:10412`), which spawns again from the same canvas drawing, so a
+/// player toggling team mode keeps every stroke they drew.
 #[test]
-fn team_toggle_flips_once_and_clears_only_on_entry() {
+fn team_toggle_flips_once_and_keeps_the_drawing() {
     let mut rt = live(AppState::headless(), REF);
     rt.state.editor.drawing.strokes.push(stroke());
     let (x, y) = center(rect(&rt, "toggle-track"));
@@ -114,9 +115,10 @@ fn team_toggle_flips_once_and_clears_only_on_entry() {
     settle(&mut rt);
     assert!(rt.state.editor.team_battle);
     assert!(rt.state.team_applied);
-    assert!(
-        rt.state.editor.drawing.strokes.is_empty(),
-        "entering team mode clears the field"
+    assert_eq!(
+        rt.state.editor.drawing.strokes.len(),
+        1,
+        "entering team mode kept every stroke"
     );
     let els = rt.elements();
     let track = info(&els, "toggle-track");
@@ -132,8 +134,8 @@ fn team_toggle_flips_once_and_clears_only_on_entry() {
     assert!(!rt.state.team_applied);
     assert_eq!(
         rt.state.editor.drawing.strokes.len(),
-        1,
-        "leaving team mode keeps the drawing"
+        2,
+        "leaving team mode keeps the drawing too"
     );
     let els = rt.elements();
     assert_eq!(info(&els, "toggle-track").fill, t::palette().track_off);

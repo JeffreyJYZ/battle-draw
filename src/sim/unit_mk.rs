@@ -38,6 +38,7 @@ pub fn mk_unit(id: u32, team: u8, def: usize, pos: Vec2) -> Unit {
         flash: 1.0,
         hit_at: -1.0,
         last_attacker: -1,
+        fired_at: 0.0,
         stun: 0.0,
         infection: 0.0,
         infect_team: team,

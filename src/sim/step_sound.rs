@@ -12,6 +12,7 @@
 use super::defs::UNIT_DEFS;
 use super::world::{Unit, World};
 use crate::audio::{Brush, Sfx};
+use crate::sim::fmath::Det;
 
 /// Extracted cap on step starts per second, `Math.min(this.stepsDue, 24)` (`:8398`).
 const STEP_RATE_MAX: f32 = 24.0;
@@ -32,7 +33,7 @@ pub fn tick(w: &mut World, dt: f32) {
         }
     }
     // Extracted smoothing (`:8494-8496`): `R = 1 - exp(-dt / 1)`.
-    let r = 1.0 - (-dt).exp();
+    let r = 1.0 - (-dt).det_exp();
     w.steps_due += (heard as f32 / dt - w.steps_due) * r;
     let rate = w.steps_due.min(STEP_RATE_MAX);
     let chance = if w.steps_due > 0.0 {
@@ -47,15 +48,15 @@ pub fn tick(w: &mut World, dt: f32) {
         if super::stance::hash01(i, w.tick) >= chance {
             continue;
         }
-        let speed = w.units[i].vel.x.hypot(w.units[i].vel.y);
+        let speed = w.units[i].vel.x.det_hypot(w.units[i].vel.y);
         let run = UNIT_DEFS[w.units[i].def]
             .run_speed
             .unwrap_or(120.0)
             .max(1.0);
         // Extracted gait loudness `O(N, runSpeed)` (`:7395-7397`).
-        let loud = 0.3 + 0.7 * (speed / run).min(1.0).powf(1.5);
+        let loud = 0.3 + 0.7 * (speed / run).min(1.0).det_powf(1.5);
         // Extracted crowd gain `(1 + m / 8) ^ -0.25` (`:8400`).
-        let crowd = (1.0 + rate / 8.0).powf(-0.25);
+        let crowd = (1.0 + rate / 8.0).det_powf(-0.25);
         let mut who = super::voices::who(&w.units[i]);
         who.wet = super::stance::in_water(w, i);
         let x = w.units[i].pos.x;

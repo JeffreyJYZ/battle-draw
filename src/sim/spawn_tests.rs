@@ -62,9 +62,19 @@ fn terrain_uses_the_unit_area_rule() {
         short.len()
     );
     let spacing = terrain::stamp_spacing(terrain::TerrainKind::Water);
-    let area = std::f32::consts::PI * 64.0 + 2.0 * 8.0 * 400.0;
-    let want = (area / (spacing * spacing * UNIT_AREA_FACTOR)).floor() as usize;
-    assert_eq!(long.len(), want);
+    // Terrain keeps the spacing walk (bundle terrain is a capsule field,
+    // module doc in spawn.rs): count is the walk slots, capped by the
+    // clamped-radius area budget (`c3e6031.pretty.js:8810`).
+    let d = 8.0f32.max(spacing * 0.5);
+    let area = std::f32::consts::PI * d * d + 2.0 * d * 400.0;
+    let budget = (area / (spacing * spacing * UNIT_AREA_FACTOR)).floor() as usize;
+    let mut slots = 0usize;
+    let mut at = spacing * 0.5;
+    while at < 400.0 {
+        slots += 1;
+        at += spacing;
+    }
+    assert_eq!(long.len(), budget.min(slots));
 }
 
 /// The stamps keep the bundle's own spacing. A unit's is its `brushSpacing`
@@ -93,4 +103,106 @@ fn stamps_keep_the_bundles_own_spacing() {
         let gap = (pair[1].pos.x - pair[0].pos.x).abs();
         assert!((gap - 30.0).abs() < 1e-3, "trees stamped {gap} apart");
     }
+}
+
+/// Bundle count from literals only (`:8810-8815`): `d=max(width, spacing/2)`,
+/// with stored width already the brush radius (`:9566` passes `this.radius`).
+/// area `PI*d*d + 2*d*len`, cell `spacing^2*sqrt(3)/2`, floor via carry.
+fn bundle_count(width: f32, len: f32) -> usize {
+    let spacing = 21.12f32;
+    let d = width.max(spacing * 0.5);
+    ((std::f32::consts::PI * d * d + 2.0 * d * len) / (spacing * spacing * 0.866_025_4)).floor()
+        as usize
+}
+
+fn soldier_stroke(pts: &[(f32, f32)], width: f32) -> Drawing {
+    Drawing {
+        strokes: vec![Stroke {
+            points: pts.iter().map(|&(x, y)| Vec2 { x, y }).collect(),
+            width,
+            brush: 0,
+        }],
+    }
+}
+
+#[test]
+fn carry_count_pins_bundle_area_and_radius_clamp() {
+    // Thin strokes clamp to spacing/2 (`:8810`): radii 2 and 10 stamp alike.
+    // Stored width is the brush radius (`:9566` passes `this.radius`).
+    assert_eq!(bundle_count(2.0, 400.0), bundle_count(10.0, 400.0));
+    for width in [2.0f32, 20.0, 100.0] {
+        let n = spawn_units(&soldier_stroke(&[(0.0, 0.0), (400.0, 0.0)], width), 0).len();
+        assert_eq!(n, bundle_count(width, 400.0), "width {width}");
+    }
+    // Wide brush: bundle stamps 100+ inside the disc jitter, far past the old
+    // spacing walk's ~19 slots along 400px. Count is the carry floor, not slots.
+    assert!(bundle_count(100.0, 400.0) > 100);
+}
+
+#[test]
+fn jitter_table_first_segment_stamps_stay_in_disc() {
+    // Printed index table (visible evidence): fixed stroke, stamp index, x, y,
+    // perpendicular offset from the stroke line. Bundle (`:8824-8834`): base
+    // fraction `(r+rng)/m` along the segment, then disc offset `d*sqrt(rng)`.
+    let units = spawn_units(&soldier_stroke(&[(100.0, 100.0), (500.0, 100.0)], 20.0), 0);
+    let d = 20.0f32;
+    let mut max_off = 0.0f32;
+    for (i, u) in units.iter().enumerate() {
+        let off = (u.pos.y - 100.0).abs();
+        max_off = max_off.max(off);
+        eprintln!(
+            "stamp {i}: x={:.2} y={:.2} off_line={off:.2}",
+            u.pos.x, u.pos.y
+        );
+        assert!(off <= d + 1e-3, "stamp {i} off {off} > disc radius {d}");
+        assert!(
+            u.pos.x >= 100.0 - d - 1e-3 && u.pos.x <= 500.0 + d + 1e-3,
+            "stamp {i} x {}",
+            u.pos.x
+        );
+    }
+    assert!(max_off > 0.5, "no jitter applied, max offset {max_off}");
+    assert_eq!(units.len(), bundle_count(20.0, 400.0));
+}
+
+#[test]
+fn reverse_stroke_stamps_in_draw_order() {
+    let fwd = spawn_units(&soldier_stroke(&[(100.0, 100.0), (500.0, 100.0)], 20.0), 0);
+    let rev = spawn_units(&soldier_stroke(&[(500.0, 100.0), (100.0, 100.0)], 20.0), 0);
+    assert_eq!(fwd.len(), rev.len());
+    assert!(
+        rev.first().unwrap().pos.x > 400.0,
+        "reverse first x {}",
+        rev.first().unwrap().pos.x
+    );
+    assert!(
+        rev.last().unwrap().pos.x < 200.0,
+        "reverse last x {}",
+        rev.last().unwrap().pos.x
+    );
+}
+
+#[test]
+fn double_back_counts_both_legs_and_turns_facing() {
+    let units = spawn_units(
+        &soldier_stroke(&[(100.0, 100.0), (500.0, 100.0), (100.0, 100.0)], 20.0),
+        0,
+    );
+    assert_eq!(units.len(), bundle_count(20.0, 800.0));
+    let tail = units.last().unwrap();
+    let diff = (tail.facing - std::f32::consts::PI).abs();
+    assert!(diff < 0.35, "return-leg facing {}", tail.facing);
+}
+
+#[test]
+fn team_split_assigns_by_stamp_x_without_mirroring() {
+    // Bundle groupAt (`:8901-8910`) + teamAt (`:6884-6886`): x<width/2 left.
+    let units = spawn_units_team_split(
+        &soldier_stroke(&[(500.0, 100.0), (780.0, 100.0)], 20.0),
+        1280.0,
+    );
+    assert!(units.iter().all(|u| (u.team == 0) == (u.pos.x < 640.0)));
+    assert!(units.iter().any(|u| u.team == 0) && units.iter().any(|u| u.team == 1));
+    assert_eq!(units.first().unwrap().team, 0);
+    assert_eq!(units.last().unwrap().team, 1);
 }

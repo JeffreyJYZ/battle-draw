@@ -1,6 +1,6 @@
-//! The input matrix: the reference's one global key chain on every screen, this app's own
-//! additions, and every pointer gesture, all through the real `run::on_key` and the canvas's own
-//! drag/wheel handlers.
+//! The input matrix: the reference's key chain gated by the screen in front of the player
+//! (docs/reports/2026-12-10-battle-screen-audit.md, F4/F5), this app's own additions, and every
+//! pointer gesture, all through the real `run::on_key` and the canvas's own drag/wheel handlers.
 //!
 //! Each case diffs a full [`Snap`] of the input-visible state around one gesture, so the
 //! gesture's own effect must appear and every other field must stay put. A key the reference
@@ -36,6 +36,9 @@ mod pointer_battle;
 
 #[path = "run_keys_tests_scroll.rs"]
 mod scroll;
+
+#[path = "run_keys_tests_gate.rs"]
+mod gate;
 
 /// Every field an input can move, so one gesture can be diffed against all of them.
 #[derive(Debug)]
@@ -174,6 +177,10 @@ fn held_battle() -> Runtime<AppState> {
     let mut rt = editor();
     draw_two_squads(&mut rt);
     text(&mut rt, "t");
+    rt.frame(DT);
+    // Team mode keeps the drawing (`c3e6031.pretty.js:10410-10414` clears the sim, not the
+    // strokes), so empty the field with its own key before drawing the team squads.
+    text(&mut rt, "c");
     rt.frame(DT);
     draw_two_squads(&mut rt);
     press(&mut rt, Key::Enter);

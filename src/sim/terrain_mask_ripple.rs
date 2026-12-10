@@ -12,6 +12,7 @@ use super::super::terrain_consts::{
     RIPPLE_CELL, RIPPLE_CLAMP, RIPPLE_DAMP, RIPPLE_RATE, RIPPLE_SMOOTH,
 };
 use super::WaterField;
+use crate::sim::fmath::Det;
 use crate::types::Vec2;
 
 #[path = "terrain_mask_view.rs"]
@@ -138,7 +139,7 @@ impl RippleField {
                 for s in splats {
                     let dx = p.x - s.pos.x;
                     let dy = p.y - s.pos.y;
-                    h += s.strength * (-(dx * dx + dy * dy) / (s.radius * s.radius)).exp();
+                    h += s.strength * (-(dx * dx + dy * dy) / (s.radius * s.radius)).det_exp();
                 }
                 if let Some(m) = mask
                     && m.wet_at(p) < 0.5

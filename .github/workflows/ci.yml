@@ -27,6 +27,11 @@ jobs:
         run: cargo clippy
       - name: Test
         run: cargo test
+      # The round's own tick counts, so a change to the stall fix is visible in the log instead of
+      # asserted from one machine. `cargo test` captures println! on a passing test, so the three
+      # `termination seed` lines only ever appear here.
+      - name: Termination ticks
+        run: cargo test --lib sim::robustness_tests::battles_terminate -- --nocapture
       - name: Build
         run: cargo build --release
 
@@ -47,5 +52,10 @@ jobs:
         run: cargo clippy
       - name: Test
         run: cargo test
+      # The round's own tick counts, so a change to the stall fix is visible in the log instead of
+      # asserted from one machine. `cargo test` captures println! on a passing test, so the three
+      # `termination seed` lines only ever appear here.
+      - name: Termination ticks
+        run: cargo test --lib sim::robustness_tests::battles_terminate -- --nocapture
       - name: Build
         run: cargo build --release

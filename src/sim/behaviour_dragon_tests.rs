@@ -8,6 +8,7 @@
 use crate::sim::battle::Battle;
 use crate::sim::defs;
 use crate::sim::dragon::{self, PHASE_KICK, PHASE_NONE, PHASE_WINDUP};
+use crate::sim::fmath::Det;
 use crate::sim::world::mk_unit;
 use crate::types::{Drawing, Vec2};
 
@@ -105,7 +106,7 @@ fn a_leap_lands_among_a_formation_and_hurts_and_shoves_it() {
     );
     let moved = |i: usize, from: Vec2| {
         let p = b.world.units[i].pos;
-        (p.x - from.x).hypot(p.y - from.y) > 1.0
+        (p.x - from.x).det_hypot(p.y - from.y) > 1.0
     };
     assert!(moved(near_a, at_a), "the near body was never shoved");
     assert!(moved(near_b, at_b), "the second near body was never shoved");

@@ -25,6 +25,7 @@
 
 use super::defs::{UNIT_DEFS, UNLIMITED};
 use super::world::World;
+use crate::sim::fmath::Det;
 use crate::types::Vec2;
 
 pub use super::flock::{DEFAULT_SPREAD, SEPARATION_CAP, steer};
@@ -106,13 +107,50 @@ pub fn standoff_goal(w: &World, i: usize, target: usize, want: Vec2) -> Vec2 {
     }
 }
 
-/// Enemy-to-self strength ratio inside sight, the extracted `odds` (`u.odds[i]`)
-/// that the morale formula reads (`c3e6031.pretty.js:6090`). 1.0 when nothing
-/// is nearby, so a quiet field carries no morale penalty.
-pub fn odds(w: &World, i: usize, target: Option<usize>) -> f32 {
-    let Some(t) = target else { return 1.0 };
-    let me = w.units[i].strength.max(0.1);
-    (w.units[t].strength / me).max(0.0)
+/// The extracted `odds` the morale formula reads, ported from `zt`
+/// (`c3e6031.pretty.js:4340-4386`): enemy strength over own side's strength,
+/// both weighted by `1 - distance / 110` and summed over a 110 px radius,
+/// with the unit itself counted at full weight on its own side.
+///
+/// Two consequences the port used to get wrong, both of which trapped fleeing
+/// units: the radius means a unit with nothing nearby has `odds == 0`, so a
+/// quiet field carries no morale penalty, and allies count, so a surrounded
+/// survivor is not judged alone. Reading the target's strength regardless of
+/// distance left "bad odds" permanently latched, so a routed unit could never
+/// reach the morale target it needs to rally (`:6141-6143`).
+pub fn odds(w: &World, i: usize, _target: Option<usize>) -> f32 {
+    /// Extracted `k` (`:4350`): the radius the strength sums read.
+    const RADIUS: f32 = 110.0;
+    let p = w.units[i].pos;
+    let team = w.units[i].team;
+    let mut own = w.units[i].strength.max(0.1);
+    let mut foe = 0.0f32;
+    for (j, u) in w.units.iter().enumerate() {
+        if j == i || !u.alive || u.is_prop() || u.team == team {
+            continue;
+        }
+        let dx = u.pos.x - p.x;
+        let dy = u.pos.y - p.y;
+        let d2 = dx * dx + dy * dy;
+        if d2 >= RADIUS * RADIUS {
+            continue;
+        }
+        let weight = u.strength * (1.0 - d2.sqrt() / RADIUS);
+        foe += weight;
+    }
+    for (j, u) in w.units.iter().enumerate() {
+        if j == i || !u.alive || u.is_prop() || u.team != team {
+            continue;
+        }
+        let dx = u.pos.x - p.x;
+        let dy = u.pos.y - p.y;
+        let d2 = dx * dx + dy * dy;
+        if d2 >= RADIUS * RADIUS {
+            continue;
+        }
+        own += u.strength * (1.0 - d2.sqrt() / RADIUS);
+    }
+    (foe / own.max(0.1)).max(0.0)
 }
 
 /// Turn a body toward its target (the extracted `face` write the brains do
@@ -121,9 +159,24 @@ pub fn face_enemy(w: &mut World, i: usize, target: Option<usize>) {
     let Some(t) = target else { return };
     let dx = w.units[t].pos.x - w.units[i].pos.x;
     let dy = w.units[t].pos.y - w.units[i].pos.y;
-    if dx.abs() > 1e-3 || dy.abs() > 1e-3 {
-        w.units[i].facing = dy.atan2(dx);
-    }
+    // Unconditional, as the bundle writes it (`u.face[i] = Math.atan2(c, o)`):
+    // two bodies exactly coincident give `atan2(0, 0) == 0`, so the unit turns
+    // to face 0 rather than keeping a stale heading. Skipping the write left a
+    // unit whose target stood on top of it unable to satisfy any aim gate
+    // (`giant_start::start`'s `AIM_TOLERANCE`, the projectile `aimTolerance`),
+    // so the pair stood in Engage at distance 0 and never struck.
+    // Extracted `:12903-12906`: the Engage branch writes the heading from the
+    // *lead* aim, `atan2(dy + vy*m, dx + vx*m)` with `m = d / projectileSpeed`,
+    // and the shot's aim gate then compares that same heading. Facing the plain
+    // position instead left the gate unsatisfiable for a moving target.
+    let flight = match super::defs::UNIT_DEFS[w.units[i].def].projectile.as_ref() {
+        Some(p) => {
+            let d = dx.det_hypot(dy);
+            d / p.speed_at(d.max(1.0)).max(1.0)
+        }
+        None => 0.0,
+    };
+    w.units[i].facing = (dy + w.units[t].vel.y * flight).det_atan2(dx + w.units[t].vel.x * flight);
 }
 
 #[cfg(test)]

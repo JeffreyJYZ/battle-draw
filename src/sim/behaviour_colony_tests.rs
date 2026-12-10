@@ -10,6 +10,7 @@ use crate::sim::ant;
 use crate::sim::battle::Battle;
 use crate::sim::colony::DEFENDING;
 use crate::sim::defs;
+use crate::sim::fmath::Det;
 use crate::sim::state;
 use crate::sim::world::mk_unit;
 use crate::types::{Drawing, Stroke, Vec2};
@@ -44,7 +45,7 @@ fn a_forager_leaves_the_hill_and_comes_home_with_food() {
                 u.alive
                     && ant::owns(u, c)
                     && u.sub_state == state::ANT_FORAGING
-                    && (u.pos.x - hill.x).hypot(u.pos.y - hill.y) > 60.0
+                    && (u.pos.x - hill.x).det_hypot(u.pos.y - hill.y) > 60.0
             });
             if away {
                 left_at = Some(tick);

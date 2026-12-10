@@ -21,6 +21,7 @@
 use super::damage;
 use super::water_fx;
 use super::world::{UnitKind, World};
+use crate::sim::fmath::Det;
 use crate::types::Vec2;
 
 /// The stomp's reach, a fraction of the Giant's radius (`:21477`).
@@ -44,8 +45,8 @@ pub const STOMP_ICE_MIN: f32 = 0.5;
 pub fn point(w: &World, i: usize) -> Vec2 {
     let u = &w.units[i];
     Vec2 {
-        x: u.pos.x + u.facing.cos() * u.radius * 0.7,
-        y: u.pos.y + u.facing.sin() * u.radius * 0.25,
+        x: u.pos.x + u.facing.det_cos() * u.radius * 0.7,
+        y: u.pos.y + u.facing.det_sin() * u.radius * 0.25,
     }
 }
 

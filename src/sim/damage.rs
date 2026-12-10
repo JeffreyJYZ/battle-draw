@@ -25,6 +25,7 @@ use super::defs::UNIT_DEFS;
 use super::kill_log::{CAUSE_BLOW, CAUSE_OTHER};
 use super::terrain::TerrainKind;
 use super::world::{Unit, World};
+use crate::sim::fmath::Det;
 
 /// Extracted: `O = 2.5`, hitPow scale.
 pub const HIT_POW_SCALE: f32 = 2.5;
@@ -57,7 +58,7 @@ pub fn shield_block(u: &Unit, px: f32, py: f32) -> f32 {
     if h < 0.001 {
         return 0.0;
     }
-    if (dx * u.facing.cos() + dy * u.facing.sin()) / h >= r.arc {
+    if (dx * u.facing.det_cos() + dy * u.facing.det_sin()) / h >= r.arc {
         r.block
     } else {
         0.0
@@ -157,7 +158,7 @@ pub fn apply_cause(w: &mut World, target: usize, base: f32, attacker: i32, cause
     let dir_x = if attacker >= 0 {
         let a = &w.units[attacker as usize];
         let dx = w.units[target].pos.x - a.pos.x;
-        let d = dx.hypot(w.units[target].pos.y - a.pos.y);
+        let d = dx.det_hypot(w.units[target].pos.y - a.pos.y);
         if d > 0.001 { dx / d } else { 0.0 }
     } else {
         0.0

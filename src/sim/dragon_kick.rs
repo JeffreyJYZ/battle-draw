@@ -13,6 +13,7 @@
 //!   and four dust puffs behind the tail (`:1712-1750`).
 
 use crate::sim::dust::DustKind;
+use crate::sim::fmath::Det;
 use crate::sim::motion;
 use crate::sim::state;
 use crate::sim::step_move;
@@ -56,7 +57,7 @@ pub fn crowd(w: &World, i: usize, reach: f32) -> Crowd {
         let u = &w.units[i];
         (u.pos.x, u.pos.y, u.facing, u.team)
     };
-    let (hx, hy) = (heading.cos(), heading.sin());
+    let (hx, hy) = (heading.det_cos(), heading.det_sin());
     let mut c = Crowd {
         cx: x,
         cy: y,
@@ -68,7 +69,7 @@ pub fn crowd(w: &World, i: usize, reach: f32) -> Crowd {
             continue;
         }
         let (dx, dy) = (u.pos.x - x, u.pos.y - y);
-        let d = dx.hypot(dy).max(0.001);
+        let d = dx.det_hypot(dy).max(0.001);
         // Extracted `:1892-1894`: out of reach or airborne is skipped.
         if d > reach + u.radius || u.z > 0.0 {
             continue;
@@ -134,12 +135,12 @@ fn kick(w: &mut World, i: usize) {
             continue;
         }
         let (dx, dy) = (w.units[j].pos.x - x, w.units[j].pos.y - y);
-        let d = dx.hypot(dy).max(0.001);
+        let d = dx.det_hypot(dy).max(0.001);
         // Extracted `:1730-1733`: reach, ground and the rear arc.
         if d > reach + w.units[j].radius || w.units[j].z > 0.0 {
             continue;
         }
-        if motion::shortest_angle(back - dy.atan2(dx)).abs() > KICK_ARC {
+        if motion::shortest_angle(back - dy.det_atan2(dx)).abs() > KICK_ARC {
             continue;
         }
         // Extracted `:1734-1736`: the resolved perch target takes the 40, and
@@ -154,7 +155,7 @@ fn kick(w: &mut World, i: usize) {
     w.sounds
         .emit_source(crate::audio::Sfx::Trample, KICK_TRAMPLE, x, w.w, who);
     for _ in 0..KICK_PUFFS {
-        let px = x - heading.cos() * radius * 2.0 + 12.0 * w.rng.signed();
+        let px = x - heading.det_cos() * radius * 2.0 + 12.0 * w.rng.signed();
         let py = y + 8.0 * w.rng.signed();
         let a = w.rng.next_f32() * TAU;
         w.dust.add(px, py, a, KICK_PUFF_SIZE, DustKind::Dust);

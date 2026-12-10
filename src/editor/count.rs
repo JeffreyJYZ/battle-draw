@@ -5,11 +5,9 @@
 //! unit cell, then walk the stroke at `brush_spacing` and stop at whichever runs out first.
 
 use crate::sim::defs::UNIT_DEFS;
+use crate::sim::spawn;
 use crate::sim::terrain;
 use crate::types::{Drawing, Stroke};
-
-/// Area of the triangle packing the sim uses for one unit's cell.
-const UNIT_AREA_FACTOR: f32 = 0.866_025_4;
 
 /// Spacing between stamps for `brush`, from the sim's own table.
 pub fn spacing_for(brush: u32) -> Option<f32> {
@@ -23,18 +21,9 @@ pub fn spacing_for(brush: u32) -> Option<f32> {
         .filter(|s| *s > 0.0)
 }
 
-/// The area the sim measures for one stroke: a disc at the first point plus a band per segment.
+/// The area the sim measures for one stroke, from the spawner's own helper.
 pub fn stroke_area(stroke: &Stroke) -> f32 {
-    if stroke.points.is_empty() {
-        return 0.0;
-    }
-    let mut area = std::f32::consts::PI * stroke.width * stroke.width;
-    for w in stroke.points.windows(2) {
-        let dx = w[1].x - w[0].x;
-        let dy = w[1].y - w[0].y;
-        area += 2.0 * stroke.width * (dx * dx + dy * dy).sqrt();
-    }
-    area
+    spawn::stroke_area(stroke)
 }
 
 /// Units one stroke spawns.
@@ -42,13 +31,17 @@ pub fn stroke_units(stroke: &Stroke) -> u32 {
     let Some(spacing) = spacing_for(stroke.brush) else {
         return 0;
     };
-    let cell = spacing * spacing * UNIT_AREA_FACTOR;
-    if cell <= 0.0 || stroke.points.is_empty() {
+    if stroke.points.is_empty() {
         return 0;
     }
-    let budget = (stroke_area(stroke) / cell).floor().max(0.0) as usize;
+    let budget = spawn::stamp_budget(stroke, spacing);
     if budget == 0 {
         return 0;
+    }
+    // Units: bundle carry total is the budget itself (`J.paint:8814-8815`),
+    // no length-slot cap. Terrain keeps the spacing walk in spawn_terrain.
+    if terrain::kind_for_brush(stroke.brush).is_none() {
+        return budget.min(8192) as u32;
     }
     let total_len = crate::types::stroke_length(stroke);
     if total_len <= 0.0 {

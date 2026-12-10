@@ -24,6 +24,8 @@
 //! only faction axis the port has: the bundle's 27 faction layers collapse to
 //! two. The noise layer is faction-free in the bundle and maps exactly.
 
+use crate::sim::fmath::Det;
+
 /// Extracted field cell size, `w.b` (`c3e6031.pretty.js:10860`).
 pub const CELL: f32 = 40.0;
 /// Extracted fear half-life, the `4` in module 494's per-layer decay table.
@@ -160,7 +162,7 @@ impl FearField {
     pub fn decay(&mut self, dt: f32) {
         let cells = self.cells();
         for (layer, half_life) in HALF_LIVES.iter().enumerate() {
-            let factor = 0.5f32.powf(dt / half_life);
+            let factor = 0.5f32.det_powf(dt / half_life);
             for v in &mut self.data[layer * cells..(layer + 1) * cells] {
                 let next = *v * factor;
                 *v = if next < MIN_VALUE { 0.0 } else { next };

@@ -1,6 +1,7 @@
 //! The Giant's throw search helpers: which body to grab and whether the line
 //! to the target is clear (`c3e6031.pretty.js:21643-21685`).
 
+use crate::sim::fmath::Det;
 use crate::sim::motion;
 use crate::sim::terrain::TerrainKind;
 use crate::sim::world::World;
@@ -26,7 +27,7 @@ pub fn best_candidate(w: &World, i: usize) -> Option<usize> {
         if motion::motion_for(u.def).mass >= 2.5 {
             continue;
         }
-        let gap = (u.pos.x - gx).hypot(u.pos.y - gy) - gr - u.radius;
+        let gap = (u.pos.x - gx).det_hypot(u.pos.y - gy) - gr - u.radius;
         if gap > QUERY || gap > CONTACT {
             continue;
         }
@@ -43,7 +44,7 @@ pub fn best_candidate(w: &World, i: usize) -> Option<usize> {
 /// the way. The bundle reads a per-unit `los`; this port has no such field, so
 /// the ridge boxes are tested directly.
 pub fn line_clear(w: &World, a: Vec2, b: Vec2) -> bool {
-    let d = (b.x - a.x).hypot(b.y - a.y);
+    let d = (b.x - a.x).det_hypot(b.y - a.y);
     let steps = (d / 4.0).ceil().max(1.0) as usize;
     for k in 0..=steps {
         let t = k as f32 / steps as f32;

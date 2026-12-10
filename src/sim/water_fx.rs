@@ -17,6 +17,7 @@
 use super::dust::DustKind;
 use super::terrain_mask::DEEP_LEVEL;
 use super::world::World;
+use crate::sim::fmath::Det;
 use crate::types::Vec2;
 
 /// `U` (`:11099`): splash puffs round a water explosion.
@@ -60,8 +61,8 @@ pub fn explosion(w: &mut World, at: Vec2, radius: f32, plasma: bool) {
         for k in 0..EXPLOSION_PUFFS {
             let a = k as f32 / EXPLOSION_PUFFS as f32 * std::f32::consts::TAU;
             let p = Vec2 {
-                x: at.x + a.cos() * radius * 0.3,
-                y: at.y + a.sin() * radius * 0.2,
+                x: at.x + a.det_cos() * radius * 0.3,
+                y: at.y + a.det_sin() * radius * 0.2,
             };
             splash(w, p, EXPLOSION_PUFF_SIZE);
         }

@@ -9,6 +9,7 @@ use super::colony_consts::{DEFENDING, LIVE_CAP, SPAWN_HOLD};
 use super::defs::index_of;
 use super::state;
 use super::world::{Unit, World, mk_unit};
+use crate::sim::fmath::Det;
 use crate::types::Vec2;
 
 /// True when a unit belongs to `colony` (match by spawn slot). A hill body
@@ -45,10 +46,10 @@ pub fn spawn_ant(
         x: colony.hill.x + 100.0,
         y: colony.hill.y,
     });
-    u.facing = (aim.y - colony.hill.y).atan2(aim.x - colony.hill.x);
+    u.facing = (aim.y - colony.hill.y).det_atan2(aim.x - colony.hill.x);
     u.vel = Vec2 {
-        x: 40.0 * u.facing.cos(),
-        y: 40.0 * u.facing.sin(),
+        x: 40.0 * u.facing.det_cos(),
+        y: 40.0 * u.facing.det_sin(),
     };
     // The extracted pour stamps the sub-state it spawned for (`:4732`); a
     // spawned ant is never a bare Home.

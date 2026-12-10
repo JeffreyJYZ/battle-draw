@@ -1,6 +1,7 @@
 //! Movement constants: accel, decel, turn_rate and mass actually applied.
 
 use super::*;
+use crate::sim::fmath::Det;
 use crate::sim::motion::{self, Motion};
 use crate::sim::world::mk_unit;
 
@@ -17,7 +18,7 @@ fn ramp(mass: f32, accel: f32, ticks: u32) -> f32 {
     for _ in 0..ticks {
         motion::steer(&mut u, Vec2 { x: 300.0, y: 0.0 }, &m, 1.0 / 60.0);
     }
-    (u.vel.x.powi(2) + u.vel.y.powi(2)).sqrt()
+    (u.vel.x.det_powi(2) + u.vel.y.det_powi(2)).sqrt()
 }
 
 #[test]
@@ -58,8 +59,8 @@ fn mass_from_the_definitions_is_loaded_and_used() {
         motion::steer(&mut g, Vec2 { x: 200.0, y: 0.0 }, &gm, 1.0 / 60.0);
         motion::steer(&mut n, Vec2 { x: 200.0, y: 0.0 }, &nm, 1.0 / 60.0);
     }
-    let gs = (g.vel.x.powi(2) + g.vel.y.powi(2)).sqrt();
-    let ns = (n.vel.x.powi(2) + n.vel.y.powi(2)).sqrt();
+    let gs = (g.vel.x.det_powi(2) + g.vel.y.det_powi(2)).sqrt();
+    let ns = (n.vel.x.det_powi(2) + n.vel.y.det_powi(2)).sqrt();
     assert!(ns > gs, "ninja {ns} giant {gs}");
 }
 
@@ -87,7 +88,7 @@ fn turn_rate_limits_a_vehicle_heading_change() {
         vehicle: true,
     };
     motion::steer_vehicle(&mut u, Vec2 { x: 0.0, y: -200.0 }, &m, 1.0 / 60.0);
-    let heading = u.vel.y.atan2(u.vel.x);
+    let heading = u.vel.y.det_atan2(u.vel.x);
     assert!(heading.abs() <= 3.0 / 60.0 + 1e-4, "turned {heading}");
 }
 

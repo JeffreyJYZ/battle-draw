@@ -11,6 +11,7 @@
 use super::terrain::{Terrain, TerrainKind};
 use super::terrain_consts::ICE_HP;
 use super::terrain_mask::WaterField;
+use crate::sim::fmath::Det;
 use crate::types::Vec2;
 
 #[path = "terrain_ice_field.rs"]
@@ -88,7 +89,7 @@ pub fn harm_ice(t: &mut Terrain, at: Vec2, reach: f32, damage: f32, min_factor: 
     if t.kind != TerrainKind::Ice || t.hp <= 0.0 || reach <= 0.0 {
         return false;
     }
-    let d = ((at.x - t.pos.x).powi(2) + (at.y - t.pos.y).powi(2)).sqrt() - t.radius;
+    let d = ((at.x - t.pos.x).det_powi(2) + (at.y - t.pos.y).det_powi(2)).sqrt() - t.radius;
     let d = d.max(0.0);
     if d > reach {
         return false;

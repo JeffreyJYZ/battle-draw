@@ -5,6 +5,7 @@
 use crate::sim::battle;
 use crate::sim::defs::{self, HILL_HP};
 use crate::sim::dust::DustKind;
+use crate::sim::fmath::Det;
 use crate::sim::hill_death::{DEATH_PUFF_SIZE, DEATH_PUFFS, SPILL_SPEED, spill_radius};
 use crate::sim::world::UnitKind;
 use crate::types::{Drawing, Stroke, Vec2};
@@ -56,9 +57,9 @@ fn a_killed_hill_spills_its_reserve_soldiers_first_and_puffs_dust() {
         "the spill is not soldiers first"
     );
     for u in spilled {
-        let speed = u.vel.x.hypot(u.vel.y);
+        let speed = u.vel.x.det_hypot(u.vel.y);
         assert!((speed - SPILL_SPEED).abs() < 1e-4, "speed {speed}");
-        let mut diff = u.vel.y.atan2(u.vel.x) - u.facing;
+        let mut diff = u.vel.y.det_atan2(u.vel.x) - u.facing;
         while diff > std::f32::consts::PI {
             diff -= std::f32::consts::TAU;
         }

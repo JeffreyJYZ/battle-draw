@@ -21,9 +21,13 @@ fn escape_leaves_a_live_round() {
         "running battle",
         &before,
         &snap(&rt),
-        &["screen", "alive", "time", "started"],
+        &["screen", "alive", "time", "started", "paused"],
     );
     assert_eq!(rt.state.screen, Screen::Editor);
+    assert!(
+        !rt.state.paused,
+        "leaving a paused round must clear the pause with it"
+    );
     assert!(rt.state.battle.is_none(), "the round must be dropped");
 }
 

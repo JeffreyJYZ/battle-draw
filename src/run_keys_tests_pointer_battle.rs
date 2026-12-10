@@ -95,3 +95,58 @@ fn pointer_does_nothing_on_the_result() {
     wheel(&mut rt, 1.0);
     unchanged(&before, &snap(&rt));
 }
+
+/// The held field draws the eraser ring at the pointer, and the move commits: an `Tx::live_only`
+/// there would leave the ring one move behind (docs/reports/2026-12-10-battle-screen-audit.md, F3).
+#[test]
+fn the_held_field_draws_and_commits_the_eraser_ring() {
+    let mut rt = held_battle();
+    let live = rt.live_only_events();
+    let commits = rt.stats.commits;
+    rt.pointer_move(640.0, 400.0);
+    rt.frame(DT);
+
+    assert_eq!(
+        rt.live_only_events(),
+        live,
+        "the ring move took the live-only path: the ring is stale until the next commit"
+    );
+    assert!(
+        rt.stats.commits > commits,
+        "the ring move rebuilt nothing, so the ring is already stale"
+    );
+    assert!(
+        rt.state.editor.cursor.visible,
+        "the ring must show on the field"
+    );
+    assert!(
+        (rt.state.editor.cursor.x - 640.0).abs() < 1.0
+            && (rt.state.editor.cursor.y - 400.0).abs() < 1.0,
+        "the ring is at the wrong point: {:?}",
+        rt.state.editor.cursor
+    );
+    assert!(
+        !rt.state.editor.field_ring_shape().is_empty(),
+        "the field ring shape is empty"
+    );
+    assert!(
+        rt.elements()
+            .iter()
+            .any(|e| e.key.as_deref() == Some("brush-cursor") && !e.exiting),
+        "the held field mounted no brush-cursor"
+    );
+}
+
+/// A running round has no field to erase, so it draws no ring.
+#[test]
+fn a_running_battle_draws_no_ring() {
+    let mut rt = paused_battle();
+    rt.pointer_move(640.0, 400.0);
+    rt.frame(DT);
+    assert!(
+        !rt.elements()
+            .iter()
+            .any(|e| e.key.as_deref() == Some("brush-cursor") && !e.exiting),
+        "only the held field has an eraser to aim"
+    );
+}

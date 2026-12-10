@@ -49,13 +49,25 @@ fn the_player_journey_through_every_screen() {
     press(&mut rt, Key::Escape);
     step(&rt, Screen::Editor, "canvas");
 
-    // Team battle clears the drawing and holds the next round.
+    // Team mode keeps the drawing and holds the next round: the reference clears its sim
+    // (`c3e6031.pretty.js:10410-10414`), not the player's strokes.
+    let ink_before = rt.state.editor.drawing.strokes.len();
     text(&mut rt, "t");
     rt.frame(DT);
     assert!(rt.state.editor.team_battle, "T did not toggle team mode");
+    assert_eq!(
+        rt.state.editor.drawing.strokes.len(),
+        ink_before,
+        "team mode must keep the drawing"
+    );
+
+    // Clear through the toolbar's brush button, as a player would, so the team drawing
+    // starts from an empty field.
+    rt.click("icon-clear");
+    rt.frame(DT);
     assert!(
         rt.state.editor.drawing.strokes.is_empty(),
-        "team mode must clear the drawing"
+        "the clear button must empty the field"
     );
     draw_two_squads(&mut rt);
     press(&mut rt, Key::Enter);

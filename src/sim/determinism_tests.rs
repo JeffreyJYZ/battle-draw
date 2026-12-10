@@ -1,0 +1,112 @@
+//! The golden trajectory: one fixed drawing and seed, stepped a fixed number of
+//! ticks, hashed into one digest that must be identical on every platform.
+//!
+//! `deterministic_replay` in `robustness_tests` compares two runs inside one
+//! process, so it proves the simulation is reproducible but cannot see a
+//! platform drift at all: both runs call the same libm. A battle amplifies a
+//! one-ulp difference in an aim angle into a different fight, so the check that
+//! matters is against a recorded digest from another machine.
+//!
+//! Re-record with `cargo test --lib golden_trajectory -- --nocapture` and paste
+//! the printed digest, but only when the change to the simulation is intended.
+//! A digest that moves on its own is the drift this test exists to catch.
+
+use super::battle::Battle;
+use super::defs::{UNIT_DEFS, index_of};
+use crate::types::{Drawing, Stroke, Vec2};
+
+const DT: f32 = 1.0 / 60.0;
+const TICKS: usize = 1200;
+const SEED: u64 = 0x5eed;
+
+/// Recorded on macOS aarch64 on 2026-12-10, after `src/sim/` moved onto
+/// [`super::fmath`]. Linux CI must print this same line.
+const GOLDEN: u64 = 0x2020_7966_2be2_b0f2;
+
+fn brush(name: &str) -> u32 {
+    let i = index_of(name);
+    assert_eq!(UNIT_DEFS[i].name, name, "no unit named {name}");
+    i as u32
+}
+
+fn side(mirror: bool) -> Drawing {
+    let at = |x: f32, y: f32| Vec2 {
+        x: if mirror { 1280.0 - x } else { x },
+        y,
+    };
+    let stroke = |brush: u32, a: Vec2, b: Vec2, width: f32| Stroke {
+        points: vec![a, b],
+        width,
+        brush,
+    };
+    Drawing {
+        strokes: vec![
+            stroke(brush("Soldier"), at(160.0, 120.0), at(160.0, 300.0), 10.0),
+            stroke(brush("Archer"), at(300.0, 140.0), at(300.0, 260.0), 8.0),
+            stroke(brush("Giant"), at(420.0, 190.0), at(420.0, 230.0), 20.0),
+            stroke(brush("Boar"), at(520.0, 160.0), at(520.0, 200.0), 14.0),
+        ],
+    }
+}
+
+/// FNV-1a over the digest fields: unit count, then every body's position and
+/// health in creation order, then the round state. Positions and health are
+/// hashed as raw bits, so a changed last place fails.
+fn digest(b: &Battle) -> u64 {
+    fn put_u32(h: &mut u64, v: u32) {
+        for byte in v.to_le_bytes() {
+            *h ^= u64::from(byte);
+            *h = h.wrapping_mul(0x0000_0100_0000_01b3);
+        }
+    }
+    fn put_u64(h: &mut u64, v: u64) {
+        for byte in v.to_le_bytes() {
+            *h ^= u64::from(byte);
+            *h = h.wrapping_mul(0x0000_0100_0000_01b3);
+        }
+    }
+    let w = &b.world;
+    let mut h = 0xcbf2_9ce4_8422_2325u64;
+    put_u64(&mut h, w.units.len() as u64);
+    for u in &w.units {
+        put_u32(&mut h, u.pos.x.to_bits());
+        put_u32(&mut h, u.pos.y.to_bits());
+        put_u32(&mut h, u.hp.to_bits());
+    }
+    put_u64(&mut h, w.tick);
+    put_u32(&mut h, w.time.to_bits());
+    put_u32(&mut h, b.duration.to_bits());
+    put_u32(&mut h, u32::from(b.done));
+    put_u32(&mut h, u32::from(b.winner.unwrap_or(0xff)));
+    put_u32(&mut h, u32::from(b.fielded[0]));
+    put_u32(&mut h, u32::from(b.fielded[1]));
+    h
+}
+
+#[test]
+fn golden_trajectory_is_the_same_on_every_platform() {
+    let (left, right) = (side(false), side(true));
+    let mut b = Battle::new_normal(&left, &right, SEED);
+    b.started = true;
+    for _ in 0..TICKS {
+        b.tick(DT);
+    }
+    let got = digest(&b);
+    println!(
+        "golden trajectory digest {got:016x} · {} units · {} ticks · done={} · winner={:?} · {} {}",
+        b.world.units.len(),
+        b.world.tick,
+        b.done,
+        b.winner,
+        std::env::consts::OS,
+        std::env::consts::ARCH,
+    );
+    assert_eq!(
+        got,
+        GOLDEN,
+        "the trajectory drifted from the recorded digest; if the change is intended, \
+         re-record it and update the platform note ({} {})",
+        std::env::consts::OS,
+        std::env::consts::ARCH,
+    );
+}

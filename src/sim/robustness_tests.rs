@@ -9,6 +9,9 @@
 #[path = "robustness_harness.rs"]
 mod harness;
 
+#[path = "robustness_bench.rs"]
+mod bench;
+
 use self::harness::{DT, TERRAIN_BRUSHES, W, digest, drawing, run};
 use crate::sim::battle::Battle;
 use crate::sim::defs::index_of;
@@ -53,12 +56,15 @@ fn extreme_populations() {
     // 0 vs 5000: the extracted win watch needs both sides fielded, so this can
     // never end; it must still step cleanly for a bounded stretch.
     let mut b = Battle::new_normal(&empty, &one, 11);
-    assert_eq!(b.world.units.len(), 5000);
-    run(&mut b, 80, "0 vs 5000");
+    // Bundle carry count (`J.paint:8810-8815`): radius 12 clamped area over
+    // the soldier cell, floor = 6561 for this 105600px stroke, not the old
+    // spacing walk's 5000 slots.
+    assert_eq!(b.world.units.len(), 6561);
+    run(&mut b, 80, "0 vs 6561");
     assert!(!b.done, "a side that never fielded must not lose");
-    // 5000 vs 5000.
+    // 6561 vs 6561.
     let mut b = Battle::new_normal(&one, &army(soldier, 400.0), 12);
-    assert_eq!(b.world.units.len(), 10_000);
+    assert_eq!(b.world.units.len(), 13_122);
     run(&mut b, 4, "5000 vs 5000");
 }
 
@@ -160,11 +166,22 @@ fn battles_terminate() {
         let right = drawing(&mut r, 12, 120.0, 0);
         let mut b = Battle::new_normal(&left, &right, seed);
         b.started = true;
+        let units = b.world.units.len();
         let mut t = 0;
-        while !b.done && t < 6000 {
+        // 100 s at 60 Hz: the working assumption that a battle is over. This
+        // is deliberately not a tolerance for a slow round. Before `src/sim`
+        // moved onto `fmath`, the same run took 2405/3361/2164 ticks here and
+        // seed 2 never ended on Linux at 12000: the trajectory diverged on the
+        // platform's libm. That class is closed by the golden digest in
+        // `determinism_tests`, which pins one trajectory across machines; these
+        // three seeds are the broad smoke test over it. A round that needs more
+        // than 100 s is telling us something is stuck, and the fix belongs in
+        // the mechanism, never in this bound.
+        while !b.done && t < 6_000 {
             b.tick(DT);
             t += 1;
         }
+        println!("termination seed {seed}: {units} units, {t} ticks");
         assert!(
             b.done,
             "seed {seed} never reached a result in {t} ticks, {} units",

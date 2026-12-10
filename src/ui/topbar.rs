@@ -5,9 +5,9 @@
 //! This bar is drawn on the editor, where the reference's `ready`-only controls are the same
 //! four; the pencil toggles the `E` eraser and the brush empties the field.
 //!
-//! It is also the window's own titlebar ([`window_titlebar`]): the top band drags the window
-//! and the macOS traffic lights are hidden, because the reference is a page with no controls
-//! over its wordmark.
+//! It is also the window's own titlebar ([`window_titlebar`]): the top band drags the window,
+//! and the window keeps its own caption controls (the macOS traffic lights), which the bar's
+//! drawn content stays clear of.
 
 use crate::ui::layout;
 use crate::ui::theme as t;
@@ -36,20 +36,17 @@ pub const BUTTONS: [(&str, Glyph); t::ICON_BTN_COUNT] = [
     ("sound", Glyph::Speaker),
 ];
 
-/// The window frame the top bar lives in: the app draws its own titlebar and, on macOS,
-/// hides the traffic lights so the wordmark keeps the reference's top-left spot.
+/// The window frame the top bar lives in: the app draws its own titlebar band.
 ///
-/// The pinned Rune has no `Chrome` switch for hiding them; [`Titlebar::controls`] is the
-/// supported way, and it keeps the full-size content view and the drag regions. Elsewhere
-/// the controls stay: Windows' caption buttons and a Linux frame's sit in the right margin,
-/// clear of the icons.
+/// The window keeps its own caption controls (`Titlebar::controls(true)`, the default):
+/// macOS traffic lights and Windows' caption buttons are the player's close/minimise/zoom on
+/// a borderless window, and the bar's drawn content stays clear of them (see [`buttons`] and
+/// [`outlined_title`]).
 pub fn window_titlebar() -> Titlebar {
-    let titlebar = Titlebar::new(t::TOPBAR_H);
-    if cfg!(target_os = "macos") {
-        titlebar.controls(false)
-    } else {
-        titlebar
-    }
+    // Traffic lights stay on macOS. They were hidden in #22 to keep the `NEAL.FUN` wordmark
+    // clear at the leading edge, and that wordmark is gone (#49), so hiding the window's own
+    // controls now only costs the player close/minimise/zoom on a borderless window.
+    Titlebar::new(t::TOPBAR_H)
 }
 
 /// The top bar. `muted` swaps the speaker waves for a cross; `erasing` lights the pencil.
@@ -103,6 +100,10 @@ fn buttons(viewport: (f32, f32), muted: bool, erasing: bool) -> Vec<El> {
     for (i, (name, glyph)) in BUTTONS.iter().enumerate() {
         let r = rects[i];
         let lit = *name == "erase" && erasing;
+        // The reference wires all four to the battle it is running. The editor has no battle
+        // yet, so the pause and sound buttons cannot act: they are drawn dimmed with the arrow
+        // cursor instead of looking live and doing nothing, which reads as a broken button.
+        let inert = !matches!(*name, "erase" | "clear");
         let mut b = el()
             .key(format!("icon-{name}"))
             .role("button")
@@ -111,9 +112,24 @@ fn buttons(viewport: (f32, f32), muted: bool, erasing: bool) -> Vec<El> {
             .absolute(r[0], r[1])
             .center()
             .radius(t::ICON_BTN * 0.5)
-            .fill(if lit { p.chip_selected } else { Color::WHITE })
+            .fill(if lit {
+                p.chip_selected
+            } else if inert {
+                Color {
+                    r: 1.0,
+                    g: 1.0,
+                    b: 1.0,
+                    a: 0.45,
+                }
+            } else {
+                Color::WHITE
+            })
             .border(1.0, p.hairline)
-            .cursor(Cursor::Pointer)
+            .cursor(if inert {
+                Cursor::Default
+            } else {
+                Cursor::Pointer
+            })
             .child(
                 canvas(glyph_shape(*glyph, muted && *name == "sound"))
                     .key("icon-glyph")
@@ -214,28 +230,63 @@ mod tests {
 
     #[cfg(target_os = "macos")]
     #[test]
-    fn the_macos_traffic_lights_are_hidden_so_no_control_area_is_left() {
+    fn the_macos_traffic_lights_are_shown_and_the_bar_clears_them() {
         let titlebar = window_titlebar();
         assert!(
-            !titlebar.has_controls(),
-            "the traffic lights would draw over the wordmark"
+            titlebar.has_controls(),
+            "macOS lost the window's close/minimise/zoom controls"
         );
         assert_eq!(
             titlebar.height(),
             t::TOPBAR_H,
             "the window's titlebar band is the top bar"
         );
-        // A controls(false) titlebar resolves to no traffic lights over no full-size content,
-        // so the window-control area the wordmark had to clear is empty.
-        let resolved = rune::Chrome {
-            full_size_content: false,
-            traffic_lights: None,
-            drag_regions: true,
-        };
-        assert!(
-            resolved.traffic_light_rects().is_none(),
-            "a hidden titlebar still reports window controls"
+
+        // The app sets no `Chrome`, so the window resolves `Chrome::DEFAULT`: full-size content
+        // with AppKit's default three 14 pt lights on a 23 pt pitch from (7, 6). Their trailing
+        // edge is therefore 7 + 2 * 23 + 14 = 67 pt, which is what `Cx::titlebar_inset`
+        // (`ChromeInsets::leading`) reports headless.
+        let chrome = rune::Chrome::DEFAULT;
+        let lights = chrome
+            .traffic_light_rects()
+            .expect("full-size content must place the traffic lights");
+        assert_eq!(
+            chrome.titlebar_inset(),
+            67.0,
+            "macOS 26 traffic lights end 67 pt in from the left edge"
         );
+        assert!(
+            lights.iter().all(|l| l[1] + l[3] <= t::TOPBAR_H),
+            "the lights are taller than the titlebar band: {lights:?}"
+        );
+
+        // Checked against the drawn tree's rects, not the layout helpers, so a change that
+        // moves the title or an icon is caught. The centred title text and the four buttons
+        // are the bar's own content; the title's full-width row draws nothing at its edges.
+        let rows = dump(AppState::new(), (t::CANVAS_W, t::CANVAS_H));
+        let mut content: Vec<(&str, [f32; 4])> = vec![(
+            "title-text",
+            rect_of(row_with_key(&rows, "title-text").expect("no title text")),
+        )];
+        for name in ["erase", "clear", "bars", "sound"] {
+            let key = format!("icon-{name}");
+            content.push((
+                name,
+                rect_of(row_with_key(&rows, &key).unwrap_or_else(|| panic!("no {key}"))),
+            ));
+        }
+        for (name, r) in content {
+            for (i, l) in lights.iter().enumerate() {
+                let overlaps = r[0] < l[0] + l[2]
+                    && l[0] < r[0] + r[2]
+                    && r[1] < l[1] + l[3]
+                    && l[1] < r[1] + r[3];
+                assert!(
+                    !overlaps,
+                    "the bar's {name} {r:?} is drawn under traffic light {i} {l:?}"
+                );
+            }
+        }
     }
 
     #[test]

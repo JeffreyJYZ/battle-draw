@@ -11,6 +11,7 @@
 //! (the victim dies, or the Giant loses it) `Y` puts the body back and lets it
 //! fall.
 
+use crate::sim::fmath::Det;
 use crate::sim::world::World;
 
 /// Sub-state `N`: a light victim is held up and then swallowed.
@@ -75,7 +76,7 @@ pub fn run(w: &mut World, i: usize) {
         let g = &w.units[i];
         (g.pos.x, g.pos.y, g.radius, g.facing, g.vel.x, g.vel.y)
     };
-    let side = if heading.cos() >= 0.0 { 1.0 } else { -1.0 };
+    let side = if heading.det_cos() >= 0.0 { 1.0 } else { -1.0 };
     let o = (n / HURL_LIFT).min(1.0);
     let r = ((n - HURL_LIFT) / HURL_RAMP).max(0.0);
     let original = w.units[v].held.unwrap_or(w.units[v].radius);

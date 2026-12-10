@@ -93,6 +93,10 @@ pub fn grid() -> Color {
     lin("#f0f0f0") // `.report-plot .grid`
 }
 
+pub fn cross() -> Color {
+    lin("#bdbdbd") // `.report-plot .cross`
+}
+
 pub fn card() -> Color {
     lin("#ffffff") // `.report-card` background
 }
@@ -138,6 +142,15 @@ pub fn panel_shadow() -> Color {
     }
 }
 
+pub fn tip_shadow() -> Color {
+    Color {
+        r: 0.0,
+        g: 0.0,
+        b: 0.0,
+        a: 0.1, // `.report-tip` `0 4px 14px rgba(0,0,0,.1)`
+    }
+}
+
 /// The team colour the reference's `TEAM_COLORS` picks for a side.
 pub fn team(team: usize) -> Color {
     if team == 0 { red() } else { blue() }
@@ -156,6 +169,7 @@ mod tests {
             (line(), "#e7e7e7ff"),
             (axis(), "#d5d5d5ff"),
             (grid(), "#f0f0f0ff"),
+            (cross(), "#bdbdbdff"),
             (card(), "#ffffffff"),
             (red(), "#f74444ff"),
             (blue(), "#4580f7ff"),

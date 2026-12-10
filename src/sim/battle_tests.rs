@@ -169,6 +169,9 @@ mod sim_tests;
 #[path = "battle_tests_splash.rs"]
 mod splash_tests;
 #[cfg(test)]
+#[path = "battle_stall_tests.rs"]
+mod stall_tests;
+#[cfg(test)]
 #[path = "battle_tests_stance_bench.rs"]
 mod stance_bench_tests;
 #[cfg(test)]

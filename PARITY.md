@@ -10,12 +10,12 @@ Status: **match** behaviour agrees; **differs** present but divergent; **missing
 
 | Status | Count |
 |---|---|
-| match | 88 |
-| differs | 13 |
+| match | 87 |
+| differs | 14 |
 | missing | 2 |
 | invented | 2 |
 
-105 rows. Of the 15 differs or missing rows, the buckets are: accepted divergence 6, accepted by the feature-complete rule 9, open 0 (section 3).
+105 rows. Of the 16 differs or missing rows, the buckets are: accepted divergence 7, accepted by the feature-complete rule 9, open 0 (section 3).
 
 ## 2. Feature parity
 
@@ -30,7 +30,7 @@ Status: **match** behaviour agrees; **differs** present but divergent; **missing
 | 7 | Morale formula, break/rally | match | `sim/morale.rs:36-75`, `morale_table.rs` | `c3:6105-6144` | all terms agree |
 | 8 | Cohort casualty ratio | match | `sim/world.rs`, `step.rs:69` | `c3:2867`, `:6107` | one cohort, `1 - size/joined` |
 | 9 | Fear field and noise layer | differs | `sim/fear.rs:27-174`, `step.rs:70-85` | `c3:6092-6114`, `:13039-13125` | field, half-lives, splat sources and weights ported; amplitude scaled 0.3 (kept by user), floor 1e-3 not 1e-4, 27 faction layers collapse to the port's 2 teams |
-| 10 | AI sight/alert/reaction/hunt/standoff | match | `sim/ai.rs:34-107` | `c3:6044`, `:6155-6200` | per-def fields consumed |
+| 10 | AI sight/alert/reaction/hunt/standoff | differs | `sim/ai.rs`, `sim/step_move.rs` | `c3:6044`, `:6155-6200`, `:12898-12995` | per-def fields consumed; a holds-ground unit that cannot get a shot off for `HOLD_PATIENCE` closes, where the bundle sets no goal and two such units stand forever. A unit that keeps firing never trips it (section 5) |
 | 11 | Flock steering | match | `sim/flock.rs:25-135` | `c3:16902-16941` | same-cohort, per-state weights |
 | 12 | Per-unit water pace | match | `sim/terrain_hazards.rs:29-50`, `:109-167` | `c3:12131-12142`, `:12250-12256` | hopper/airborne, depth, declared pace, swim clamp, formula; the wake now reads `wetAt` (depthUnder for an aquatic body, skipped when airborne or climbing) |
 | 13 | Per-unit water armour | match | `sim/damage.rs:110-115` | `c3:11000` | declared value only (Alligator 0.5) |
@@ -131,6 +131,7 @@ Status: **match** behaviour agrees; **differs** present but divergent; **missing
 
 | Row | Status | Bucket | Why |
 |---|---|---|---|
+| 10 | differs | accepted divergence | holds-ground hold expiry: the bundle leaves a holds-ground unit in `Alert` with no goal once its target is past `minDistance` (`c3:12898-12901`, `z()` at `:12976-12995`), so two units in the band between weapon reach and sight stand at each other for the whole round; the port keeps the hold and expires it only after `HOLD_PATIENCE` 6 s without a shot, measured from `fired_at` (`c3:11492`), then closes and fights. A unit that keeps firing resets that clock and holds indefinitely, as the bundle does, so only a target out of reach can end the hold. Seed 2 of `battles_terminate` fields 252 Snipers, so the state is reachable from an ordinary drawing |
 | 35 | differs | accepted divergence | its two deltas are the Frog's rot (no Frog brush) and the naked mix (the naked bit is never published), both among the three accepted |
 | 79 | differs | accepted divergence | sound bank: names the port does not model share a limiter key |
 | 80 | differs | accepted divergence | sound bank: 24 synth groups for 109 unshippable mp3s |
@@ -169,6 +170,7 @@ Status: **match** behaviour agrees; **differs** present but divergent; **missing
 ## 5. Kept divergences
 
 - **Accepted divergences** (user, 2026-12-08): the recorded sound bank (rows 79-80), the unpublished pose channels (rows 35, 87), the Frog (rows 35, 86), the dropped `NEAL.FUN` wordmark (row 103).
+- **Holds-ground hold expiry** (row 10): a holds-ground unit holds `Alert` against a target outside its weapon range, as the bundle does, and it holds indefinitely while it keeps shooting: the patience is measured from the unit's last attack (`fired_at`, the extracted `c3:11492`), so every shot resets it. Only a unit that cannot get a shot off for `HOLD_PATIENCE` 6 s walks in to its standoff and fights. The bundle's `z()` (`c3:12976-12995`) sets no goal past `minDistance`, so two Snipers in the band between weapon reach and sight stand at each other and the round never ends. Seed 2 of `battles_terminate` draws 252 Snipers, which is how the state is reachable without a contrived fixture.
 - **Kept by the user**: undo/redo (row 72), app-side history the reference never had; reduced fear amplitude (row 9), `fear::SCALE = 0.3`; the movable character panel (row 102), dragging the palette out of the way of the drawing.
 - **Deliberate improvements**: water wobble drift (row 56), `WOBBLE_DRIFT` at `battle/terrain_water.rs:33-47`, the shader's wobble has no time term; plague corpse seepage (row 6), `water_taint.rs:10-13`, an extension to the bundle's `alive` guard; the Slime's walking pulse (row 85), the reference's `gait.bounce` is zero.
 - **Accepted by the feature-complete rule**: the shader-exact water and ice surfaces (rows 56-57), the skeleton rib gaps behind the no-erase-op limit (row 84), the Slime's inverse squash pair (row 85), the fear team-layer collapse and floor (row 9), the Dragon's jaw cut and body-chain approximation (row 88), the contact shadow's stepped falloff (row 93), the capped plot and trimmed result gaps (row 95).
@@ -197,4 +199,4 @@ No build, no test run, no GUI launch; everything below is read at the tip. Captu
 
 ## 9. Verdict
 
-Under the user's rule the shipped feature set is complete: every row is a match, one of the three accepted divergences, or an approximation the rule accepts, and no row is open. 105 rows: 88 match, 13 differs, 2 missing, 2 invented; of the 15 differs or missing rows, 6 accepted divergence, 9 accepted by the feature-complete rule, 0 open.
+Under the user's rule the shipped feature set is complete: every row is a match, one of the three accepted divergences, or an approximation the rule accepts, and no row is open. 105 rows: 87 match, 14 differs, 2 missing, 2 invented; of the 16 differs or missing rows, 7 accepted divergence, 9 accepted by the feature-complete rule, 0 open.

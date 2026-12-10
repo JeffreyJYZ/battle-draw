@@ -158,7 +158,7 @@ fn a_mixed_draw_erase_clear_sequence_rewinds_and_replays_exactly() {
 }
 
 #[test]
-fn the_team_toggle_clear_is_one_undoable_step() {
+fn the_team_toggle_is_not_an_undo_step() {
     let mut e = editor();
     let a = stroke(0, 100.0);
     let b = stroke(0, 900.0);
@@ -168,22 +168,26 @@ fn the_team_toggle_clear_is_one_undoable_step() {
     assert!(press(&mut e, "t"));
     e.sync_team_mode();
     assert!(e.team_battle);
-    assert!(
-        e.drawing.strokes.is_empty(),
-        "entering team mode clears the field"
+    assert_drawing(
+        &e,
+        &[a.clone(), b.clone()],
+        "entering team mode keeps the drawing",
     );
 
+    // The toggle records nothing, so undo steps back through the drawing's own history,
+    // not through the switch.
     assert!(e.undo());
-    assert_drawing(&e, &[a.clone(), b.clone()], "undo of the team clear");
+    assert_drawing(
+        &e,
+        &[a.clone()],
+        "undo after the toggle steps back one stroke, not the toggle",
+    );
     assert!(e.team_battle, "undo does not switch team mode back off");
 
     assert!(e.redo());
-    assert!(e.drawing.strokes.is_empty(), "redo clears again");
+    assert_drawing(&e, &[a.clone(), b.clone()], "redo restores the stroke");
 
-    assert!(e.undo());
-    assert_drawing(&e, &[a.clone(), b.clone()], "second undo of the team clear");
-
-    // Leaving team mode clears nothing, and the restored drawing survives.
+    // Leaving team mode keeps the drawing too.
     assert!(press(&mut e, "t"));
     e.sync_team_mode();
     assert!(!e.team_battle);

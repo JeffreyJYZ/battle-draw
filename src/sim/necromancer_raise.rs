@@ -9,10 +9,11 @@ use super::{
     MAX_RISEN_RADIUS, RAISE_COOLDOWN, RAISE_RADIUS, RAISING, RESERVE, SHOCK_BASE, SHOCK_MAX,
     SHOCK_PER_BODY, SHOCK_RADIUS,
 };
+use crate::sim::fmath::Det;
 use crate::types::Vec2;
 
 pub fn dist(a: Vec2, b: Vec2) -> f32 {
-    (a.x - b.x).hypot(a.y - b.y)
+    (a.x - b.x).det_hypot(a.y - b.y)
 }
 
 /// The extracted corpse test `N` (`c3:18596-18610`): a dead body that is a
@@ -113,7 +114,7 @@ pub(super) fn raise(w: &mut World, i: usize, slot: usize) {
         } else {
             std::f32::consts::PI
         };
-        let area = (size / UNIT_DEFS[z_def].radius).powi(2);
+        let area = (size / UNIT_DEFS[z_def].radius).det_powi(2);
         z.radius = size;
         z.max_hp = UNIT_DEFS[z_def].hp * area;
         z.hp = z.max_hp;

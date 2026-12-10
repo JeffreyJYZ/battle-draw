@@ -2,6 +2,7 @@
 
 use super::*;
 use crate::sim::defs::{UNIT_DEFS, index_of};
+use crate::sim::fmath::Det;
 use crate::sim::world::{Projectile, World, mk_unit};
 use crate::types::Vec2;
 
@@ -35,7 +36,7 @@ fn speed_of(p: &Projectile) -> f32 {
 }
 
 fn aim_angle(w: &World) -> f32 {
-    (w.units[1].pos.y - w.units[0].pos.y).atan2(w.units[1].pos.x - w.units[0].pos.x)
+    (w.units[1].pos.y - w.units[0].pos.y).det_atan2(w.units[1].pos.x - w.units[0].pos.x)
 }
 
 /// Two different brushes fire at their own JSON speeds, not one constant.
@@ -64,7 +65,7 @@ fn spread_comes_from_the_block() {
     for _ in 0..20 {
         let angle = {
             let v = shot(&mut w, i);
-            v.vel.y.atan2(v.vel.x)
+            v.vel.y.det_atan2(v.vel.x)
         };
         if (angle - aim).abs() > 1e-6 {
             deviated = true;
@@ -77,7 +78,7 @@ fn spread_comes_from_the_block() {
     for _ in 0..20 {
         let angle = {
             let v = shot(&mut w, i);
-            v.vel.y.atan2(v.vel.x)
+            v.vel.y.det_atan2(v.vel.x)
         };
         assert!(
             (angle - aim).abs() < 1e-6,

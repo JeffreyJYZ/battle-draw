@@ -116,6 +116,7 @@ Neal Agarwal.
 | `1` to `9` | Select the nth chip of the open tab |
 | `C` | Clear the canvas (one undo step) |
 | `T` | Toggle team battle |
+| `M` | Mute |
 | `U`, `R` | Undo, redo |
 | Cmd-Z, Shift-Cmd-Z, Cmd-Y | Undo, redo |
 | Enter | Start the battle |
@@ -131,8 +132,7 @@ Palette chips, tabs and the team toggle also respond to clicks.
 | `.` | Step one tick while paused |
 | `` ` `` or `~` | Toggle the debug stats block |
 | `M` | Mute |
-| `E` | Toggle erase mode |
-| Right drag, on a held round | Erase from the field |
+| Right drag, on a held round | Erase from the field (the ring follows the pointer) |
 | Escape | Back to the editor |
 
 The pause and sound buttons in the top right do the same as Space and M. On the

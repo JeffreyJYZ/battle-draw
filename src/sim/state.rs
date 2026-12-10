@@ -12,8 +12,14 @@ pub const ALERT: u8 = 3;
 pub const CHARGE: u8 = 4;
 pub const FLEE: u8 = 5;
 
-/// Extracted: `u.hp[t] < 0.5 * u.maxHp[t]` starts flee behaviour (§2).
-/// Kept as one constant: the morale module owns it (`c3e6031.pretty.js:4319`).
+/// Extracted `Gt` (`c3e6031.pretty.js:4318-4320`): "already fleeing or hurt".
+///
+/// This is a **threat-weighting helper**, not a state rule. The bundle's only
+/// generic entry to Flee is the morale break (`:6123-6132`); HP reaches it
+/// through the morale wound term (`:6108`, `:6115`). Reading it as a forced
+/// Flee pinned wounded units at the field edge with no way to rally
+/// (`:6141-6143` sits behind the same test), which is a stall the reference
+/// cannot reach.
 pub use super::morale::FLEE_HP_RATIO;
 
 /// Reconstructed: how long Alert is held before committing to Advance.
@@ -58,10 +64,13 @@ pub struct Ctx {
 
 /// Pure decision function: current state + context -> next state.
 /// Returns the next state; the caller owns timers.
+///
+/// HP alone never sends a unit to Flee. `Gt` (`c3e6031.pretty.js:4319`) only
+/// weights threat acquisition; the morale break is the sole generic entry
+/// (`:6123-6132`), and HP reaches it through the wound term of the morale
+/// target (`:6108`, `:6115`). A forced Flee from HP could never rally
+/// (`:6141-6143`), so a wounded remnant fled forever and pinned at the edge.
 pub fn decide(current: u8, ctx: &Ctx, now: f32, timer: f32) -> u8 {
-    if ctx.hp_ratio < FLEE_HP_RATIO {
-        return FLEE;
-    }
     // A unit that has recovered is pulled back to Idle, which then re-decides.
     let current = if current == FLEE { IDLE } else { current };
     if current == CHARGE {
@@ -113,7 +122,9 @@ pub fn decide(current: u8, ctx: &Ctx, now: f32, timer: f32) -> u8 {
 /// Order matches the extraction: the morale system runs before movement and
 /// breaks a unit that has lost its nerve (`c3e6031.pretty.js:6123`); a unit
 /// already in Flee stays there until it rallies (`6141-6142`), never returning
-/// straight to Engage. Below half HP it flees regardless of morale (`4319`).
+/// straight to Engage. HP enters only through the morale target, so a unit
+/// that escapes to safety rallies and fights again instead of fleeing at the
+/// edge for the rest of the round.
 pub fn decide_full(
     current: u8,
     ctx: &Ctx,
@@ -123,7 +134,7 @@ pub fn decide_full(
     morale: f32,
     state_time: f32,
 ) -> u8 {
-    if ctx.hp_ratio < FLEE_HP_RATIO || super::morale::breaks(block, morale) {
+    if super::morale::breaks(block, morale) {
         return FLEE;
     }
     if current == FLEE {

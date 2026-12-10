@@ -1,18 +1,15 @@
 //! Stroke area → stamps, for units and for terrain.
 //!
-//! Extracted spawn rule (`c3e6031.pretty.js:4710-4734`, `REPORT.md:33`): a
-//! stroke's area is `PI*d*d` for its first point plus `2*d*length` per segment
-//! (`assets/data/battle-constants.json`; same as `src/budget.rs`), and a unit
-//! occupies `brushSpacing^2 * sqrt(3)/2` of it. Stamps land every
-//! `brushSpacing` along the stroke, starting half a spacing in, and stop when
-//! either the area budget or the stroke's length runs out.
-//!
-//! Terrain uses the same walk with the kind's own stamp spacing
-//! (`terrain::stamp_spacing`: a ground layer's painted size, a prop's
-//! `brushSpacing`), so a wall, a pool of water or a mine field is drawn exactly
-//! the way a line of soldiers is: same `PI*d*d + 2*d*len` area, same
-//! half-spacing first stamp.
+//! Units follow bundle `J.paint` (`c3e6031.pretty.js:8803-8858`): brush radius
+//! `d = max(r, spacing/2)`, first call area `PI*d*d`, later segments `2*d*len`,
+//! fractional `carry` floored per segment, stamps uniform-in-segment
+//! `(r+rng)/m` plus a disc jitter of radius `d` (`d*sqrt(rng)` at a random
+//! angle), heading jitter `0.3*tri()`. No spacing walk, no half-spacing offset.
+//! Terrain keeps the spacing walk below: bundle walls/water/ice are capsule
+//! tile fields (`:12050-12087`) and mines/peels a jittered lattice (`:14398`),
+//! neither of which this port reproduces; recorded as a divergence.
 
+use crate::sim::fmath::Det;
 use crate::types::{Drawing, Stroke, Vec2};
 
 use super::defs::UNIT_DEFS;
@@ -26,16 +23,45 @@ const UNIT_AREA_FACTOR: f32 = 0.866_025_4;
 /// The area the sim measures for one stroke: a disc at the first point plus a
 /// band per segment. Shared by unit and terrain stamping.
 pub fn stroke_area(stroke: &Stroke) -> f32 {
+    // Bundle `d` is the brush radius (`:8810` `d = Math.max(r, 0.5*spacing)`),
+    // and the paint calls pass `this.radius` (`:9566`, `:9590`, `:9539`).
+    // Stored `stroke.width` is that radius, used directly, never halved.
+    let d = stroke.width;
     let mut area = 0.0f32;
     if !stroke.points.is_empty() {
-        area += std::f32::consts::PI * stroke.width * stroke.width;
+        area += std::f32::consts::PI * d * d;
     }
     for w in stroke.points.windows(2) {
         let dx = w[1].x - w[0].x;
         let dy = w[1].y - w[0].y;
-        area += 2.0 * stroke.width * (dx * dx + dy * dy).sqrt();
+        area += 2.0 * d * (dx * dx + dy * dy).sqrt();
     }
     area
+}
+
+/// Stroke area with the bundle radius clamp (`:8810`): `d` is the stored
+/// brush radius floored at half the spacing. Single home for the formula;
+/// the editor preview and counts call this instead of reproducing it.
+pub fn stroke_area_clamped(stroke: &Stroke, spacing: f32) -> f32 {
+    if stroke.points.is_empty() {
+        return 0.0;
+    }
+    let d = stroke.width.max(spacing * 0.5);
+    let total_len = crate::types::stroke_length(stroke);
+    if !total_len.is_finite() {
+        return 0.0;
+    }
+    std::f32::consts::PI * d * d + 2.0 * d * total_len
+}
+
+/// Stamps one stroke may place at `spacing`: clamped area over the unit cell,
+/// floored (`:8814-8815` carry). Zero for empty, non-finite or zero spacing.
+pub fn stamp_budget(stroke: &Stroke, spacing: f32) -> usize {
+    if spacing <= 0.0 {
+        return 0;
+    }
+    let cell = spacing * spacing * UNIT_AREA_FACTOR;
+    (stroke_area_clamped(stroke, spacing) / cell).floor() as usize
 }
 
 /// The most stamps one stroke may place. A real stroke is bounded by the
@@ -44,10 +70,124 @@ pub fn stroke_area(stroke: &Stroke) -> f32 {
 /// unbounded walk would never return.
 const MAX_STAMPS: usize = 8192;
 
-/// Points to stamp along `stroke`: one every `spacing`, starting at
-/// `spacing/2`, at most `budget` of them, never past the stroke's own length.
-/// Empty when the stroke is a single point and the budget is zero.
+/// Bundle unit placement (`:8803-8858`), deterministic per stroke: the bundle
+/// draws from the live sim RNG as the mouse moves, which a saved drawing cannot
+/// replay, so the seed is hashed from the stroke itself (recorded addition).
+/// `budget` caps the total; callers pass `floor(area/unitArea)` computed with
+/// the clamped `d`, which equals the carry total absent clearance drops.
+/// Omissions needing live sim state: canvas clamp to `[radius, size-radius]`
+/// (`:8833-8834`), wall-solid rejection and 6-try clearance (`:8830-8845`),
+/// painter heading (`:9682-9691`) and snake `faceStroke` relayout (`:8850-8853`).
 pub fn stamp_points(stroke: &Stroke, spacing: f32, budget: usize) -> Vec<(Vec2, f32)> {
+    let mut out = Vec::new();
+    if stroke.points.is_empty() || budget == 0 || spacing <= 0.0 {
+        return out;
+    }
+    if stroke
+        .points
+        .iter()
+        .any(|p| !p.x.is_finite() || !p.y.is_finite())
+    {
+        return out;
+    }
+    let d = stroke.width.max(spacing * 0.5);
+    let unit_area = spacing * spacing * UNIT_AREA_FACTOR;
+    let mut rng = super::rng::Rng::new(stroke_seed(stroke, spacing));
+    let budget = budget.min(MAX_STAMPS);
+    let fallback = stroke
+        .points
+        .windows(2)
+        .find_map(|w| {
+            let (dx, dy) = (w[1].x - w[0].x, w[1].y - w[0].y);
+            (dx * dx + dy * dy > 0.0).then(|| dy.det_atan2(dx))
+        })
+        .unwrap_or(0.0);
+    let (mut carry, mut dirx, mut diry) = (0.0f32, 0.0f32, 0.0f32);
+    let mut deferred: Vec<usize> = Vec::new();
+    let mut segs: Vec<(Vec2, Vec2, f32)> = vec![(
+        stroke.points[0],
+        stroke.points[0],
+        std::f32::consts::PI * d * d,
+    )];
+    segs.extend(stroke.points.windows(2).map(|w| {
+        (
+            w[0],
+            w[1],
+            2.0 * d * (w[1].x - w[0].x).det_hypot(w[1].y - w[0].y),
+        )
+    }));
+    let nseg = segs.len();
+    let zero_len = crate::types::stroke_length(stroke) <= 0.0;
+    for (a, b, area) in segs {
+        if zero_len && a == b && nseg > 1 {
+            continue;
+        }
+        let (dx, dy) = (b.x - a.x, b.y - a.y);
+        let mut facing = if dx == 0.0 && dy == 0.0 {
+            None
+        } else {
+            dirx += dx;
+            diry += dy;
+            let mag = dirx.det_hypot(diry);
+            if mag > 24.0 {
+                dirx *= 24.0 / mag;
+                diry *= 24.0 / mag;
+            }
+            (mag >= 6.0).then(|| diry.det_atan2(dirx))
+        };
+        if let Some(r) = facing {
+            for i in deferred.drain(..) {
+                out[i].1 = r + 0.3 * rng.tri();
+            }
+        }
+        carry += area / unit_area;
+        let m = carry.floor() as usize;
+        if m == 0 {
+            continue;
+        }
+        carry -= m as f32;
+        for r in 0..m {
+            if out.len() >= budget {
+                return out;
+            }
+            let c = (r as f32 + rng.next_f32()) / m as f32;
+            let ang = rng.next_f32() * std::f32::consts::TAU;
+            let rad = d * rng.next_f32().sqrt();
+            let pos = Vec2 {
+                x: a.x + dx * c + ang.det_cos() * rad,
+                y: a.y + dy * c + ang.det_sin() * rad,
+            };
+            let base = facing.unwrap_or(fallback);
+            if facing.is_none() {
+                deferred.push(out.len());
+            }
+            out.push((pos, base + 0.3 * rng.tri()));
+        }
+        let _ = &mut facing;
+    }
+    out
+}
+
+fn stroke_seed(stroke: &Stroke, spacing: f32) -> u64 {
+    let mut h = 0xcbf2_9ce4_8422_2325u64;
+    let mut mix = |v: u64| {
+        h ^= v;
+        h = h.wrapping_mul(0x0000_0100_0000_01b3);
+    };
+    mix(stroke.width.to_bits() as u64);
+    mix(spacing.to_bits() as u64);
+    mix(stroke.brush as u64);
+    for p in &stroke.points {
+        mix(p.x.to_bits() as u64);
+        mix(p.y.to_bits() as u64);
+    }
+    h
+}
+
+/// Terrain walk: one stamp every `spacing`, starting at `spacing/2`, at most
+/// `budget`, never past the stroke's length. See module doc for why terrain
+/// does not use the unit walk.
+pub fn spacing_stamp_points(stroke: &Stroke, spacing: f32, budget: usize) -> Vec<(Vec2, f32)> {
     let mut out = Vec::new();
     if stroke.points.is_empty() || budget == 0 || spacing <= 0.0 {
         return out;
@@ -84,7 +224,7 @@ pub fn stamp_points(stroke: &Stroke, spacing: f32, budget: usize) -> Vec<(Vec2, 
 fn point_at(stroke: &Stroke, at: f32) -> Vec2 {
     let mut acc = 0.0f32;
     for w in stroke.points.windows(2) {
-        let seg = ((w[1].x - w[0].x).powi(2) + (w[1].y - w[0].y).powi(2)).sqrt();
+        let seg = ((w[1].x - w[0].x).det_powi(2) + (w[1].y - w[0].y).det_powi(2)).sqrt();
         if acc + seg >= at {
             let t = (at - acc) / seg.max(1e-6);
             return Vec2 {
@@ -100,16 +240,27 @@ fn point_at(stroke: &Stroke, at: f32) -> Vec2 {
 fn dir_at(stroke: &Stroke, at: f32) -> f32 {
     let mut acc = 0.0f32;
     for w in stroke.points.windows(2) {
-        let seg = ((w[1].x - w[0].x).powi(2) + (w[1].y - w[0].y).powi(2)).sqrt();
+        let seg = ((w[1].x - w[0].x).det_powi(2) + (w[1].y - w[0].y).det_powi(2)).sqrt();
         if acc + seg >= at {
-            return (w[1].y - w[0].y).atan2(w[1].x - w[0].x);
+            return (w[1].y - w[0].y).det_atan2(w[1].x - w[0].x);
         }
         acc += seg;
     }
     0.0
 }
 
+/// Team-battle placement (`:8901-8910` groupAt, `:6884-6886` teamAt): no
+/// mirroring, positions and draw order unchanged; each stamp's team is by its
+/// own x (`x < width/2` left). Normal mode keeps the caller's team wholesale.
+pub fn spawn_units_team_split(drawing: &Drawing, width: f32) -> Vec<Unit> {
+    spawn_units_impl(drawing, 0, Some(width))
+}
+
 pub fn spawn_units(drawing: &Drawing, team: u8) -> Vec<Unit> {
+    spawn_units_impl(drawing, team, None)
+}
+
+fn spawn_units_impl(drawing: &Drawing, team: u8, split_width: Option<f32>) -> Vec<Unit> {
     let mut out = Vec::new();
     let mut id = 0u32;
     for stroke in &drawing.strokes {
@@ -123,10 +274,10 @@ pub fn spawn_units(drawing: &Drawing, team: u8) -> Vec<Unit> {
             continue;
         };
         let spacing = def.brush_spacing;
-        let unit_area = spacing * spacing * UNIT_AREA_FACTOR;
-        let count = (stroke_area(stroke) / unit_area).floor() as usize;
+        let count = stamp_budget(stroke, spacing);
         for (pt, dir) in stamp_points(stroke, spacing, count) {
-            super::spawn_unit::push_unit(&mut out, &mut id, team, stroke.brush as usize, pt, dir);
+            let t = split_width.map_or(team, |w| u8::from(pt.x >= w * 0.5));
+            super::spawn_unit::push_unit(&mut out, &mut id, t, stroke.brush as usize, pt, dir);
         }
     }
     out
@@ -144,12 +295,11 @@ pub fn spawn_terrain(drawing: &Drawing) -> Vec<Terrain> {
             continue;
         };
         let spacing = terrain::stamp_spacing(kind);
-        let cell = spacing * spacing * UNIT_AREA_FACTOR;
-        let count = (stroke_area(stroke) / cell).floor() as usize;
+        let count = stamp_budget(stroke, spacing);
         // The painted body is the drawn brush's own radius, never smaller than
         // the kind's silhouette.
         let radius = stroke.width.max(terrain::terrain_radius(kind) * 0.5);
-        for (pt, _) in stamp_points(stroke, spacing, count) {
+        for (pt, _) in spacing_stamp_points(stroke, spacing, count) {
             out.push(Terrain {
                 kind,
                 pos: pt,

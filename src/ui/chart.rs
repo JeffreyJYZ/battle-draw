@@ -46,6 +46,48 @@ pub struct Layout {
     pub ends: [EndMark; 2],
     /// The battle's length in seconds, the plot's `tEnd`.
     pub t_end: f32,
+    /// The top gridline's value, `Lt()`'s `top`: the peak rounded up to one step.
+    pub top: f32,
+}
+
+impl Layout {
+    /// The x a time lands on: `sx(v)` (`c3e6031.pretty.js:9976`).
+    pub fn x_at(&self, t: f32) -> f32 {
+        let [l, r, _, _] = s::PAD;
+        l + (t / self.t_end.max(1e-6)) * (self.width - l - r)
+    }
+
+    /// The y a value lands on: `sy(v)` (`:9977`).
+    pub fn y_at(&self, v: f32) -> f32 {
+        let [_, _, t, b] = s::PAD;
+        t + (1.0 - v / self.top.max(1e-6)) * (self.height - t - b)
+    }
+}
+
+/// One hovered sample: the snapped crosshair x, the sample's time, and both teams' counts.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Hover {
+    pub x: f32,
+    pub time: f32,
+    pub counts: [u32; 2],
+    pub index: usize,
+}
+
+/// The nearest sample at `pointer_x`, as the reference's `onHover` does (`1ba73cf.js` module
+/// 2201): the pointer's x becomes a time, `sampleAt` picks the last sample at or before it,
+/// and the crosshair sits on that sample's own x so the readout and the marker agree.
+pub fn hover_at(series: &[(f32, u32, u32)], layout: &Layout, pointer_x: f32) -> Option<Hover> {
+    let [l, r, _, _] = s::PAD;
+    let span = (layout.width - l - r).max(1e-3);
+    let t = ((pointer_x - l) / span * layout.t_end).clamp(0.0, layout.t_end);
+    let index = s::sample_at(series, t);
+    let (time, red, blue) = *series.get(index)?;
+    Some(Hover {
+        x: layout.x_at(time),
+        time,
+        counts: [red, blue],
+        index,
+    })
 }
 
 /// The plot at `width` points and `height`: `Lt()` (`:9970-10036`). None for an empty series.
@@ -140,6 +182,7 @@ pub fn layout(series: &[(f32, u32, u32)], width: f32, height: f32) -> Option<Lay
         lines,
         ends,
         t_end,
+        top,
     })
 }
 
@@ -157,6 +200,26 @@ pub fn draw(layout: &Layout) -> Shape {
         sh = sh.stroke(line.clone(), 2.0, color);
         let end = layout.ends[side];
         sh = dot(sh, end.x, end.y, color);
+    }
+    sh
+}
+
+/// The hover crosshair: a vertical line at the sample, and one ringed dot per team.
+///
+/// The reference draws `line.cross` from `pad.t` to `sy(0)` and a `circle` with a white
+/// 2 pt stroke at each team's count (`1ba73cf.js` module 2201's `hover` block, `.report-plot
+/// .cross{stroke:#bdbdbd}`).
+pub fn draw_hover(layout: &Layout, hover: &Hover) -> Shape {
+    let mut sh = Shape::new().view_box(layout.width, layout.height);
+    sh = sh.line(
+        [hover.x, s::PAD[2]],
+        [hover.x, layout.y_at(0.0)],
+        1.0,
+        LineCap::Butt,
+        rt::cross(),
+    );
+    for (side, count) in hover.counts.iter().enumerate() {
+        sh = dot(sh, hover.x, layout.y_at(*count as f32), rt::team(side));
     }
     sh
 }

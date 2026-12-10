@@ -39,8 +39,9 @@ pub(super) fn shift() -> Mods {
     }
 }
 
-/// Every screen the reference's chain must reach: the editor, a held round, a running round
-/// (paused, so no frame tick can move a field on its own) and the finished card.
+/// Every screen the chain can meet: the editor, a held round, a running round (paused, so no
+/// frame tick can move a field on its own) and the finished card. A key that acts on one of them
+/// must be refused on the screens it has no target on.
 pub(super) fn all_screens() -> Vec<(&'static str, Runtime<AppState>)> {
     vec![
         ("editor", editor()),

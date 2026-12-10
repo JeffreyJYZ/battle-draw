@@ -55,6 +55,11 @@ pub struct Unit {
     /// hill's `onDamaged` (`module527.txt:445-452`) reads it to remember its
     /// foe; `damage::apply` writes it and the hill tick clears it.
     pub last_attacker: i32,
+    /// Sim time of this unit's last successful attack, the extracted
+    /// `u.firedAt[i] = t.time` (`c3e6031.pretty.js:11492`). A holds-ground
+    /// unit's `Alert` hold is measured from it (`super::step_move::
+    /// HOLD_PATIENCE`), so a unit that keeps shooting never loses its hold.
+    pub fired_at: f32,
     /// Seconds of the extracted `stun` timer; a stunned unit is not steered or
     /// allowed to attack (`c3e6031:6164`, `17106`).
     pub stun: f32,

@@ -4,6 +4,7 @@
 //! *where a painted prop occupies space*, and `terrain.rs` owns the kind table
 //! and their numbers.
 
+use crate::sim::fmath::Det;
 use crate::types::Vec2;
 
 use super::terrain::TerrainKind;
@@ -36,7 +37,7 @@ pub const TREE_CANOPY: f32 = 3.2;
 /// True when `p` lies on a footprint of this shape and radius.
 pub fn contains(shape: Shape, c: Vec2, radius: f32, p: Vec2) -> bool {
     match shape {
-        Shape::Circle => (p.x - c.x).powi(2) + (p.y - c.y).powi(2) <= radius * radius,
+        Shape::Circle => (p.x - c.x).det_powi(2) + (p.y - c.y).det_powi(2) <= radius * radius,
         Shape::Box { aspect } => {
             let half_w = radius;
             let half_h = radius / aspect.max(0.01);
@@ -49,7 +50,9 @@ pub fn contains(shape: Shape, c: Vec2, radius: f32, p: Vec2) -> bool {
 /// trigger, where a body's edge counts).
 pub fn contains_inflated(shape: Shape, c: Vec2, radius: f32, p: Vec2, br: f32) -> bool {
     match shape {
-        Shape::Circle => (p.x - c.x).powi(2) + (p.y - c.y).powi(2) <= (radius + br) * (radius + br),
+        Shape::Circle => {
+            (p.x - c.x).det_powi(2) + (p.y - c.y).det_powi(2) <= (radius + br) * (radius + br)
+        }
         Shape::Box { aspect } => {
             let half_w = radius + br;
             let half_h = radius / aspect.max(0.01) + br;

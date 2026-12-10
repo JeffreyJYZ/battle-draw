@@ -2,6 +2,7 @@
 
 use super::*;
 use crate::sim::defs::index_of;
+use crate::sim::fmath::Det;
 use crate::sim::morale::{self, for_unit};
 use crate::sim::world::{World, mk_unit};
 use crate::types::Vec2;
@@ -59,7 +60,7 @@ fn the_noise_layer_halves_every_one_and_a_half_seconds() {
         (n1 - n0 * 0.5).abs() < 1e-4,
         "noise {n1} is not half of {n0}"
     );
-    let team_factor = 0.5f32.powf(NOISE_HALF_LIFE / HALF_LIFE);
+    let team_factor = 0.5f32.det_powf(NOISE_HALF_LIFE / HALF_LIFE);
     assert!(
         (t1 - t0 * team_factor).abs() < 1e-4,
         "faction layer used the noise half-life"

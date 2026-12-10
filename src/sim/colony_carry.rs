@@ -24,6 +24,7 @@ use super::motion;
 use super::state;
 use super::step_move;
 use super::world::World;
+use crate::sim::fmath::Det;
 use crate::types::Vec2;
 
 /// Step every corpse haul this colony has in flight: walk the ant to the body,
@@ -78,7 +79,7 @@ fn haul(w: &mut World, ant: usize, corpse: usize) {
         x: dx / gap * want,
         y: dy / gap * want,
     };
-    w.units[ant].facing = dy.atan2(dx);
+    w.units[ant].facing = dy.det_atan2(dx);
     motion::apply(w, ant, goal, 1.0 / 60.0);
     step_move::integrate(w, ant, 1.0 / 60.0);
 }
@@ -117,7 +118,7 @@ fn bank(w: &mut World, colony: &mut Colony, corpse: usize, ant: usize) {
 }
 
 fn dist(a: Vec2, b: Vec2) -> f32 {
-    (a.x - b.x).hypot(a.y - b.y)
+    (a.x - b.x).det_hypot(a.y - b.y)
 }
 
 /// Haulers for one corpse that are inside the extracted 14 px gather ring, the

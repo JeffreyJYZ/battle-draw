@@ -4,6 +4,7 @@
 //! Split from [`super::giant_attack`] so the start gate and the running
 //! machine stay separate files, as the repo's line cap asks.
 
+use crate::sim::fmath::Det;
 use crate::sim::world::World;
 
 use super::{
@@ -33,7 +34,7 @@ pub fn start(w: &mut World, i: usize, target: usize) {
             v.team,
         )
     };
-    let aim = (vy - uy).atan2(vx - ux);
+    let aim = (vy - uy).det_atan2(vx - ux);
     if crate::sim::motion::shortest_angle(ufacing - aim).abs() >= AIM_TOLERANCE {
         return;
     }
@@ -41,7 +42,7 @@ pub fn start(w: &mut World, i: usize, target: usize) {
         vprop || (vradius < SMALL_TARGET * uradius && vteam != w.units[i].team && vclimb == 0.0);
     if small {
         let p = crate::sim::stomp::point(w, i);
-        let gap = (vx - p.x).hypot(vy - p.y);
+        let gap = (vx - p.x).det_hypot(vy - p.y);
         // The bundle charges instead while the target is outside the stomp
         // point's reach (`:21718-21733`).
         if gap > vradius + crate::sim::stomp::STOMP_REACH * uradius * 0.8 {

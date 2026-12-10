@@ -13,6 +13,7 @@ use super::colony::Colony;
 use super::colony_consts::{ANT_ARM, SCOUT_ARM};
 use super::state;
 use super::world::{Unit, World};
+use crate::sim::fmath::Det;
 
 /// Extracted `T = 3` (`module527.txt:75`): the timer a defending ant takes,
 /// `u.timer[i] = t.time + T` (`:195`).
@@ -33,13 +34,13 @@ pub fn arm_reach(w: &World, colony: &Colony) -> f32 {
 
 /// The extracted `r` (`module527.txt:185-186`): a foe is within the hill's reach.
 pub fn near_hill(w: &World, colony: &Colony, u: &Unit) -> bool {
-    (u.pos.x - colony.hill.x).hypot(u.pos.y - colony.hill.y) - u.radius < arm_reach(w, colony)
+    (u.pos.x - colony.hill.x).det_hypot(u.pos.y - colony.hill.y) - u.radius < arm_reach(w, colony)
 }
 
 /// The extracted `c` (`module527.txt:188-191`): two bodies' edges are within
 /// [`ADJACENT_REACH`].
 pub fn adjacent(a: &Unit, b: &Unit) -> bool {
-    (a.pos.x - b.pos.x).hypot(a.pos.y - b.pos.y) - a.radius - b.radius < ADJACENT_REACH
+    (a.pos.x - b.pos.x).det_hypot(a.pos.y - b.pos.y) - a.radius - b.radius < ADJACENT_REACH
 }
 
 /// Arm every ant this colony owns against the foe it is looking at. Runs after

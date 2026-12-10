@@ -5,6 +5,10 @@
 //! the secondary button drags or erase mode is on, as the reference's `#brush` does. Erase sweeps
 //! the circle along the drag (see [`super::sweep`]), so a stroke it crosses is split and every
 //! unit it covers leaves the field.
+//!
+//! Every handler here changes state the view reads: `cursor` builds the `brush-cursor` element,
+//! `current_stroke` and the drawing build the canvas. None of them may call `Tx::live_only`,
+//! which would skip the view rebuild and leave the ring and the stroke in progress stale.
 
 use super::{BrushCursor, EditorState, sweep};
 use crate::sim::terrain;
@@ -28,7 +32,6 @@ pub fn on_drag(st: &mut EditorState, d: &mut rune::Drag, tx: &mut rune::Tx) {
                     brush,
                 });
             }
-            tx.live_only();
         }
         rune::Phase::Move => {
             if st.erasing {
@@ -36,7 +39,6 @@ pub fn on_drag(st: &mut EditorState, d: &mut rune::Drag, tx: &mut rune::Tx) {
             } else if let Some(cs) = &mut st.current_stroke {
                 cs.points.push(Vec2 { x: d.x, y: d.y });
             }
-            tx.live_only();
         }
         rune::Phase::Up => {
             if !st.erasing
@@ -49,7 +51,6 @@ pub fn on_drag(st: &mut EditorState, d: &mut rune::Drag, tx: &mut rune::Tx) {
             // sweep forgets where the last drag ended so the next press starts a fresh circle.
             st.erasing = st.erase_mode;
             st.last_erase = None;
-            tx.live_only();
         }
     }
 }
@@ -60,16 +61,14 @@ pub fn on_move(st: &mut EditorState, p: rune::PointerEvent, tx: &mut rune::Tx) {
 }
 
 /// The pointer entering or leaving the canvas: the ring shows only while it is inside.
-pub fn on_hover_change(st: &mut EditorState, inside: bool, tx: &mut rune::Tx) {
+pub fn on_hover_change(st: &mut EditorState, inside: bool, _tx: &mut rune::Tx) {
     st.cursor.visible = inside;
-    tx.live_only();
 }
 
 /// Moves the brush ring to `(x, y)` in canvas points. Kept separate from [`on_move`] so it is
 /// reachable from a test without building a `PointerEvent`.
-pub fn set_cursor(st: &mut EditorState, x: f32, y: f32, tx: &mut rune::Tx) {
+pub fn set_cursor(st: &mut EditorState, x: f32, y: f32, _tx: &mut rune::Tx) {
     st.cursor = BrushCursor::at(true, x, y);
-    tx.live_only();
 }
 
 /// Sweeps the erase circle from the drag's last point to `(x, y)`, as one undoable step.
@@ -86,9 +85,8 @@ pub fn erase_near(st: &mut EditorState, x: f32, y: f32) {
 /// `radius * exp(0.0015 * -deltaY)` clamped to the ring's range (`c3:9471-9477`). A
 /// multiplicative step keeps the ratio constant whatever the size, where an additive step
 /// would move a small brush and a large one by the same amount.
-pub fn on_wheel(st: &mut EditorState, dy: f32, tx: &mut rune::Tx) -> bool {
+pub fn on_wheel(st: &mut EditorState, dy: f32, _tx: &mut rune::Tx) -> bool {
     st.brush_size = wheel_size(st.brush_size, dy);
-    tx.live_only();
     true
 }
 
@@ -166,8 +164,9 @@ mod tests {
     fn the_circle_covers_what_the_ring_shows() {
         let mut s = state_with(vec![Vec2 { x: 100.0, y: 100.0 }]);
         s.brush_size = theme::MAX_BRUSH_SIZE;
-        // Brush radius is half the size; just outside it the stroke survives, inside it goes.
-        let edge = theme::MAX_BRUSH_SIZE * 0.5;
+        // `brush_size` is the radius itself (4..160, `c3:9473-9477`; the ring
+        // shows twice it); just outside the radius the stroke survives.
+        let edge = theme::MAX_BRUSH_SIZE;
         let mut outside = state_with(vec![Vec2 {
             x: 100.0 + edge + 4.0,
             y: 100.0,
