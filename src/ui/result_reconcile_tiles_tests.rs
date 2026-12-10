@@ -64,9 +64,10 @@ fn blast_scrum() -> Vec<(u32, f32, f32, f32)> {
     out
 }
 
-/// A real battle whose kill log gets a guaranteed pair of records: two archers take two
-/// each (a 2.5 kills-per-unit brush) and one soldier takes three (a per-unit MVP). Every
-/// death goes through the sim's own damage path, so the log is the sim's, not a fixture.
+/// A real battle whose kill log gets a guaranteed pair of records: the archers take nine
+/// between them (the Deadliest brush) and one soldier takes eight (the busiest unit). The
+/// two must name different brushes, or the card keeps only one of the pair. Every death
+/// goes through the sim's own damage path, so the log is the sim's, not a fixture.
 fn credited_kills(seed: u64) -> AppState {
     let archer = crate::sim::defs::index_of("Archer") as u32;
     let strokes = vec![
@@ -107,13 +108,17 @@ fn credited_kills(seed: u64) -> AppState {
                 && b.world.units[i].def as u32 == soldier()
         })
         .expect("no red soldier");
-    for archer_unit in &archers {
-        for _ in 0..2 {
-            let victim = foes.pop().expect("not enough foes");
-            damage::apply(&mut b.world, victim, 1.0e9, *archer_unit as i32);
-        }
+    // Nine credited archer kills over six archers, and eight for one soldier. The brush
+    // total is what Deadliest names (archer, 9 over soldier's 8), and the per-unit count is
+    // what MVP names (soldier 8 over an archer's 1.5), so the two tiles stay distinct
+    // instead of collapsing through the pair rule. Placement changed where these units
+    // stand, so any total that ties the two brushes hides one of them.
+    for n in 0..9 {
+        let victim = foes.pop().expect("not enough foes");
+        let shooter = archers[n % archers.len()];
+        damage::apply(&mut b.world, victim, 1.0e9, shooter as i32);
     }
-    for _ in 0..3 {
+    for _ in 0..8 {
         let victim = foes.pop().expect("not enough foes");
         damage::apply(&mut b.world, victim, 1.0e9, soldier as i32);
     }
@@ -142,6 +147,29 @@ fn kill_tiles_are_the_logs_own() {
         let b = s.battle.as_ref().unwrap();
         let o = s.outcome.as_ref().unwrap();
         let drawn_tiles = card::tiles(&frame(&s));
+        let all = crate::ui::result_highlights::highlights_capped(
+            s.outcome.as_ref().unwrap(),
+            s.report.as_ref().unwrap(),
+            10,
+        );
+        let bt = crate::ui::result_highlights::Battle::new(
+            s.outcome.as_ref().unwrap(),
+            s.report.as_ref().unwrap(),
+        );
+        println!(
+            "PROBE seed {seed} drawn {:?} scores {:?} cand {:?} strength {:?} entries {:?}",
+            drawn_tiles.iter().map(|(l, _)| l.as_str()).collect::<Vec<_>>(),
+            all.iter().map(|h| (h.label, h.score)).collect::<Vec<_>>(),
+            candidates(b, o)
+                .iter()
+                .map(|c| c.as_ref().map(|t| t.label))
+                .collect::<Vec<_>>(),
+            bt.strength,
+            bt.entries
+                .iter()
+                .map(|e| (e.killer, e.killer_team, e.cause))
+                .collect::<Vec<_>>()
+        );
         for (slot, cand) in candidates(b, o).into_iter().enumerate() {
             match cand {
                 Some(cand) => {
