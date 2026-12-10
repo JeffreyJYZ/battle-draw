@@ -99,7 +99,9 @@ pub fn wheel_size(size: f32, dy: f32) -> f32 {
 }
 
 /// The width the selected tool paints at: the wall brush paints at
-/// `theme::WALL_BRUSH_FACTOR` of the size (`c3:9427`, `:9539`).
+/// `theme::WALL_BRUSH_FACTOR` of the size (`c3:9427`, `:9539`). The stored size is the brush's
+/// **radius**, which is what the simulation's area and stamp radius use, matching the reference's
+/// own `radius` (`c3:9432`).
 pub fn stroke_width(st: &EditorState) -> f32 {
     if is_wall_brush(st) {
         st.brush_size * theme::WALL_BRUSH_FACTOR
@@ -108,10 +110,11 @@ pub fn stroke_width(st: &EditorState) -> f32 {
     }
 }
 
-/// The cursor ring's diameter: it shows the wall tool's smaller stroke, and the eraser keeps
+/// The cursor ring's diameter: twice the brush radius, so it spans 8 to 320 px for the reference's
+/// 4 to 160 radius (`c3:9704-9712`). The wall tool shows its smaller stroke, and the eraser keeps
 /// the full size (`c3:9704-9705`).
 pub fn ring_diameter(st: &EditorState) -> f32 {
-    if !st.shows_erase_ring() && is_wall_brush(st) {
+    2.0 * if !st.shows_erase_ring() && is_wall_brush(st) {
         st.brush_size * theme::WALL_BRUSH_FACTOR
     } else {
         st.brush_size
@@ -236,12 +239,12 @@ mod tests {
             on_wheel(&mut s, -1000.0, &mut tx);
         }
         assert_eq!(s.brush_size, theme::MAX_BRUSH_SIZE);
-        assert_eq!(theme::MAX_BRUSH_SIZE, 320.0);
+        assert_eq!(theme::MAX_BRUSH_SIZE, 160.0);
         for _ in 0..10 {
             on_wheel(&mut s, 1000.0, &mut tx);
         }
         assert_eq!(s.brush_size, theme::MIN_BRUSH_SIZE);
-        assert_eq!(theme::MIN_BRUSH_SIZE, 8.0);
+        assert_eq!(theme::MIN_BRUSH_SIZE, 4.0);
     }
 
     #[test]
@@ -262,23 +265,26 @@ mod tests {
         let mut s = EditorState::new();
         s.brush_size = 28.0;
         s.selected_brush = 22;
-        assert!((ring_diameter(&s) - 21.0).abs() < 1e-6, "wall ring is 0.75");
+        assert!(
+            (ring_diameter(&s) - 42.0).abs() < 1e-6,
+            "wall ring is 2 * 0.75 * size"
+        );
         s.selected_brush = 0;
         assert!(
-            (ring_diameter(&s) - 28.0).abs() < 1e-6,
+            (ring_diameter(&s) - 56.0).abs() < 1e-6,
             "a soldier ring is full size"
         );
         s.selected_brush = 22;
         s.erasing = true;
         assert!(
-            (ring_diameter(&s) - 28.0).abs() < 1e-6,
+            (ring_diameter(&s) - 56.0).abs() < 1e-6,
             "the eraser keeps the full size"
         );
     }
 
     #[test]
     fn the_default_brush_is_28_points_across() {
-        assert_eq!(EditorState::new().brush_size, 28.0);
-        assert_eq!(theme::DEFAULT_BRUSH_SIZE, 28.0);
+        assert_eq!(EditorState::new().brush_size, 14.0);
+        assert_eq!(theme::DEFAULT_BRUSH_SIZE, 14.0);
     }
 }

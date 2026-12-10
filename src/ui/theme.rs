@@ -137,9 +137,9 @@ pub const TOGGLE_TRACK_H: f32 = 18.0;
 pub const TOGGLE_KNOB: f32 = 14.0;
 
 // Brush
-pub const DEFAULT_BRUSH_SIZE: f32 = 28.0;
-pub const MIN_BRUSH_SIZE: f32 = 8.0;
-pub const MAX_BRUSH_SIZE: f32 = 320.0;
+pub const DEFAULT_BRUSH_SIZE: f32 = 14.0;
+pub const MIN_BRUSH_SIZE: f32 = 4.0;
+pub const MAX_BRUSH_SIZE: f32 = 160.0;
 /// Walls paint and show at this fraction of the brush size.
 pub const WALL_BRUSH_FACTOR: f32 = 0.75;
 
