@@ -25,6 +25,8 @@ pub fn decorate(el: El, battle: &Battle, s: &AppState, viewport: (f32, f32)) -> 
             })
             .on_pointer_move_local(
                 |s: &mut AppState, p: rune::PointerEvent, tx: &mut rune::Tx| {
+                    // The battle view puts no ring on top of the field and reads no cursor,
+                    // so this move genuinely changes nothing the view draws.
                     s.editor.cursor = editor::BrushCursor::at(true, p.x, p.y);
                     tx.live_only();
                 },

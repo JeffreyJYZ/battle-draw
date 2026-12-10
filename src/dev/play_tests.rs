@@ -41,7 +41,14 @@ fn the_play_demo_reaches_every_screen_through_real_events() {
         "the chip click selected another brush"
     );
     assert!(p.team_after_toggle, "the toggle click did not switch mode");
-    assert!(p.cleared_by_team, "team mode did not clear the field");
+    assert!(
+        p.kept_by_team,
+        "team mode must keep the drawing, not wipe it"
+    );
+    assert!(
+        p.cleared_by_clear,
+        "the clear button did not empty the field"
+    );
     assert!(p.closed_to_editor, "Close did not return to the editor");
 
     // The battle and result screens really drew, and the battles really ran.
@@ -57,6 +64,7 @@ fn the_play_demo_reaches_every_screen_through_real_events() {
         "click-chip",
         "click-chip-again",
         "click-team-toggle",
+        "click-clear",
         "draw-two-squads",
         "enter-battle",
         "battle",

@@ -72,19 +72,20 @@ impl AppState {
         self.audio.play(Sfx::UiClick);
     }
 
-    /// The extracted `setTeams(t)` (`c3e6031.pretty.js:10410-10414`): entering team
-    /// mode clears the field (`t && this.sim.clear()`) and re-holds the round
-    /// (`setHolding(t)`), so the drawing taken after the switch is the one that
-    /// fights. Here the drawing *is* the field, so the switch clears it; the battle
-    /// it builds is held like any other until Start.
+    /// The extracted `setTeams(t)` (`c3e6031.pretty.js:10410-10414`): the reference clears its
+    /// **sim** (`t && this.sim.clear()`), which empties the field of spawned units while the
+    /// drawing stays on the canvas, and re-holds the round (`setHolding(t)`) so the next Start
+    /// spawns from that same drawing.
+    ///
+    /// The drawing must survive here for the same reason: it is the player's work, and the
+    /// battle built from it on Start is already re-spawned each time (`start_battle`), so
+    /// nothing needs clearing. Wiping the strokes would throw away the drawing the reference
+    /// keeps, which is what a player lost before this.
     pub fn sync_team_mode(&mut self) {
         if self.screen != Screen::Editor || self.editor.team_battle == self.team_applied {
             return;
         }
         self.team_applied = self.editor.team_battle;
-        if self.editor.team_battle {
-            self.editor.clear();
-        }
     }
 
     /// Splits the drawing at the midline, then builds the battle the toggle selects.

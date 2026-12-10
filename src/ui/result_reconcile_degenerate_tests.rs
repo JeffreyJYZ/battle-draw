@@ -44,30 +44,45 @@ fn a_side_that_fielded_nothing_has_no_rows_and_cannot_lose() {
     assert!(report.teams[1].fielded > 0);
 }
 
+/// A round long enough to matter, and finite. It used to be a lone Giant
+/// against two Soldiers, which passed only because the Giant could never land
+/// a blow: that fixture was testing the stall this repo no longer has.
+///
+/// Seven ranks of Giants a side, drawn apart so the armies have to close,
+/// is 168 high-HP units grinding for about 157 s (9442 ticks at seed 23) and
+/// then resolving. The reference allows any length here: its watch ends a
+/// round only when a side reaches zero (`c3e6031.pretty.js:10443-10457`).
 #[test]
 fn a_very_long_battle_keeps_its_tally() {
-    let strokes = vec![
-        (
-            crate::sim::defs::index_of("Giant") as u32,
-            250.0,
-            300.0,
-            360.0,
-        ),
-        (soldier(), 860.0, 1100.0, 300.0),
-        (soldier(), 860.0, 1100.0, 420.0),
-    ];
+    let giant = crate::sim::defs::index_of("Giant") as u32;
+    let mut strokes = Vec::new();
+    for k in 0..7 {
+        let y = 60.0 + k as f32 * 46.0;
+        strokes.push((giant, 60.0, 560.0, y));
+        strokes.push((giant, 720.0, 1220.0, y));
+    }
     let mut s = app(&strokes, 23);
-    // Past two minutes of sim the giant is still standing: no result, and no drift.
+    // Still grinding past two minutes: no result yet, and no drift.
     assert!(
         !run_to_result(&mut s, 60 * 130, true),
-        "the long fixture ended; it is meant not to"
+        "the long fixture ended early; it is meant to grind"
     );
     let b = s.battle.as_ref().unwrap();
-    assert!(!b.done, "the long fixture ended; it is meant not to");
+    assert!(!b.done, "the long fixture ended; it is meant to be long");
     assert!(
         (b.world.tick as f32 / 60.0 - b.duration).abs() < 1.0,
         "the clock drifted off the tick count"
     );
+    let report = Report::from_battle(b);
+    assert_eq!(report.teams[0].fielded, b.start_counts[0]);
+    assert_eq!(report.teams[1].fielded, b.start_counts[1]);
+    // And it does end: a long round is not a stalled one, and the tally still
+    // holds once the result lands.
+    assert!(
+        run_to_result(&mut s, MAX_FRAMES, false),
+        "the long fixture never ended inside the budget"
+    );
+    let b = s.battle.as_ref().unwrap();
     let report = Report::from_battle(b);
     assert_eq!(report.teams[0].fielded, b.start_counts[0]);
     assert_eq!(report.teams[1].fielded, b.start_counts[1]);

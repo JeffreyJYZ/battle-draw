@@ -175,6 +175,10 @@ fn held_battle() -> Runtime<AppState> {
     draw_two_squads(&mut rt);
     text(&mut rt, "t");
     rt.frame(DT);
+    // Team mode keeps the drawing (`c3e6031.pretty.js:10410-10414` clears the sim, not the
+    // strokes), so empty the field with its own key before drawing the team squads.
+    text(&mut rt, "c");
+    rt.frame(DT);
     draw_two_squads(&mut rt);
     press(&mut rt, Key::Enter);
     assert_eq!(rt.state.screen, Screen::Battle);

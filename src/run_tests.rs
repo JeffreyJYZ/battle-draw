@@ -156,28 +156,29 @@ fn enter_builds_held_in_team_mode_and_running_in_normal_mode() {
     );
 }
 
-/// Team mode entering the field clears it and re-holds, so the drawing taken after
-/// the switch is the one Start releases (`setTeams`, `c3e6031.pretty.js:10410-10414`).
+/// Team mode changes the next round's mode and keeps the drawing: the reference clears its
+/// **sim** (`t && this.sim.clear()`, `c3e6031.pretty.js:10410-10414`), emptying spawned units,
+/// not the player's strokes, and the team round is still held until Start.
 #[test]
-fn entering_team_mode_clears_and_reholds() {
+fn entering_team_mode_keeps_the_drawing_and_reholds() {
     let mut s = AppState::headless();
-    s.editor
-        .drawing
-        .strokes
-        .push(stroke(0, 200.0, 420.0, 320.0));
+    let first = stroke(0, 200.0, 420.0, 320.0);
+    s.editor.drawing.strokes.push(first.clone());
     let mut tx = Tx::default();
 
     s.editor.team_battle = true;
     poll(&mut s, 1.0 / 60.0, &mut tx);
-    assert!(
-        s.editor.drawing.strokes.is_empty(),
-        "entering team mode left the first drawing on the field"
+    assert!(s.team_applied, "the team toggle was never applied");
+    assert_eq!(
+        s.editor.drawing.strokes.len(),
+        1,
+        "entering team mode wiped the player's drawing"
+    );
+    assert_eq!(
+        s.editor.drawing.strokes[0].points, first.points,
+        "team mode altered the stroke it kept"
     );
 
-    s.editor
-        .drawing
-        .strokes
-        .push(stroke(0, 200.0, 420.0, 320.0));
     s.editor
         .drawing
         .strokes

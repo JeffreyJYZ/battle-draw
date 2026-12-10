@@ -208,13 +208,15 @@ pub fn erase_field(s: &mut AppState, x: f32, y: f32) {
 /// Start fights exactly the ink left on screen (`:9644-9647`).
 pub fn on_field_drag(s: &mut AppState, d: &mut rune::Drag, tx: &mut Tx) {
     if d.phase == rune::Phase::Up {
+        // The view never reads `last_erase`, so this phase need not rebuild it.
         s.editor.last_erase = None;
         tx.live_only();
         return;
     }
     s.editor.cursor = editor::BrushCursor::at(true, d.x, d.y);
     if tx.button() == rune::PointerButton::Secondary || s.editor.erase_mode {
+        // The sweep cuts the drawing and frees units the held field draws from the world, so
+        // this change must commit or the erased units stay on screen.
         erase_field(s, d.x, d.y);
     }
-    tx.live_only();
 }

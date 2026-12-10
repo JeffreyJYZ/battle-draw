@@ -244,6 +244,10 @@ pub fn view(s: &EditorState, cx: &mut Cx<EditorState>) -> El {
 mod tests;
 
 #[cfg(test)]
+#[path = "pointer_live_tests.rs"]
+mod pointer_live_tests;
+
+#[cfg(test)]
 #[path = "undo_redo_tests.rs"]
 mod undo_redo_tests;
 

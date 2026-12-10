@@ -105,7 +105,7 @@ pub fn run_play() -> i32 {
     let screens: Vec<String> = p.screens.iter().map(|s| format!("{s:?}")).collect();
     println!(
         "PLAY ok frames={} screens={} battle_frames={} rematch_frames={} battle_draw={} \
-         result_draw={} chip_clicked={} selected={} team={} cleared={} closed={}",
+         result_draw={} chip_clicked={} selected={} team={} kept={} cleared={} closed={}",
         p.frames(),
         screens.join(","),
         p.battle_frames,
@@ -115,7 +115,8 @@ pub fn run_play() -> i32 {
         p.chip_clicked,
         p.selected_after_chip,
         p.team_after_toggle,
-        p.cleared_by_team,
+        p.kept_by_team,
+        p.cleared_by_clear,
         p.closed_to_editor,
     );
     0

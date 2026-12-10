@@ -25,9 +25,11 @@ pub struct Playback {
     /// The chip the pointer clicked, and the brush the app actually selected.
     pub chip_clicked: u32,
     pub selected_after_chip: usize,
-    /// The toggle's value after its click, and whether it cleared the field.
+    /// The toggle's value after its click: whether it switched mode, whether it kept the
+    /// drawing, and whether the clear button then emptied the field.
     pub team_after_toggle: bool,
-    pub cleared_by_team: bool,
+    pub kept_by_team: bool,
+    pub cleared_by_clear: bool,
     /// Frames the two battles took, and whether each screen drew.
     pub battle_frames: u32,
     pub rematch_frames: u32,
@@ -96,16 +98,27 @@ pub fn play(rt: &mut Runtime<AppState>) -> Playback {
     );
     stage(&mut out, "click-chip-again", frames);
 
-    // The team toggle: a real press on the pill switches mode and clears the field.
+    // The team toggle: a real press on the pill switches mode and keeps the drawing, since
+    // the reference clears its sim, not the player's strokes (`c3e6031.pretty.js:10410-10414`).
     let frames = e2e_support::click(rt, "team-toggle");
     out.team_after_toggle = rt.state.editor.team_battle;
-    out.cleared_by_team = rt.state.editor.drawing.strokes.is_empty();
+    out.kept_by_team = !rt.state.editor.drawing.strokes.is_empty();
     assert!(
         out.team_after_toggle,
         "the toggle click did not switch team mode"
     );
-    assert!(out.cleared_by_team, "team mode must clear the field");
+    assert!(out.kept_by_team, "team mode must keep the player's drawing");
     stage(&mut out, "click-team-toggle", frames);
+
+    // Empty the field through the toolbar's brush button, as a player would, so the two
+    // squads drawn next are the only ink the team round fights on.
+    let frames = e2e_support::click(rt, "icon-clear");
+    out.cleared_by_clear = rt.state.editor.drawing.strokes.is_empty();
+    assert!(
+        out.cleared_by_clear,
+        "the clear button must empty the field"
+    );
+    stage(&mut out, "click-clear", frames);
 
     // Both squads again after the switch, then Enter builds a held team round.
     let frames = e2e_support::draw_two_squads(rt);
