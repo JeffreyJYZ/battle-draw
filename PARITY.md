@@ -1,6 +1,6 @@
 # Battle Draw - feature parity audit
 
-Reference: `docs/research/assets/c3e6031.pretty.js` (game), `docs/research/assets/1ba73cf.js` (page/CSS), `docs/research/assets/module527.txt` (ant module), `docs/research/data/*`. Ours: `src/`, read at `87c7a759e0564295cda1b33f97450fef69f81f3e`, PR #44's head, which is the tip audited for this pass and whose tree `062a25607ca9ec23a12b7387a5f0a2771cfd8ffe` is byte-identical to `origin/main` `97f54cd8c8532d81ec3b560c3ddd95d83a671c6e` after the squash merge (verified with `git rev-parse 87c7a75^{tree} origin/main^{tree}`). The previous audit's tip was `5cda094`; since then `96b9add` (editor counts pill and paused pill), `e6e4cf2` (editor stamps the spawned army and caches its geometry) and `610be01` (chip tooltips and the brush ring's fill) landed, and every row they touch is re-read below while every other row's code is byte-identical, its citation carried forward from the previous audit.
+Reference: `docs/research/assets/c3e6031.pretty.js` (game), `docs/research/assets/1ba73cf.js` (page/CSS), `docs/research/assets/module527.txt` (ant module), `docs/research/data/*`. Ours: `src/`, read at `origin/main` `0af4f1fe1439b1def5a2cd2333324c5a07657674`, verified by `git fetch origin main` then `git rev-parse HEAD^{tree} origin/main^{tree}` (both `cd67d2b093fc9745796c4a29752ddfe75a58f7d4`) on branch `feat/brush-resize` at `1b387f661ac5b22b6abe1e60a73f3ea27bd006ee`, whose tree is byte-identical to `origin/main`. The previous audit's tip was `87c7a75`; since then `72e3481` (drop the wordmark, movable character panel) and `1b387f6` (brush resize law and wall brush factor) landed, and the rows they touch are re-read below while every other row's code is byte-identical, its citation carried forward from the previous audit.
 
 Read-only: no code edited, nothing built or run; every test claim below is a reading of the test's code. Bundle paths relative to `docs/research/assets/`; `c3` = `c3e6031.pretty.js`, `1b` = `1ba73cf.js`, `m527` = `module527.txt`.
 
@@ -10,12 +10,12 @@ Status: **match** behaviour agrees; **differs** present but divergent; **missing
 
 | Status | Count |
 |---|---|
-| match | 86 |
+| match | 88 |
 | differs | 13 |
-| missing | 1 |
-| invented | 1 |
+| missing | 2 |
+| invented | 2 |
 
-101 rows. Of the 14 differs or missing rows, the buckets are: accepted divergence 5, accepted by the feature-complete rule 9, open 0 (section 3).
+105 rows. Of the 15 differs or missing rows, the buckets are: accepted divergence 6, accepted by the feature-complete rule 9, open 0 (section 3).
 
 ## 2. Feature parity
 
@@ -111,7 +111,7 @@ Status: **match** behaviour agrees; **differs** present but divergent; **missing
 | 88 | Dragon leap and kick drawn pose | differs | `sim/dragon.rs:34-83`, `dragon_leap.rs:38-115`, `dragon_kick.rs:54-162`, `dragon_landing.rs:37-110`, `dragon_pose.rs:23-64`, `snapshot_motion.rs:57-64`, `snapshot_rebuild.rs:85-89`, `battle/field.rs:118-126`, `visuals/dragon.rs:100-133`, `dragon_wing.rs:137-174`, `dragon_jaw.rs:50-114`, `dragon_warp.rs:21-114`, `dragon_beat.rs:34-60`, `visuals/tests/layers_dragon.rs:51-113` | `c3:1555-2069`, `:2035-2070`, `:22213` | all five `at()` channels are drawn: far and near wings with the flap beat, jaws, tail sweep and head turn; the jaw mouth is painted over the closed jaw (a fill cannot cut) and the body bend approximates the shader's rebuilt chain |
 | 89 | Palette chip art (ink and face) | match | `ui/chip.rs:31-52`, `ui/chip/unit.rs:14-35`, `visuals/draw.rs:59-177`, `ui/chip_tests.rs:71-110` | `1b` `.tool .unit-icon` (46 x 38), `c3:22213` | the chip is the battlefield's layered unit on the white tile: ink rims, kit and eye/pupil layers in the palette, the body in the brush's chip tint; its quad was already `6*radius` (`ui/chip/unit.rs:30`), the same frame the field now draws; the tests assert two or more ink rims, the eye and pupil fills and a white first op |
 | 90 | Hint line centred | match | `editor/hint.rs:19-37`, `ui/theme.rs:40-42`, `editor/hint.rs:67-83` | `1b` `#hint{...text-align:center;top:46px...}` | a canvas-wide row with `justify_center` at y 46 (12 pt); the draw test asserts the text's centre within 1 px of the canvas centre and its y within 1 px of 46 |
-| 91 | Wordmark clear of window chrome | match | `main.rs:36-47`, `ui/topbar.rs:41-55`, `ui/topbar.rs:224-259`, `ui/theme.rs:93-94` | `1b` `#battle-draw` (a page, no titlebar controls) | the top bar is the app's titlebar (`App::new(...).titlebar(...)`), with `Titlebar::controls(false)` on macOS so no traffic lights draw over the wordmark, which keeps its measured (8, 12) spot; the band is a `.window_drag()` region (`topbar.rs:69`), the tests assert the controls hidden and the wordmark unmoved (`:224-259`) |
+| 91 | Titlebar hides the traffic lights | match | `main.rs:36-47`, `ui/topbar.rs:41-55`, `ui/topbar.rs:215-239`, `ui/theme.rs:93-94` | `1b` `#battle-draw` (a page, no titlebar controls) | the top bar is still the app's titlebar with `Titlebar::controls(false)` on macOS, so no traffic lights draw over the (now absent) wordmark's spot; the band is a `.window_drag()` region (`topbar.rs:67`), and the tests assert the controls hidden (`:215-239`); the wordmark itself is gone (row 103) |
 | 92 | Ground plane: white field, no horizon | match | `battle/ground.rs:16-33`, `battle/backdrop.rs:1-15` | screens `05`/`06`, `c3:22228` | the field is the white canvas edge to edge; the old 0.75-height horizon band and its #e6e6e6 edge were inventions and are gone, and the ground colour is asserted equal to the sky (`ground.rs:132-136`) |
 | 93 | Unit contact shadow | differs | `battle/ground.rs:75-87`, `battle/field.rs:142` | `c3:22213` (shape 9: `(1-smoothstep(0.5,1.5,\|p\|))*0.3`) | four flat ellipse fills from the rim in, compositing to 0.144 at the centre against the shader's radial 0.3; spread 0.97 and depth 0.13 of the quad are measured from `05-battle-drawing.png` (~50 x 7 px at radius 8.63) |
 | 94 | Terrain prop drawn at its footprint | match | `battle/terrain_layer.rs:72`, `:85-91`, `terrain_layer_tests.rs:170-183` | `c3:22209` (`MINE_HALF` = 2 x `MINE_SIZE`) | masks draw at their authored radius units on a `6*radius` frame (a mine `12*radius`, the bundle's 37.8 px mine quad); the wall top spans its 2.5:1 footprint instead of a third of it |
@@ -122,6 +122,10 @@ Status: **match** behaviour agrees; **differs** present but divergent; **missing
 | 99 | Chip hover tooltip | match | `ui/palette.rs:161-220` | `1b` `.tool-tip` | name plus digit for slots 1..9 (`palette.rs:166-171`), white tool-tip, 1 px `#e7e7e7` border, 8 px rotated arrow, digit in muted ink; takes no pointer (`palette.rs:300-325`) |
 | 100 | Editor preview paints the army it will spawn | match | `editor/canvas.rs:149-200`, `editor/count.rs:16`, `sim/spawn.rs` | `c3:9438-9600`, `:10535-10536` | each stroke stamps the units the spawner makes, from `spawn::stamp_points` and `spawn::stroke_area` rather than copied numbers, so a preview count equals the spawned count (`canvas.rs:294`, `terrain_preview_tests.rs:8`); geometry cached per committed stroke (200 strokes 0.58 ms, 500 strokes 1.68 ms, 4000 strokes 17.7 ms at 31041 units, recorded out of scope) |
 | 101 | Editor terrain preview | differs | `editor/canvas.rs:120-190` | `c3:9427`, `:9539`, `:9704-9712` | size follows the field's rule (stroke width or half the kind's silhouette), colours through `battle::ground::terrain_color`, trees as bark under canopy, and wall, water and ice drawn through `battle::terrain_layer::draw` (`canvas.rs:182`); differs where the field's own state is absent: ice cracks fall back to the sheet's mean level because the editor has no `World` (`snapshot_rebuild.rs:92`), and water crests are sampled at `t = 0`, so they are static in the preview |
+| 102 | Movable character panel | invented | `ui/palette.rs:66-77`, `:92-96`, `:250-268`, `ui/layout.rs:33-47`, `ui/palette_move_tests.rs:21-109` | none (reference toolbar is fixed) | the palette can be dragged by its tab strip or padding (`palette.rs:92-96`, `:250-268`), clamped inside the window (`layout.rs:46-47`), and remembers its place for the session (`editor/mod.rs` `palette_pos`); chips, tabs and the tooltip anchor read the moved rect, so hits follow it (`palette_move_tests.rs:21-59`); a drag starting on a chip selects the chip instead (`:62-88`) |
+| 103 | `NEAL.FUN` wordmark | missing | `ui/topbar.rs` (removed), `ui/theme.rs` (removed `WORDMARK_*`, `wordmark()`), `ui/tests.rs` (renamed test) | `1b` `#battle-draw` wordmark at (8, 12) | the reference's brand wordmark is intentionally absent: `NEAL.FUN` is neal.fun's brand, not ours, and `BATTLE DRAW` already names the game (commit `72e3481`); the title keeps its centring and the hint stays under it |
+| 104 | Wheel resize law | match | `editor/pointer.rs:85-99`, `:197-245`, `ui/theme.rs:140-144` | `c3:9471-9477`, `:9704-9712`, `:9432` | `size * exp(0.0015 * -delta)` clamped to 8..320 px, default 28 (`theme.rs:140-142`); multiplicative so two +50 deltas compose to one +100 (`pointer.rs:211-228`), and repeated deltas clamp to both ends (`:230-245`) |
+| 105 | Wall brush at 0.75 | match | `editor/pointer.rs:101-119`, `:247-277`, `ui/theme.rs:144` | `c3:9427`, `:9539`, `:9704-9705` | the wall tool paints at `WALL_BRUSH_FACTOR` 0.75 of the size in both stroke and ring (21 px at the 28 px default), while a soldier keeps the full size and the eraser keeps the full size (`pointer.rs:247-277`) |
 
 ## 3. Buckets for the differs and missing rows
 
@@ -131,6 +135,7 @@ Status: **match** behaviour agrees; **differs** present but divergent; **missing
 | 79 | differs | accepted divergence | sound bank: names the port does not model share a limiter key |
 | 80 | differs | accepted divergence | sound bank: 24 synth groups for 109 unshippable mp3s |
 | 86 | missing | accepted divergence | the Frog |
+| 103 | missing | accepted divergence | the wordmark is neal.fun's brand on their page, not ours; `BATTLE DRAW` already names the game |
 | 87 | differs | accepted divergence | pose channel: `v_pose.w` is never published, so the club holds its rest angle mid-swing |
 | 9 | differs | accepted by the rule | field, half-lives, splat sources and weights ported; 27 faction layers collapse to the port's two teams; the 0.3 amplitude is the user's own choice; the 1e-3 floor is documented tuning |
 | 56 | differs | accepted by the rule | per-pixel shader lighting cannot be a Shape fill; the depth ramp, taint, waves, ripples, rim and water life are all drawn; the shore drift is a deliberate improvement |
@@ -163,8 +168,8 @@ Status: **match** behaviour agrees; **differs** present but divergent; **missing
 
 ## 5. Kept divergences
 
-- **Accepted divergences** (user, 2026-12-08): the recorded sound bank (rows 79-80), the unpublished pose channels (rows 35, 87), the Frog (rows 35, 86).
-- **Kept by the user**: undo/redo (row 72), app-side history the reference never had; reduced fear amplitude (row 9), `fear::SCALE = 0.3`.
+- **Accepted divergences** (user, 2026-12-08): the recorded sound bank (rows 79-80), the unpublished pose channels (rows 35, 87), the Frog (rows 35, 86), the dropped `NEAL.FUN` wordmark (row 103).
+- **Kept by the user**: undo/redo (row 72), app-side history the reference never had; reduced fear amplitude (row 9), `fear::SCALE = 0.3`; the movable character panel (row 102), dragging the palette out of the way of the drawing.
 - **Deliberate improvements**: water wobble drift (row 56), `WOBBLE_DRIFT` at `battle/terrain_water.rs:33-47`, the shader's wobble has no time term; plague corpse seepage (row 6), `water_taint.rs:10-13`, an extension to the bundle's `alive` guard; the Slime's walking pulse (row 85), the reference's `gait.bounce` is zero.
 - **Accepted by the feature-complete rule**: the shader-exact water and ice surfaces (rows 56-57), the skeleton rib gaps behind the no-erase-op limit (row 84), the Slime's inverse squash pair (row 85), the fear team-layer collapse and floor (row 9), the Dragon's jaw cut and body-chain approximation (row 88), the contact shadow's stepped falloff (row 93), the capped plot and trimmed result gaps (row 95).
 
@@ -192,4 +197,4 @@ No build, no test run, no GUI launch; everything below is read at the tip. Captu
 
 ## 9. Verdict
 
-Under the user's rule the shipped feature set is complete: every row is a match, one of the three accepted divergences, or an approximation the rule accepts, and no row is open. 99 rows: 85 match, 12 differs, 1 missing, 1 invented; of the 13 differs or missing rows, 5 accepted divergence, 8 accepted by the feature-complete rule, 0 open.
+Under the user's rule the shipped feature set is complete: every row is a match, one of the three accepted divergences, or an approximation the rule accepts, and no row is open. 105 rows: 88 match, 13 differs, 2 missing, 2 invented; of the 15 differs or missing rows, 6 accepted divergence, 9 accepted by the feature-complete rule, 0 open.
