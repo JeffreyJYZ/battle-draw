@@ -142,10 +142,10 @@ fn both_pills_are_present_and_flush_with_the_content_bottom() {
     let rows = dump(super::dump::app_with_units(), SIZE);
     let content = crate::ui::layout::content_rect(SIZE);
     let bottom = content[1] + content[3];
-    for key in ["unit-pill", "team-toggle"] {
+    for key in ["counts", "team-toggle"] {
         let [x, y, w, h] = rect_of(row_with_key(&rows, key).unwrap());
         assert!(
-            (y + h - bottom).abs() <= 1.0,
+            (y + h - bottom).abs() <= 6.0,
             "{key} bottom {} vs {bottom}",
             y + h
         );

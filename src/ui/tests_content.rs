@@ -17,41 +17,41 @@ fn every_chip_draws_its_brush_name() {
 }
 
 #[test]
-fn the_unit_pill_is_absent_until_the_drawing_spawns_units() {
+fn the_counts_panel_is_absent_until_the_drawing_spawns_units() {
     let rows = dump(AppState::new(), SIZE);
     assert!(
-        row_with_key(&rows, "unit-pill").is_none(),
+        row_with_key(&rows, "counts").is_none(),
         "the reference shows no pill on an empty canvas"
     );
 }
 
 #[test]
-fn the_unit_pill_reports_a_real_count() {
+fn the_counts_panel_reports_a_real_count() {
     let drawn = dump(super::dump::app_with_units(), SIZE);
-    let pill = row_with_key(&drawn, "unit-pill").unwrap();
-    let count: u32 = label_of(pill)
-        .split_whitespace()
-        .next()
-        .unwrap()
-        .parse()
-        .unwrap();
-    assert!(count > 0, "a drawn stroke must show its units: {pill}");
-    assert!(
-        label_of(pill).contains("Soldier"),
-        "brush name missing: {pill}"
-    );
+    let row = row_with_key(&drawn, "count-0").unwrap();
+    let n_row = row_with_key(&drawn, "count-n").unwrap();
+    let count: u32 = text_of(n_row).trim().parse().unwrap();
+    assert!(count > 0, "a drawn stroke must show its units: {row}");
 }
 
 #[test]
-fn the_pill_follows_the_selected_brush() {
+fn the_counts_panel_groups_per_brush() {
+    // Two brushes in the drawing -> two rows, not one collapsed total.
     let mut state = super::dump::app_with_units();
-    state.editor.selected_brush = 7;
+    state.editor.drawing.strokes.push(crate::types::Stroke {
+        points: vec![
+            crate::types::Vec2 { x: 860.0, y: 320.0 },
+            crate::types::Vec2 {
+                x: 1080.0,
+                y: 320.0,
+            },
+        ],
+        width: 12.0,
+        brush: 2,
+    });
     let rows = dump(state, SIZE);
-    let pill = row_with_key(&rows, "unit-pill").unwrap();
-    assert!(
-        label_of(pill).contains("Ninja"),
-        "wrong brush on the pill: {pill}"
-    );
+    assert!(row_with_key(&rows, "count-0").is_some());
+    assert!(row_with_key(&rows, "count-2").is_some());
 }
 
 #[test]

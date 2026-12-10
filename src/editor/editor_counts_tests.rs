@@ -37,10 +37,7 @@ fn editor_counts_match_spawned_counts_brush_by_brush() {
     assert!(row_with_key(&rows, "counts").is_some());
     for (brush, _) in &editor {
         let key = format!("count-{brush}");
-        assert!(
-            row_with_key(&rows, &key).is_some(),
-            "missing row {key}"
-        );
+        assert!(row_with_key(&rows, &key).is_some(), "missing row {key}");
     }
 }
 
@@ -75,7 +72,3 @@ fn unpausing_removes_the_paused_pill() {
     let rows = dump(s, SIZE);
     assert!(row_with_key(&rows, "paused").is_none());
 }
-
-
-
-

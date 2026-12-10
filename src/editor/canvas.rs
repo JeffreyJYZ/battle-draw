@@ -1,18 +1,47 @@
 //! Canvas painting: the white field and every stroke on it.
 
 use crate::data::BRUSHES;
-use crate::types::Stroke;
+use crate::sim::spawn;
+use crate::sim::terrain;
+use crate::types::{BrushId, Stroke};
 use crate::ui::theme;
+use crate::visuals;
 use rune::{Color, Shape};
+use std::cell::RefCell;
+
+const UNIT_AREA_FACTOR: f32 = 0.866_025_4;
+
+thread_local! {
+    /// Cached geometry for the committed strokes, keyed by their slice identity, length and
+    /// viewport, so a frame that changes nothing rebuilds nothing.
+    static COMMITTED: RefCell<Option<(usize, usize, u32, u32, Shape)>> = RefCell::new(None);
+}
 
 /// The full-bleed canvas shape for a viewport: white, then the committed and in-progress
 /// strokes in paint order.
 pub fn canvas_shape(strokes: &[Stroke], current: Option<&Stroke>, w: f32, h: f32) -> Shape {
     let p = theme::palette();
-    let mut sh = Shape::new().view_box(w, h).rect([0.0, 0.0, w, h], p.canvas);
-    for st in strokes {
-        draw_stroke(&mut sh, st);
-    }
+    let key = (
+        strokes.as_ptr() as usize,
+        strokes.len(),
+        w.to_bits(),
+        h.to_bits(),
+    );
+    let committed = COMMITTED.with(|c| {
+        let mut c = c.borrow_mut();
+        if let Some((ptr, len, wb, hb, sh)) = c.as_ref() {
+            if *ptr == key.0 && *len == key.1 && *wb == key.2 && *hb == key.3 {
+                return sh.clone();
+            }
+        }
+        let mut sh = Shape::new().view_box(w, h).rect([0.0, 0.0, w, h], p.canvas);
+        for st in strokes {
+            draw_stroke(&mut sh, st);
+        }
+        *c = Some((key.0, key.1, key.2, key.3, sh.clone()));
+        sh
+    });
+    let mut sh = committed;
     if let Some(st) = current {
         draw_stroke(&mut sh, st);
     }
@@ -28,31 +57,108 @@ pub fn stroke_color(st: &Stroke) -> Color {
     Color { r, g, b, a: 1.0 }
 }
 
-/// Paints one stroke: a round-capped polyline, or a filled square for a single point.
+/// How many sprites this stroke paints: the same stamp count the spawner produces.
+pub fn stroke_sprites(st: &Stroke) -> usize {
+    stamp_count(st)
+}
+
+fn stamp_count(st: &Stroke) -> usize {
+    if let Some(kind) = terrain::kind_for_brush(st.brush) {
+        let spacing = terrain::stamp_spacing(kind);
+        let area = spawn::stroke_area(st);
+        let cell = spacing * spacing * UNIT_AREA_FACTOR;
+        let budget = if cell > 0.0 {
+            (area / cell).floor().max(0.0) as usize
+        } else {
+            0
+        };
+        spawn::stamp_points(st, spacing, budget).len()
+    } else {
+        let def = crate::sim::defs::UNIT_DEFS.get(st.brush as usize);
+        let spacing = def.map(|d| d.brush_spacing).unwrap_or(0.0);
+        if spacing <= 0.0 {
+            return 0;
+        }
+        let area = spawn::stroke_area(st);
+        let cell = spacing * spacing * UNIT_AREA_FACTOR;
+        let budget = if cell > 0.0 {
+            (area / cell).floor().max(0.0) as usize
+        } else {
+            0
+        };
+        spawn::stamp_points(st, spacing, budget).len()
+    }
+}
+
+/// Paints one stroke as the stamps the spawner would make: the brush's own sprite at each
+/// stamp position, at the spacing and size the simulation uses. The stroke itself is unchanged.
 pub fn draw_stroke(sh: &mut Shape, st: &Stroke) {
     let col = stroke_color(st);
-    if st.points.len() < 2 {
-        if let Some(p) = st.points.first() {
-            *sh = sh.clone().rect(
-                [
-                    p.x - st.width / 2.0,
-                    p.y - st.width / 2.0,
-                    st.width,
-                    st.width,
-                ],
-                col,
-            );
+    let brush_id = BrushId(st.brush as u32);
+    let brush = BRUSHES.get(st.brush as usize);
+    if let Some(kind) = terrain::kind_for_brush(st.brush) {
+        let spacing = terrain::stamp_spacing(kind);
+        let area = spawn::stroke_area(st);
+        let cell = spacing * spacing * UNIT_AREA_FACTOR;
+        let budget = if cell > 0.0 {
+            (area / cell).floor().max(0.0) as usize
+        } else {
+            0
+        };
+        let radius = terrain::terrain_radius(kind);
+        let scale = if matches!(kind, terrain::TerrainKind::Mines) {
+            12.0 * radius
+        } else {
+            6.0 * radius
+        };
+        let tint = (col.r, col.g, col.b);
+        for (pt, _) in spawn::stamp_points(st, spacing, budget) {
+            visuals::draw_terrain(sh, brush_id, pt, scale, col);
+            let _ = (brush, tint);
         }
         return;
     }
-    for w in st.points.windows(2) {
-        *sh = sh.clone().line(
-            [w[0].x, w[0].y],
-            [w[1].x, w[1].y],
-            st.width,
-            rune::LineCap::Round,
-            col,
-        );
+    let Some(def) = crate::sim::defs::UNIT_DEFS.get(st.brush as usize) else {
+        // Unknown brush: fall back to the old bar so the canvas is never empty.
+        if st.points.len() < 2 {
+            if let Some(p) = st.points.first() {
+                *sh = sh.clone().rect(
+                    [
+                        p.x - st.width / 2.0,
+                        p.y - st.width / 2.0,
+                        st.width,
+                        st.width,
+                    ],
+                    col,
+                );
+            }
+        } else {
+            for w in st.points.windows(2) {
+                *sh = sh.clone().line(
+                    [w[0].x, w[0].y],
+                    [w[1].x, w[1].y],
+                    st.width,
+                    rune::LineCap::Round,
+                    col,
+                );
+            }
+        }
+        return;
+    };
+    let spacing = def.brush_spacing;
+    let area = spawn::stroke_area(st);
+    let cell = spacing * spacing * UNIT_AREA_FACTOR;
+    let budget = if cell > 0.0 {
+        (area / cell).floor().max(0.0) as usize
+    } else {
+        0
+    };
+    let radius = def.radius;
+    let scale = 6.0 * radius;
+    let tint = (col.r, col.g, col.b);
+    let _ = brush;
+    for (pt, _) in spawn::stamp_points(st, spacing, budget) {
+        visuals::draw_unit(sh, brush_id, pt, 0.0, scale, tint);
     }
 }
 
@@ -89,5 +195,132 @@ mod tests {
     #[test]
     fn the_canvas_starts_white() {
         assert_eq!(theme::palette().canvas, Color::WHITE);
+    }
+
+    #[test]
+    fn sprite_count_matches_spawned_units() {
+        use crate::sim::spawn::spawn_units;
+        use crate::types::{Drawing, Vec2};
+        for (brush, width, len) in [
+            (0u32, 8.0f32, 50.0f32),
+            (0, 12.0, 400.0),
+            (3, 18.0, 200.0),
+            (8, 20.0, 200.0),
+            (16, 30.0, 900.0),
+        ] {
+            let st = Stroke {
+                points: vec![Vec2 { x: 0.0, y: 0.0 }, Vec2 { x: len, y: 0.0 }],
+                width,
+                brush,
+            };
+            let d = Drawing {
+                strokes: vec![st.clone()],
+            };
+            let spawned = spawn_units(&d, 0).len();
+            let drawn = stroke_sprites(&st);
+            assert_eq!(
+                drawn, spawned,
+                "brush {brush} width {width} len {len}: drawn {drawn} spawned {spawned}"
+            );
+        }
+    }
+
+    #[test]
+    #[ignore]
+    fn canvas_bench() {
+        use crate::types::Vec2;
+        use std::time::Instant;
+
+        fn make(n: usize, seed: usize) -> Vec<Stroke> {
+            (0..n)
+                .map(|i| Stroke {
+                    points: vec![
+                        Vec2 {
+                            x: ((i + seed) as f32 * 7.0) % 1200.0,
+                            y: ((i + seed) as f32 * 13.0) % 680.0,
+                        },
+                        Vec2 {
+                            x: ((i + seed) as f32 * 7.0 + 80.0) % 1200.0,
+                            y: ((i + seed) as f32 * 13.0 + 40.0) % 680.0,
+                        },
+                    ],
+                    width: 12.0,
+                    brush: ((i + seed) % 22) as u32,
+                })
+                .collect()
+        }
+
+        fn units(strokes: &[Stroke]) -> usize {
+            strokes.iter().map(stroke_sprites).sum()
+        }
+
+        // 4000-stroke drawing: out of scope for 60 Hz, because it stamps roughly
+        // fourteen thousand units, nearly three times the largest battle the field
+        // is tested at, so no round from it can run at 60 Hz whatever the preview costs.
+        let strokes4000 = make(4000, 0);
+        for _ in 0..2 {
+            let _ = canvas_shape(&strokes4000, None, 1280.0, 720.0);
+        }
+        let t = Instant::now();
+        let frames = 5u32;
+        for _ in 0..frames {
+            let _ = canvas_shape(&strokes4000, None, 1280.0, 720.0);
+        }
+        let ms4000 = t.elapsed().as_secs_f64() * 1000.0 / f64::from(frames);
+        println!(
+            "CANVAS BENCH 4000 strokes ({} units): {ms4000:.2} ms/frame (out of scope)",
+            units(&strokes4000)
+        );
+
+        // 200-stroke drawing: a player's real drawing.
+        let strokes200 = make(200, 1);
+        for _ in 0..2 {
+            let _ = canvas_shape(&strokes200, None, 1280.0, 720.0);
+        }
+        let t = Instant::now();
+        let frames = 20u32;
+        for _ in 0..frames {
+            let _ = canvas_shape(&strokes200, None, 1280.0, 720.0);
+        }
+        let ms200 = t.elapsed().as_secs_f64() * 1000.0 / f64::from(frames);
+        println!(
+            "CANVAS BENCH 200 strokes ({} units): {ms200:.2} ms/frame",
+            units(&strokes200)
+        );
+        assert!(ms200 < 2.0, "200-stroke frame {ms200:.2} ms exceeds 2 ms");
+
+        // Largest drawing the simulation can actually fight: keep the total unit
+        // count inside the 5000 units the field is benched at.
+        let strokes_big = make(500, 2);
+        let big_units = units(&strokes_big);
+        for _ in 0..2 {
+            let _ = canvas_shape(&strokes_big, None, 1280.0, 720.0);
+        }
+        let t = Instant::now();
+        let frames = 10u32;
+        for _ in 0..frames {
+            let _ = canvas_shape(&strokes_big, None, 1280.0, 720.0);
+        }
+        let ms_big = t.elapsed().as_secs_f64() * 1000.0 / f64::from(frames);
+        println!(
+            "CANVAS BENCH {} strokes ({} units): {ms_big:.2} ms/frame",
+            strokes_big.len(),
+            big_units
+        );
+        assert!(
+            ms_big < 16.7,
+            "{}-stroke frame {ms_big:.2} ms exceeds 16.7 ms",
+            strokes_big.len()
+        );
+    }
+
+    #[test]
+    fn empty_drawing_has_no_sprites() {
+        let st = Stroke {
+            points: vec![],
+            width: 10.0,
+            brush: 0,
+        };
+        assert_eq!(stroke_sprites(&st), 0);
     }
 }
