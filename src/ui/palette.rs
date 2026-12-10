@@ -63,7 +63,12 @@ pub fn brushes_for_tab(tab: usize) -> Vec<&'static Brush> {
 }
 
 /// The panel for the editor's current tab and brush.
-pub fn panel(viewport: (f32, f32), tab: usize, selected_brush: u32, hovered_brush: Option<u32>) -> El {
+pub fn panel(
+    viewport: (f32, f32),
+    tab: usize,
+    selected_brush: u32,
+    hovered_brush: Option<u32>,
+) -> El {
     let p = t::palette();
     let rect = layout::panel_rect(viewport);
     let tabs = layout::tab_rects(rect, &TAB_LABELS);
@@ -182,7 +187,10 @@ pub fn panel(viewport: (f32, f32), tab: usize, selected_brush: u32, hovered_brus
                 .key("tool-tip")
                 .role("tooltip")
                 .size(t::PANEL_W, tooltip_h)
-                .absolute(chip_cx - rect[0] - t::PANEL_W * 0.5, chip_top - rect[1] - 7.0 - tooltip_h)
+                .absolute(
+                    chip_cx - rect[0] - t::PANEL_W * 0.5,
+                    chip_top - rect[1] - 7.0 - tooltip_h,
+                )
                 .items_center()
                 .justify_center();
             let mut inner = el()
@@ -279,20 +287,42 @@ mod tests {
         rt.frame(0.0);
         let panel = layout::panel_rect(size);
         let chips = layout::chip_rects(panel, brushes_for_tab(0).len());
-        let (x, y) = (chips[0][0] + chips[0][2] * 0.5, chips[0][1] + chips[0][3] * 0.5);
+        let (x, y) = (
+            chips[0][0] + chips[0][2] * 0.5,
+            chips[0][1] + chips[0][3] * 0.5,
+        );
         rt.pointer_move(x, y);
         for _ in 0..5 {
             rt.frame(1.0 / 60.0);
         }
         let els = rt.elements();
-        assert!(els.iter().any(|e| e.key.as_deref() == Some("tool-tip")), "no tooltip");
-        assert!(els.iter().any(|e| e.text.as_deref() == Some("Soldier")), "name missing");
-        assert!(els.iter().any(|e| e.text.as_deref().map(|s| s.contains('1')).unwrap_or(false)), "digit missing");
+        assert!(
+            els.iter().any(|e| e.key.as_deref() == Some("tool-tip")),
+            "no tooltip"
+        );
+        assert!(
+            els.iter().any(|e| e.text.as_deref() == Some("Soldier")),
+            "name missing"
+        );
+        assert!(
+            els.iter()
+                .any(|e| e.text.as_deref().map(|s| s.contains('1')).unwrap_or(false)),
+            "digit missing"
+        );
         // tooltip takes no pointer
-        let tip = els.iter().find(|e| e.key.as_deref() == Some("tool-tip")).unwrap();
-        let (cx, cy) = (tip.rect[0] + tip.rect[2] * 0.5, tip.rect[1] + tip.rect[3] * 0.5);
+        let tip = els
+            .iter()
+            .find(|e| e.key.as_deref() == Some("tool-tip"))
+            .unwrap();
+        let (cx, cy) = (
+            tip.rect[0] + tip.rect[2] * 0.5,
+            tip.rect[1] + tip.rect[3] * 0.5,
+        );
         let hit = rt.element_at_with(cx, cy, Pick::new().interactive(true));
-        assert!(hit.is_none() || hit.unwrap().key().map(|k| k != "tool-tip").unwrap_or(true), "tooltip takes pointer");
+        assert!(
+            hit.is_none() || hit.unwrap().key().map(|k| k != "tool-tip").unwrap_or(true),
+            "tooltip takes pointer"
+        );
     }
 
     #[test]
@@ -306,7 +336,10 @@ mod tests {
         rt.frame(0.0);
         let panel = layout::panel_rect(size);
         let chips = layout::chip_rects(panel, brushes_for_tab(0).len());
-        let (x, y) = (chips[0][0] + chips[0][2] * 0.5, chips[0][1] + chips[0][3] * 0.5);
+        let (x, y) = (
+            chips[0][0] + chips[0][2] * 0.5,
+            chips[0][1] + chips[0][3] * 0.5,
+        );
         rt.pointer_move(x, y);
         for _ in 0..5 {
             rt.frame(1.0 / 60.0);
@@ -317,7 +350,11 @@ mod tests {
             rt.frame(1.0 / 60.0);
         }
         let els = rt.elements();
-        assert!(!els.iter().any(|e| e.key.as_deref() == Some("tool-tip") && !e.exiting), "tooltip stayed");
+        assert!(
+            !els.iter()
+                .any(|e| e.key.as_deref() == Some("tool-tip") && !e.exiting),
+            "tooltip stayed"
+        );
     }
 
     #[test]

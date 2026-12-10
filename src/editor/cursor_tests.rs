@@ -90,27 +90,52 @@ fn a_tiny_brush_still_draws_a_readable_ring() {
 fn while_drawing_the_ring_carries_a_7_percent_fill() {
     let c = BrushCursor::at(true, 50.0, 50.0);
     let sh = cursor_shape(c, 20.0, false);
-    let fills: Vec<&rune::shape::Op> = sh.ops.iter().filter(|op| matches!(op, rune::shape::Op::Fill { .. })).collect();
+    let fills: Vec<&rune::shape::Op> = sh
+        .ops
+        .iter()
+        .filter(|op| matches!(op, rune::shape::Op::Fill { .. }))
+        .collect();
     assert!(!fills.is_empty(), "drawing ring has no fill");
     if let rune::shape::Op::Fill { color, .. } = fills[0] {
         assert!((color.a - 0.07).abs() < 1e-6, "fill alpha {}", color.a);
     }
-    let strokes: Vec<&rune::shape::Op> = sh.ops.iter().filter(|op| matches!(op, rune::shape::Op::Stroke { .. })).collect();
-    assert!(strokes.iter().any(|op| if let rune::shape::Op::Stroke { width, .. } = op { (*width - RING_WIDTH).abs() < 1e-6 } else { false }), "no 1.5 border");
+    let strokes: Vec<&rune::shape::Op> = sh
+        .ops
+        .iter()
+        .filter(|op| matches!(op, rune::shape::Op::Stroke { .. }))
+        .collect();
+    assert!(
+        strokes
+            .iter()
+            .any(|op| if let rune::shape::Op::Stroke { width, .. } = op {
+                (*width - RING_WIDTH).abs() < 1e-6
+            } else {
+                false
+            }),
+        "no 1.5 border"
+    );
 }
 
 #[test]
 fn while_erasing_the_ring_carries_a_6_percent_red_fill_and_dashes() {
     let c = BrushCursor::at(true, 50.0, 50.0);
     let sh = cursor_shape(c, 20.0, true);
-    let fills: Vec<&rune::shape::Op> = sh.ops.iter().filter(|op| matches!(op, rune::shape::Op::Fill { .. })).collect();
+    let fills: Vec<&rune::shape::Op> = sh
+        .ops
+        .iter()
+        .filter(|op| matches!(op, rune::shape::Op::Fill { .. }))
+        .collect();
     assert!(!fills.is_empty(), "erase ring has no fill");
     if let rune::shape::Op::Fill { color, .. } = fills[0] {
         assert!((color.a - 0.06).abs() < 1e-6, "fill alpha {}", color.a);
         assert_eq!(color.hex(), theme::erase_ring().alpha(0.06).hex());
     }
     // dashed: more than one stroke
-    let strokes: Vec<&rune::shape::Op> = sh.ops.iter().filter(|op| matches!(op, rune::shape::Op::Stroke { .. })).collect();
+    let strokes: Vec<&rune::shape::Op> = sh
+        .ops
+        .iter()
+        .filter(|op| matches!(op, rune::shape::Op::Stroke { .. }))
+        .collect();
     assert!(strokes.len() > 1, "erase ring not dashed");
 }
 
