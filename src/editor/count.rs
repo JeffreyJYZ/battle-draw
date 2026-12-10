@@ -5,6 +5,7 @@
 //! unit cell, then walk the stroke at `brush_spacing` and stop at whichever runs out first.
 
 use crate::sim::defs::UNIT_DEFS;
+use crate::sim::terrain;
 use crate::types::{Drawing, Stroke};
 
 /// Area of the triangle packing the sim uses for one unit's cell.
@@ -12,6 +13,10 @@ const UNIT_AREA_FACTOR: f32 = 0.866_025_4;
 
 /// Spacing between stamps for `brush`, from the sim's own table.
 pub fn spacing_for(brush: u32) -> Option<f32> {
+    if let Some(kind) = terrain::kind_for_brush(brush) {
+        let s = terrain::stamp_spacing(kind);
+        return if s > 0.0 { Some(s) } else { None };
+    }
     UNIT_DEFS
         .get(brush as usize)
         .map(|d| d.brush_spacing)
@@ -47,7 +52,9 @@ pub fn stroke_units(stroke: &Stroke) -> u32 {
     }
     let total_len = crate::types::stroke_length(stroke);
     if total_len <= 0.0 {
-        return 0;
+        // A dot still stamps once when its area covered a cell, matching
+        // `spawn::stamp_points`.
+        return if budget > 0 { 1 } else { 0 };
     }
     // The sim starts half a spacing in and stops when either limit is reached.
     let mut stamped = 0usize;

@@ -48,6 +48,12 @@ pub fn canvas_shape(strokes: &[Stroke], current: Option<&Stroke>, w: f32, h: f32
     sh
 }
 
+/// Terrain colour the field uses for a kind, as a Rune colour.
+fn terrain_color_for(kind: terrain::TerrainKind) -> Color {
+    let (r, g, b) = crate::battle::ground::terrain_color(kind);
+    Color { r, g, b, a: 1.0 }
+}
+
 /// A stroke's colour: the brush's tint, or near-black when the id is unknown.
 pub fn stroke_color(st: &Stroke) -> Color {
     let (r, g, b) = BRUSHES
@@ -105,17 +111,41 @@ pub fn draw_stroke(sh: &mut Shape, st: &Stroke) {
         } else {
             0
         };
-        let radius = terrain::terrain_radius(kind);
+        // Match the field: the painted body is the drawn brush's own radius,
+        // never smaller than half the kind's silhouette (spawn_terrain).
+        let radius = st.width.max(terrain::terrain_radius(kind) * 0.5);
         let scale = if matches!(kind, terrain::TerrainKind::Mines) {
             12.0 * radius
         } else {
             6.0 * radius
         };
-        let tint = (col.r, col.g, col.b);
-        for (pt, _) in spawn::stamp_points(st, spacing, budget) {
-            visuals::draw_terrain(sh, brush_id, pt, scale, col);
-            let _ = (brush, tint);
+        let color = terrain_color_for(kind);
+        if kind == terrain::TerrainKind::Tree {
+            let bark = rune::Color {
+                r: 0.45,
+                g: 0.31,
+                b: 0.20,
+                a: 1.0,
+            };
+            let leaf = color;
+            for (pt, _) in spawn::stamp_points(st, spacing, budget) {
+                visuals::draw_terrain(sh, brush_id, pt, scale, bark);
+                let canopy = visuals::canopy_points(pt, scale);
+                if canopy.len() >= 3 {
+                    *sh = std::mem::take(sh).fill_path_with(
+                        &rune::shape::Path::new().polygon(canopy),
+                        rune::shape::FillRule::EvenOdd,
+                        leaf,
+                    );
+                }
+            }
+            let _ = (brush, col);
+            return;
         }
+        for (pt, _) in spawn::stamp_points(st, spacing, budget) {
+            visuals::draw_terrain(sh, brush_id, pt, scale, color);
+        }
+        let _ = (brush, col);
         return;
     }
     let Some(def) = crate::sim::defs::UNIT_DEFS.get(st.brush as usize) else {

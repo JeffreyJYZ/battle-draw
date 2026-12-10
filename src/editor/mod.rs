@@ -249,3 +249,7 @@ mod tab_memory_tests;
 #[cfg(test)]
 #[path = "editor_counts_tests.rs"]
 mod editor_counts_tests;
+
+#[cfg(test)]
+#[path = "terrain_preview_tests.rs"]
+mod terrain_preview_tests;
