@@ -204,7 +204,8 @@ pub fn view(s: &EditorState, cx: &mut Cx<EditorState>) -> El {
     let w = viewport.0.max(1.0);
     let h = viewport.1.max(1.0);
     let shape = canvas::canvas_shape(&s.drawing.strokes, s.current_stroke.as_ref(), w, h);
-    let ring = cursor::cursor_shape(s.cursor, s.brush_size, s.shows_erase_ring());
+    let ring_size = pointer::ring_diameter(s);
+    let ring = cursor::cursor_shape(s.cursor, ring_size, s.shows_erase_ring());
 
     let mut root = col()
         .key("root")
