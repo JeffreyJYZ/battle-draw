@@ -97,7 +97,8 @@ fn main() {
         .on_frame_drawn(|rt| {
             rt.state.editor.debug_stats.record_drawn(rt.instances.len());
         })
-        // The top bar is the app's titlebar: macOS keeps no traffic lights over the wordmark.
+        // The top bar is the app's titlebar, and macOS keeps its traffic lights over it: the
+        // words `BATTLE DRAW` are centred, so the leading edge is clear for them.
         .titlebar(ui::topbar::window_titlebar());
     match launch.window_screen() {
         Some(screen) => {
