@@ -28,7 +28,6 @@ pub const MARGIN_R_FRAC: f32 = 176.0 / REF_W;
 pub const MARGIN_B_FRAC: f32 = 20.0 / REF_H;
 
 // Type
-pub const WORDMARK_SIZE: f32 = 28.0;
 pub const TITLE_SIZE: f32 = 24.0;
 pub const TITLE_TRACKING: f32 = 3.0;
 pub const TITLE_STROKE: f32 = 1.4;
@@ -92,9 +91,6 @@ pub const FONTS: &[&[u8]] = &[
 
 // Top bar
 pub const TOPBAR_H: f32 = 56.0;
-/// The reference wordmark sits at (8, 12) in the frame, outside the drawing area.
-pub const WORDMARK_X: f32 = 8.0;
-pub const WORDMARK_Y: f32 = 12.0;
 pub const TITLE_Y: f32 = 14.0;
 pub const TITLE_H: f32 = 34.0;
 pub const ICON_BTN: f32 = 36.0;
@@ -163,11 +159,6 @@ pub fn display(size: f32, weight: f32) -> rune::TextStyle {
 /// A heading in the reference's Luckiest Guy, at `size`.
 pub fn title(size: f32) -> rune::TextStyle {
     rune::TextStyle::new(size, 400.0).family(TITLE_FACE)
-}
-
-/// The `NEAL.FUN` wordmark: Luckiest Guy, the site's own display face.
-pub fn wordmark(size: f32) -> rune::TextStyle {
-    title(size)
 }
 
 pub fn color(rgb: (f32, f32, f32)) -> Color {

@@ -315,6 +315,7 @@ pub enum SnapState {
     PausedEditor,
     TerrainEditor,
     TerrainField,
+    MovedPalette,
 }
 
 impl SnapState {
@@ -327,6 +328,7 @@ impl SnapState {
             "paused-editor" => Some(Self::PausedEditor),
             "terrain-editor" => Some(Self::TerrainEditor),
             "terrain-field" => Some(Self::TerrainField),
+            "moved-palette" => Some(Self::MovedPalette),
             _ => None,
         }
     }
@@ -384,6 +386,15 @@ pub fn snap_state(state: SnapState) -> AppState {
             }
             s.start_battle();
             s.paused = true;
+            s
+        }
+        SnapState::MovedPalette => {
+            let mut s = AppState::headless();
+            s.editor
+                .drawing
+                .strokes
+                .push(app::stroke(0, 200.0, 420.0, 320.0));
+            s.editor.palette_pos = Some((820.0, 90.0));
             s
         }
     }
@@ -463,6 +474,14 @@ pub fn scene_terrain_field(s: &mut AppState) {
 
 pub fn scene_paused_editor(s: &mut AppState) {
     s.paused = true;
+}
+
+pub fn scene_moved_palette(s: &mut AppState) {
+    s.editor
+        .drawing
+        .strokes
+        .push(app::stroke(0, 200.0, 420.0, 320.0));
+    s.editor.palette_pos = Some((820.0, 90.0));
 }
 
 pub fn scene_team(s: &mut AppState) {

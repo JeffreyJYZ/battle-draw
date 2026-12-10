@@ -7,9 +7,8 @@ use crate::app::AppState;
 const SIZE: (f32, f32) = (t::CANVAS_W, t::CANVAS_H);
 
 #[test]
-fn top_bar_has_wordmark_title_and_four_buttons() {
+fn top_bar_has_title_and_four_buttons() {
     let rows = dump(AppState::new(), SIZE);
-    assert!(row_with_key(&rows, "wordmark").is_some(), "{rows:#?}");
     assert!(row_with_key(&rows, "title").is_some());
     for name in ["erase", "clear", "bars", "sound"] {
         assert!(

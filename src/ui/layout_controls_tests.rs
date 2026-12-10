@@ -33,14 +33,6 @@ fn icon_buttons_are_evenly_spaced() {
 }
 
 #[test]
-fn the_wordmark_keeps_its_own_8pt_inset() {
-    // The icon inset is 0; the wordmark's left inset is separate and measured, not derived.
-    assert_eq!(t::ICON_INSET, 0.0);
-    assert_eq!(t::WORDMARK_X, 8.0);
-    assert_eq!(t::WORDMARK_Y, 12.0);
-}
-
-#[test]
 fn the_toggle_is_the_reference_121_by_28() {
     let g = toggle_rect(REF);
     assert!((g[2] - 121.0).abs() < 1e-3, "width {}", g[2]);
