@@ -1,6 +1,7 @@
 //! The editor's chrome layer: top bar, hint line, palette, bottom pills. No debug text.
 
 use super::EditorState;
+use crate::battle::hud;
 use crate::ui::{palette, pills, topbar};
 use rune::El;
 
@@ -22,6 +23,7 @@ pub fn layer(s: &EditorState, viewport: (f32, f32)) -> El {
             s.selected_brush as u32,
         ));
     if s.has_units() {
+        root = root.child(hud::counts_panel_with(s.unit_counts().as_slice(), viewport));
         root = root.child(pills::unit_pill(viewport, s.unit_count(), s.brush_name()));
     }
     root.child(pills::team_toggle(viewport, s.team_battle))

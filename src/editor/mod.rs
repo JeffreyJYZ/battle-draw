@@ -17,7 +17,7 @@ mod keys;
 mod pointer;
 pub mod sweep;
 
-pub use count::drawing_unit_count;
+pub use count::{drawing_unit_count, drawing_unit_counts};
 pub use cursor::BrushCursor;
 pub use history::History;
 pub use keys::on_key;
@@ -179,6 +179,11 @@ impl EditorFields {
         crate::editor::drawing_unit_count(&self.drawing)
     }
 
+    /// Per-brush unit counts this drawing would spawn, heaviest first.
+    pub fn unit_counts(&self) -> Vec<(u32, u32)> {
+        crate::editor::drawing_unit_counts(&self.drawing)
+    }
+
     /// Whether any unit would appear from the current drawing. The reference only shows the
     /// unit-count pill when its predicate holds, so the caller hides it when this is false.
     pub fn has_units(&self) -> bool {
@@ -194,7 +199,7 @@ pub fn view(s: &EditorState, cx: &mut Cx<EditorState>) -> El {
     let shape = canvas::canvas_shape(&s.drawing.strokes, s.current_stroke.as_ref(), w, h);
     let ring = cursor::cursor_shape(s.cursor, s.brush_size, s.shows_erase_ring());
 
-    col()
+    let mut root = col()
         .key("root")
         .w_full()
         .h_full()
@@ -220,7 +225,11 @@ pub fn view(s: &EditorState, cx: &mut Cx<EditorState>) -> El {
                 .h_full()
                 .absolute(0.0, 0.0),
         )
-        .child(chrome::layer(s, viewport))
+        .child(chrome::layer(s, viewport));
+    if s.paused {
+        root = root.child(crate::battle::chrome::paused_pill(false, viewport));
+    }
+    root
 }
 
 #[cfg(test)]
@@ -233,3 +242,7 @@ mod undo_redo_tests;
 #[cfg(test)]
 #[path = "tab_memory_tests.rs"]
 mod tab_memory_tests;
+
+#[cfg(test)]
+#[path = "editor_counts_tests.rs"]
+mod editor_counts_tests;

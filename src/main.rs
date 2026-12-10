@@ -39,6 +39,8 @@ fn app_spec() -> AppSpec<app::AppState> {
             ("paused", demo::scene_paused),
             ("stats", demo::scene_stats),
             ("team", demo::scene_team),
+            ("drawn", demo::scene_drawn),
+            ("paused-editor", demo::scene_paused_editor),
         ],
         // Luckiest Guy for the wordmark, title and result banner; Roboto for body text
         // (`ui::theme::DISPLAY`).
