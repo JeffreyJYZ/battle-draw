@@ -185,15 +185,20 @@ fn erasing_a_running_field_leaves_its_units_alone() {
     assert_eq!(alive(&s), before_alive, "a started round is not swept");
 }
 
-/// `KeyE` toggles the eraser on the battle screen too: the reference's `onKey` has no screen
-/// split, and the canvas it erases is the field itself (`1ba73cf.js`).
+/// `E` arms the eraser on the editor, where its ring draws, and is refused on the battle screen:
+/// the held field accepts only the secondary-button sweep (`battle_debug::decorate`), so an
+/// erase mode there would arm nothing the player can see.
 #[test]
-fn e_toggles_the_eraser_on_the_battle_screen() {
-    let mut s = held();
+fn e_toggles_the_eraser_on_the_editor_not_on_the_field() {
+    let mut s = AppState::headless();
     let mut tx = Tx::default();
     assert!(!s.editor.erase_mode);
     assert!(on_key(&mut s, &ev(Key::Text("e".into())), &mut tx));
-    assert!(s.editor.erase_mode, "E must arm the eraser here too");
+    assert!(s.editor.erase_mode, "E must arm the editor's eraser");
     assert!(on_key(&mut s, &ev(Key::Text("e".into())), &mut tx));
     assert!(!s.editor.erase_mode);
+
+    let mut s = held();
+    assert!(!on_key(&mut s, &ev(Key::Text("e".into())), &mut tx));
+    assert!(!s.editor.erase_mode, "the field has no eraser mode to arm");
 }

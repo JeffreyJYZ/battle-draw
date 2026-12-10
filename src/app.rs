@@ -111,6 +111,9 @@ impl AppState {
         }
         // A new fight starts with no flash, pop or debris carried over from the last.
         crate::battle::effects::reset();
+        // The editor's ring was aimed at the drawing surface; the battle's field draws its own
+        // ring once the pointer moves, so the last canvas position must not show here.
+        self.editor.cursor = editor::BrushCursor::hidden();
         self.outcome = None;
         self.report = None;
         self.paused = false;
@@ -148,6 +151,9 @@ impl AppState {
             kills: b.world.records.kills.iter_records().copied().collect(),
         });
         self.audio.play(Sfx::Victory);
+        // The round is over, and a paused step can be the tick that finished it; pause cannot
+        // outlive the round it froze.
+        self.paused = false;
         self.screen = Screen::Result;
     }
 
@@ -168,6 +174,10 @@ impl AppState {
         self.battle = None;
         self.outcome = None;
         self.report = None;
+        // Pause belongs to the round, not the app: leaving the field clears it with the rest of
+        // the round state, so the editor never draws a PAUSED pill over a surface that still
+        // draws and erases (docs/reports/2026-12-10-battle-screen-audit.md, F2).
+        self.paused = false;
         self.screen = Screen::Editor;
     }
 }

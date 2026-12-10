@@ -1,112 +1,155 @@
-//! The toolbar half of the chain: clear, eraser, mute, stats, the tab and the slot digits, on
-//! every screen.
+//! The toolbar half of the chain, each key on the screen whose state it can change: the editor
+//! owns the drawing and palette keys, the battle owns the stats block, and the card owns nothing
+//! but its own two actions.
 
-use super::screens::{all_screens, chord, only_on, shift};
+use super::screens::{all_screens, chord, only_on, shift, unchanged_on};
 use super::*;
 
-/// `C` clears the drawing from every screen, and the round keeps its units: our clear is the
-/// editor's ink, not the reference's live sim field.
+/// `C` clears the drawing on the editor and is refused behind a field or a card: hidden ink is
+/// still the ink the next round is built from (`docs/reports/2026-12-10-battle-screen-audit.md`, F4).
 #[test]
-fn c_clears_from_every_screen() {
+fn c_clears_the_drawing_only_where_it_is_visible() {
     for (where_, mut rt) in all_screens() {
         if rt.state.editor.drawing.strokes.is_empty() {
             draw_two_squads(&mut rt);
         }
-        assert!(
-            rt.state.editor.drawing.strokes.len() >= 2,
-            "{where_}: no ink"
-        );
+        let ink = rt.state.editor.drawing.strokes.len();
+        assert!(ink >= 2, "{where_}: no ink to protect");
         let before = snap(&rt);
         text(&mut rt, "c");
-        only_on(where_, &before, &snap(&rt), &["strokes"]);
-        assert_eq!(rt.state.editor.drawing.strokes.len(), 0, "{where_}");
+        if where_ == "editor" {
+            only_on(where_, &before, &snap(&rt), &["strokes"]);
+            assert_eq!(rt.state.editor.drawing.strokes.len(), 0, "{where_}");
+        } else {
+            unchanged_on(where_, &before, &snap(&rt));
+            assert_eq!(
+                rt.state.editor.drawing.strokes.len(),
+                ink,
+                "{where_}: C must not empty ink the player cannot see"
+            );
+        }
     }
 }
 
-/// `E` toggles the eraser from every screen.
+/// `E` arms the editor's eraser and is refused everywhere else: the battle's field accepts only
+/// the secondary-button sweep, so an erase mode there would arm nothing and change nothing.
 #[test]
-fn e_toggles_the_eraser_from_every_screen() {
+fn e_toggles_the_eraser_only_on_the_editor() {
     for (where_, mut rt) in all_screens() {
         let before = snap(&rt);
         text(&mut rt, "e");
-        only_on(where_, &before, &snap(&rt), &["erase_mode", "erasing"]);
-        assert!(
-            rt.state.editor.erase_mode,
-            "{where_}: E must arm the eraser"
-        );
-        let armed = snap(&rt);
-        text(&mut rt, "e");
-        only_on(where_, &armed, &snap(&rt), &["erase_mode", "erasing"]);
-        assert!(
-            !rt.state.editor.erase_mode,
-            "{where_}: the second E disarms it"
-        );
+        if where_ == "editor" {
+            only_on(where_, &before, &snap(&rt), &["erase_mode", "erasing"]);
+            assert!(
+                rt.state.editor.erase_mode,
+                "{where_}: E must arm the eraser"
+            );
+            let armed = snap(&rt);
+            text(&mut rt, "e");
+            only_on(where_, &armed, &snap(&rt), &["erase_mode", "erasing"]);
+            assert!(
+                !rt.state.editor.erase_mode,
+                "{where_}: the second E disarms it"
+            );
+        } else {
+            unchanged_on(where_, &before, &snap(&rt));
+            assert!(
+                !rt.state.editor.erase_mode,
+                "{where_}: E must not arm a hidden eraser"
+            );
+        }
     }
 }
 
-/// `M` mutes from every screen, with exactly one preference write per press.
+/// `M` mutes on the editor and on a live battle, one preference write per press. The card has
+/// no speaker and no sound of its own, so it is gated there.
 #[test]
-fn m_mutes_from_every_screen_with_one_write() {
+fn m_mutes_on_the_screens_that_can_hear_it() {
     for (where_, mut rt) in all_screens() {
         let before = snap(&rt);
         text(&mut rt, "m");
-        only_on(where_, &before, &snap(&rt), &["muted", "prefs"]);
-        assert!(rt.state.muted, "{where_}: M must mute");
-        assert_eq!(
-            rt.state.mute_pref.writes(),
-            before.prefs + 1,
-            "{where_}: one toggle, one write"
-        );
+        if where_ == "result" {
+            unchanged_on(where_, &before, &snap(&rt));
+            assert_eq!(
+                rt.state.mute_pref.writes(),
+                before.prefs,
+                "{where_}: a gated M must not write the preference"
+            );
+        } else {
+            only_on(where_, &before, &snap(&rt), &["muted", "prefs"]);
+            assert!(rt.state.muted, "{where_}: M must mute");
+            assert_eq!(
+                rt.state.mute_pref.writes(),
+                before.prefs + 1,
+                "{where_}: one toggle, one write"
+            );
+        }
     }
 }
 
-/// `Backquote` toggles the stats block from every screen.
+/// `Backquote` toggles the stats block on the battle, the only screen that draws it.
 #[test]
-fn backquote_toggles_stats_from_every_screen() {
+fn backquote_toggles_stats_only_where_the_block_draws() {
     for (where_, mut rt) in all_screens() {
         let before = snap(&rt);
         text(&mut rt, "`");
-        only_on(where_, &before, &snap(&rt), &["stats"]);
-        assert!(
-            rt.state.editor.debug_stats.open(),
-            "{where_}: no stats block"
-        );
-        let open = snap(&rt);
-        text(&mut rt, "`");
-        only_on(where_, &open, &snap(&rt), &["stats"]);
-        assert!(!rt.state.editor.debug_stats.open(), "{where_}: still open");
+        if where_ == "held battle" || where_ == "running battle" {
+            only_on(where_, &before, &snap(&rt), &["stats"]);
+            assert!(
+                rt.state.editor.debug_stats.open(),
+                "{where_}: no stats block"
+            );
+            let open = snap(&rt);
+            text(&mut rt, "`");
+            only_on(where_, &open, &snap(&rt), &["stats"]);
+            assert!(!rt.state.editor.debug_stats.open(), "{where_}: still open");
+        } else {
+            unchanged_on(where_, &before, &snap(&rt));
+            assert!(
+                !rt.state.editor.debug_stats.open(),
+                "{where_}: nothing draws the block on this screen"
+            );
+        }
     }
 }
 
-/// `Tab` cycles the rows from every screen, and Shift walks them back. Opening a row also selects
-/// that row's remembered chip, or its first, as `openTab` does (`1ba73cf.js`).
+/// `Tab` cycles the palette rows on the editor, and Shift walks them back. Neither the battle nor
+/// the card draws a palette, so the same key is refused there.
 #[test]
-fn tab_cycles_and_shift_tab_reverses_on_every_screen() {
+fn tab_cycles_and_shift_tab_reverses_on_the_editor() {
     let rows = crate::ui::palette::TAB_LABELS.len();
     for (where_, mut rt) in all_screens() {
         let before = snap(&rt);
         text(&mut rt, "\t");
-        only_on(where_, &before, &snap(&rt), &["tab", "selected"]);
-        assert_eq!(
-            rt.state.editor.tab_index,
-            (before.tab + 1) % rows,
-            "{where_}: Tab must go forward"
-        );
-        assert!(
-            on_open_row(&rt),
-            "{where_}: the open row must hold the pick"
-        );
-        let forward = snap(&rt);
-        chord(&mut rt, Key::Text("\t".into()), shift());
-        only_on(where_, &forward, &snap(&rt), &["tab", "selected"]);
-        assert_eq!(
-            rt.state.editor.tab_index, before.tab,
-            "{where_}: Shift+Tab must go back"
-        );
-        assert!(
-            on_open_row(&rt),
-            "{where_}: the pick must follow the row back"
-        );
+        if where_ == "editor" {
+            only_on(where_, &before, &snap(&rt), &["tab", "selected"]);
+            assert_eq!(
+                rt.state.editor.tab_index,
+                (before.tab + 1) % rows,
+                "{where_}: Tab must go forward"
+            );
+            assert!(
+                on_open_row(&rt),
+                "{where_}: the open row must hold the pick"
+            );
+            let forward = snap(&rt);
+            chord(&mut rt, Key::Text("\t".into()), shift());
+            only_on(where_, &forward, &snap(&rt), &["tab", "selected"]);
+            assert_eq!(
+                rt.state.editor.tab_index, before.tab,
+                "{where_}: Shift+Tab must go back"
+            );
+            assert!(
+                on_open_row(&rt),
+                "{where_}: the pick must follow the row back"
+            );
+        } else {
+            unchanged_on(where_, &before, &snap(&rt));
+            assert_eq!(
+                rt.state.editor.tab_index, before.tab,
+                "{where_}: Tab must not move a hidden palette"
+            );
+        }
     }
 }
 
@@ -128,9 +171,9 @@ fn the_hosts_tab_key_cycles_the_rows() {
     assert!(on_open_row(&rt));
 }
 
-/// A digit selects that slot of the open row from every screen.
+/// A digit selects that slot of the open row on the editor, and is refused where no row is drawn.
 #[test]
-fn digits_select_the_open_rows_slot_on_every_screen() {
+fn digits_select_the_open_rows_slot_on_the_editor() {
     for (where_, mut rt) in all_screens() {
         let row = crate::ui::palette::brushes_for_tab(rt.state.editor.tab_index);
         assert!(
@@ -140,10 +183,18 @@ fn digits_select_the_open_rows_slot_on_every_screen() {
         let want = row[2].id.0 as usize;
         let before = snap(&rt);
         text(&mut rt, "3");
-        only_on(where_, &before, &snap(&rt), &["selected"]);
-        assert_eq!(
-            rt.state.editor.selected_brush, want,
-            "{where_}: 3 must pick chip 3"
-        );
+        if where_ == "editor" {
+            only_on(where_, &before, &snap(&rt), &["selected"]);
+            assert_eq!(
+                rt.state.editor.selected_brush, want,
+                "{where_}: 3 must pick chip 3"
+            );
+        } else {
+            unchanged_on(where_, &before, &snap(&rt));
+            assert_eq!(
+                rt.state.editor.selected_brush, before.selected,
+                "{where_}: a digit must not change a hidden selection"
+            );
+        }
     }
 }

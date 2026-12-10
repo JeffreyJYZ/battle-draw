@@ -3,24 +3,32 @@
 use super::screens::{all_screens, only_on, unchanged_on};
 use super::*;
 
-/// `Space` toggles pause on the editor, while a round is held, during a battle and on the card.
+/// `Space` toggles pause on a live round and is refused on the screens with no sim to freeze.
 #[test]
-fn space_toggles_pause_on_every_screen() {
+fn space_pauses_a_live_round_only() {
     for (where_, mut rt) in all_screens() {
         let before = snap(&rt);
         text(&mut rt, " ");
-        only_on(where_, &before, &snap(&rt), &["paused", "ticks", "time"]);
-        assert_ne!(
-            rt.state.paused, before.paused,
-            "{where_}: Space must toggle pause"
-        );
-        let first = snap(&rt);
-        text(&mut rt, " ");
-        only_on(where_, &first, &snap(&rt), &["paused", "ticks", "time"]);
-        assert_eq!(
-            rt.state.paused, before.paused,
-            "{where_}: the second Space must toggle it back"
-        );
+        if where_ == "held battle" || where_ == "running battle" {
+            only_on(where_, &before, &snap(&rt), &["paused", "ticks", "time"]);
+            assert_ne!(
+                rt.state.paused, before.paused,
+                "{where_}: Space must toggle pause"
+            );
+            let first = snap(&rt);
+            text(&mut rt, " ");
+            only_on(where_, &first, &snap(&rt), &["paused", "ticks", "time"]);
+            assert_eq!(
+                rt.state.paused, before.paused,
+                "{where_}: the second Space must toggle it back"
+            );
+        } else {
+            unchanged_on(where_, &before, &snap(&rt));
+            assert_eq!(
+                rt.state.paused, before.paused,
+                "{where_}: no round is on screen to pause"
+            );
+        }
     }
 }
 
@@ -93,9 +101,9 @@ fn period_is_inert_where_it_cannot_step() {
         text(&mut rt, ".");
         unchanged_on(where_, &before, &snap(&rt));
 
-        // Pause it with the chain's own key, then the same `Period` still has no round to step.
+        // Space cannot give these screens a paused round to step: the editor and the card have
+        // no sim, and the held round has no time to advance.
         text(&mut rt, " ");
-        assert!(rt.state.paused, "{where_}: Space must pause");
         let paused = snap(&rt);
         text(&mut rt, ".");
         unchanged_on(where_, &paused, &snap(&rt));

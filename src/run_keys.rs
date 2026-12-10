@@ -4,8 +4,14 @@
 //! module 326): Escape closes a report, Space pauses, Enter starts a held round or a new battle,
 //! `C`/`E`/`M`/Backquote act always, Period steps while paused, Tab cycles the rows (Shift back),
 //! and a digit selects a slot. The whole chain is wrapped in `!metaKey && !ctrlKey && !altKey`.
-//! [`chain`] reproduces it in that order on every screen; [`additions`] holds the bindings the
-//! reference has no line for, which README lists.
+//!
+//! The reference has one screen — one canvas that is the game at all times — so "always" means
+//! "whatever the player is looking at". This port has three screens, so [`chain`] keeps its order
+//! and gates each key on the screen whose state it can actually change: the drawing keys only
+//! while the editor is in front of the player, Space only on a live round, Backquote only where
+//! the stats block draws. The reference's own gate (`if(this.report){Escape only}`) becomes
+//! [`Screen::Result`]: the port merges its banner and report card into that one screen.
+//! [`additions`] holds the bindings the reference has no line for, which README lists.
 
 use crate::app::AppState;
 use crate::editor;
@@ -52,48 +58,66 @@ pub fn on_key(s: &mut AppState, ev: &KeyEvent, tx: &mut Tx) -> bool {
     additions(s, ev, tx)
 }
 
-/// The reference's whole keyboard surface, in its order, with no screen in any condition.
+/// The reference's chain, in its order, each key gated on the screen it can change.
+///
+/// The reference wraps the whole chain in the report state: with a report open only Escape
+/// does anything (`1ba73cf.js` `onKey`, `if(this.report)"Escape"===t.code&&(this.report=null);else
+/// …`). The port's result screen is the merged banner-plus-card, so it is that "report open"
+/// state and nothing but Escape acts there. On the other two screens a key is taken only when
+/// its target is visible: the drawing and palette keys need the editor's canvas, Space needs a
+/// live round to freeze, and the stats block draws only on the battle.
 fn chain(s: &mut AppState, ev: &KeyEvent, tx: &mut Tx) -> bool {
-    // On the result, `Escape` closes the report and nothing else.
-    if s.screen == Screen::Result && is_escape(ev) {
-        s.back_to_editor();
-        return true;
-    }
-    // `Space` toggles pause everywhere, the editor and the card included.
-    if text(ev) == " " {
-        s.paused = !s.paused;
-        return true;
-    }
-    // `Enter` releases a held round, then rebuilds a finished one, and otherwise falls through as
-    // the reference's two guarded cases do.
-    if is_enter(ev) {
-        if s.battle.as_ref().is_some_and(|b| !b.started) {
-            s.start_round();
-            return true;
-        }
-        if s.screen == Screen::Result {
-            s.rematch();
+    // The reference's report gate: on the card only Escape acts.
+    if s.screen == Screen::Result {
+        if is_escape(ev) {
+            s.back_to_editor();
             return true;
         }
         return false;
     }
+    // `Space` pauses a live round. The editor has no sim to freeze, so it is not bound there:
+    // a paused editor would draw a pill over a surface that still draws and erases.
+    if text(ev) == " " {
+        if s.screen == Screen::Battle {
+            s.paused = !s.paused;
+            return true;
+        }
+        return false;
+    }
+    // `Enter` releases a held round (`startRound`). The card's rematch and the editor's start
+    // are additions, because the reference has no screen for either; on a running round there
+    // is nothing left to release.
+    if is_enter(ev) {
+        if s.screen == Screen::Battle && s.battle.as_ref().is_some_and(|b| !b.started) {
+            s.start_round();
+            return true;
+        }
+        return false;
+    }
+    // `M` is the one reference key bound on both live screens: the battle has its speaker and
+    // the editor's hint line advertises it, and the persisted flag serves the whole session.
+    if matches!(text(ev), "m" | "M") {
+        s.toggle_mute();
+        return true;
+    }
+    // `Backquote` is the physical key, so its shifted form `~` is the same binding. The `#stats`
+    // block it opens is drawn only by the battle screen, so nowhere else is it a target.
+    if matches!(text(ev), "`" | "~") && s.screen == Screen::Battle {
+        s.editor.debug_stats.toggle();
+        tx.request_poll();
+        return true;
+    }
+    // Everything below edits the drawing or its chrome, which only the editor shows. A `C` or an
+    // `E` pressed behind a field or a card would change ink the player cannot see, and the round
+    // rebuilt from that ink is the one that can never end.
+    let editor = s.screen == Screen::Editor;
     match text(ev) {
-        "c" | "C" => {
+        "c" | "C" if editor => {
             s.clear();
             return true;
         }
-        "e" | "E" => {
+        "e" | "E" if editor => {
             s.toggle_erase_mode();
-            tx.request_poll();
-            return true;
-        }
-        "m" | "M" => {
-            s.toggle_mute();
-            return true;
-        }
-        // `Backquote` is the physical key, so its shifted form `~` is the same binding.
-        "`" | "~" => {
-            s.editor.debug_stats.toggle();
             tx.request_poll();
             return true;
         }
@@ -104,7 +128,7 @@ fn chain(s: &mut AppState, ev: &KeyEvent, tx: &mut Tx) -> bool {
         }
         _ => {}
     }
-    if is_tab(ev) {
+    if is_tab(ev) && editor {
         // `toolbar.nextTab(t.shiftKey ? -1 : 1)`: the next row, wrapping, backwards on Shift.
         let n = crate::ui::palette::TAB_LABELS.len();
         let step = if ev.mods.shift { n - 1 } else { 1 };
@@ -114,7 +138,7 @@ fn chain(s: &mut AppState, ev: &KeyEvent, tx: &mut Tx) -> bool {
         return true;
     }
     let digit = text(ev);
-    if is_slot_digit(digit) {
+    if editor && is_slot_digit(digit) {
         s.select_slot(digit.as_bytes()[0] as usize - b'1' as usize);
         tx.request_poll();
         return true;
@@ -151,9 +175,10 @@ fn additions(s: &mut AppState, ev: &KeyEvent, tx: &mut Tx) -> bool {
             }
             false
         }
-        // `R` rebuilds the round from the card; the reference binds only `Enter` there.
+        // `R` and `Enter` rebuild the round from the card; the reference binds only `Enter`
+        // there, and its report gate stops everything else.
         Screen::Result => {
-            if matches!(text(ev), "r" | "R") {
+            if matches!(text(ev), "r" | "R") || is_enter(ev) {
                 s.rematch();
                 return true;
             }
