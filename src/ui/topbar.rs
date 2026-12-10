@@ -1,4 +1,4 @@
-//! Top bar: `NEAL.FUN` wordmark, outlined `BATTLE DRAW` title, four round icon buttons.
+//! Top bar: outlined `BATTLE DRAW` title and four round icon buttons.
 //!
 //! The bar has no background: the white canvas runs behind it, as in the reference. The four
 //! buttons are the reference's own (`1ba73cf.js` `#controls`): pencil, brush, two bars, speaker.
