@@ -71,6 +71,19 @@ pub fn cursor_shape(c: BrushCursor, diameter: f32, erasing: bool) -> Shape {
     }
     let radius = (diameter * 0.5).max(RING_WIDTH);
     let col = ring_color(erasing);
+    // Fill the disc: brush colour at 7%, eraser red at 6% (`1ba73cf.js` `#brush`).
+    let fill_col = if erasing {
+        theme::erase_ring().alpha(0.06)
+    } else {
+        Color {
+            r: 0.12,
+            g: 0.12,
+            b: 0.14,
+            a: 0.07,
+        }
+    };
+    let fill_pts = circle_points(c.x, c.y, radius, 40);
+    sh = sh.fill(fill_pts.clone(), fill_col);
     if !erasing {
         let pts = circle_points(c.x, c.y, radius, 40);
         return sh.stroke_with(pts, true, RING_WIDTH, rune::LineCap::Round, col);
