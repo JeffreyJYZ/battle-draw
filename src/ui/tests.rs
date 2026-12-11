@@ -136,22 +136,30 @@ fn chips_are_42_by_38_on_a_50_pitch() {
 }
 
 #[test]
-fn both_pills_are_present_and_flush_with_the_content_bottom() {
+fn both_pills_sit_at_their_reference_bottom_edges() {
     // The reference shows the unit pill when units exist, so draw one.
     let rows = dump(super::dump::app_with_units(), SIZE);
     let content = crate::ui::layout::content_rect(SIZE);
-    let bottom = content[1] + content[3];
+    let content_bottom = content[1] + content[3];
     for key in ["counts", "team-toggle"] {
         let [x, y, w, h] = rect_of(row_with_key(&rows, key).unwrap());
-        assert!(
-            (y + h - bottom).abs() <= 6.0,
-            "{key} bottom {} vs {bottom}",
-            y + h
-        );
         assert!(w > 0.0, "{key} has no width");
         assert!(
             x >= content[0] - 1.0,
             "{key} starts left of the drawing area"
+        );
+        // The counts panel is `position:fixed` at `bottom:14px` in the reference
+        // (`#counts`, `1ba73cf.js`), so it is measured from the window; the team toggle
+        // sits flush on the drawing area's bottom line.
+        let expected = if key == "counts" {
+            SIZE.1 - crate::battle::hud::PANEL_INSET
+        } else {
+            content_bottom
+        };
+        assert!(
+            (y + h - expected).abs() <= 0.5,
+            "{key} bottom {} vs {expected}",
+            y + h
         );
     }
     let [tx, _, tw, _] = rect_of(row_with_key(&rows, "team-toggle").unwrap());
