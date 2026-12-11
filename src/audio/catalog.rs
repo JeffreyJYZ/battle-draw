@@ -95,6 +95,9 @@ impl Sfx {
             Sfx::MeleeHit => Event::Strike,
             Sfx::Death => Event::Death,
             Sfx::Launch => Event::Shot,
+            Sfx::Bow => Event::Bow,
+            Sfx::Ricochet => Event::Ricochet,
+            Sfx::ArrowHit => Event::ArrowHit,
             Sfx::Impact => Event::BulletHit,
             Sfx::Spawn => Event::Place,
             Sfx::UiClick => Event::Ui,
@@ -113,6 +116,7 @@ impl Sfx {
             Sfx::Flop => Event::Flop,
             Sfx::Splash => Event::Splash,
             Sfx::Steam => Event::Steam,
+            Sfx::Split => Event::Split,
         }
     }
 }

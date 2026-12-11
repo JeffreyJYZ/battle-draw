@@ -9,14 +9,19 @@
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Sfx {
     /// Melee strike: `Strike` (`:7560-7619`), brush-specific.
-    #[allow(dead_code)] // the sim now queues Hurt/Death; kept for effects and tests
     MeleeHit,
     /// `Death` (`:7634-7661`), brush-specific.
     Death,
-    /// `Shot` -> `shot-rifle` (`:7453-7454`), `Bow` -> `bow` (`:7463-7464`).
+    /// `Shot` -> `shot-rifle` (`:7453-7454`), except a Sniper's `shot-sniper`.
     Launch,
-    /// `BulletHit` -> `bullet-hit` (`:7455-7458`), `ArrowHit` -> `arrow-hit` (`:7525-7528`).
-    #[allow(dead_code)] // no sim path emits it yet; kept for the reference's event set
+    /// `Bow` (`:7463-7464`): an Archer's own shot, `bow` rather than `shot-rifle`
+    /// (`:22398`). Distinct preset so a bow never plays the rifle row.
+    Bow,
+    /// `Ricochet` (`:7459-7462`): a shot turned by a shield, a wall or a solid.
+    Ricochet,
+    /// `ArrowHit` (`:7525-7528`): an arrow landing on a body, prop or ground.
+    ArrowHit,
+    /// `BulletHit` (`:7455-7458`): a bullet striking a body, `bullet-hit`.
     Impact,
     /// Placement: `place-soldier` and its siblings (`:7306-7312`), rate `0.92 + 0.16r` (`:8111`).
     #[allow(dead_code)] // no sim path emits it yet; kept for the reference's event set
@@ -53,4 +58,6 @@ pub enum Sfx {
     Splash,
     /// Steam off a hot body in water (`:868`), the water pass's hiss.
     Steam,
+    /// `Split` (`:7683-7684`): a Slime dividing, `slime-split` (`:19023-19029`).
+    Split,
 }

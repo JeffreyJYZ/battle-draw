@@ -114,21 +114,18 @@ impl Mixer {
     }
 
     /// The row a layer is voiced and gated by: the name's own when the reference
-    /// gives it one (`:7239-7243`), else its preset's representative (`:7205-7356`).
+    /// gives it a gate, else its preset's representative (`:7205-7356`).
     pub(super) fn row(&self, layer: Layer) -> Row {
-        layer
-            .voice
-            .and_then(super::voice::Voice::gate)
-            .and_then(|g| GATES[g as usize].row)
-            .unwrap_or_else(|| {
-                let spec = &SPECS[layer.preset as usize];
-                Row {
-                    volume: spec.volume,
-                    priority: spec.priority,
-                    max_window: spec.max_window,
-                    jitter: spec.jitter,
-                }
-            })
+        if let Some(gate) = layer.voice.and_then(super::voice::Voice::gate) {
+            return GATES[gate as usize].row;
+        }
+        let spec = &SPECS[layer.preset as usize];
+        Row {
+            volume: spec.volume,
+            priority: spec.priority,
+            max_window: spec.max_window,
+            jitter: spec.jitter,
+        }
     }
 
     /// Move the clock forward without rendering: what `--no-audio` needs to reopen the

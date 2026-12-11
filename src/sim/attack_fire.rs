@@ -114,8 +114,15 @@ pub fn fire(w: &mut World, i: usize, t: usize, p: &ProjectileDef, cd: f32) {
     // Extracted shot noise (`c3:11493`): 0.4 into the noise layer at the shooter.
     w.records.fear.splat_noise(from.x, from.y, 0.4, p.noise());
     let who = super::voices::who(&w.units[i]);
-    w.sounds
-        .emit_source(crate::audio::Sfx::Launch, 1.0, from.x, w.w, who);
+    // Extracted launch sound: `Shot` for a gun (`:11496`), but the Archer's own
+    // brain emits `Bow` at size 1 (`:22398`). They are different reference names
+    // with different rows, so an arrow must not play the rifle preset.
+    let launch = if def.name == "Archer" {
+        crate::audio::Sfx::Bow
+    } else {
+        crate::audio::Sfx::Launch
+    };
+    w.sounds.emit_source(launch, 1.0, from.x, w.w, who);
     if let Some(size) = flame {
         // Extracted `Flame` magnitude is per brush (`c3:4868` Flamethrower 1,
         // `c3:1639`/`:1855` Dragon 3); the ring keeps it raw and the mixer

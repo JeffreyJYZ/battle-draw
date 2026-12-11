@@ -44,6 +44,12 @@ impl Mixer {
         self.recording = on;
     }
 
+    /// Reach the mixer's own seeded stream from a test, so a budgeted gate's draw
+    /// is reproducible instead of whatever the pool happens to hold.
+    pub(crate) fn set_state(&mut self, state: u32) {
+        self.state = state;
+    }
+
     /// Gain and stereo gains of the most recently started live voice.
     pub(crate) fn last_voice(&self) -> Option<(f32, f32, f32)> {
         self.voices

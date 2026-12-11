@@ -119,8 +119,15 @@ pub fn apply_cause(w: &mut World, target: usize, base: f32, attacker: i32, cause
 
     // The sim's sound queue gets one reaction per hit: Death when it killed, Hurt
     // otherwise, both from the victim's brush (`c3e6031.pretty.js:11019-11021`).
+    // The magnitude is the reference's own: `M / maxHp` for a hurt (`:11021`), a
+    // level light enough for the arm's quiet-hit drop to reach; `radius / X.b` for
+    // a death (`:6634`), so body size sets the pitch. A hurt under `j = 8` (the
+    // extracted `HURT_SOUND_THRESHOLD`) is not queued at all (`M >= j`).
     let lethal = w.units[target].hp <= dmg;
-    super::voices::hit(w, target, lethal);
+    let max_hp = w.units[target].max_hp.max(1.0);
+    if lethal || dmg >= HURT_SOUND_THRESHOLD {
+        super::voices::hit(w, target, lethal, dmg / max_hp);
+    }
     if lethal {
         // Extracted lifecycle splat on death (`c3e6031.pretty.js:6613`): the
         // victim's own faction layer gains its `deathFear` over 90 px.

@@ -48,6 +48,7 @@ pub fn attack(w: &mut World, i: usize, target: Option<usize>) {
         Special::Infect => {
             // Zombie: a bite that infects on top of the strike.
             damage::apply(w, t, base, i as i32);
+            strike_sound(w, i);
             specials_apply::infect(w, t, i);
             w.units[i].cooldown = cd;
             return;
@@ -63,6 +64,9 @@ pub fn attack(w: &mut World, i: usize, target: Option<usize>) {
     }
     if matches!(w.units[i].kind, UnitKind::Ant | UnitKind::SoldierAnt) {
         damage::strike(w, i, t, false);
+        // Extracted ant strike (`:15197`): `Strike` at size 1 from the attacker,
+        // beside the `Charge` its strike routine already queues (`:23305`).
+        strike_sound(w, i);
         return;
     }
     // Extracted Dragon breath (`c3e6031.pretty.js:1855`): the melee breath
@@ -74,6 +78,11 @@ pub fn attack(w: &mut World, i: usize, target: Option<usize>) {
             .emit_source(crate::audio::Sfx::Flame, 3.0, x, w.w, who);
     }
     damage::apply(w, t, base, i as i32);
+    // Extracted `Strike` at every melee site (`:2264`, `:5351`, `:14075`,
+    // `:15894`, `:16021`, `:15197`): size 1 from the attacker, so the brush's own
+    // arm in `route::arms_combat` finally runs. The Giant's swing emits its own
+    // size 2 (`giant_swing.rs`) and its dispatch never reaches here.
+    strike_sound(w, i);
     // A Piranha's bite splashes (`c3e6031.pretty.js:5352-5364`): on half its
     // bites a Splash puff lands between the two bodies, jittered off the
     // midpoint, and feeds the water's ripple through the same request.
@@ -96,6 +105,17 @@ pub fn attack(w: &mut World, i: usize, target: Option<usize>) {
 /// Piranha's bite splash chance and its base puff size.
 pub const PIRANHA_SPLASH_CHANCE: f32 = 0.5;
 pub const PIRANHA_SPLASH_SIZE: f32 = 0.6;
+
+/// The attacker's own melee sound: `Strike` at the reference's size 1
+/// (`:2264`, `:5351`, `:14075`, `:15197`, `:15894`, `:16021`). The brush in
+/// `who` selects the arm, so a spear, a bite, a smash and a punch are all
+/// distinct presets rather than one generic hit.
+fn strike_sound(w: &mut World, i: usize) {
+    let who = super::voices::who(&w.units[i]);
+    let x = w.units[i].pos.x;
+    w.sounds
+        .emit_source(crate::audio::Sfx::MeleeHit, 1.0, x, w.w, who);
+}
 
 /// The reload pass (`c3e6031.pretty.js:12870-12878`): a reloading unit counts
 /// its timer down and is refilled when it ends.

@@ -103,6 +103,12 @@ pub fn split_slime(w: &mut World, i: usize) {
     let strength = w.units[i].strength * 0.5;
     let team = w.units[i].team;
     let pos = w.units[i].pos;
+    // Extracted split sound (`:19023-19029`): `(e * sqrt2) / R.radius` at the
+    // surviving body's position, where `e` is the child radius, so the product
+    // is the pre-split radius over the definition's. A fresh slime splits at
+    // size 1 and each generation is smaller.
+    let size = w.units[i].radius / super::defs::UNIT_DEFS[w.units[i].def].radius.max(1e-6);
+    let who = super::voices::who(&w.units[i]);
     let mut child = mk_unit(0, team, index_of("Slime"), pos);
     child.id = w.units.len() as u32;
     child.hp = hp;
@@ -116,6 +122,8 @@ pub fn split_slime(w: &mut World, i: usize) {
     w.units[i].strength = strength;
     w.units[i].split = generation;
     w.units.push(child);
+    w.sounds
+        .emit_source(crate::audio::Sfx::Split, size, pos.x, w.w, who);
 }
 
 /// Banana slip: the extracted peel kick stuns 0.9 and reverses velocity
