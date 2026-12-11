@@ -47,6 +47,11 @@ fn app_spec() -> AppSpec<app::AppState> {
             ("cursor", demo::scene_cursor),
             ("cursor-max", demo::scene_cursor_max),
             ("cursor-wall", demo::scene_cursor_wall),
+            ("result", demo::scene_result),
+            ("result-hover", demo::scene_result_hover),
+            ("counts-eight", demo::scene_counts_eight),
+            ("counts-eight-expanded", demo::scene_counts_eight_expanded),
+            ("running-battle", demo::scene_running_battle),
         ],
         // Luckiest Guy for the wordmark, title and result banner; Roboto for body text
         // (`ui::theme::DISPLAY`).

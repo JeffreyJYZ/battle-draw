@@ -31,8 +31,8 @@ pub fn expanded() -> bool {
     EXPANDED.with(Cell::get)
 }
 
-/// Sets the expanded state. Only tests call it, to start from a known collapse.
-#[cfg(test)]
+/// Sets the expanded state. Scene builders call it to photograph the panel folded and
+/// expanded; tests use it to start from a known collapse.
 pub fn set_expanded(value: bool) {
     EXPANDED.with(|cell| cell.set(value));
 }
@@ -42,7 +42,7 @@ fn toggle_expanded() {
 }
 
 /// Distance the panel keeps from the window's left and bottom edges (reference: 14).
-const PANEL_INSET: f32 = 14.0;
+pub const PANEL_INSET: f32 = 14.0;
 /// One count row's height.
 const ROW_H: f32 = 20.0;
 /// Side of the brush sprite drawn at the head of a count row.
@@ -75,7 +75,7 @@ pub fn counts_panel(snap: &Snapshot, viewport: (f32, f32)) -> El {
 /// The bottom-left counts panel, built from an already-computed per-brush count list
 /// (brush id, count), heaviest first. Used by the editor, whose counts come from the
 /// drawing's strokes rather than a live snapshot.
-pub fn counts_panel_with(counts: &[(u32, u32)], viewport: (f32, f32)) -> El {
+pub fn counts_panel_with(counts: &[(u32, u32)], _viewport: (f32, f32)) -> El {
     let p = t::palette();
     let all = counts;
     let open = expanded();
@@ -84,11 +84,16 @@ pub fn counts_panel_with(counts: &[(u32, u32)], viewport: (f32, f32)) -> El {
     } else {
         all.len().min(MAX_ROWS)
     };
+    // The reference pins the panel by its bottom edge (`#counts{left:14px;bottom:14px}`,
+    // `1ba73cf.js`), so its height comes from its content and the bottom stays put however
+    // many rows it lists. Pinning both edges is what keeps that true: a top computed from the
+    // row count under-measures the `+N more` control and pushed the panel 5 points past the
+    // window edge once eight brush types were drawn.
     let mut panel = col()
         .key("counts")
         .role("status")
         .label("Units on the field")
-        .absolute(PANEL_INSET, viewport.1 - PANEL_INSET - list_height(listed))
+        .pin(Some(PANEL_INSET), None, None, Some(PANEL_INSET))
         .gap(2.0)
         .px(6.0)
         .py(6.0)
@@ -121,16 +126,6 @@ pub fn counts_panel_with(counts: &[(u32, u32)], viewport: (f32, f32)) -> El {
         );
     }
     panel
-}
-
-/// The panel's height for a listed row count. Unlike [`panel_height`] this does not cap, so
-/// the expanded panel is tall enough for every row it draws.
-fn list_height(rows: usize) -> f32 {
-    if rows <= MAX_ROWS {
-        panel_height(rows)
-    } else {
-        rows as f32 * ROW_H + 12.0
-    }
 }
 
 /// Alias for [`counts_panel_with`].
@@ -219,6 +214,78 @@ mod tests {
     fn the_panel_grows_with_rows_and_stops_at_the_cap() {
         assert!(panel_height(2) < panel_height(5));
         assert_eq!(panel_height(MAX_ROWS), panel_height(MAX_ROWS + 9));
+    }
+
+    /// A state whose drawing spawns eight distinct brush types, so the panel lists seven
+    /// rows and a `+N more` control without it.
+    fn eight_brush_state() -> crate::app::AppState {
+        let mut s = crate::app::AppState::headless();
+        for brush in 0..8u32 {
+            let y = 260.0 + brush as f32 * 24.0;
+            let mut stroke = crate::app::stroke(brush, 120.0, 520.0, y);
+            stroke.width = 20.0;
+            s.editor.drawing.strokes.push(stroke);
+        }
+        assert_eq!(s.unit_counts().len(), 8, "fixture must spawn eight types");
+        s
+    }
+
+    /// The counts panel alone in a full-size parent, as the app renders it, so the rects read
+    /// back below are the panel's and not the chrome's around it. The runtime sizes a view's
+    /// root to the window, so the panel must be a child or the root stretch would mask its
+    /// own sizing.
+    fn counts_only(s: &crate::app::AppState, cx: &mut rune::Cx<crate::app::AppState>) -> El {
+        let counts = s.unit_counts();
+        col()
+            .key("counts-host")
+            .w_full()
+            .h_full()
+            .child(counts_panel_with(counts.as_slice(), cx.window_size()))
+    }
+
+    /// The bottom edge is the reference's fixed 14 points (`#counts{bottom:14px}`), so the
+    /// panel must grow upward and stay inside the window however many rows it lists. The
+    /// element rect is the border box, so `y + h` includes the bottom border.
+    #[test]
+    fn the_panel_bottom_stays_inside_the_window_folded_and_expanded() {
+        for (w, h) in [(1280.0, 720.0), (1024.0, 640.0), (1600.0, 900.0)] {
+            for open in [false, true] {
+                set_expanded(open);
+                let mut rt = rune::Runtime::new(
+                    eight_brush_state(),
+                    counts_only,
+                    (w, h),
+                    rune::Env::default(),
+                );
+                rt.frame(0.0);
+                let els = rt.elements();
+                let panel = els
+                    .iter()
+                    .find(|e| e.key.as_deref() == Some("counts"))
+                    .expect("the panel drew");
+                let [_, py, _, ph] = panel.rect;
+                assert!(
+                    (py + ph - (h - PANEL_INSET)).abs() <= 0.5,
+                    "{}x{} expanded {open}: panel bottom {} not the {} inset",
+                    w,
+                    h,
+                    py + ph,
+                    h - PANEL_INSET
+                );
+                for e in &els {
+                    let [x, y, ew, eh] = e.rect;
+                    assert!(
+                        x >= -0.5 && y >= -0.5 && x + ew <= w + 0.5 && y + eh <= h + 0.5,
+                        "{}x{} expanded {open}: {:?} rect {:?} leaves the window",
+                        w,
+                        h,
+                        e.key,
+                        e.rect
+                    );
+                }
+            }
+        }
+        set_expanded(false);
     }
 
     #[test]
