@@ -306,7 +306,7 @@ fn layout_rows(state: AppState) -> Option<Vec<rune::ElementInfo>> {
     Some(rt.elements())
 }
 
-/// The three states a headless `--snap` run can render, selected by `--snap-state=...`.
+/// The states a headless `--snap` run can render, selected by `--snap-state=...`.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum SnapState {
     Paused,
@@ -320,6 +320,11 @@ pub enum SnapState {
     Cursor,
     CursorMax,
     CursorWall,
+    Result,
+    ResultHover,
+    CountsEight,
+    CountsEightExpanded,
+    RunningBattle,
 }
 
 impl SnapState {
@@ -336,6 +341,11 @@ impl SnapState {
             "cursor" => Some(Self::Cursor),
             "cursor-max" => Some(Self::CursorMax),
             "cursor-wall" => Some(Self::CursorWall),
+            "result" => Some(Self::Result),
+            "result-hover" => Some(Self::ResultHover),
+            "counts-eight" => Some(Self::CountsEight),
+            "counts-eight-expanded" => Some(Self::CountsEightExpanded),
+            "running-battle" => Some(Self::RunningBattle),
             _ => None,
         }
     }
@@ -417,6 +427,31 @@ pub fn snap_state(state: SnapState) -> AppState {
         SnapState::CursorWall => {
             let mut s = AppState::headless();
             scene_cursor_wall(&mut s);
+            s
+        }
+        SnapState::Result => {
+            let mut s = AppState::headless();
+            scene_result(&mut s);
+            s
+        }
+        SnapState::ResultHover => {
+            let mut s = AppState::headless();
+            scene_result_hover(&mut s);
+            s
+        }
+        SnapState::CountsEight => {
+            let mut s = AppState::headless();
+            scene_counts_eight(&mut s);
+            s
+        }
+        SnapState::CountsEightExpanded => {
+            let mut s = AppState::headless();
+            scene_counts_eight_expanded(&mut s);
+            s
+        }
+        SnapState::RunningBattle => {
+            let mut s = AppState::headless();
+            scene_running_battle(&mut s);
             s
         }
     }
@@ -508,6 +543,13 @@ pub fn scene_moved_palette(s: &mut AppState) {
 
 pub fn scene_team(s: &mut AppState) {
     s.editor.team_battle = true;
+    push_demo_drawing(s);
+    s.start_battle();
+}
+
+/// The seeded two-block drawing the demo fights: soldiers in front, snipers behind, a wall
+/// and a tree off the lanes.
+fn push_demo_drawing(s: &mut AppState) {
     for (brush, x0, x1, y) in [
         (0u32, 200.0f32, 420.0f32, 320.0f32),
         (0, 860.0, 1080.0, 320.0),
@@ -518,7 +560,65 @@ pub fn scene_team(s: &mut AppState) {
     ] {
         s.editor.drawing.strokes.push(app::stroke(brush, x0, x1, y));
     }
+}
+
+/// A round played to its end, held on the result screen. The same battle `--demo` runs
+/// headless, so the capture is the card a player sees after that fight.
+pub fn scene_result(s: &mut AppState) {
+    push_demo_drawing(s);
     s.start_battle();
+    if !run::run_to_result(s, MAX_SIM_FRAMES, true) {
+        eprintln!("SCENE result: no outcome in {MAX_SIM_FRAMES} frames");
+    }
+}
+
+/// The result screen with the pointer over the middle of the chart. `scene_hover` puts the
+/// pointer at the plot's shown centre, which the plot's own pointer handler turns into the
+/// nearest sample, exactly as a real hover does.
+pub fn scene_result_hover(s: &mut AppState) {
+    scene_result(s);
+    rune::scene_hover("report-hover-zone");
+}
+
+/// Eight unit types on the Army tab, so the counts panel has a surplus row and its
+/// `+N more` control is drawn folded.
+pub fn scene_counts_eight(s: &mut AppState) {
+    crate::battle::hud::set_expanded(false);
+    push_eight_brushes(s);
+}
+
+/// The same eight types with the counts panel unfolded, so `Show less` and the full list
+/// can be photographed.
+pub fn scene_counts_eight_expanded(s: &mut AppState) {
+    crate::battle::hud::set_expanded(true);
+    push_eight_brushes(s);
+}
+
+fn push_eight_brushes(s: &mut AppState) {
+    for brush in 0..8u32 {
+        let y = 260.0 + brush as f32 * 24.0;
+        let mut st = app::stroke(brush, 120.0, 520.0, y);
+        st.width = 20.0;
+        s.editor.drawing.strokes.push(st);
+    }
+}
+
+/// A normal round underway: the seeded battle ticked for a few seconds without a renderer,
+/// then left running. Seven seconds is mid-round: both blocks are advancing and trading
+/// shots, with the first deaths behind them.
+pub fn scene_running_battle(s: &mut AppState) {
+    push_demo_drawing(s);
+    s.start_battle();
+    let ticks = 7 * 60;
+    if let Some(b) = s.battle.as_mut() {
+        for _ in 0..ticks {
+            if b.done {
+                break;
+            }
+            b.tick(1.0 / 60.0);
+            s.ticks += 1;
+        }
+    }
 }
 
 /// A cursor over the empty canvas, so the brush ring renders at the current size
