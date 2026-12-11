@@ -1,17 +1,11 @@
-//! Battle chrome that is not the counts panel: midline, team labels, pause/sound buttons.
+//! Battle chrome that is not the counts panel: midline, team labels, the control strip.
 //!
 //! All of it comes from REPORT.md §1 and the reference's `#midline`, `#team-labels` and
-//! `#controls` rules: labels at 50 pt, the paused pill at 52 or 86, 34 pt round buttons.
+//! `#controls` rules: labels at 50 pt, the paused pill at 52 or 86, and the shared 36 pt strip.
 
 use crate::ui::theme as t;
 use rune::{Color, El, el, row, text};
 
-/// Round button diameter and gap (reference `.round-button`: 34 px, 8 px apart).
-const ROUND_BTN: f32 = 34.0;
-const ROUND_GAP: f32 = 8.0;
-/// The buttons' inset from the top-right corner (`#controls{right:14px;top:10px}`, `1ba73cf.js`).
-const ROUND_INSET_X: f32 = 14.0;
-const ROUND_INSET_Y: f32 = 10.0;
 /// The midline's dot and the gap after it: `#midline{border-left:2px dotted rgba(0,0,0,.22)}`
 /// (`1ba73cf.js`), a 2 px dot every 4 px.
 pub const MIDLINE_DOT: f32 = 2.0;
@@ -148,53 +142,17 @@ pub fn paused_pill(teams: bool, viewport: (f32, f32)) -> El {
         .color(Color::WHITE)
 }
 
-/// The top-right pause and sound buttons the reference keeps while fighting.
-pub fn buttons(paused: bool, muted: bool, viewport: (f32, f32)) -> El {
-    let p = t::palette();
-    let x = viewport.0 - ROUND_INSET_X - ROUND_BTN * 2.0 - ROUND_GAP;
-    let icons = [
-        (
-            "pause",
-            if paused { "\u{25B6}" } else { "\u{23F8}" },
-            "Pause (Space)",
-        ),
-        (
-            "sound",
-            if muted { "\u{1F507}" } else { "\u{1F50A}" },
-            "Sound (M)",
-        ),
-    ];
-    let mut r = row()
-        .key("controls")
-        .absolute(x, ROUND_INSET_Y)
-        .gap(ROUND_GAP);
-    for (key, glyph, role) in icons {
-        r = r.child(
-            el().key(key)
-                .role("button")
-                .label(role)
-                .size(ROUND_BTN, ROUND_BTN)
-                .center()
-                .radius(ROUND_BTN * 0.5)
-                .fill(Color::WHITE)
-                .border(1.0, p.hairline)
-                // The reference's `box-shadow:0 2px 10px rgba(0,0,0,.05)`, so a white
-                // button on the white field still has an edge.
-                .shadow(2.0, 10.0, t::color_a((0.0, 0.0, 0.0), 0.05))
-                .on_press(move |s: &mut crate::app::AppState| {
-                    if key == "pause" {
-                        s.paused = !s.paused;
-                    } else {
-                        s.toggle_mute();
-                    }
-                })
-                .child(
-                    text(glyph)
-                        .key("glyph")
-                        .font(t::display(t::ICON_SIZE, 500.0))
-                        .color(p.icon),
-                ),
-        );
-    }
-    r
+/// The top-right button strip over a battle.
+///
+/// It is the editor's own strip, drawn at the same place and size, so entering a battle never
+/// moves or shrinks the controls. Erase and clear are inert here because the field is no longer
+/// editable; pause and sound are live. The speaker is the drawn vector, never a font glyph.
+pub fn buttons(paused: bool, muted: bool, viewport: (f32, f32)) -> Vec<El> {
+    crate::ui::topbar::controls(
+        viewport,
+        crate::ui::topbar::BarMode::Battle,
+        muted,
+        false,
+        paused,
+    )
 }

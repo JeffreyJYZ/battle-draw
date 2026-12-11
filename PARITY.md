@@ -10,12 +10,12 @@ Status: **match** behaviour agrees; **differs** present but divergent; **missing
 
 | Status | Count |
 |---|---|
-| match | 89 |
-| differs | 17 |
+| match | 88 |
+| differs | 18 |
 | missing | 1 |
 | invented | 2 |
 
-109 rows. Of the 18 differs or missing rows, the buckets are: accepted divergence 7, accepted by the feature-complete rule 11, open 0 (section 3).
+109 rows. Of the 19 differs or missing rows, the buckets are: accepted divergence 8, accepted by the feature-complete rule 11, open 0 (section 3).
 
 ## 2. Feature parity
 
@@ -114,7 +114,7 @@ Status: **match** behaviour agrees; **differs** present but divergent; **missing
 | 88 | Dragon leap and kick drawn pose | differs | `sim/dragon.rs:34-83`, `dragon_leap.rs:38-115`, `dragon_kick.rs:54-162`, `dragon_landing.rs:37-110`, `dragon_pose.rs:23-64`, `snapshot_motion.rs:57-64`, `snapshot_rebuild.rs:85-89`, `battle/field.rs:118-126`, `visuals/dragon.rs:100-133`, `dragon_wing.rs:137-174`, `dragon_jaw.rs:50-114`, `dragon_warp.rs:21-114`, `dragon_beat.rs:34-60`, `visuals/tests/layers_dragon.rs:51-113` | `c3:1555-2069`, `:2035-2070`, `:22213` | all five `at()` channels are drawn: far and near wings with the flap beat, jaws, tail sweep and head turn; the jaw mouth is painted over the closed jaw (a fill cannot cut) and the body bend approximates the shader's rebuilt chain |
 | 89 | Palette chip art (ink and face) | match | `ui/chip.rs:31-52`, `ui/chip/unit.rs:14-35`, `visuals/draw.rs:59-177`, `ui/chip_tests.rs:71-110` | `1b` `.tool .unit-icon` (46 x 38), `c3:22213` | the chip is the battlefield's layered unit on the white tile: ink rims, kit and eye/pupil layers in the palette, the body in the brush's chip tint; its quad was already `6*radius` (`ui/chip/unit.rs:30`), the same frame the field now draws; the tests assert two or more ink rims, the eye and pupil fills and a white first op |
 | 90 | Hint line centred | match | `editor/hint.rs:19-37`, `ui/theme.rs:40-42`, `editor/hint.rs:67-83` | `1b` `#hint{...text-align:center;top:46px...}` | a canvas-wide row with `justify_center` at y 46 (12 pt); the draw test asserts the text's centre within 1 px of the canvas centre and its y within 1 px of 46 |
-| 91 | Titlebar hides the traffic lights | match | `main.rs:36-47`, `ui/topbar.rs:41-55`, `ui/topbar.rs:215-239`, `ui/theme.rs:93-94` | `1b` `#battle-draw` (a page, no titlebar controls) | the top bar is still the app's titlebar with `Titlebar::controls(false)` on macOS, so no traffic lights draw over the (now absent) wordmark's spot; the band is a `.window_drag()` region (`topbar.rs:67`), and the tests assert the controls hidden (`:215-239`); the wordmark itself is gone (row 103) |
+| 91 | Titlebar keeps the traffic lights | differs | `main.rs`, `ui/topbar.rs`, `ui/layout.rs` | `1b` `#battle-draw` (a page, no titlebar controls) | the top bar is the app's titlebar and the window keeps its own close/minimise/zoom: the reference has none because it is a page, and ours is a desktop window, so hiding them cost the player the only way to close it. The band is a `.window_drag()` region (`topbar.rs`) and the drawn title and icons are tested not to overlap the light rects. Hiding them was introduced with the `NEAL.FUN` wordmark in #22 and removed in #49 when the wordmark went; the wordmark itself is row 103 |
 | 92 | Ground plane: white field, no horizon | match | `battle/ground.rs:16-33`, `battle/backdrop.rs:1-15` | screens `05`/`06`, `c3:22228` | the field is the white canvas edge to edge; the old 0.75-height horizon band and its #e6e6e6 edge were inventions and are gone, and the ground colour is asserted equal to the sky (`ground.rs:132-136`) |
 | 93 | Unit contact shadow | differs | `battle/ground.rs:75-87`, `battle/field.rs:142` | `c3:22213` (shape 9: `(1-smoothstep(0.5,1.5,\|p\|))*0.3`) | four flat ellipse fills from the rim in, compositing to 0.144 at the centre against the shader's radial 0.3; spread 0.97 and depth 0.13 of the quad are measured from `05-battle-drawing.png` (~50 x 7 px at radius 8.63) |
 | 94 | Terrain prop drawn at its footprint | match | `battle/terrain_layer.rs:72`, `:85-91`, `terrain_layer_tests.rs:170-183` | `c3:22209` (`MINE_HALF` = 2 x `MINE_SIZE`) | masks draw at their authored radius units on a `6*radius` frame (a mine `12*radius`, the bundle's 37.8 px mine quad); the wall top spans its 2.5:1 footprint instead of a third of it |
@@ -204,4 +204,4 @@ No build, no test run, no GUI launch; everything below is read at the tip. Captu
 
 ## 9. Verdict
 
-Under the user's rule the shipped feature set is complete: every row is a match, one of the three accepted divergences, or an approximation the rule accepts, and no row is open. 109 rows: 89 match, 17 differs, 1 missing, 2 invented; of the 16 differs or missing rows, 7 accepted divergence, 9 accepted by the feature-complete rule, 0 open.
+Under the user's rule the shipped feature set is complete: every row is a match, one of the three accepted divergences, or an approximation the rule accepts, and no row is open. 109 rows: 88 match, 18 differs, 1 missing, 2 invented; of the 16 differs or missing rows, 7 accepted divergence, 9 accepted by the feature-complete rule, 0 open.

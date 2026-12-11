@@ -32,6 +32,7 @@ fn drawn_ring(rt: &Runtime<AppState>) -> Shape {
         rt.state.cursor,
         pointer::ring_diameter(&rt.state),
         rt.state.shows_erase_ring(),
+        rt.state.brush_rgb(),
     )
 }
 

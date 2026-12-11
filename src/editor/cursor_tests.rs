@@ -3,6 +3,10 @@
 use super::*;
 use crate::ui::theme;
 
+fn ring(c: BrushCursor, diameter: f32, erasing: bool) -> Shape {
+    cursor_shape(c, diameter, erasing, NEUTRAL_RING)
+}
+
 #[test]
 fn a_fresh_cursor_is_hidden() {
     assert!(!BrushCursor::default().visible);
@@ -11,20 +15,20 @@ fn a_fresh_cursor_is_hidden() {
 #[test]
 fn a_visible_cursor_draws_something() {
     let c = BrushCursor::at(true, 100.0, 100.0);
-    assert!(!cursor_shape(c, 20.0, false).is_empty());
+    assert!(!ring(c, 20.0, false).is_empty());
 }
 
 #[test]
 fn a_hidden_cursor_draws_nothing() {
     let c = BrushCursor::hidden();
-    assert!(cursor_shape(c, 20.0, false).is_empty());
+    assert!(ring(c, 20.0, false).is_empty());
 }
 
 #[test]
 fn the_ring_is_one_brush_diameter_across() {
     let c = BrushCursor::at(true, 200.0, 150.0);
     let diameter = theme::MAX_BRUSH_SIZE;
-    let shape = cursor_shape(c, diameter, false);
+    let shape = ring(c, diameter, false);
     let (min, max) = bounds(&shape);
     let span_x = max[0] - min[0];
     let span_y = max[1] - min[1];
@@ -42,8 +46,8 @@ fn the_ring_is_one_brush_diameter_across() {
 #[test]
 fn the_ring_scales_with_the_brush_size() {
     let c = BrushCursor::at(true, 100.0, 100.0);
-    let small = bounds(&cursor_shape(c, theme::MIN_BRUSH_SIZE, false));
-    let big = bounds(&cursor_shape(c, theme::MAX_BRUSH_SIZE, false));
+    let small = bounds(&ring(c, theme::MIN_BRUSH_SIZE, false));
+    let big = bounds(&ring(c, theme::MAX_BRUSH_SIZE, false));
     assert!(
         big.1[0] - big.0[0] > small.1[0] - small.0[0],
         "a bigger brush must draw a bigger ring"
@@ -52,12 +56,8 @@ fn the_ring_scales_with_the_brush_size() {
 
 #[test]
 fn the_ring_follows_the_pointer() {
-    let a = bounds(&cursor_shape(BrushCursor::at(true, 10.0, 10.0), 8.0, false));
-    let b = bounds(&cursor_shape(
-        BrushCursor::at(true, 300.0, 200.0),
-        8.0,
-        false,
-    ));
+    let a = bounds(&ring(BrushCursor::at(true, 10.0, 10.0), 8.0, false));
+    let b = bounds(&ring(BrushCursor::at(true, 300.0, 200.0), 8.0, false));
     assert!(
         (b.0[0] - a.0[0] - 290.0).abs() < 0.5,
         "ring did not move with the pointer"
@@ -67,8 +67,8 @@ fn the_ring_follows_the_pointer() {
 
 #[test]
 fn erase_mode_turns_the_ring_red_and_dashes_it() {
-    let solid = cursor_shape(BrushCursor::at(true, 50.0, 50.0), 20.0, false);
-    let dashed = cursor_shape(BrushCursor::at(true, 50.0, 50.0), 20.0, true);
+    let solid = ring(BrushCursor::at(true, 50.0, 50.0), 20.0, false);
+    let dashed = ring(BrushCursor::at(true, 50.0, 50.0), 20.0, true);
     assert!(
         dashed.ops.len() > solid.ops.len(),
         "the erase ring must dash"
@@ -81,7 +81,7 @@ fn erase_mode_turns_the_ring_red_and_dashes_it() {
 
 #[test]
 fn a_tiny_brush_still_draws_a_readable_ring() {
-    let shape = cursor_shape(BrushCursor::at(true, 5.0, 5.0), 0.5, false);
+    let shape = ring(BrushCursor::at(true, 5.0, 5.0), 0.5, false);
     let (min, max) = bounds(&shape);
     assert!(max[0] - min[0] >= RING_WIDTH, "a sub-ring brush collapses");
 }
@@ -89,7 +89,7 @@ fn a_tiny_brush_still_draws_a_readable_ring() {
 #[test]
 fn while_drawing_the_ring_carries_a_7_percent_fill() {
     let c = BrushCursor::at(true, 50.0, 50.0);
-    let sh = cursor_shape(c, 20.0, false);
+    let sh = ring(c, 20.0, false);
     let fills: Vec<&rune::shape::Op> = sh
         .ops
         .iter()
@@ -116,10 +116,39 @@ fn while_drawing_the_ring_carries_a_7_percent_fill() {
     );
 }
 
+/// The disc is tinted with the selected brush's colour, not one fixed neutral grey: a blue
+/// brush and a red brush leave different washes (`#brush` tints with the brush colour).
+#[test]
+fn the_fill_carries_the_brush_colour() {
+    let c = BrushCursor::at(true, 50.0, 50.0);
+    let blue = ring(c, 20.0, false);
+    let red = cursor_shape(c, 20.0, false, (0.9, 0.1, 0.1));
+    let fill = |sh: &rune::Shape| {
+        sh.ops
+            .iter()
+            .find_map(|op| match op {
+                rune::shape::Op::Fill { color, .. } => Some(*color),
+                _ => None,
+            })
+            .expect("no fill")
+    };
+    let blue = fill(&blue);
+    let red = fill(&red);
+    assert!(
+        blue.b > blue.r,
+        "a blue brush must leave a blue-leaning wash: {blue:?}"
+    );
+    assert!(
+        red.r > red.b,
+        "a red brush must leave a red-leaning wash: {red:?}"
+    );
+    assert_ne!(blue, red, "two brushes left the same neutral disc");
+}
+
 #[test]
 fn while_erasing_the_ring_carries_a_6_percent_red_fill_and_dashes() {
     let c = BrushCursor::at(true, 50.0, 50.0);
-    let sh = cursor_shape(c, 20.0, true);
+    let sh = ring(c, 20.0, true);
     let fills: Vec<&rune::shape::Op> = sh
         .ops
         .iter()
@@ -141,7 +170,7 @@ fn while_erasing_the_ring_carries_a_6_percent_red_fill_and_dashes() {
 
 #[test]
 fn a_hidden_cursor_draws_no_shape_at_all() {
-    let sh = cursor_shape(BrushCursor::hidden(), 20.0, false);
+    let sh = cursor_shape(BrushCursor::hidden(), 20.0, false, NEUTRAL_RING);
     assert!(sh.is_empty());
 }
 

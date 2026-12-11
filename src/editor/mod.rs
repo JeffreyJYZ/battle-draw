@@ -113,7 +113,15 @@ impl EditorFields {
     /// its dashed red style because the only gesture the field accepts is an erase
     /// (`battle_debug::decorate` admits the secondary button alone).
     pub fn field_ring_shape(&self) -> rune::Shape {
-        cursor::cursor_shape(self.cursor, 2.0 * self.brush_size, true)
+        cursor::cursor_shape(self.cursor, 2.0 * self.brush_size, true, self.brush_rgb())
+    }
+
+    /// The selected brush's sRGB colour triple, which tints the brush ring's disc.
+    pub fn brush_rgb(&self) -> (f32, f32, f32) {
+        BRUSHES
+            .get(self.selected_brush)
+            .map(|b| b.color)
+            .unwrap_or(cursor::NEUTRAL_RING)
     }
 
     /// The tab the selected brush lives on, so selecting a brush elsewhere reveals its row.
@@ -212,7 +220,7 @@ pub fn view(s: &EditorState, cx: &mut Cx<EditorState>) -> El {
     let h = viewport.1.max(1.0);
     let shape = canvas::canvas_shape(&s.drawing.strokes, s.current_stroke.as_ref(), w, h);
     let ring_size = pointer::ring_diameter(s);
-    let ring = cursor::cursor_shape(s.cursor, ring_size, s.shows_erase_ring());
+    let ring = cursor::cursor_shape(s.cursor, ring_size, s.shows_erase_ring(), s.brush_rgb());
 
     let mut root = col()
         .key("root")

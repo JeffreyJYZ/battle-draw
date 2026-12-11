@@ -28,6 +28,19 @@ fn editor_buttons_press_exactly_once() {
     assert_eq!(rt.state.editor.drawing.strokes.len(), 1);
 }
 
+/// The speaker mutes on both screens: the editor used to draw it dead while the battle made it
+/// live, which is backwards from what a player learns.
+#[test]
+fn the_speaker_mutes_from_the_editor_too() {
+    let mut rt = runtime(AppState::headless(), REF);
+    click_key(&mut rt, "icon-sound");
+    assert!(rt.state.muted);
+    assert_eq!(rt.state.mute_pref.writes(), 1);
+    click_key(&mut rt, "icon-sound");
+    assert!(!rt.state.muted);
+    assert_eq!(rt.state.mute_pref.writes(), 2);
+}
+
 /// Start, pause and sound each act once per click, at every size.
 #[test]
 fn battle_buttons_press_exactly_once() {
@@ -38,21 +51,19 @@ fn battle_buttons_press_exactly_once() {
         assert!(rt.state.battle.as_ref().unwrap().started);
         assert!(!rt.state.paused);
         assert!(!present(&rt, "start"));
-        click_key(&mut rt, "pause");
+        click_key(&mut rt, "icon-pause");
         settle(&mut rt);
         assert!(rt.state.paused);
         assert!(present(&rt, "paused"));
-        assert!(
-            rt.elements()
-                .iter()
-                .any(|e| e.text.as_deref() == Some("\u{25B6}"))
-        );
-        click_key(&mut rt, "pause");
+        // The pause control offers a resume mark while the round is frozen; it is a drawn
+        // vector on the shared strip (`topbar::glyph_for`), not a text glyph.
+        assert!(present(&rt, "icon-pause"));
+        click_key(&mut rt, "icon-pause");
         assert!(!rt.state.paused);
-        click_key(&mut rt, "sound");
+        click_key(&mut rt, "icon-sound");
         assert!(rt.state.muted);
         assert_eq!(rt.state.mute_pref.writes(), 1);
-        click_key(&mut rt, "sound");
+        click_key(&mut rt, "icon-sound");
         assert!(!rt.state.muted);
         assert_eq!(rt.state.mute_pref.writes(), 2);
     }

@@ -18,23 +18,89 @@ pub const TITLE: &str = "BATTLE DRAW";
 
 /// The mark a round button draws, in reference order.
 ///
-/// There is deliberately no pause kind: the reference's idle bar shows the two-bar glyph, not a
-/// pause symbol, and this editor has no battle to pause.
+/// `Bars` is the idle two-bar mark; `Play` is the same control while a paused battle can resume.
+/// There is deliberately no separate idle "pause" kind: the reference's idle bar shows two bars,
+/// not a pause symbol.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Glyph {
     Pencil,
     Brush,
     Bars,
+    Play,
     Speaker,
 }
 
-/// The four round buttons, left to right, with their glyphs.
+/// The four round buttons, left to right, with their glyphs, on the editor.
 pub const BUTTONS: [(&str, Glyph); t::ICON_BTN_COUNT] = [
     ("erase", Glyph::Pencil),
     ("clear", Glyph::Brush),
     ("bars", Glyph::Bars),
     ("sound", Glyph::Speaker),
 ];
+
+/// Which screen the button strip is drawn over.
+///
+/// The reference's `#controls` is unconditional: erase and clear are always in the template, and
+/// the sound toggle is live on both screens. The third control is the editor's inert two-bar mark
+/// and the battle's live pause; the two are the same widget in two states.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum BarMode {
+    Editor,
+    Battle,
+}
+
+/// The strip's keys, in reference order, for `mode`.
+pub fn keys(mode: BarMode) -> [&'static str; t::ICON_BTN_COUNT] {
+    match mode {
+        BarMode::Editor => ["erase", "clear", "bars", "sound"],
+        BarMode::Battle => ["erase", "clear", "pause", "sound"],
+    }
+}
+
+/// Whether a control acts on `mode`. The inert ones are drawn dimmed and take no press.
+///
+/// Erase and clear only act while the drawing is editable, so a battle shows them inert; the
+/// editor has no round to pause, so its two-bar mark is inert; the speaker mutes the app on both.
+pub fn is_live(mode: BarMode, key: &str) -> bool {
+    match key {
+        "erase" | "clear" => mode == BarMode::Editor,
+        "bars" => false,
+        "pause" => mode == BarMode::Battle,
+        "sound" => true,
+        _ => false,
+    }
+}
+
+/// The ink a control's mark is drawn in: full for a live one, the muted grey for an inert one, so
+/// a disabled button reads as disabled instead of looking live and doing nothing.
+pub fn button_ink(mode: BarMode, key: &str) -> Color {
+    let p = t::palette();
+    if is_live(mode, key) {
+        p.icon
+    } else {
+        p.ink_muted
+    }
+}
+
+/// The glyph a key draws.
+fn glyph_for(key: &str, paused: bool) -> Glyph {
+    match key {
+        "erase" => Glyph::Pencil,
+        "clear" => Glyph::Brush,
+        "pause" if paused => Glyph::Play,
+        "pause" | "bars" => Glyph::Bars,
+        _ => Glyph::Speaker,
+    }
+}
+
+/// The accessible label a key carries. The battle's live controls keep their key hints.
+fn label_for(mode: BarMode, key: &str) -> String {
+    match (mode, key) {
+        (BarMode::Battle, "pause") => "Pause (Space)".to_string(),
+        (BarMode::Battle, "sound") => "Sound (M)".to_string(),
+        _ => key.to_string(),
+    }
+}
 
 /// The window frame the top bar lives in: the app draws its own titlebar band.
 ///
@@ -55,7 +121,6 @@ pub fn window_titlebar() -> Titlebar {
 /// against the drawing area, so the icons end flush with the canvas's right edge. It is the
 /// window's drag region, since a custom titlebar leaves dragging to `.window_drag()` bands.
 pub fn bar(viewport: (f32, f32), muted: bool, erasing: bool) -> El {
-    let p = t::palette();
     let content = layout::content_rect(viewport);
     el().key("topbar")
         .w_full()
@@ -63,7 +128,7 @@ pub fn bar(viewport: (f32, f32), muted: bool, erasing: bool) -> El {
         .absolute(0.0, 0.0)
         .window_drag()
         .child(outlined_title(content))
-        .children(buttons(viewport, muted, erasing))
+        .children(controls(viewport, BarMode::Editor, muted, erasing, false))
 }
 
 /// The centred hollow display title: outlined lettering with no fill.
@@ -91,58 +156,55 @@ pub fn outlined_title(content: layout::Rect) -> El {
 
 /// The four round buttons, positioned from [`layout::icon_rects`].
 ///
-/// The pencil and brush are wired; the two-bar and speaker glyphs match the reference's idle
-/// bar and do nothing here, because the editor has no battle to pause and no sound of its own.
-fn buttons(viewport: (f32, f32), muted: bool, erasing: bool) -> Vec<El> {
+/// One strip serves both screens, so entering a battle never moves or resizes the controls. A
+/// live control takes the pointer and a press; an inert one is dimmed in the mark and takes
+/// neither, which is the reference's own disabled treatment.
+pub fn controls(
+    viewport: (f32, f32),
+    mode: BarMode,
+    muted: bool,
+    erasing: bool,
+    paused: bool,
+) -> Vec<El> {
     let p = t::palette();
     let rects = layout::icon_rects(viewport);
     let mut out = Vec::with_capacity(rects.len());
-    for (i, (name, glyph)) in BUTTONS.iter().enumerate() {
+    for (i, name) in keys(mode).iter().enumerate() {
         let r = rects[i];
-        let lit = *name == "erase" && erasing;
-        // The reference wires all four to the battle it is running. The editor has no battle
-        // yet, so the pause and sound buttons cannot act: they are drawn dimmed with the arrow
-        // cursor instead of looking live and doing nothing, which reads as a broken button.
-        let inert = !matches!(*name, "erase" | "clear");
+        let live = is_live(mode, *name);
+        let lit = *name == "erase" && mode == BarMode::Editor && erasing;
+        let ink = button_ink(mode, name);
+        let glyph = glyph_for(name, paused);
         let mut b = el()
             .key(format!("icon-{name}"))
             .role("button")
-            .label(*name)
+            .label(label_for(mode, name))
             .size(r[2], r[3])
             .absolute(r[0], r[1])
             .center()
             .radius(t::ICON_BTN * 0.5)
-            .fill(if lit {
-                p.chip_selected
-            } else if inert {
-                Color {
-                    r: 1.0,
-                    g: 1.0,
-                    b: 1.0,
-                    a: 0.45,
-                }
-            } else {
-                Color::WHITE
-            })
+            // The fill stays white on both states: the reference's disabled cue is the mark,
+            // not a fill over the same white field, which could not be seen.
+            .fill(if lit { p.chip_selected } else { Color::WHITE })
             .border(1.0, p.hairline)
-            .cursor(if inert {
-                Cursor::Default
-            } else {
+            .cursor(if live {
                 Cursor::Pointer
+            } else {
+                Cursor::Default
             })
             .child(
-                canvas(glyph_shape(*glyph, muted && *name == "sound"))
+                canvas(glyph_shape(glyph, muted && *name == "sound", ink))
                     .key("icon-glyph")
                     .size(t::ICON_SIZE, t::ICON_SIZE),
             );
-        match *name {
-            "erase" => {
-                b = b.on_press(|s: &mut crate::editor::EditorState| s.toggle_erase_mode());
-            }
-            "clear" => {
-                b = b.on_press(|s: &mut crate::editor::EditorState| s.clear());
-            }
-            _ => {}
+        if live {
+            b = match *name {
+                "erase" => b.on_press(|s: &mut crate::app::AppState| s.toggle_erase_mode()),
+                "clear" => b.on_press(|s: &mut crate::app::AppState| s.clear()),
+                "pause" => b.on_press(|s: &mut crate::app::AppState| s.paused = !s.paused),
+                "sound" => b.on_press(|s: &mut crate::app::AppState| s.toggle_mute()),
+                _ => b,
+            };
         }
         out.push(b);
     }
@@ -162,10 +224,10 @@ const SPEAKER_WAVE_NEAR: &str = "M10.4 5.6 Q11.6 8 10.4 10.4";
 const SPEAKER_WAVE_FAR: &str = "M12.1 3.9 Q14.3 8 12.1 12.1";
 const MUTE_CROSS_A: &str = "M10.9 6.1 L14.1 9.3";
 const MUTE_CROSS_B: &str = "M14.1 6.1 L10.9 9.3";
+const PLAY_BODY: &str = "M5.4 3.4 L12.6 8.0 L5.4 12.6 Z";
 
-/// Draw one toolbar glyph in the icon box. `muted` only affects the speaker.
-pub fn glyph_shape(glyph: Glyph, muted: bool) -> Shape {
-    let ink = t::palette().icon;
+/// Draw one toolbar glyph in the icon box, in `ink`. `muted` only affects the speaker.
+pub fn glyph_shape(glyph: Glyph, muted: bool, ink: Color) -> Shape {
     let sh = Shape::new().view_box(t::ICON_SIZE, t::ICON_SIZE);
     match glyph {
         Glyph::Pencil => sh
@@ -179,6 +241,7 @@ pub fn glyph_shape(glyph: Glyph, muted: bool) -> Shape {
         Glyph::Bars => sh
             .rounded_rect([4.8, 3.0, 2.4, 10.0], 1.2, ink)
             .rounded_rect([8.8, 3.0, 2.4, 10.0], 1.2, ink),
+        Glyph::Play => sh.fill_svg(PLAY_BODY, ink),
         Glyph::Speaker => {
             let sh = sh.fill_svg(SPEAKER_BODY, ink);
             if muted {
@@ -291,16 +354,62 @@ mod tests {
 
     #[test]
     fn every_glyph_draws_in_both_speaker_states() {
+        let ink = t::palette().icon;
         for (name, glyph) in BUTTONS {
             assert!(
-                !glyph_shape(glyph, false).is_empty(),
+                !glyph_shape(glyph, false, ink).is_empty(),
                 "{name} draws nothing"
             );
             assert!(
-                !glyph_shape(glyph, true).is_empty(),
+                !glyph_shape(glyph, true, ink).is_empty(),
                 "{name} draws nothing when muted"
             );
         }
+        assert!(!glyph_shape(Glyph::Play, false, ink).is_empty());
+    }
+
+    /// The first fill or stroke's colour, which is the mark's ink.
+    fn mark_ink(sh: &Shape) -> Color {
+        sh.ops
+            .iter()
+            .find_map(|op| match op {
+                rune::shape::Op::Fill { color, .. }
+                | rune::shape::Op::FillCompound { color, .. }
+                | rune::shape::Op::Rect { color, .. }
+                | rune::shape::Op::Stroke { color, .. } => Some(*color),
+                _ => None,
+            })
+            .expect("the glyph draws no mark")
+    }
+
+    /// An inert control's mark is drawn in the muted grey, not the full ink: the reference dims
+    /// the mark, and the fill cannot carry the cue over a white field.
+    #[test]
+    fn an_inert_control_dims_its_mark() {
+        let p = t::palette();
+        assert_eq!(button_ink(BarMode::Editor, "bars"), p.ink_muted);
+        assert_eq!(button_ink(BarMode::Editor, "sound"), p.icon);
+        assert_eq!(button_ink(BarMode::Battle, "erase"), p.ink_muted);
+        assert_eq!(button_ink(BarMode::Battle, "clear"), p.ink_muted);
+        assert_eq!(button_ink(BarMode::Battle, "pause"), p.icon);
+        assert_eq!(button_ink(BarMode::Battle, "sound"), p.icon);
+
+        let live = glyph_shape(Glyph::Pencil, false, button_ink(BarMode::Editor, "erase"));
+        let dim = glyph_shape(Glyph::Pencil, false, button_ink(BarMode::Battle, "erase"));
+        assert_eq!(mark_ink(&live), p.icon);
+        assert_eq!(mark_ink(&dim), p.ink_muted);
+        assert!(
+            mark_ink(&dim).r > mark_ink(&live).r,
+            "the dimmed mark must be lighter than the live one"
+        );
+    }
+
+    /// The battle's pause control offers a resume mark while the round is paused.
+    #[test]
+    fn the_battle_pause_is_a_play_mark_while_paused() {
+        assert_eq!(glyph_for("pause", false), Glyph::Bars);
+        assert_eq!(glyph_for("pause", true), Glyph::Play);
+        assert_eq!(glyph_for("bars", false), Glyph::Bars);
     }
 
     #[test]
@@ -321,8 +430,93 @@ mod tests {
     fn buttons_are_each_a_child_of_the_bar() {
         let v = (t::CANVAS_W, t::CANVAS_H);
         let bar = bar(v, false, false);
-        let children = bar.children(buttons(v, false, false));
+        let children = bar.children(controls(v, BarMode::Editor, false, false, false));
         assert_eq!(children.key_ref(), Some("topbar"));
+    }
+
+    /// A normal round with units on the left of the midline, so the battle screen renders.
+    fn battle_state() -> AppState {
+        let mut s = AppState::headless();
+        s.editor.drawing.strokes.push(crate::types::Stroke {
+            points: vec![
+                crate::types::Vec2 { x: 100.0, y: 400.0 },
+                crate::types::Vec2 { x: 500.0, y: 400.0 },
+            ],
+            width: 12.0,
+            brush: 0,
+        });
+        s.start_battle();
+        s
+    }
+
+    /// The reference's `#controls` is unconditional: erase, clear, pause and sound are on the
+    /// battle HUD as well as the editor, and the two that cannot act are inert, not missing.
+    #[test]
+    fn the_battle_strip_carries_all_four_reference_controls() {
+        let rows = dump(battle_state(), (t::CANVAS_W, t::CANVAS_H));
+        for key in ["icon-erase", "icon-clear", "icon-pause", "icon-sound"] {
+            assert!(
+                row_with_key(&rows, key).is_some(),
+                "the battle HUD is missing {key}:\n{rows:#?}"
+            );
+        }
+        assert_eq!(
+            rows.iter()
+                .filter(|r| r.trim_start().starts_with("icon-glyph "))
+                .count(),
+            4,
+            "every battle control draws a vector mark:\n{rows:#?}"
+        );
+    }
+
+    /// The speaker is the same drawn vector on both screens, never a font's colour emoji.
+    #[test]
+    fn both_screens_draw_the_speaker_vector() {
+        for rows in [
+            dump(AppState::new(), (t::CANVAS_W, t::CANVAS_H)),
+            dump(battle_state(), (t::CANVAS_W, t::CANVAS_H)),
+        ] {
+            for emoji in ['\u{1F50A}', '\u{1F507}'] {
+                assert!(
+                    !rows.iter().any(|r| r.contains(emoji)),
+                    "a colour speaker emoji survives:\n{rows:#?}"
+                );
+            }
+        }
+    }
+
+    /// One strip, one place, one size: the controls do not move or shrink when a battle starts.
+    #[test]
+    fn both_screens_place_the_icon_strip_identically() {
+        let size = (t::CANVAS_W, t::CANVAS_H);
+        let editor = dump(AppState::new(), size);
+        let battle = dump(battle_state(), size);
+        let rects = layout::icon_rects(size);
+        let editor_keys = keys(BarMode::Editor);
+        let battle_keys = keys(BarMode::Battle);
+        for (i, want) in rects.iter().enumerate() {
+            let e = rect_of(row_with_key(&editor, &format!("icon-{}", editor_keys[i])).unwrap());
+            let b = rect_of(row_with_key(&battle, &format!("icon-{}", battle_keys[i])).unwrap());
+            assert_eq!(e, b, "control {i} moved between the screens");
+            assert!(
+                (e[0] - want[0]).abs() < 0.06
+                    && (e[1] - want[1]).abs() < 0.06
+                    && (e[2] - want[2]).abs() < 0.06,
+                "control {i} at {e:?}, layout says {want:?}"
+            );
+            assert!(
+                (e[2] - t::ICON_BTN).abs() < 0.06,
+                "control {i} is {} wide, not {}",
+                e[2],
+                t::ICON_BTN
+            );
+        }
+        let content = layout::content_rect(size);
+        let last = rects.last().unwrap();
+        assert!(
+            ((content[0] + content[2]) - (last[0] + last[2])).abs() < 0.05,
+            "the strip is not flush with the drawing area's right edge"
+        );
     }
 
     #[test]

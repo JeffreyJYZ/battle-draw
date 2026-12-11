@@ -10,6 +10,8 @@ use rune::{Color, Shape};
 
 /// The ring's stroke width in points. Thin enough to read as a cursor, not a drawn mark.
 pub const RING_WIDTH: f32 = 1.5;
+/// The neutral triple a ring uses when no brush is known.
+pub const NEUTRAL_RING: (f32, f32, f32) = (0.12, 0.12, 0.14);
 /// How many dashes make up the erase ring.
 pub const ERASE_DASHES: usize = 12;
 /// A dash covers this fraction of its slot; the rest is the gap.
@@ -64,7 +66,9 @@ pub fn circle_points(cx: f32, cy: f32, radius: f32, segments: usize) -> Vec<[f32
 /// The ring as a shape: a solid circle normally, a dashed circle in erase mode.
 ///
 /// `diameter` is the brush size, so the ring traces exactly what the next stroke would paint.
-pub fn cursor_shape(c: BrushCursor, diameter: f32, erasing: bool) -> Shape {
+/// `brush` is the selected brush's sRGB colour triple; the disc is tinted with it at 7%
+/// (`#brush` in `1ba73cf.js`), so a blue brush and a red brush do not leave the same grey disc.
+pub fn cursor_shape(c: BrushCursor, diameter: f32, erasing: bool, brush: (f32, f32, f32)) -> Shape {
     let mut sh = Shape::new();
     if !c.visible {
         return sh;
@@ -76,9 +80,9 @@ pub fn cursor_shape(c: BrushCursor, diameter: f32, erasing: bool) -> Shape {
         theme::erase_ring().alpha(0.06)
     } else {
         Color {
-            r: 0.12,
-            g: 0.12,
-            b: 0.14,
+            r: rune::color::srgb_decode(brush.0),
+            g: rune::color::srgb_decode(brush.1),
+            b: rune::color::srgb_decode(brush.2),
             a: 0.07,
         }
     };
