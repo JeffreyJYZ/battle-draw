@@ -57,6 +57,7 @@ pub mod rng;
 pub mod slime;
 pub mod snapshot;
 pub mod spawn;
+pub mod spawn_place;
 pub mod spawn_unit;
 pub mod specials;
 pub mod specials_apply;

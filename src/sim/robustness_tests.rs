@@ -61,11 +61,21 @@ fn extreme_populations() {
     // spacing walk's 5000 slots.
     assert_eq!(b.world.units.len(), 6561);
     run(&mut b, 80, "0 vs 6561");
+    eprintln!(
+        "extreme 0 vs 6561: {} ticks, {} bodies",
+        b.world.tick,
+        b.world.units.len()
+    );
     assert!(!b.done, "a side that never fielded must not lose");
     // 6561 vs 6561.
     let mut b = Battle::new_normal(&one, &army(soldier, 400.0), 12);
     assert_eq!(b.world.units.len(), 13_122);
     run(&mut b, 4, "5000 vs 5000");
+    eprintln!(
+        "extreme 6561 vs 6561: {} ticks, {} bodies",
+        b.world.tick,
+        b.world.units.len()
+    );
 }
 
 #[test]

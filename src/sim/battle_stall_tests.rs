@@ -205,16 +205,11 @@ fn a_fleeing_unit_turns_away_from_the_edge() {
     let soldier = defs::index_of("Soldier");
     w.units
         .push(world::mk_unit(0, 0, soldier, Vec2 { x: 4.0, y: 300.0 }));
-    // Flee away from a point to the left: straight into the wall.
-    let goal = step_move::flee_goal(
-        &w,
-        0,
-        Vec2 {
-            x: -200.0,
-            y: 300.0,
-        },
-        100.0,
-    );
+    // The threat points down-right, so the raw flee direction is up-left and
+    // would carry the unit into the left wall; the band must turn it inward.
+    w.units[0].threat_x = 0.4;
+    w.units[0].threat_y = 0.9165;
+    let goal = step_move::flee_goal(&mut w, 0, None, 100.0, 1.0 / 60.0);
     println!("flee goal at the wall: ({:.1}, {:.1})", goal.x, goal.y);
     assert!(
         goal.x > 0.0,
@@ -222,7 +217,9 @@ fn a_fleeing_unit_turns_away_from_the_edge() {
     );
     // Mid-field the same call still runs straight away from the threat.
     w.units[0].pos = Vec2 { x: 300.0, y: 300.0 };
-    let open = step_move::flee_goal(&w, 0, Vec2 { x: 100.0, y: 300.0 }, 100.0);
+    w.units[0].threat_x = -1.0;
+    w.units[0].threat_y = 0.0;
+    let open = step_move::flee_goal(&mut w, 0, None, 100.0, 1.0 / 60.0);
     assert!(
         open.x > 0.0 && open.y.abs() < 1e-3,
         "open field flees straight away, got {open:?}"

@@ -12,10 +12,20 @@ use crate::types::Drawing;
 impl Battle {
     pub fn new_normal(left: &Drawing, right: &Drawing, seed: u64) -> Self {
         let mut w = World::new(1280.0, 720.0, seed);
-        // Teams keep their drawn positions; no midpoint shove. If a side was
-        // drawn already overlapping, Advance still separates them.
-        w.units.extend(super::spawn::spawn_units(left, 0));
-        w.units.extend(super::spawn::spawn_units(right, 1));
+        // Terrain first: the spawner's placement search rejects a stamp inside
+        // a drawn wall (`c3e6031.pretty.js:8830-8845`), so the walls must exist
+        // before a unit looks for room. Terrain placement never reads the units,
+        // so this order is otherwise the same field.
+        w.terrains.extend(super::spawn::spawn_terrain(left));
+        w.terrains.extend(super::spawn::spawn_terrain(right));
+        // Teams keep their drawn positions; no midpoint shove. One placer spans
+        // both sides, so the second army also keeps clear of the first, and a
+        // stamp inside a wall is moved beside it rather than dropped in it.
+        let mut place = super::spawn_place::FieldPlacement::new(w.w, w.h, &w.terrains);
+        w.units
+            .extend(super::spawn::spawn_units_placed(left, 0, &mut place));
+        w.units
+            .extend(super::spawn::spawn_units_placed(right, 1, &mut place));
         for (i, u) in w.units.iter_mut().enumerate() {
             u.id = i as u32;
         }
@@ -26,10 +36,6 @@ impl Battle {
         for i in 0..w.units.len() {
             w.units[i].bravery = super::morale::bravery(&mut w.rng);
         }
-        // Terrain from the drawing's terrain-brush strokes, both sides. The
-        // midline split does not apply: a drawn wall or pool is the field.
-        w.terrains.extend(super::spawn::spawn_terrain(left));
-        w.terrains.extend(super::spawn::spawn_terrain(right));
         // The water and ice fields are the union of that paint: build them once
         // it has landed, before any tick reads them.
         w.rebuild_water();

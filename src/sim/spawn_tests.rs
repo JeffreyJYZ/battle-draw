@@ -2,7 +2,8 @@
 
 use super::*;
 
-use super::*;
+use crate::sim::spawn_place::FieldPlacement;
+use crate::sim::terrain::TerrainKind;
 
 #[test]
 fn spawn_empty() {
@@ -205,4 +206,78 @@ fn team_split_assigns_by_stamp_x_without_mirroring() {
     assert!(units.iter().any(|u| u.team == 0) && units.iter().any(|u| u.team == 1));
     assert_eq!(units.first().unwrap().team, 0);
     assert_eq!(units.last().unwrap().team, 1);
+}
+
+/// A wall across a unit stroke: the field search moves every stamp off the
+/// wall, and the stamps it cannot save are dropped rather than laid inside it.
+#[test]
+fn a_wall_across_a_stroke_leaves_no_body_in_it() {
+    let army = soldier_stroke(&[(80.0, 360.0), (620.0, 360.0)], 20.0);
+    let mut walled = army.clone();
+    walled.strokes.push(Stroke {
+        points: vec![Vec2 { x: 350.0, y: 200.0 }, Vec2 { x: 350.0, y: 520.0 }],
+        width: 60.0,
+        brush: 22,
+    });
+    let terrains = spawn_terrain(&walled);
+    let mut place = FieldPlacement::new(1280.0, 720.0, &terrains);
+    let walls: Vec<&Terrain> = terrains
+        .iter()
+        .filter(|t| t.kind == TerrainKind::Wall)
+        .collect();
+    assert!(!walls.is_empty(), "the wall stroke must stamp terrain");
+    let open = spawn_units(&army, 0).len();
+    let placed = spawn_units_placed(&walled, 0, &mut place);
+    assert!(
+        placed.len() < open,
+        "a stroke through a wall still placed every stamp: {} vs {open}",
+        placed.len()
+    );
+    assert_eq!(place.dropped(), open - placed.len());
+    for u in &placed {
+        assert!(
+            !walls.iter().any(|t| t.contains(u.pos)),
+            "a body stands inside the wall at {:?}",
+            u.pos
+        );
+    }
+    eprintln!(
+        "wall across a stroke: {} bodies (open {}), {} stamps dropped",
+        placed.len(),
+        open,
+        place.dropped()
+    );
+}
+
+/// A crowded drawing still places every stamp: a shortage of clearance moves a
+/// body, it never drops one. Only a wall drops.
+#[test]
+fn a_crowded_drawing_places_every_stamp() {
+    let strokes = (0..8)
+        .map(|k| Stroke {
+            points: vec![
+                Vec2 {
+                    x: 120.0,
+                    y: 120.0 + k as f32 * 10.0,
+                },
+                Vec2 {
+                    x: 1100.0,
+                    y: 120.0 + k as f32 * 10.0,
+                },
+            ],
+            width: 24.0,
+            brush: 0,
+        })
+        .collect();
+    let d = Drawing { strokes };
+    let terrains = spawn_terrain(&d);
+    let mut place = FieldPlacement::new(1280.0, 720.0, &terrains);
+    let placed = spawn_units_placed(&d, 0, &mut place);
+    assert_eq!(placed.len(), spawn_units(&d, 0).len());
+    assert_eq!(place.dropped(), 0);
+    eprintln!(
+        "crowded drawing: {} bodies, {} dropped",
+        placed.len(),
+        place.dropped()
+    );
 }

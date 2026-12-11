@@ -3,8 +3,15 @@
 //! Units follow bundle `J.paint` (`c3e6031.pretty.js:8803-8858`): brush radius
 //! `d = max(r, spacing/2)`, first call area `PI*d*d`, later segments `2*d*len`,
 //! fractional `carry` floored per segment, stamps uniform-in-segment
-//! `(r+rng)/m` plus a disc jitter of radius `d` (`d*sqrt(rng)` at a random
-//! angle), heading jitter `0.3*tri()`. No spacing walk, no half-spacing offset.
+//! `(r+rng)/m` plus a disc jitter of radius `d`, heading jitter `0.3*tri()`.
+//! No spacing walk, no half-spacing offset.
+//!
+//! The field adds the bundle's six-try placement search on top of that walk
+//! ([`super::spawn_place::FieldPlacement`], `:8830-8845`): each stamp starts
+//! at its segment position, tries six jittered points, rejects a point inside
+//! a wall and keeps the one with the most room. This module's plain walk is
+//! what a caller with no grid gets — the editor preview and the counts — so it
+//! still jitters once and places every stamp.
 //! Terrain keeps the spacing walk below: bundle walls/water/ice are capsule
 //! tile fields (`:12050-12087`) and mines/peels a jittered lattice (`:14398`),
 //! neither of which this port reproduces; recorded as a divergence.
@@ -74,11 +81,35 @@ const MAX_STAMPS: usize = 8192;
 /// draws from the live sim RNG as the mouse moves, which a saved drawing cannot
 /// replay, so the seed is hashed from the stroke itself (recorded addition).
 /// `budget` caps the total; callers pass `floor(area/unitArea)` computed with
-/// the clamped `d`, which equals the carry total absent clearance drops.
-/// Omissions needing live sim state: canvas clamp to `[radius, size-radius]`
-/// (`:8833-8834`), wall-solid rejection and 6-try clearance (`:8830-8845`),
-/// painter heading (`:9682-9691`) and snake `faceStroke` relayout (`:8850-8853`).
+/// the clamped `d`, which equals the carry total absent wall drops.
+/// This is the walk for a caller with no field grid: the editor preview and
+/// the counts. It jitters once per stamp and never drops one, so the field can
+/// place fewer units than it shows.
+/// Still omitted here: the painter heading (`:9682-9691`) and the snake
+/// `faceStroke` relayout (`:8850-8853`).
 pub fn stamp_points(stroke: &Stroke, spacing: f32, budget: usize) -> Vec<(Vec2, f32)> {
+    stamp_walk(stroke, spacing, budget, None)
+}
+
+/// The same walk with the field's placement search: every stamp is clamped
+/// into `[radius, size-radius]`, moved off a wall and off its nearest neighbour
+/// by [`super::spawn_place::FieldPlacement::place`], and skipped when all six
+/// of its tries are inside a wall.
+pub fn stamp_points_in(
+    stroke: &Stroke,
+    spacing: f32,
+    budget: usize,
+    place: &mut super::spawn_place::FieldPlacement<'_>,
+) -> Vec<(Vec2, f32)> {
+    stamp_walk(stroke, spacing, budget, Some(place))
+}
+
+fn stamp_walk(
+    stroke: &Stroke,
+    spacing: f32,
+    budget: usize,
+    mut place: Option<&mut super::spawn_place::FieldPlacement<'_>>,
+) -> Vec<(Vec2, f32)> {
     let mut out = Vec::new();
     if stroke.points.is_empty() || budget == 0 || spacing <= 0.0 {
         return out;
@@ -91,6 +122,10 @@ pub fn stamp_points(stroke: &Stroke, spacing: f32, budget: usize) -> Vec<(Vec2, 
         return out;
     }
     let d = stroke.width.max(spacing * 0.5);
+    // The clamp bounds and the wall test need the body's own radius.
+    let radius = UNIT_DEFS
+        .get(stroke.brush as usize)
+        .map_or(0.0, |d| d.radius);
     let unit_area = spacing * spacing * UNIT_AREA_FACTOR;
     let mut rng = super::rng::Rng::new(stroke_seed(stroke, spacing));
     let budget = budget.min(MAX_STAMPS);
@@ -151,11 +186,23 @@ pub fn stamp_points(stroke: &Stroke, spacing: f32, budget: usize) -> Vec<(Vec2, 
                 return out;
             }
             let c = (r as f32 + rng.next_f32()) / m as f32;
-            let ang = rng.next_f32() * std::f32::consts::TAU;
-            let rad = d * rng.next_f32().sqrt();
-            let pos = Vec2 {
-                x: a.x + dx * c + ang.det_cos() * rad,
-                y: a.y + dy * c + ang.det_sin() * rad,
+            let anchor = Vec2 {
+                x: a.x + dx * c,
+                y: a.y + dy * c,
+            };
+            let pos = match place.as_deref_mut() {
+                Some(fp) => match fp.place(anchor, &mut rng, d, spacing, radius) {
+                    Some(p) => p,
+                    None => continue,
+                },
+                None => {
+                    let ang = rng.next_f32() * std::f32::consts::TAU;
+                    let rad = d * rng.next_f32().sqrt();
+                    Vec2 {
+                        x: anchor.x + ang.det_cos() * rad,
+                        y: anchor.y + ang.det_sin() * rad,
+                    }
+                }
             };
             let base = facing.unwrap_or(fallback);
             if facing.is_none() {
@@ -253,14 +300,31 @@ fn dir_at(stroke: &Stroke, at: f32) -> f32 {
 /// mirroring, positions and draw order unchanged; each stamp's team is by its
 /// own x (`x < width/2` left). Normal mode keeps the caller's team wholesale.
 pub fn spawn_units_team_split(drawing: &Drawing, width: f32) -> Vec<Unit> {
-    spawn_units_impl(drawing, 0, Some(width))
+    spawn_units_impl(drawing, 0, Some(width), None)
 }
 
 pub fn spawn_units(drawing: &Drawing, team: u8) -> Vec<Unit> {
-    spawn_units_impl(drawing, team, None)
+    spawn_units_impl(drawing, team, None, None)
 }
 
-fn spawn_units_impl(drawing: &Drawing, team: u8, split_width: Option<f32>) -> Vec<Unit> {
+/// One side's units with the field's placement search: what a battle uses, so
+/// a stamp lands beside a wall instead of inside it and keeps clear of the
+/// bodies already placed. One `place` shared across both sides means the second
+/// army also avoids the first.
+pub fn spawn_units_placed(
+    drawing: &Drawing,
+    team: u8,
+    place: &mut super::spawn_place::FieldPlacement<'_>,
+) -> Vec<Unit> {
+    spawn_units_impl(drawing, team, None, Some(place))
+}
+
+fn spawn_units_impl(
+    drawing: &Drawing,
+    team: u8,
+    split_width: Option<f32>,
+    mut place: Option<&mut super::spawn_place::FieldPlacement<'_>>,
+) -> Vec<Unit> {
     let mut out = Vec::new();
     let mut id = 0u32;
     for stroke in &drawing.strokes {
@@ -275,7 +339,11 @@ fn spawn_units_impl(drawing: &Drawing, team: u8, split_width: Option<f32>) -> Ve
         };
         let spacing = def.brush_spacing;
         let count = stamp_budget(stroke, spacing);
-        for (pt, dir) in stamp_points(stroke, spacing, count) {
+        let stamps = match place.as_deref_mut() {
+            Some(fp) => stamp_points_in(stroke, spacing, count, fp),
+            None => stamp_points(stroke, spacing, count),
+        };
+        for (pt, dir) in stamps {
             let t = split_width.map_or(team, |w| u8::from(pt.x >= w * 0.5));
             super::spawn_unit::push_unit(&mut out, &mut id, t, stroke.brush as usize, pt, dir);
         }

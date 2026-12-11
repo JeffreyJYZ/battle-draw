@@ -107,50 +107,94 @@ pub fn standoff_goal(w: &World, i: usize, target: usize, want: Vec2) -> Vec2 {
     }
 }
 
-/// The extracted `odds` the morale formula reads, ported from `zt`
-/// (`c3e6031.pretty.js:4340-4386`): enemy strength over own side's strength,
-/// both weighted by `1 - distance / 110` and summed over a 110 px radius,
-/// with the unit itself counted at full weight on its own side.
+/// The four sums `zt` writes on every think (`c3e6031.pretty.js:4382-4385`):
+/// the weighted enemy mass inside 110 px, its direction and its total, plus the
+/// `odds` ratio the morale formula reads. The flee goal starts from `-x, -y`
+/// (`:11504-11505`), so one pass serves both.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct Threat {
+    /// `threatX`: `sum((dx / v) * R)` over the enemies inside the ring.
+    pub x: f32,
+    /// `threatY`: the same on the y axis.
+    pub y: f32,
+    /// `threat`: `sum(R)`, the scalar size of that pull.
+    pub total: f32,
+    /// `odds`: enemy strength over own side's strength.
+    pub odds: f32,
+}
+
+/// The extracted `zt` sums (`c3e6031.pretty.js:4340-4386`), ported whole.
 ///
-/// Two consequences the port used to get wrong, both of which trapped fleeing
-/// units: the radius means a unit with nothing nearby has `odds == 0`, so a
-/// quiet field carries no morale penalty, and allies count, so a surrounded
-/// survivor is not judged alone. Reading the target's strength regardless of
-/// distance left "bad odds" permanently latched, so a routed unit could never
-/// reach the morale target it needs to rally (`:6141-6143`).
-pub fn odds(w: &World, i: usize, _target: Option<usize>) -> f32 {
+/// Every body inside `k = 110` px is weighted by `strength * (1 - v / k)`, with
+/// `v >= 110` skipped (`m >= 12100`). Self is skipped, the unit's own strength
+/// seeds the denominator, and allies add to it too — a surrounded survivor is
+/// not judged alone. Only enemies feed the directional sums, and a body closing
+/// on the unit faster than 20 px/s is worth more: `R = j * (1 + min(T, 150) /
+/// 150)` with `T = -(vx*dx + vy*dy) / v` (`:4376-4377`).
+///
+/// The radius matters on its own: a unit with nothing nearby has `odds == 0`,
+/// so a quiet field carries no morale penalty. Reading the target's strength
+/// regardless of distance left "bad odds" permanently latched, so a routed unit
+/// could never reach the morale target it needs to rally (`:6141-6143`).
+pub fn threat(w: &World, i: usize) -> Threat {
     /// Extracted `k` (`:4350`): the radius the strength sums read.
     const RADIUS: f32 = 110.0;
+    /// `m >= 12100` (`:4368`): the squared radius compared with `>=`, not `>`.
+    const RADIUS2: f32 = RADIUS * RADIUS;
+    /// `T > 20` (`:4377`): a closing body above this speed is boosted.
+    const CLOSING: f32 = 20.0;
+    /// `min(T, 150) / 150` (`:4377`): the boost's cap.
+    const CLOSING_CAP: f32 = 150.0;
     let p = w.units[i].pos;
     let team = w.units[i].team;
     let mut own = w.units[i].strength.max(0.1);
     let mut foe = 0.0f32;
+    let mut x = 0.0f32;
+    let mut y = 0.0f32;
+    let mut total = 0.0f32;
     for (j, u) in w.units.iter().enumerate() {
-        if j == i || !u.alive || u.is_prop() || u.team == team {
+        if j == i || !u.alive || u.is_prop() {
             continue;
         }
         let dx = u.pos.x - p.x;
         let dy = u.pos.y - p.y;
         let d2 = dx * dx + dy * dy;
-        if d2 >= RADIUS * RADIUS {
+        if d2 >= RADIUS2 {
             continue;
         }
-        let weight = u.strength * (1.0 - d2.sqrt() / RADIUS);
+        let v = d2.sqrt();
+        let weight = u.strength * (1.0 - v / RADIUS);
+        if u.team == team {
+            own += weight;
+            continue;
+        }
         foe += weight;
-    }
-    for (j, u) in w.units.iter().enumerate() {
-        if j == i || !u.alive || u.is_prop() || u.team != team {
+        if v < 0.001 {
+            // A body on top of this one has no direction to add (`:4375`).
             continue;
         }
-        let dx = u.pos.x - p.x;
-        let dy = u.pos.y - p.y;
-        let d2 = dx * dx + dy * dy;
-        if d2 >= RADIUS * RADIUS {
-            continue;
-        }
-        own += u.strength * (1.0 - d2.sqrt() / RADIUS);
+        let closing = -(u.vel.x * dx + u.vel.y * dy) / v;
+        let r = if closing > CLOSING {
+            weight * (1.0 + closing.min(CLOSING_CAP) / CLOSING_CAP)
+        } else {
+            weight
+        };
+        x += (dx / v) * r;
+        y += (dy / v) * r;
+        total += r;
     }
-    (foe / own.max(0.1)).max(0.0)
+    Threat {
+        x,
+        y,
+        total,
+        odds: (foe / own.max(0.1)).max(0.0),
+    }
+}
+
+/// The extracted `odds` the morale formula reads: the enemy-to-own strength
+/// ratio half of [`threat`].
+pub fn odds(w: &World, i: usize, _target: Option<usize>) -> f32 {
+    threat(w, i).odds
 }
 
 /// Turn a body toward its target (the extracted `face` write the brains do
