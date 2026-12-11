@@ -12,7 +12,7 @@ pub fn view(s: &AppState, cx: &mut Cx<AppState>) -> El {
         Screen::Editor => crate::editor::view(s, cx),
         Screen::Battle => match &s.battle {
             Some(b) => crate::ui::battle_debug::decorate(
-                battle_view::render(b, s.paused, s.muted, viewport),
+                battle_view::render(b, s.paused, s.muted, s.audio_error.as_deref(), viewport),
                 b,
                 s,
                 viewport,

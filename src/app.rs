@@ -23,6 +23,9 @@ pub struct AppState {
     pub last_time: Option<f64>,
     pub paused: bool,
     pub muted: bool,
+    /// Why the audio device could not be built, read once at launch and held here so the
+    /// UI does not query the engine every frame. `None` when audio works or is disabled.
+    pub audio_error: Option<String>,
     pub seed: u64,
     pub ticks: u64,
     pub audio: crate::audio::Engine,
