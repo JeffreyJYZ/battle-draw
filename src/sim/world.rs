@@ -59,6 +59,9 @@ pub struct Cohort {
     pub joined: u32,
     pub size: u32,
     pub faction: u8,
+    /// Extracted `groups.charging[g]` (`c3e6031.pretty.js:2829`, `:5622`): the
+    /// drilled cohort has already emitted its one `Charge` for this approach.
+    pub charging: bool,
 }
 impl Cohort {
     /// Extracted `casualtyRatio(g)` (`c3e6031:2867`): `1 - size/joined`.
@@ -141,6 +144,31 @@ impl World {
                 && let Some(c) = self.cohorts.get_mut(u.cohort as usize)
             {
                 c.size += 1;
+            }
+        }
+        // Extracted `formation` pass (`c3e6031.pretty.js:5901-5913`): a charging
+        // cohort leaves its charge once it is out of contact. This port has no
+        // `contactAge`, so a cohort with no member inside the charge ring drops
+        // the flag and may charge again on the next approach.
+        for g in 0..self.cohorts.len() {
+            if !self.cohorts[g].charging {
+                continue;
+            }
+            let reach = super::charge::CHARGE_RANGE * super::charge::CHARGE_RANGE;
+            let in_contact = self.units.iter().any(|u| {
+                u.alive
+                    && u.cohort == g as i32
+                    && u.target.is_some_and(|t| {
+                        self.units.get(t).is_some_and(|v| {
+                            v.alive
+                                && (v.pos.x - u.pos.x) * (v.pos.x - u.pos.x)
+                                    + (v.pos.y - u.pos.y) * (v.pos.y - u.pos.y)
+                                    < reach
+                        })
+                    })
+            });
+            if !in_contact {
+                self.cohorts[g].charging = false;
             }
         }
     }

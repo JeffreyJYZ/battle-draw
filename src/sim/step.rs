@@ -75,6 +75,9 @@ pub fn step(w: &mut World, i: usize, target: Option<usize>, goal: Option<Vec2>, 
         let tp = w.units[t].pos;
         (tp.x - w.units[i].pos.x).det_hypot(tp.y - w.units[i].pos.y)
     });
+    // Extracted drilled cohort charge (`c3e6031.pretty.js:5615-5630`): the
+    // first body inside 90 px makes the cohort emit `Charge` at its own size.
+    super::charge::drilled(w, i, dist);
     let hp_ratio = w.units[i].hp_ratio();
     let cur = w.units[i].state;
     let timer = w.units[i].timer;

@@ -128,6 +128,7 @@ pub fn apply_cause(w: &mut World, target: usize, base: f32, attacker: i32, cause
     if lethal || dmg >= HURT_SOUND_THRESHOLD {
         super::voices::hit(w, target, lethal, dmg / max_hp);
     }
+    super::voices::damaged(w, target, attacker, dmg);
     if lethal {
         // Extracted lifecycle splat on death (`c3e6031.pretty.js:6613`): the
         // victim's own faction layer gains its `deathFear` over 90 px.
