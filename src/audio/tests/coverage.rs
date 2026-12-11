@@ -128,6 +128,9 @@ fn every_sfx_the_sim_can_emit_plays() {
         Sfx::MeleeHit,
         Sfx::Death,
         Sfx::Launch,
+        Sfx::Bow,
+        Sfx::Ricochet,
+        Sfx::ArrowHit,
         Sfx::Step,
         Sfx::Charge,
         Sfx::Ignite,
@@ -139,6 +142,7 @@ fn every_sfx_the_sim_can_emit_plays() {
         Sfx::Land,
         Sfx::Flop,
         Sfx::Splash,
+        Sfx::Split,
     ] {
         assert!(
             sfx.event().route(Who::NONE, 1.0, 0.0, 0.0).audible,

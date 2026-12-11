@@ -1,4 +1,5 @@
-//! Filling the audio ring's `who` slot from a unit.
+//! Filling the audio ring's `who` slot from a unit, and the magnitude each
+//! reaction sound carries.
 //!
 //! The reference emits `u.type[i]` with every sound (`c3e6031.pretty.js:11021`,
 //! `23231`, `11496`), and the audio switch branches on it (`:7499-7640`). This
@@ -8,6 +9,11 @@
 use super::defs::UNIT_DEFS;
 use super::world::{Unit, World};
 use crate::audio::{Brush, Sfx, Who};
+
+/// Extracted size reference `X.b` (`:6634`, module 410's export `b`): the
+/// divisor that turns a body radius into a sound magnitude. A death passes
+/// `radius / 9` (`:6634`), and the reference's ignition uses the same divisor.
+pub const SOUND_RADIUS: f32 = 9.0;
 
 /// The source identity of `u`: brush by definition name, the `prop` and
 /// `undead` branches, and no water (a step sets it from the terrain).
@@ -22,9 +28,19 @@ pub fn who(u: &Unit) -> Who {
 
 /// Queue a hit's reaction sound: `Death` when it killed, `Hurt` otherwise, both
 /// from the victim's brush (`:11019-11021`).
-pub fn hit(w: &mut World, target: usize, lethal: bool) {
-    let who = who(&w.units[target]);
-    let (x, width) = (w.units[target].pos.x, w.w);
-    let sfx = if lethal { Sfx::Death } else { Sfx::Hurt };
-    w.sounds.emit_source(sfx, 1.0, x, width, who);
+///
+/// `fraction` is the reference's `M / maxHp` (`:11021`): the arm turns it into
+/// gain (`min(1.2, 0.7 + 2n)`) and into the quiet-hit drop under `0.4`
+/// (`src/audio/route/arms.rs`), so a scratch and a near-kill no longer share a
+/// level. A lethal hit takes `radius / X.b` instead (`:6634`), which gives the
+/// death arm its size-scaled gain and rate.
+pub fn hit(w: &mut World, target: usize, lethal: bool, fraction: f32) {
+    let u = &w.units[target];
+    let (who, x, radius, width) = (who(u), u.pos.x, u.radius, w.w);
+    let (sfx, size) = if lethal {
+        (Sfx::Death, radius / SOUND_RADIUS)
+    } else {
+        (Sfx::Hurt, fraction)
+    };
+    w.sounds.emit_source(sfx, size, x, width, who);
 }

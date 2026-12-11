@@ -148,6 +148,10 @@ fn no_allocation_after_startup() {
 
 #[path = "tests/burst.rs"]
 mod burst;
+#[path = "tests/emit.rs"]
+mod emit;
+#[path = "tests/emit_ranged.rs"]
+mod emit_ranged;
 #[path = "tests/engine.rs"]
 mod engine;
 #[path = "tests/events.rs"]

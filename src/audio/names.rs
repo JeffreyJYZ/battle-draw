@@ -44,8 +44,10 @@ pub(super) struct Gate {
     pub(super) burst: bool,
     /// `always` (`:7250-7251`): skips the 8-per-frame cap only.
     pub(super) always: bool,
-    /// The name's own row when it differs from its preset's (`:7239-7243`).
-    pub(super) row: Option<Row>,
+    /// The name's own row (`v()`, `:7194-7204`). Required: a gated name must
+    /// supply one, so it can never fall back to its preset's representative and
+    /// leave `cough` 8.7 dB quiet or `gator-hiss` 10.5 dB loud.
+    pub(super) row: Row,
 }
 
 /// Gate rows in [`Id`] order.
@@ -67,53 +69,118 @@ pub(super) enum Id {
     RomanChargeCrowd,
 }
 
-/// `lightning-water`'s own row (`:7239-7243`): 0.2 / max 12 / priority 7 /
-/// jitter 0.15. `from: "lightning"` picks the sample bank; `burst` is in its gate.
-const LIGHTNING_WATER: Row = Row {
-    volume: 0.2,
-    priority: 7,
-    max_window: 12,
-    jitter: 0.15,
-};
+/// The gated names' own rows. A gated name always reads its own row, never its
+/// preset's representative: the preset is a perceptual group whose row belongs
+/// to its loudest member, and several gated names differ from it by 6 to 10.5 dB
+/// (`cough` against Voice, `gator-hiss` against Roar). Field order is [`Row`]'s;
+/// the comments quote the bundle's `v(volume, max, priority, jitter)` (`:7194-7204`).
+#[derive(Clone, Copy)]
+struct Rows;
 
-/// A gate with no row of its own, one line per entry.
-const fn gate(per_second: Option<f32>, burst: bool, always: bool) -> Gate {
+impl Rows {
+    const STEAM: Row = Row {
+        volume: 0.15,
+        priority: 2,
+        max_window: 2,
+        jitter: 0.12,
+    };
+    const SLIME_HOP: Row = Row {
+        volume: 0.15,
+        priority: 1,
+        max_window: 2,
+        jitter: 0.12,
+    };
+    const SLIME_SPLIT: Row = Row {
+        volume: 0.2,
+        priority: 4,
+        max_window: 2,
+        jitter: 0.1,
+    };
+    const GIANT_HIT: Row = Row {
+        volume: 0.25,
+        priority: 5,
+        max_window: 1,
+        jitter: 0.06,
+    };
+    const COUGH: Row = Row {
+        volume: 0.15,
+        priority: 2,
+        max_window: 2,
+        jitter: 0.1,
+    };
+    const GATOR_HISS: Row = Row {
+        volume: 0.15,
+        priority: 6,
+        max_window: 1,
+        jitter: 0.06,
+    };
+    const PIRANHA_BITE: Row = Row {
+        volume: 0.15,
+        priority: 3,
+        max_window: 1,
+        jitter: 0.15,
+    };
+    const SPLASH: Row = Row {
+        volume: 0.22,
+        priority: 1,
+        max_window: 2,
+        jitter: 0.15,
+    };
+    /// `lightning-water` (`:7239-7243`): `from: "lightning"` picks the bank; the
+    /// `burst` flag is in its gate.
+    const LIGHTNING_WATER: Row = Row {
+        volume: 0.2,
+        priority: 7,
+        max_window: 12,
+        jitter: 0.15,
+    };
+    const ROMAN_CHARGE: Row = Row {
+        volume: 0.3,
+        priority: 8,
+        max_window: 1,
+        jitter: 0.04,
+    };
+    const ROMAN_CHARGE_CROWD: Row = Row {
+        volume: 0.26,
+        priority: 8,
+        max_window: 1,
+        jitter: 0.04,
+    };
+}
+
+/// A gate with a name's own row, one line per entry.
+const fn gated(row: Row, per_second: Option<f32>, burst: bool, always: bool) -> Gate {
     Gate {
         per_second,
         burst,
         always,
-        row: None,
+        row,
     }
 }
 
 pub(super) static GATES: [Gate; COUNT] = [
-    // steam `perSecond: 3` (`:7225`).
-    gate(Some(3.0), false, false),
-    // slime-hop `perSecond: 9` (`:7226`).
-    gate(Some(9.0), false, false),
-    // slime-split `perSecond: 6` (`:7227`).
-    gate(Some(6.0), false, false),
-    // giant-hit `perSecond: 1` (`:7232`).
-    gate(Some(1.0), false, false),
-    // cough `perSecond: 4` (`:7253`).
-    gate(Some(4.0), false, false),
-    // gator-hiss `perSecond: 0.3` (`:7277`).
-    gate(Some(0.3), false, false),
-    // piranha-bite `perSecond: 2` (`:7279`).
-    gate(Some(2.0), false, false),
-    // splash `perSecond: 6` (`:7280`); splash-big has none (`:7281`).
-    gate(Some(6.0), false, false),
-    // lightning-water: the bundle's only `burst` (`:7239-7243`), with its own row.
-    Gate {
-        per_second: None,
-        burst: true,
-        always: false,
-        row: Some(LIGHTNING_WATER),
-    },
-    // roman-charge `always` (`:7250`).
-    gate(None, false, true),
-    // roman-charge-crowd `always` (`:7251`).
-    gate(None, false, true),
+    // steam: v(0.15, 2, 2, 0.12), `perSecond: 3` (`:7225`).
+    gated(Rows::STEAM, Some(3.0), false, false),
+    // slime-hop: v(0.15, 2, 1, 0.12), `perSecond: 9` (`:7226`).
+    gated(Rows::SLIME_HOP, Some(9.0), false, false),
+    // slime-split: v(0.2, 2, 4, 0.1), `perSecond: 6` (`:7227`).
+    gated(Rows::SLIME_SPLIT, Some(6.0), false, false),
+    // giant-hit: v(0.25, 1, 5, 0.06), `perSecond: 1` (`:7232`).
+    gated(Rows::GIANT_HIT, Some(1.0), false, false),
+    // cough: v(0.15, 2, 2, 0.1), `perSecond: 4` (`:7253`).
+    gated(Rows::COUGH, Some(4.0), false, false),
+    // gator-hiss: v(0.15, 1, 6, 0.06), `perSecond: 0.3` (`:7277`).
+    gated(Rows::GATOR_HISS, Some(0.3), false, false),
+    // piranha-bite: v(0.15, 1, 3, 0.15), `perSecond: 2` (`:7279`).
+    gated(Rows::PIRANHA_BITE, Some(2.0), false, false),
+    // splash: v(0.22, 2, 1, 0.15), `perSecond: 6` (`:7280`); splash-big has none (`:7281`).
+    gated(Rows::SPLASH, Some(6.0), false, false),
+    // lightning-water: the bundle's only `burst` (`:7239-7243`).
+    gated(Rows::LIGHTNING_WATER, None, true, false),
+    // roman-charge: v(0.3, 1, 8, 0.04), `always` (`:7250`).
+    gated(Rows::ROMAN_CHARGE, None, false, true),
+    // roman-charge-crowd: v(0.26, 1, 8, 0.04), `always` (`:7251`).
+    gated(Rows::ROMAN_CHARGE_CROWD, None, false, true),
 ];
 
 impl Voice {

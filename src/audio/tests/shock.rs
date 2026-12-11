@@ -105,12 +105,12 @@ fn a_water_shock_at_the_frame_cap_starts_every_layer() {
 /// window let them through (`:8515-8527`): `lightning-water`'s priority is 7.
 #[test]
 fn a_full_pool_of_louder_voices_refuses_the_water_shock() {
+    // The priority a lightning-water layer actually starts at, from a real start.
+    let mut probe = Mixer::new();
+    probe.play_event(Event::WaterShock, 1.0, 50.0, 100.0);
+    let priority = probe.live_priorities()[0];
+
     let mut m = Mixer::new();
-    let priority = super::names::GATES[super::names::Id::LightningWater as usize]
-        .row
-        .as_ref()
-        .expect("lightning-water row")
-        .priority;
     m.fill_for_test_at(priority + 1);
     let before = m.played();
     m.play_event(Event::WaterShock, 1.0, 50.0, 100.0);

@@ -54,6 +54,14 @@ fn step_one(w: &mut World, i: usize, dt: f32) {
                 expire(w, i);
             }
         } else {
+            // Extracted ricochet off a solid (`:6411`): size 0.6 at the impact.
+            w.sounds.emit_source(
+                crate::audio::Sfx::Ricochet,
+                0.6,
+                to.x,
+                w.w,
+                crate::audio::Who::NONE,
+            );
             w.projectiles[i].alive = false;
         }
         return;
@@ -115,7 +123,20 @@ fn step_one(w: &mut World, i: usize, dt: f32) {
         let owner = owner_of(w, &p);
         // The hit body takes the full damage before any penetration is spent
         // (`c3:6386-6389`), then `ot` scales what is left (`c3:3542-3543`).
-        damage::apply_cause(w, j, p.damage, owner, CAUSE_BLOW);
+        let blocked = damage::apply_cause(w, j, p.damage, owner, CAUSE_BLOW);
+        // Extracted impact tick (`c3:6400-6406`, `:3898-3904`): a shot turned by
+        // a shield rings as a ricochet, anything else as a hit. The magnitude is
+        // the shot's own `damage / 30` (capped at 1.5); an arrow is its own name
+        // because an arrow must not play the bullet's preset.
+        let (impact, size) = if blocked < 0.5 {
+            (crate::audio::Sfx::Ricochet, (p.damage / 30.0).min(1.5))
+        } else if arrow(w, &p) {
+            (crate::audio::Sfx::ArrowHit, 1.0)
+        } else {
+            (crate::audio::Sfx::Impact, (p.damage / 30.0).min(1.5))
+        };
+        w.sounds
+            .emit_source(impact, size, at.x, w.w, crate::audio::Who::NONE);
         let density = DEFAULT_DENSITY + shield_density(w, j, p.pos);
         if p.penetration > density {
             let pen = p.penetration;
@@ -181,6 +202,16 @@ fn expire(w: &mut World, i: usize) {
         // blast to spend leaves a 0.5 Splash puff instead.
         if deep {
             super::water_fx::splash_puff(w, p.pos, -std::f32::consts::FRAC_PI_2, 0.5);
+        } else if arrow(w, &p) {
+            // Extracted arrow landing (`:3908`): `arrow-hit` at size 0.5 where
+            // the arrow runs out over dry ground.
+            w.sounds.emit_source(
+                crate::audio::Sfx::ArrowHit,
+                0.5,
+                p.pos.x,
+                w.w,
+                crate::audio::Who::NONE,
+            );
         }
         w.projectiles[i].alive = false;
     }
@@ -206,6 +237,15 @@ fn wall_at(w: &World, p: Vec2) -> bool {
     w.terrains
         .iter()
         .any(|t| t.kind == TerrainKind::Wall && t.contains(p))
+}
+
+/// Does this shot come from the Archer? The reference separates an arrow from a
+/// bullet by the projectile's kind (`p.kind[e] === P.a.Shuriken`, `:6399`); this
+/// port's projectile carries no kind, so the owner's brush is the identity and
+/// the Archer is the only bow (`:22392`, `:22398`).
+fn arrow(w: &World, p: &Projectile) -> bool {
+    let owner = owner_of(w, p);
+    owner >= 0 && super::defs::UNIT_DEFS[w.units[owner as usize].def].name == "Archer"
 }
 
 fn at_kind(w: &World, p: Vec2, kind: TerrainKind) -> bool {
