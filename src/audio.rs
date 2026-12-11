@@ -13,6 +13,7 @@
 //! voice is panned by source x, attenuated by its recent starts and filtered at 8.5 kHz
 //! exactly where the bundle does it.
 
+mod beds;
 mod catalog;
 #[cfg(all(not(test), not(feature = "null-audio")))]
 mod device;
@@ -28,6 +29,7 @@ mod source;
 mod synth;
 mod voice;
 
+pub use beds::{FlameBed, MAX_FLAME_BEDS};
 pub use events::Events;
 pub use mixer::Mixer;
 pub use sfx::Sfx;
@@ -173,6 +175,10 @@ impl Engine {
 #[cfg(test)]
 #[path = "audio/tests.rs"]
 mod tests;
+
+#[cfg(test)]
+#[path = "audio/tests/bed.rs"]
+mod beds_test;
 
 #[cfg(test)]
 #[path = "audio/tests/caps.rs"]

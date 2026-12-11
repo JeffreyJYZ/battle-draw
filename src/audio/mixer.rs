@@ -1,12 +1,14 @@
 //! The fixed voice pool and the master stage.
 
 use super::VOICES;
+use super::beds::MAX_FLAME_BEDS;
 use super::gates::Gates;
 use super::master::Bus;
 use super::names::{GATES, Row};
-use super::presets::{COUNT, PRESETS as SPECS};
+use super::presets::{COUNT, FLAME_LOOP, PRESETS as SPECS};
 use super::route::Layer;
-use super::synth::{VARIANTS, synth, variant};
+use super::synth::{VARIANTS, synth, synth_loop, variant};
+use bed::Bed;
 use frame::{MAX_STAGED, Staged};
 
 /// One clip per take of every preset, flattened: `preset * VARIANTS + take`.
@@ -40,6 +42,12 @@ struct Voice {
 pub struct Mixer {
     clips: [Box<[f32]>; CLIPS],
     voices: [Voice; VOICES],
+    /// The looping flame bed clip, synthesised once beside the one-shots.
+    flame: Box<[f32]>,
+    /// Held beds, separate from the one-shot pool as the reference's `roars` is.
+    beds: [Bed; MAX_FLAME_BEDS],
+    /// Beds ever started, for the no-retrigger test.
+    bed_starts: u64,
     gates: Gates,
     /// Voices the drained frame requested, waiting for its gates in rank order.
     /// Allocated once at startup; a frame never grows it past its capacity.
@@ -76,6 +84,9 @@ impl Mixer {
                 synth(&SPECS[i / VARIANTS], variant(i / VARIANTS, i % VARIANTS))
             }),
             voices: [Voice::default(); VOICES],
+            flame: synth_loop(&FLAME_LOOP),
+            beds: [Bed::default(); MAX_FLAME_BEDS],
+            bed_starts: 0,
             gates: Gates::new(),
             stage: Vec::with_capacity(MAX_STAGED),
             frame_r: 0.0,
@@ -137,6 +148,7 @@ impl Mixer {
                 v.live = false;
             }
         }
+        self.advance_beds();
     }
 }
 
@@ -153,6 +165,7 @@ pub(super) fn thins(recent: u8, demand: f32, random: f32, burst: bool) -> bool {
     !burst && recent > 0 && random * (1.0 + 0.6 * recent as f32 * demand) >= 1.0
 }
 
+mod bed;
 mod frame;
 mod mix;
 mod pan;

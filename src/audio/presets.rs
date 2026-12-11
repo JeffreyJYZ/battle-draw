@@ -154,3 +154,28 @@ pub(super) static PRESETS: [Spec; COUNT] = [
     // Wade: wade 0.11 / 99 / 0 / 0.12 (`:7255`).
     spec(0.11, 0, 99, 0.12, (90.0, 60.0), (0.004, 0.140), 0.75),
 ];
+
+/// The held `flame-loop` bed (`c3e6031.pretty.js:7223`). It is not a one-shot
+/// group: the reference loops it under a continuous gain, so it has no take,
+/// envelope or window. The row is `v(0.21, 99, 5, 0)` in the bundle's own
+/// order; only `volume` is read here, since a bed is neither gated nor panned
+/// by a start window. Length and seam crossfade are ours (2.0 s, 60 ms).
+pub(super) struct BedSpec {
+    pub(super) volume: f32,
+    /// The two tonal partials under the noise, Hz.
+    pub(super) hz_lo: f32,
+    pub(super) hz_hi: f32,
+    /// Noise share, 0..1.
+    pub(super) noise: f32,
+    pub(super) seconds: f32,
+    pub(super) crossfade: f32,
+}
+
+pub(super) const FLAME_LOOP: BedSpec = BedSpec {
+    volume: 0.21,
+    hz_lo: 70.0,
+    hz_hi: 187.0,
+    noise: 0.85,
+    seconds: 2.0,
+    crossfade: 0.060,
+};

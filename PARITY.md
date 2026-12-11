@@ -10,12 +10,12 @@ Status: **match** behaviour agrees; **differs** present but divergent; **missing
 
 | Status | Count |
 |---|---|
-| match | 88 |
-| differs | 15 |
+| match | 89 |
+| differs | 17 |
 | missing | 1 |
 | invented | 2 |
 
-106 rows. Of the 16 differs or missing rows, the buckets are: accepted divergence 7, accepted by the feature-complete rule 9, open 0 (section 3).
+109 rows. Of the 18 differs or missing rows, the buckets are: accepted divergence 7, accepted by the feature-complete rule 11, open 0 (section 3).
 
 ## 2. Feature parity
 
@@ -101,6 +101,9 @@ Status: **match** behaviour agrees; **differs** present but divergent; **missing
 | 78 | Determinism and 5000x600 | match | `sim/battle_tests_sim.rs` | `REPORT.md` | code read, not run |
 | 79 | Audio mixer and gates | differs | `audio/mixer/play.rs:83-95`, `gates.rs:143-159`, `names.rs:22-36` | `c3:7205-7356`, `:7704-7729`, `:8150-8242` | 0.1 s window keyed by voice/event/preset name; names without a modelled identity still share a key, and only 24 preset rows exist |
 | 80 | Audio sound set | differs | `audio/presets.rs`, `synth.rs`, `catalog.rs` | `c3:7205-7356` | 24 synth groups with 4 takes for 109 named mp3s; unshippable originals |
+| 80a | Flamethrower loop bed | match | `audio/mixer/bed.rs`, `audio/beds.rs`, `audio/synth.rs`, `audio/presets.rs`, `sim/voices.rs`, `run.rs` | `c3:7223`, `:8285-8373` | one held `flame-loop` per live Flamethrower whose attack pose is above zero, capped at four, held while listed and released on death or `attack == 0`; 2.0 s synthesised roar, 60 ms equal-power seam crossfade, 50 ms fade-in, 300 ms fade-out; reads sim state only, no rng and no sim write |
+| 80b | Preset waveshaping | differs | `audio/synth.rs`, `audio/presets.rs` | `c3:7205-7356` | every clip is peak-normalised and level-set by its row, so none is silent or clipped, but the loudest presets are shaped by synthesis rather than by the reference's mp3s; per-voice peaks run -10 to -13 dBFS pre-compressor |
+| 80c | Device sample rate and format | differs | `audio/device.rs`, `audio.rs` | none (platform) | the mixer runs at a fixed 48 kHz and asks for `f32`; a device whose default differs gets a refused stream and the game plays mute rather than resampling or converting. The failure is reported on stderr only, so a player sees nothing |
 | 81 | Kill ring 50 000 | match | `sim/kill_log.rs:16-24` | `c3:14307` | FIFO, deferred allocation |
 | 82 | Layer geometry cache | match | `visuals/store.rs:19-169`, `tests/layers_budget.rs` | `c3:22209` | OnceLock, static slices, under 16.7 ms |
 | 83 | Hill sprite | match | `visuals/hill.rs:92`, `hill_mound.rs` | `m527:468-478`, `c3:26339` | height/spread/wander exact; the frame is the unit's `6*radius` quad; capped grain budget |
@@ -201,4 +204,4 @@ No build, no test run, no GUI launch; everything below is read at the tip. Captu
 
 ## 9. Verdict
 
-Under the user's rule the shipped feature set is complete: every row is a match, one of the three accepted divergences, or an approximation the rule accepts, and no row is open. 106 rows: 88 match, 15 differs, 1 missing, 2 invented; of the 16 differs or missing rows, 7 accepted divergence, 9 accepted by the feature-complete rule, 0 open.
+Under the user's rule the shipped feature set is complete: every row is a match, one of the three accepted divergences, or an approximation the rule accepts, and no row is open. 109 rows: 89 match, 17 differs, 1 missing, 2 invented; of the 16 differs or missing rows, 7 accepted divergence, 9 accepted by the feature-complete rule, 0 open.

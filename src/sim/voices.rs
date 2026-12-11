@@ -8,7 +8,7 @@
 
 use super::defs::UNIT_DEFS;
 use super::world::{Unit, World};
-use crate::audio::{Brush, Sfx, Who};
+use crate::audio::{Brush, FlameBed, MAX_FLAME_BEDS, Sfx, Who};
 
 /// Extracted size reference `X.b` (`:6634`, module 410's export `b`): the
 /// divisor that turns a body radius into a sound magnitude. A death passes
@@ -69,4 +69,26 @@ pub fn damaged(w: &mut World, target: usize, attacker: i32, dmg: f32) {
     }
     let (x, width, who) = (u.pos.x, w.w, who(u));
     w.sounds.emit_source(Sfx::Charge, 1.0, x, width, who);
+}
+
+/// The held flame beds this tick: one per live Flamethrower whose attack pose is
+/// above zero, in unit order, capped at four (`c3e6031.pretty.js:8298-8373`,
+/// guard `:8317-8322`). A pure read: no rng, no unit write, so the battle digest
+/// is unchanged by the audio bed.
+pub fn flame_beds(w: &World) -> ([FlameBed; MAX_FLAME_BEDS], usize) {
+    let mut out = [FlameBed::default(); MAX_FLAME_BEDS];
+    let mut n = 0;
+    for u in &w.units {
+        if n == MAX_FLAME_BEDS {
+            break;
+        }
+        if u.alive && u.stance.attack > 0.0 && UNIT_DEFS[u.def].name == "Flamethrower" {
+            out[n] = FlameBed {
+                owner: u.id,
+                x: u.pos.x,
+            };
+            n += 1;
+        }
+    }
+    (out, n)
 }
