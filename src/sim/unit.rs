@@ -49,6 +49,20 @@ pub struct Unit {
     /// Extracted `noise[i]`, a sample of the shared noise layer (`c3e6031:6093`),
     /// read by the Boar brain as an Alert trigger (`:22582`).
     pub noise: f32,
+    /// Extracted `threatX[i]` (`c3e6031:4382`): the weighted sum of every enemy
+    /// inside 110 px, pointing from this unit toward the enemy mass. The flee
+    /// goal starts from its negation (`:11504`) rather than from one target.
+    pub threat_x: f32,
+    /// Extracted `threatY[i]` (`c3e6031:4383`): the y component of [`Self::threat_x`].
+    pub threat_y: f32,
+    /// Extracted `threat[i]` (`c3e6031:4384`): the scalar weight sum behind the
+    /// threat vector, `sum(R)`.
+    pub threat: f32,
+    /// Extracted `wander[i]` (`c3e6031:13446`): a wandering angle, seeded from
+    /// the spawn heading (`:6930`) and advanced by `9 * rng.signed() * dt` while
+    /// the body burns (`:11513`), so a burning unit staggers and seeks water
+    /// instead of marching in a straight line.
+    pub wander: f32,
     pub flash: f32,
     pub hit_at: f32,
     /// The unit that dealt the last blow, `-1` for a hazard or none yet. The

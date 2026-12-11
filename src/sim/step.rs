@@ -95,14 +95,14 @@ pub fn step(w: &mut World, i: usize, target: Option<usize>, goal: Option<Vec2>, 
     w.units[i].fear = fear;
     w.units[i].noise = w.records.fear.sample_noise(at.x, at.y);
     let bravery = w.units[i].bravery;
-    let target_morale = super::morale::target(
-        &block,
-        bravery,
-        hp_ratio,
-        super::ai::odds(w, i, target),
-        fear,
-        casualty,
-    );
+    // Extracted `zt` (`c3e6031.pretty.js:4340-4386`): one 110 px walk fills both
+    // the morale ratio and the threat vector the flee goal starts from.
+    let threat = super::ai::threat(w, i);
+    w.units[i].threat_x = threat.x;
+    w.units[i].threat_y = threat.y;
+    w.units[i].threat = threat.total;
+    let target_morale =
+        super::morale::target(&block, bravery, hp_ratio, threat.odds, fear, casualty);
     let next = state::decide_full(
         cur,
         &ctx,

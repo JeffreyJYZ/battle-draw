@@ -224,6 +224,12 @@ pub fn draw_stroke(sh: &mut Shape, st: &Stroke) {
     let scale = 6.0 * radius;
     let tint = (col.r, col.g, col.b);
     let _ = brush;
+    // The preview has no field grid, so it keeps the plain jitter walk. A real
+    // battle runs each stamp through `spawn_place::FieldPlacement`: it clamps
+    // to the canvas, moves the stamp off a wall and off its nearest neighbour,
+    // and drops a stamp whose every try lands inside a wall. The field can
+    // therefore place fewer units than this preview draws, and never one
+    // standing in a wall.
     for (pt, _) in spawn::stamp_points(st, spacing, budget) {
         visuals::draw_unit(sh, brush_id, pt, 0.0, scale, tint);
     }
