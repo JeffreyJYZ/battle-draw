@@ -207,8 +207,9 @@ differences:
   shader's wobble has no time term.
 - **Deliberate improvement:** a plague corpse still seeps into water, where the
   reference skips the dead.
-- **Not ported:** the Frog, so the pond electric shock and its WaterShock
-  emitter have no source.
+- **Not ported:** the Frog prop. The pond electric shock it carries here comes
+  from a plasma bolt bursting over wet water instead, sized from the pond's
+  cell count the way the bundle's chain lightning is (`c3:19497-19561`).
 - **Not ported:** the Dragon's leap and rear-kick Trample. The Dragon itself is
   in the catalogue and its breath is implemented.
 - **Not ported:** the risen-body extras that depend on the Frog or on the naked
