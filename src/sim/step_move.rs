@@ -5,6 +5,8 @@
 use super::defs::UNIT_DEFS;
 use super::motion;
 use super::state;
+use super::terrain_cells::TILE;
+use super::terrain_mask::WET_LEVEL;
 use super::world::{Unit, World};
 use crate::sim::fmath::Det;
 use crate::types::Vec2;
@@ -122,14 +124,11 @@ pub(super) fn move_by_state(
             }
         }
         state::FLEE => {
-            // Retreat: away from the threat when one is known, otherwise away
-            // from the enemy centroid (`c3e6031.pretty.js:11504`, `-threatX`).
-            let away = target
-                .map(|t| w.units[t].pos)
-                .or(goal)
-                .unwrap_or(Vec2 { x: 0.0, y: 0.0 });
+            // Retreat: `It` (`c3e6031.pretty.js:11500-11536`) starts from the
+            // negated threat vector (the weighted enemy mass), falling back to
+            // the target and then the heading only when that vector is zero.
             let speed = step_speed(&w.units[i]);
-            let want = flee_goal(w, i, away, speed);
+            let want = flee_goal(w, i, target, speed, dt);
             seek(w, want, dt);
         }
         _ => brake(w, i, dt),
@@ -137,26 +136,82 @@ pub(super) fn move_by_state(
     integrate(w, i, dt);
 }
 
-/// Extracted flee goal (`c3e6031.pretty.js:11500-11535`): away from the threat,
-/// then pushed back inside a 90 px band at each edge and renormalised, so a
-/// routing unit turns along the boundary instead of walking into the field
-/// clamp and stopping there. The bundle adds the same bias for every edge
-/// (`r < y`, `r > width - y`, and the same on the other axis, `y = 90`).
-pub(super) fn flee_goal(w: &World, i: usize, away: Vec2, speed: f32) -> Vec2 {
+/// Extracted flee goal, the whole of `It` (`c3e6031.pretty.js:11500-11536`).
+///
+/// The start direction is the negated threat vector `-threatX/-threatY`, the
+/// weighted sum of every enemy inside 110 px (`zt`, `:4340-4386`), not the one
+/// target's position: a unit routing from a crowd flees the mass. Only when
+/// that vector is near zero does it fall back to away-from-target, then to its
+/// own heading (`:11506-11509`).
+///
+/// A burning body (`burn > 0`) mixes in a wander angle advancing
+/// `9 * rng.signed() * dt` (`:11511-11525`): `0.35 * direction + 0.65 *
+/// (cos, sin)(wander)`, or, when water is within 220 px and the body is not
+/// Mindless, `0.8 * toward-nearest-wet + 0.2 * (cos, sin)(wander)`.
+///
+/// The 90 px edge band then pushes the goal back inside and the result is
+/// renormalised, so a routing unit turns along the boundary instead of walking
+/// into the field clamp and stopping (`:11526-11535`, `y = 90`).
+pub(super) fn flee_goal(
+    w: &mut World,
+    i: usize,
+    target: Option<usize>,
+    speed: f32,
+    dt: f32,
+) -> Vec2 {
     /// Extracted `y` (`:11526`): the edge band the bias reaches in from.
     const BAND: f32 = 90.0;
+    /// Extracted `Nt` (`:11498`): how far a burning body looks for water.
+    const WATER_SEEK: f32 = 220.0;
     let p = w.units[i].pos;
-    let mut h = p.x - away.x;
-    let mut d = p.y - away.y;
-    let len = (h * h + d * d).sqrt();
-    if len < 1e-3 {
-        // No usable direction (standing on the threat): keep facing outward.
-        h = w.units[i].facing.det_cos();
-        d = w.units[i].facing.det_sin();
+    let mut h = -w.units[i].threat_x;
+    let mut d = -w.units[i].threat_y;
+    // `:11506`: `h*h + d*d < 1e-6` means there is no threat vector to follow.
+    if h * h + d * d < 1e-6 {
+        match target {
+            Some(t) => {
+                h = p.x - w.units[t].pos.x;
+                d = p.y - w.units[t].pos.y;
+            }
+            None => {
+                h = w.units[i].facing.det_cos();
+                d = w.units[i].facing.det_sin();
+            }
+        }
     }
-    let len = (h * h + d * d).sqrt().max(1e-6);
+    // `Object(l.d)(h, d) || 1` (`:11510`): a zero-length start normalises to 1.
+    let len = (h * h + d * d).sqrt();
+    let len = if len == 0.0 { 1.0 } else { len };
     h /= len;
     d /= len;
+    if w.units[i].burning > 0.0 {
+        h = 0.35 * h;
+        d = 0.35 * d;
+        // The wander angle advances whether or not water is in reach.
+        let draw = 9.0 * w.rng.signed() * dt;
+        w.units[i].wander += draw;
+        let wander = w.units[i].wander;
+        let wet = if w.water.cells() > 0 && seeks_water(&w.units[i]) {
+            nearest_wet(w, p, WATER_SEEK)
+        } else {
+            None
+        };
+        match wet {
+            Some(q) => {
+                let wx = q.x - p.x;
+                let wy = q.y - p.y;
+                let wn = (wx * wx + wy * wy).sqrt();
+                let wn = if wn == 0.0 { 1.0 } else { wn };
+                h = (wx / wn) * 0.8 + 0.2 * wander.det_cos();
+                d = (wy / wn) * 0.8 + 0.2 * wander.det_sin();
+            }
+            None => {
+                // `0.35 * direction + 0.65 * (cos, sin)`.
+                h += 0.65 * wander.det_cos();
+                d += 0.65 * wander.det_sin();
+            }
+        }
+    }
     if p.x < BAND {
         h += (BAND - p.x) / BAND;
     } else if p.x > w.w - BAND {
@@ -167,11 +222,66 @@ pub(super) fn flee_goal(w: &World, i: usize, away: Vec2, speed: f32) -> Vec2 {
     } else if p.y > w.h - BAND {
         d -= (p.y - (w.h - BAND)) / BAND;
     }
-    let n = (h * h + d * d).sqrt().max(1e-6);
+    let n = (h * h + d * d).sqrt();
+    let n = if n == 0.0 { 1.0 } else { n };
     Vec2 {
         x: h / n * speed,
         y: d / n * speed,
     }
+}
+
+/// Extracted `intelligence !== Mindless` (`c3e6031.pretty.js:11515`). The Zombie
+/// is the only Mindless combat body in this port's table (`:15246`, `:5154`), so
+/// a burning body of any other kind still heads for water.
+fn seeks_water(u: &Unit) -> bool {
+    UNIT_DEFS[u.def].name != "Zombie"
+}
+
+/// Extracted `nearestWet(p, reach, out)` (`c3e6031.pretty.js:12264-12300`): the
+/// closest wet cell within `reach` px, searched in growing cell rings and
+/// skipping cells a live ice sheet still covers. Returns the cell's centre.
+fn nearest_wet(w: &World, p: Vec2, reach: f32) -> Option<Vec2> {
+    let g = w.water.grid();
+    if g.cells() == 0 {
+        return None;
+    }
+    let c = (p.x / TILE).floor() as i32 - g.x0;
+    let r = (p.y / TILE).floor() as i32 - g.y0;
+    let rings = (reach / TILE).ceil() as i32;
+    for ring in 0..=rings {
+        let mut best: Option<(f32, usize)> = None;
+        for y in r - ring..=r + ring {
+            if y < 0 || y as usize >= g.rows {
+                continue;
+            }
+            // The ring's first and last row are walked cell by cell; an
+            // interior row contributes only its two ends (`:12276`).
+            let edge_row = y == r - ring || y == r + ring;
+            let mut x = c - ring;
+            while x <= c + ring {
+                if x >= 0 && (x as usize) < g.cols {
+                    let idx = y as usize * g.cols + x as usize;
+                    let wet = w.water.level_at_index(idx) >= WET_LEVEL;
+                    if wet && w.ice.hp_at_index(idx) <= 0.0 {
+                        let centre = g.centre_at(x as usize, y as usize);
+                        let dx = centre.x - p.x;
+                        let dy = centre.y - p.y;
+                        let d2 = dx * dx + dy * dy;
+                        if best.as_ref().is_none_or(|(bd, _)| d2 < *bd) {
+                            best = Some((d2, idx));
+                        }
+                    }
+                }
+                x += if edge_row || ring == 0 { 1 } else { 2 * ring };
+            }
+        }
+        if let Some((d2, idx)) = best
+            && d2 <= reach * reach
+        {
+            return Some(g.centre(idx));
+        }
+    }
+    None
 }
 
 /// A velocity of `speed` toward `p`, or away from it when `sign` is `-1`.
@@ -280,3 +390,7 @@ pub(super) fn integrate(w: &mut World, i: usize, dt: f32) {
         w.units[i].cooldown -= dt;
     }
 }
+
+#[cfg(test)]
+#[path = "flee_threat_tests.rs"]
+mod flee_threat_tests;

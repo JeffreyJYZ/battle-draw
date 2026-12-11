@@ -147,29 +147,6 @@ fn kill_tiles_are_the_logs_own() {
         let b = s.battle.as_ref().unwrap();
         let o = s.outcome.as_ref().unwrap();
         let drawn_tiles = card::tiles(&frame(&s));
-        let all = crate::ui::result_highlights::highlights_capped(
-            s.outcome.as_ref().unwrap(),
-            s.report.as_ref().unwrap(),
-            10,
-        );
-        let bt = crate::ui::result_highlights::Battle::new(
-            s.outcome.as_ref().unwrap(),
-            s.report.as_ref().unwrap(),
-        );
-        println!(
-            "PROBE seed {seed} drawn {:?} scores {:?} cand {:?} strength {:?} entries {:?}",
-            drawn_tiles.iter().map(|(l, _)| l.as_str()).collect::<Vec<_>>(),
-            all.iter().map(|h| (h.label, h.score)).collect::<Vec<_>>(),
-            candidates(b, o)
-                .iter()
-                .map(|c| c.as_ref().map(|t| t.label))
-                .collect::<Vec<_>>(),
-            bt.strength,
-            bt.entries
-                .iter()
-                .map(|e| (e.killer, e.killer_team, e.cause))
-                .collect::<Vec<_>>()
-        );
         for (slot, cand) in candidates(b, o).into_iter().enumerate() {
             match cand {
                 Some(cand) => {
