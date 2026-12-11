@@ -80,3 +80,38 @@ pub(super) fn synth(spec: &Spec, v: Variant) -> Box<[f32]> {
     }
     out.into_boxed_slice()
 }
+
+/// Synthesise the held flame bed: a looping roar, not a retriggered burst. The
+/// clip runs `spec.seconds` and the last `spec.crossfade` of a longer render is
+/// folded back into the head with an equal-power law, so the wrapped seed is
+/// continuous. Frequencies are integer cycles over the loop, so the tonal half
+/// is periodic on its own and only the noise needs the seam blend.
+pub(super) fn synth_loop(spec: &super::presets::BedSpec) -> Box<[f32]> {
+    let rate = SAMPLE_RATE as f32;
+    let n = (spec.seconds * rate).round() as usize;
+    let cf = (spec.crossfade * rate).round() as usize;
+    let mut out = vec![0.0f32; n + cf];
+    let mut state = 0x2545_F491u32;
+    let mut lp = 0.0f32;
+    for (i, s) in out.iter_mut().enumerate() {
+        let t = i as f32 / rate;
+        let tone = (t * spec.hz_lo * std::f32::consts::TAU).sin() * 0.6
+            + (t * spec.hz_hi * std::f32::consts::TAU + 0.7).sin() * 0.25;
+        // One-pole low-pass on white noise: the broadband hiss of the jet.
+        lp += (lcg(&mut state) * 2.0 - 1.0 - lp) * 0.05;
+        let am = 0.82 + 0.18 * (t * std::f32::consts::TAU).sin();
+        *s = (tone * (1.0 - spec.noise) + lp * 2.0 * spec.noise) * am;
+    }
+    for i in 0..cf {
+        let x = i as f32 / cf as f32;
+        let a = (x * std::f32::consts::FRAC_PI_2).cos();
+        let b = (x * std::f32::consts::FRAC_PI_2).sin();
+        out[i] = out[i] * b + out[n + i] * a;
+    }
+    out.truncate(n);
+    let peak = out.iter().fold(0.0f32, |m, s| m.max(s.abs())).max(1e-6);
+    for s in out.iter_mut() {
+        *s /= peak;
+    }
+    out.into_boxed_slice()
+}

@@ -36,6 +36,7 @@ impl Mixer {
                 v.live = false;
             }
         }
+        self.mix_beds(out, frames);
         for s in out.iter_mut() {
             *s /= 1.0 + s.abs(); // monotone and smooth: never reaches 1
         }

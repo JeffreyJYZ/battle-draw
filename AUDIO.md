@@ -149,6 +149,10 @@ the clip table and the synthesiser; `src/audio/mixer.rs` the voice pool and mast
   `:7906-7910`).
 - 1024-slot event ring with a monotonic writer and a reader that skips overflow
   (`events.rs:1-100`; `:11649-11677`).
+- Held `flame-loop` bed: one looping voice per live Flamethrower whose attack pose is above zero,
+  capped at four, with a 0.05 s fade-in and a 0.3 s release (`mixer/bed.rs`, `beds.rs`,
+  `sim/voices.rs`; `:7223`, `:8285-8373`). The loop is synthesised at 2.0 s with a 60 ms
+  equal-power seam crossfade.
 
 ### Not ported (and visible in the code)
 
@@ -158,8 +162,9 @@ the clip table and the synthesiser; `src/audio/mixer.rs` the voice pool and mast
 - **The demand thinning and recent-start attenuation.** Ours enforces only the hard caps; the
   reference also randomly drops a sound that started recently and scales its gain by
   `1/√(1 + 0.35l)`.
-- **`perSecond` budgets, loops, held beds, flamethrower beds and per-voice `delay`.** None exist
-  here.
+- **Ambient beds.** The four ambience loops (`:8609-8612`) are absent; the flamethrower's
+  `flame-loop` bed is present (`mixer/bed.rs`, `beds.rs`) and is started and released from the
+  sim's own unit state each frame.
 - **Variant selection.** One clip per `Sfx`, where the reference picks among up to 12 recorded
   takes.
 - **Compressor knee.** The reference node has a 20 dB knee; `master.rs` is a hard-knee one-pole
