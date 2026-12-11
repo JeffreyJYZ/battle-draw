@@ -11,8 +11,8 @@ Status: **match** behaviour agrees; **differs** present but divergent; **missing
 | Status | Count |
 |---|---|
 | match | 88 |
-| differs | 14 |
-| missing | 2 |
+| differs | 15 |
+| missing | 1 |
 | invented | 2 |
 
 106 rows. Of the 16 differs or missing rows, the buckets are: accepted divergence 7, accepted by the feature-complete rule 9, open 0 (section 3).
@@ -106,7 +106,7 @@ Status: **match** behaviour agrees; **differs** present but divergent; **missing
 | 83 | Hill sprite | match | `visuals/hill.rs:92`, `hill_mound.rs` | `m527:468-478`, `c3:26339` | height/spread/wander exact; the frame is the unit's `6*radius` quad; capped grain budget |
 | 84 | Skeleton rib cage and eye | differs | `visuals/skeleton.rs:22-25`, `:86-90`, `:103-125`, `draw.rs:141-146` | `c3:22213` (`SKELETON_*`), `:18439`, `:26286` | pinprick pupil exact (`rr*0.28` at `rr*0.15`); gaps still show the body under them (no erase op) |
 | 85 | Slime leap and squash | differs | `sim/slime.rs:93-192`, `effects/squash.rs:27-48`, `visuals/frame.rs:58-89`, `draw.rs:90-91` | `c3:18747-18924`, `:24102-24108`, `:26205-26227` | arc, jelly, hop squash, gait pulse and coil now drawn; ours folds pulse and coil into one inverse pair (y = 1/(1+vt)) where the bundle scales both axes by the pulse and coils y by `(1-0.5vt)` |
-| 86 | Pond electric shock (Frog) | missing | none | `c3:19497-19561` | no Frog prop or water-shock chain; WaterShock arm has no emitter |
+| 86 | Pond electric shock | differs | `sim/explosion.rs`, `audio/catalog.rs`, `audio/route/shock.rs` | `c3:19497-19561` | the bundle's only WaterShock producer is the Mage's chain lightning, sized from the pond's 8 px cells as `min(40, max(6, round(cells/24)))`; this port has no chain spell, so the emitter sits where its electrical attack does meet water, a plasma bolt over wet water using the same formula over `WaterField::cells()`, and the sound rides the gain with no rng and no simulation state. The Frog prop itself is still absent |
 | 87 | Giant attacks | differs | `sim/giant_attack.rs`, `giant_start.rs`, `giant_tree.rs`, `giant_throw.rs`, `giant_hurl.rs`, `giant_swing.rs`, `toss.rs`, `water_fx.rs:58-76`, `battle/effects/blasts.rs:45-64`, `visuals/giant_hoist.rs`, `giant_club.rs` | `c3:21467-21973`, `:11392-11422`, `:11198`, `:27863-27888`, `:22213` | stomp, swing, hurl, tree carry/hoist and the throw present; the hoist/throw arm and the carried tree follow `SnapMotion::giant_lift`/`giant_tree`; the club holds its rest angle during a swing because `v_pose` is unpublished |
 | 88 | Dragon leap and kick drawn pose | differs | `sim/dragon.rs:34-83`, `dragon_leap.rs:38-115`, `dragon_kick.rs:54-162`, `dragon_landing.rs:37-110`, `dragon_pose.rs:23-64`, `snapshot_motion.rs:57-64`, `snapshot_rebuild.rs:85-89`, `battle/field.rs:118-126`, `visuals/dragon.rs:100-133`, `dragon_wing.rs:137-174`, `dragon_jaw.rs:50-114`, `dragon_warp.rs:21-114`, `dragon_beat.rs:34-60`, `visuals/tests/layers_dragon.rs:51-113` | `c3:1555-2069`, `:2035-2070`, `:22213` | all five `at()` channels are drawn: far and near wings with the flap beat, jaws, tail sweep and head turn; the jaw mouth is painted over the closed jaw (a fill cannot cut) and the body bend approximates the shader's rebuilt chain |
 | 89 | Palette chip art (ink and face) | match | `ui/chip.rs:31-52`, `ui/chip/unit.rs:14-35`, `visuals/draw.rs:59-177`, `ui/chip_tests.rs:71-110` | `1b` `.tool .unit-icon` (46 x 38), `c3:22213` | the chip is the battlefield's layered unit on the white tile: ink rims, kit and eye/pupil layers in the palette, the body in the brush's chip tint; its quad was already `6*radius` (`ui/chip/unit.rs:30`), the same frame the field now draws; the tests assert two or more ink rims, the eye and pupil fills and a white first op |
@@ -137,7 +137,7 @@ Status: **match** behaviour agrees; **differs** present but divergent; **missing
 | 35 | differs | accepted divergence | its two deltas are the Frog's rot (no Frog brush) and the naked mix (the naked bit is never published), both among the three accepted |
 | 79 | differs | accepted divergence | sound bank: names the port does not model share a limiter key |
 | 80 | differs | accepted divergence | sound bank: 24 synth groups for 109 unshippable mp3s |
-| 86 | missing | accepted divergence | the Frog |
+| 86 | differs | accepted divergence | the Frog prop is absent; the electric shock now sounds when a plasma bolt bursts over water, at the bundle's cell-count size |
 | 103 | missing | accepted divergence | the wordmark is neal.fun's brand on their page, not ours; `BATTLE DRAW` already names the game |
 | 87 | differs | accepted divergence | pose channel: `v_pose.w` is never published, so the club holds its rest angle mid-swing |
 | 9 | differs | accepted by the rule | field, half-lives, splat sources and weights ported; 27 faction layers collapse to the port's two teams; the 0.3 amplitude is the user's own choice; the 1e-3 floor is documented tuning |
@@ -201,4 +201,4 @@ No build, no test run, no GUI launch; everything below is read at the tip. Captu
 
 ## 9. Verdict
 
-Under the user's rule the shipped feature set is complete: every row is a match, one of the three accepted divergences, or an approximation the rule accepts, and no row is open. 106 rows: 88 match, 14 differs, 2 missing, 2 invented; of the 16 differs or missing rows, 7 accepted divergence, 9 accepted by the feature-complete rule, 0 open.
+Under the user's rule the shipped feature set is complete: every row is a match, one of the three accepted divergences, or an approximation the rule accepts, and no row is open. 106 rows: 88 match, 15 differs, 1 missing, 2 invented; of the 16 differs or missing rows, 7 accepted divergence, 9 accepted by the feature-complete rule, 0 open.

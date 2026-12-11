@@ -64,6 +64,16 @@ pub fn knockback(w: &mut World, i: usize, dir: Vec2, push: f32, stun: f32) {
     }
 }
 
+/// Extracted WaterShock magnitude (`c3e6031.pretty.js:19497-19531`): the
+/// reference's lightning chain raises it at every wet body the chain reaches,
+/// sized by the pond's 8 px cells as `min(40, max(6, round(cells / 24)))`
+/// (`:19503-19518`, constants `:19557-19561`). This port has one union water
+/// field instead of labelled ponds, so its own cell count (`recount`,
+/// `:12091-12100`; tile `:11952`) stands in for the pond's.
+fn water_shock_size(w: &World) -> f32 {
+    (w.water.cells() as f32 / 24.0).round().clamp(6.0, 40.0)
+}
+
 /// Apply one blast at `center`.
 pub fn explode(w: &mut World, center: Vec2, b: &Blast) {
     // The water's surface takes the blast's ripple (`makeRipples`,
@@ -72,6 +82,20 @@ pub fn explode(w: &mut World, center: Vec2, b: &Blast) {
     // the bundle's eight Splash puffs plus a kind-3 blast at 0.8 radius, `-5`
     // (`:11180-11204`).
     super::water_fx::explosion(w, center, b.radius, b.plasma);
+    // The port has no chain lightning: the Mage's plasma bolt is its only
+    // electrical attack, so a bolt bursting in water is where the reference's
+    // WaterShock happens here (`c3e6031.pretty.js:19497-19531`). This is a
+    // sound request only; no simulation arithmetic moves.
+    if b.plasma && w.depth_at(center) >= super::terrain_mask::WET_LEVEL {
+        let size = water_shock_size(w);
+        w.sounds.emit_source(
+            crate::audio::Sfx::WaterShock,
+            size,
+            center.x,
+            w.w,
+            crate::audio::Who::NONE,
+        );
+    }
     let wet = !b.plasma && in_water(w, center);
     let damage = if wet {
         b.damage * WATER_DAMAGE

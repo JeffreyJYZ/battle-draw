@@ -160,3 +160,5 @@ mod events;
 mod fuzz;
 #[path = "tests/limits.rs"]
 mod limits;
+#[path = "tests/shock_emit.rs"]
+mod shock_emit;
