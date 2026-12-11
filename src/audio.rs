@@ -40,6 +40,205 @@ use std::sync::{Arc, Mutex};
 /// Mixer rate. The reference lets the device choose; a fixed rate means clips are
 /// synthesised once and never resampled per voice.
 pub const SAMPLE_RATE: u32 = 48_000;
+
+/// A sample format the output stream can write. This mirrors cpal's `SampleFormat`
+/// so the choice is a pure function that tests can drive without a device.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum SampleKind {
+    F32,
+    I16,
+    I32,
+    U16,
+    U32,
+    F64,
+    I8,
+    U8,
+    I64,
+    U64,
+}
+
+impl SampleKind {
+    /// Cheapest first: `F32` is what the mixer renders, so it needs no conversion.
+    fn rank(self) -> u8 {
+        match self {
+            Self::F32 => 0,
+            Self::I16 => 1,
+            Self::I32 => 2,
+            Self::U16 => 3,
+            Self::U32 => 4,
+            Self::F64 => 5,
+            Self::I8 => 6,
+            Self::U8 => 7,
+            Self::I64 => 8,
+            Self::U64 => 9,
+        }
+    }
+}
+
+/// One format a device offers, as a range of sample rates.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Offered {
+    pub channels: u16,
+    pub min_rate: u32,
+    pub max_rate: u32,
+    pub kind: SampleKind,
+}
+
+/// What the stream will actually run at after [`choose_format`].
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Chosen {
+    pub sample_rate: u32,
+    pub channels: u16,
+    pub kind: SampleKind,
+}
+
+impl Chosen {
+    /// True when the mixer's 48 kHz output goes to the device unchanged.
+    pub fn native_rate(&self) -> bool {
+        self.sample_rate == SAMPLE_RATE
+    }
+}
+
+/// Why no stream can be built. Carries the sentence the player is shown.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct NoStream(pub String);
+
+/// Pick a format from what the device offers.
+///
+/// Policy: ask for the mixer's own 48 kHz whenever an offered format carries it,
+/// because a device can almost always do it and then no resampling happens at all.
+/// When nothing offers 48 kHz, take the device's default rate and resample to it in
+/// the output callback: resampling one stream is cheaper and far less lossy than
+/// synthesising every clip twice, and a refused stream is silence rather than a
+/// wrong pitch.
+///
+/// Among formats at the chosen rate, prefer `F32` (no conversion per sample), then
+/// the closest channel count to the device default.
+pub fn choose_format(offered: &[Offered], default: Offered) -> Result<Chosen, NoStream> {
+    if offered.is_empty() {
+        return Err(NoStream(
+            "the output device reports no supported config".to_string(),
+        ));
+    }
+    let covers_48k = |o: &Offered| o.min_rate <= SAMPLE_RATE && SAMPLE_RATE <= o.max_rate;
+    let at_48k = offered.iter().any(covers_48k);
+    // Only candidates that can carry the chosen rate may win.
+    let pool: Vec<&Offered> = offered
+        .iter()
+        .filter(|o| !at_48k || covers_48k(o))
+        .collect();
+    let best = pool
+        .into_iter()
+        .reduce(|a, b| if better(b, a, default.channels) { b } else { a })
+        .expect("pool is non-empty: offered is non-empty and 48 kHz is optional");
+    let sample_rate = if at_48k {
+        SAMPLE_RATE
+    } else {
+        default.min_rate.clamp(best.min_rate, best.max_rate)
+    };
+    Ok(Chosen {
+        sample_rate,
+        channels: best.channels.max(1),
+        kind: best.kind,
+    })
+}
+
+/// Preference among candidates that all carry the chosen rate: no conversion first,
+/// then the channel count closest to what the device calls its default.
+fn better(a: &Offered, b: &Offered, default_channels: u16) -> bool {
+    if a.kind.rank() != b.kind.rank() {
+        return a.kind.rank() < b.kind.rank();
+    }
+    let da = (a.channels as i32 - default_channels as i32).abs();
+    let db = (b.channels as i32 - default_channels as i32).abs();
+    if da != db {
+        return da < db;
+    }
+    a.channels < b.channels
+}
+
+/// Stereo linear resampler: 48 kHz mixer frames in, `rate` device frames out.
+///
+/// It keeps the source frames it has not consumed yet in a small FIFO plus a
+/// fractional read position, so the number of source frames consumed is exactly the
+/// number the output clock asks for, across any callback size. Linear interpolation
+/// is enough because every clip is already peak-normalised and band-limited below
+/// 8.5 kHz; the alternative, resynthesising each clip at the device rate, would
+/// change the timbre of every sound whose envelope is generated per sample.
+#[derive(Debug)]
+pub struct Resampler {
+    step: f64,
+    pos: f64,
+    buf: Vec<f32>,
+}
+
+impl Resampler {
+    pub fn new(rate: u32) -> Self {
+        Self {
+            step: SAMPLE_RATE as f64 / rate.max(1) as f64,
+            pos: 0.0,
+            buf: Vec::new(),
+        }
+    }
+
+    pub fn identity(&self) -> bool {
+        (self.step - 1.0).abs() < f64::EPSILON
+    }
+
+    /// Source frames per output frame: 48 kHz / device rate.
+    pub fn step(&self) -> f64 {
+        self.step
+    }
+
+    /// Total source frames the FIFO must hold to produce `out_frames` device frames.
+    pub fn wanted(&self, out_frames: usize) -> usize {
+        if out_frames == 0 {
+            return self.buffered();
+        }
+        (self.pos + (out_frames - 1) as f64 * self.step).floor() as usize + 2
+    }
+
+    /// Source frames already buffered.
+    pub fn buffered(&self) -> usize {
+        self.buf.len() / 2
+    }
+
+    /// Append interleaved stereo source frames to the FIFO.
+    pub fn push(&mut self, src: &[f32]) {
+        self.buf.extend_from_slice(&src[..src.len() / 2 * 2]);
+    }
+
+    /// Interleave-resample the FIFO into `out` (stereo, device rate). The FIFO must
+    /// hold at least `self.wanted(out.len() / 2)` frames.
+    pub fn process(&mut self, out: &mut [f32]) {
+        let n = self.buffered();
+        if n == 0 {
+            out.fill(0.0);
+            return;
+        }
+        let mut t = self.pos;
+        for frame in out.chunks_mut(2) {
+            let i = (t.floor() as usize).min(n - 1);
+            let j = (i + 1).min(n - 1);
+            let f = (t - i as f64) as f32;
+            let (a0, a1) = (self.buf[i * 2], self.buf[i * 2 + 1]);
+            let (b0, b1) = (self.buf[j * 2], self.buf[j * 2 + 1]);
+            frame[0] = a0 + (b0 - a0) * f;
+            if frame.len() > 1 {
+                frame[1] = a1 + (b1 - a1) * f;
+            }
+            t += self.step;
+        }
+        // Drop the whole frames now behind the read head; `pos` keeps the fraction.
+        let drop = (t.floor() as usize).min(n.saturating_sub(1));
+        if drop > 0 {
+            self.buf.drain(..drop * 2);
+            t -= drop as f64;
+        }
+        self.pos = t;
+    }
+}
+
 /// Extracted: master gain `0.8` (`c3e6031.pretty.js:7913`).
 pub const MASTER_GAIN: f32 = 0.8;
 /// Extracted: `this.playing.length >= 20` is the simultaneous cap (`:8515`).
@@ -67,6 +266,9 @@ pub struct Engine {
     stream: Option<cpal::Stream>,
     #[cfg(any(test, feature = "null-audio"))]
     stream: Option<()>,
+    /// Why no output stream exists, if one was asked for and could not be built.
+    /// Kept so the app can show it: a silent failure is the defect this reports.
+    audio_error: Option<String>,
     enabled: bool,
 }
 
@@ -85,16 +287,25 @@ impl Engine {
         mixer.set_muted(muted);
         let mixer = Arc::new(Mutex::new(mixer));
         #[cfg(any(test, feature = "null-audio"))]
-        let stream = None;
+        let (stream, audio_error) = (None, None);
         #[cfg(all(not(test), not(feature = "null-audio")))]
-        let stream = if enabled {
-            device::open(mixer.clone())
+        let (stream, audio_error) = if enabled {
+            match device::open(mixer.clone()) {
+                Ok(stream) => (Some(stream), None),
+                Err(e) => {
+                    // One line, not a swallowed `eprintln` behind a `None`: the reason
+                    // is also kept on the engine for the app to show.
+                    eprintln!("audio: {e}");
+                    (None, Some(e))
+                }
+            }
         } else {
-            None
+            (None, None)
         };
         Self {
             mixer,
             stream,
+            audio_error,
             enabled,
         }
     }
@@ -166,6 +377,12 @@ impl Engine {
         self.enabled
     }
 
+    /// Why the device could not be opened, when one was asked for: a player-visible
+    /// reason instead of running mute with no explanation.
+    pub fn audio_error(&self) -> Option<&str> {
+        self.audio_error.as_deref()
+    }
+
     /// True once a real output stream exists: `false` under `--no-audio` and in tests.
     pub fn output(&self) -> bool {
         self.stream.is_some()
@@ -223,3 +440,7 @@ mod params;
 #[cfg(test)]
 #[path = "audio/tests/shock.rs"]
 mod shock;
+
+#[cfg(test)]
+#[path = "audio/tests/device.rs"]
+mod device_tests;
