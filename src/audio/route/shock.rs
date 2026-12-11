@@ -14,10 +14,12 @@
 //!
 //! The per-layer gain, rate and delay are ported exactly: a Park–Miller stream
 //! seeded by the event draw, two draws per layer plus a third for every layer
-//! after the first. The count is the one deliberate deviation: the brief asks
-//! for it to come from the ring's seeded draw (3..=8), while the bundle derives
-//! it from `n`; nothing in this port emits WaterShock with a magnitude yet, so
-//! the draw is the only count there is.
+//! after the first. The count is the one deliberate deviation: the reference
+//! derives it from the event magnitude `n` (`:7468`), while this port takes the
+//! ring's seeded draw (3..=8). The emitter supplies the reference's own 6..40
+//! magnitude (`sim::explosion::water_shock_size`), but deriving 3..=8 from it
+//! makes almost every pond the same three layers, so the draw stays the count
+//! and the magnitude rides the gain instead.
 
 use super::super::voice::Voice;
 use super::{Layer, MAX_LAYERS, Route};

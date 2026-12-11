@@ -60,4 +60,7 @@ pub enum Sfx {
     Steam,
     /// `Split` (`:7683-7684`): a Slime dividing, `slime-split` (`:19023-19029`).
     Split,
+    /// `WaterShock` (`:7467-7482`): a bolt discharging through a pond, the
+    /// reference's `lightning-water` burst (`:19497-19531`).
+    WaterShock,
 }
