@@ -15,7 +15,7 @@ pub fn layer(s: &EditorState, viewport: (f32, f32)) -> El {
         .key("chrome")
         .w_full()
         .h_full()
-        .child(topbar::bar(viewport, false, s.erase_mode))
+        .child(topbar::bar(viewport, s.muted, s.erase_mode))
         .child(super::hint::hint_bar(viewport))
         .child(palette::panel(
             viewport,

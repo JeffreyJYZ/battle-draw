@@ -81,14 +81,22 @@ pub fn render_snapshot(
                 viewport,
             ));
     }
-    root = root.child(hud::counts_panel(snap, viewport));
+    // A unit-less round has nothing to count, and a zero-row panel would paint as a 12 pt
+    // hairline ring in the corner. The editor hides its panel in the same state.
+    let counts = hud::counts(snap);
+    if !counts.is_empty() {
+        root = root.child(hud::counts_panel_with(&counts, viewport));
+    }
     if holding {
         root = root.child(chrome::start_button(viewport));
     }
     if paused {
         root = root.child(chrome::paused_pill(teams, viewport));
     }
-    root.child(chrome::buttons(paused, muted, viewport))
+    for button in chrome::buttons(paused, muted, viewport) {
+        root = root.child(button);
+    }
+    root
 }
 
 #[cfg(test)]
@@ -117,7 +125,16 @@ mod tests {
     #[test]
     fn team_mode_draws_midline_labels_counts_and_buttons() {
         let rows = dump(team_battle(), SIZE);
-        for key in ["midline", "team-red", "team-blue", "counts", "controls"] {
+        for key in [
+            "midline",
+            "team-red",
+            "team-blue",
+            "counts",
+            "icon-erase",
+            "icon-clear",
+            "icon-pause",
+            "icon-sound",
+        ] {
             assert!(row_with_key(&rows, key).is_some(), "missing {key}");
         }
     }
@@ -150,13 +167,33 @@ mod tests {
         assert_eq!(dots, (SIZE.1 / chrome::MIDLINE_PERIOD).ceil() as usize);
     }
 
-    /// `#controls{right:14px;top:10px}` with two 34 px buttons 8 px apart.
+    /// The battle strip is the editor's strip: the same rects from `layout::icon_rects`, not a
+    /// window-edge inset, so it does not jump when the battle starts.
     #[test]
-    fn the_controls_keep_the_reference_inset() {
+    fn the_controls_use_the_shared_content_edge_strip() {
         let rows = dump(team_battle(), SIZE);
-        let c = rect_of(row_with_key(&rows, "controls").expect("no controls"));
-        assert_eq!(c[0], SIZE.0 - 14.0 - 76.0);
-        assert_eq!(c[1], 10.0);
+        let rects = crate::ui::layout::icon_rects(SIZE);
+        for (key, i) in [("pause", 2), ("sound", 3)] {
+            let r = rect_of(row_with_key(&rows, &format!("icon-{key}")).expect(key));
+            let want = rects[i];
+            assert!(
+                (0..3).all(|j| (r[j] - want[j]).abs() < 0.06),
+                "{key} at {r:?}, layout says {want:?}"
+            );
+        }
+    }
+
+    /// A round with no units must not paint the counts panel: at zero rows it is a 12 pt
+    /// hairline ring in the corner, which reads as a stray dot.
+    #[test]
+    fn a_unit_less_battle_draws_no_counts_panel() {
+        let mut s = AppState::headless();
+        s.start_battle();
+        let rows = dump(s, SIZE);
+        assert!(
+            row_with_key(&rows, "counts").is_none(),
+            "an empty round still drew the counts panel:\n{rows:#?}"
+        );
     }
 
     /// Team labels sit on the reference's 50 px line.

@@ -108,7 +108,7 @@ fn floating_controls_take_the_click_before_the_canvas() {
             );
         }
         let battle = runtime(battle_state(true), size);
-        for key in ["start", "pause", "sound"] {
+        for key in ["start", "icon-pause", "icon-sound"] {
             let (x, y) = center(rect(&battle, key));
             assert_eq!(
                 target(&battle, x, y).as_deref(),
