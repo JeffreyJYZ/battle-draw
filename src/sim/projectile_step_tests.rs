@@ -2,6 +2,7 @@
 
 use super::*;
 use crate::sim::defs::index_of;
+use crate::sim::explosion::{self, Blast};
 use crate::sim::terrain::TerrainKind;
 use crate::sim::world::{World, mk_terrain, mk_unit};
 use crate::types::Vec2;

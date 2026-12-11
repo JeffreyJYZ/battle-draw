@@ -7,12 +7,8 @@
 //! projectile's own fields to choose the path.
 
 use super::damage;
-use super::explosion::{self, Blast};
 use super::kill_log::CAUSE_BLOW;
-use super::projectile::{
-    BOUNCE_LIFE_FRACTION, BOUNCE_MIN_LIFE, BOUNCE_SCALE, BOUNCE_SCATTER, ICE_BOUNCE_SCALE,
-    ICE_BOUNCE_SCATTER, WALL_RESTITUTION,
-};
+use super::projectile::WALL_RESTITUTION;
 use super::projectile_hit::{PLASMA_HIT_RADIUS, first_hit, shield_density};
 use super::terrain::TerrainKind;
 use super::world::{Projectile, World};
@@ -45,13 +41,13 @@ fn step_one(w: &mut World, i: usize, dt: f32) {
     // grenade back at half speed (`c3:3663`, `:6341`, `:3712-3722`).
     if wall_at(w, to) {
         if p.plasma {
-            burst(w, i, to);
+            super::projectile_expire::burst(w, i, to);
         } else if p.lobbed() {
             w.projectiles[i].vel.x *= -WALL_RESTITUTION;
             w.projectiles[i].vel.y *= -WALL_RESTITUTION;
             w.projectiles[i].life -= dt;
             if w.projectiles[i].life <= 0.0 {
-                expire(w, i);
+                super::projectile_expire::expire(w, i);
             }
         } else {
             // Extracted ricochet off a solid (`:6411`): size 0.6 at the impact.
@@ -117,7 +113,7 @@ fn step_one(w: &mut World, i: usize, dt: f32) {
     {
         w.stats.hits += 1;
         if p.plasma {
-            burst(w, i, at);
+            super::projectile_expire::burst(w, i, at);
             return;
         }
         let owner = owner_of(w, &p);
@@ -151,86 +147,8 @@ fn step_one(w: &mut World, i: usize, dt: f32) {
     w.projectiles[i].pos = to;
     w.projectiles[i].life -= dt;
     if w.projectiles[i].life <= 0.0 {
-        expire(w, i);
+        super::projectile_expire::expire(w, i);
     }
-}
-
-/// The extracted expiry (`c3:3771-3818`): water kills the relights, ice grants
-/// one, and a grenade with relights left scatters and flies again instead of
-/// detonating.
-fn expire(w: &mut World, i: usize) {
-    let mut p = w.projectiles[i];
-    let wet = at_kind(w, p.pos, TerrainKind::Water);
-    let ice = at_kind(w, p.pos, TerrainKind::Ice);
-    let deep = w.depth_at(p.pos) >= super::terrain_mask::DEEP_LEVEL;
-    if wet {
-        p.bounces = 0;
-        // Extracted (`c3:3771-3774`): a lobbed shot coming down in deep water
-        // splashes 0.8 as its bounces are spent.
-        if deep && p.lobbed() {
-            super::water_fx::splash_puff(w, p.pos, -std::f32::consts::FRAC_PI_2, 0.8);
-        }
-    }
-    if ice && p.scale < 2.0 {
-        p.scale = 2.0;
-        p.bounces = p.bounces.saturating_add(1);
-    }
-    if p.bounces > 0 {
-        p.bounces -= 1;
-        let scatter = if ice {
-            ICE_BOUNCE_SCATTER
-        } else {
-            BOUNCE_SCATTER
-        };
-        let a = scatter * w.rng.signed();
-        let scale = if ice { ICE_BOUNCE_SCALE } else { BOUNCE_SCALE };
-        let (sin, cos) = a.sin_cos();
-        p.vel = Vec2 {
-            x: (p.vel.x * cos - p.vel.y * sin) * scale,
-            y: (p.vel.x * sin + p.vel.y * cos) * scale,
-        };
-        p.life = (BOUNCE_LIFE_FRACTION * p.max_life).max(BOUNCE_MIN_LIFE);
-        p.max_life = p.life;
-        p.trail = -1.0;
-        w.projectiles[i] = p;
-        return;
-    }
-    if p.blast > 0.0 {
-        burst(w, i, p.pos);
-    } else {
-        // Extracted (`c3:6435-6444`): a shot that dies over deep water with no
-        // blast to spend leaves a 0.5 Splash puff instead.
-        if deep {
-            super::water_fx::splash_puff(w, p.pos, -std::f32::consts::FRAC_PI_2, 0.5);
-        } else if arrow(w, &p) {
-            // Extracted arrow landing (`:3908`): `arrow-hit` at size 0.5 where
-            // the arrow runs out over dry ground.
-            w.sounds.emit_source(
-                crate::audio::Sfx::ArrowHit,
-                0.5,
-                p.pos.x,
-                w.w,
-                crate::audio::Who::NONE,
-            );
-        }
-        w.projectiles[i].alive = false;
-    }
-}
-
-fn burst(w: &mut World, i: usize, at: Vec2) {
-    let p = w.projectiles[i];
-    let b = Blast {
-        radius: p.blast,
-        min_falloff: p.min_falloff,
-        damage: p.damage,
-        push: p.push,
-        stun: p.stun,
-        noise_radius: p.noise_radius,
-        plasma: p.plasma,
-        owner: owner_of(w, &p),
-    };
-    explosion::explode(w, at, &b);
-    w.projectiles[i].alive = false;
 }
 
 fn wall_at(w: &World, p: Vec2) -> bool {
@@ -243,12 +161,12 @@ fn wall_at(w: &World, p: Vec2) -> bool {
 /// bullet by the projectile's kind (`p.kind[e] === P.a.Shuriken`, `:6399`); this
 /// port's projectile carries no kind, so the owner's brush is the identity and
 /// the Archer is the only bow (`:22392`, `:22398`).
-fn arrow(w: &World, p: &Projectile) -> bool {
+pub(super) fn arrow(w: &World, p: &Projectile) -> bool {
     let owner = owner_of(w, p);
     owner >= 0 && super::defs::UNIT_DEFS[w.units[owner as usize].def].name == "Archer"
 }
 
-fn at_kind(w: &World, p: Vec2, kind: TerrainKind) -> bool {
+pub(super) fn at_kind(w: &World, p: Vec2, kind: TerrainKind) -> bool {
     w.terrains.iter().any(|t| t.kind == kind && t.contains(p))
 }
 
