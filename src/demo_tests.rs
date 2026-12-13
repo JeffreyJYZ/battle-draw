@@ -241,3 +241,29 @@ fn team_paused_scene_is_mid_fight_under_the_team_pill() {
         "the holding Start button still shows"
     );
 }
+
+/// Each palette tab has a capture scene on its own tab, so every brush chip can be
+/// photographed against the reference screen for that category.
+#[test]
+fn palette_scenes_open_their_own_tab() {
+    for (name, tab, first) in [
+        ("palette-army", 0usize, 0usize),
+        ("palette-animals", 1, 8),
+        ("palette-mythical", 2, 16),
+        ("palette-terrain", 3, 22),
+    ] {
+        let state = SnapState::from_str(name)
+            .map(snap_state)
+            .unwrap_or_else(|| panic!("no snap state {name}"));
+        assert_eq!(state.editor.tab_index, tab, "{name} opened the wrong tab");
+        assert_eq!(
+            state.editor.selected_brush, first,
+            "{name} did not select the tab's first brush"
+        );
+        assert_eq!(state.screen, Screen::Editor, "{name} is not the editor");
+        assert!(
+            state.editor.drawing.strokes.is_empty(),
+            "{name} drew on the canvas"
+        );
+    }
+}
