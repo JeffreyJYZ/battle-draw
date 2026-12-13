@@ -2,6 +2,7 @@
 
 use super::*;
 use crate::battle::terrain_detail::mask;
+use crate::battle::terrain_wall_courses::{COURSES, MORTAR, course_lines};
 use crate::sim::snapshot::Snapshot;
 use rune::shape::Op;
 
@@ -73,7 +74,11 @@ fn the_face_is_laid_in_blocks_at_the_shaders_spacing() {
         vertical_count >= 2,
         "only {vertical_count} block joints on a wide wall"
     );
-    assert_eq!(horizontal, 1, "the face draws one course line");
+    assert_eq!(
+        horizontal,
+        COURSES - 1,
+        "the face draws one line per course boundary"
+    );
     // And the joints reach the drawn shape: a mortar stroke per joint, in the face's darker tone.
     let st = strokes(&rendered(0.0, 40.0));
     let face = (

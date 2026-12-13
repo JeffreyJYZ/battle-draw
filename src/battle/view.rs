@@ -91,9 +91,16 @@ pub fn render_snapshot(
     }
     // A unit-less round has nothing to count, and a zero-row panel would paint as a 12 pt
     // hairline ring in the corner. The editor hides its panel in the same state.
-    let counts = hud::counts(snap);
-    if !counts.is_empty() {
-        root = root.child(hud::counts_panel_with(&counts, viewport));
+    if teams {
+        let rows = hud::team_counts(snap);
+        if !rows.is_empty() {
+            root = root.child(hud::counts_panel_teams(&rows, viewport));
+        }
+    } else {
+        let counts = hud::counts(snap);
+        if !counts.is_empty() {
+            root = root.child(hud::counts_panel_with(&counts, viewport));
+        }
     }
     if holding {
         root = root.child(chrome::start_button(viewport));
