@@ -571,21 +571,44 @@ pub fn scene_paused(s: &mut AppState) {
     s.paused = true;
 }
 
+/// Backing scale Rune's `--snap` capture renders at: the PNG is 2560x1440 for the
+/// 1280x720 canvas, and shape tessellation (hence the instance count) follows device
+/// pixels, so a scale-1 pre-render counts a different frame from the capture's.
+const SNAP_CAPTURE_SCALE: f32 = 2.0;
+
 pub fn scene_stats(s: &mut AppState) {
     scene_paused(s);
     s.paused = false;
+    if !s.editor.debug_stats.open() {
+        s.editor.debug_stats.toggle();
+    }
     // Rune's `--snap` path renders a single frame, so `on_frame_drawn` (which
     // fires after that frame) never gets a chance to populate `Stats.drawn`
-    // before the `#stats` block is laid out. Pre-render one headless frame of
-    // this same state to capture Rune's own instance count, then hand the
-    // state back and record it, so the block prints the frame's real figure.
-    let tmp = std::mem::take(s);
-    let mut rt = rune::Runtime::new(tmp, app::view, (crate::W, crate::H), rune::Env::default());
-    rt.frame(1.0 / 60.0);
-    let n = rt.instances.len();
-    *s = rt.state;
-    s.editor.debug_stats.record_drawn(n);
-    s.editor.debug_stats.toggle();
+    // before the `#stats` block is laid out. Pre-render this same state first,
+    // with the block already open, at the capture's scale and viewport.
+    // A frame prints the count recorded before it, so a single pre-render is stale by
+    // the block's own glyphs and by any digit-count step. Render until a frame prints
+    // exactly the instances it drew: that converged frame is the frame the capture
+    // draws from the returned state, so its figure is the capture frame's own. Each
+    // round is a fresh runtime: re-framing one runtime does not re-run its view for a
+    // `Cell` change, so its cached instances would fake an early convergence.
+    let mut state = std::mem::take(s);
+    for _ in 0..8 {
+        let mut rt = rune::Runtime::new(
+            std::mem::take(&mut state),
+            app::view,
+            (crate::W, crate::H),
+            rune::Env::new(true, SNAP_CAPTURE_SCALE),
+        );
+        rt.frame(1.0 / 60.0);
+        let n = rt.instances.len();
+        state = rt.state;
+        if state.editor.debug_stats.drawn() == n {
+            break;
+        }
+        state.editor.debug_stats.record_drawn(n);
+    }
+    *s = state;
 }
 
 pub fn scene_drawn(s: &mut AppState) {
@@ -798,3 +821,7 @@ mod tests;
 #[cfg(test)]
 #[path = "ring_capture_tests.rs"]
 mod ring_capture_tests;
+
+#[cfg(test)]
+#[path = "demo_stats_tests.rs"]
+mod demo_stats_tests;
