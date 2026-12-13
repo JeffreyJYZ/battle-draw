@@ -3,10 +3,11 @@
 //! Split from [`super::result_card`] so each file stays small. Structure and classes are the
 //! reference's own (`1ba73cf.js`, module 2201's render function).
 
+use crate::ui::chip;
 use crate::ui::result_copy as copy;
 use crate::ui::result_state::{Outcome, Report, TeamReport, UnitRow};
 use crate::ui::result_theme as rt;
-use rune::{Color, El, TextCase, col, el, row, text};
+use rune::{Color, El, TextCase, canvas, col, el, row, text};
 
 /// `from → to`, the reference's `<span class="report-unit-counts">` shape.
 pub fn counts_text(fielded: u32, survived: u32) -> String {
@@ -91,18 +92,37 @@ fn badge(side: usize) -> El {
         )
 }
 
-/// One `.report-unit`: the unit's name, then its counts.
+/// One `.report-unit`: the unit's icon, name, then its counts.
 fn unit_row(side: usize, index: usize, unit: &UnitRow, won: bool) -> El {
     let ink = if won { Color::WHITE } else { rt::ink() };
     let counter = if won { Color::WHITE } else { rt::ink_3() };
+    // The reference's `.unit-icon` slot: 28x22, fixed size, no growth. Empty for
+    // the Total row (brush == u32::MAX), matching the reference's empty span.
+    let mut icon_slot = el()
+        .key(format!("report-unit-icon-{side}-{index}"))
+        .size(28.0, 22.0)
+        .mt(-3.0)
+        .mb(-3.0)
+        .ml(-4.0)
+        .mr(-4.0);
+    if let Some(brush) = crate::data::brush_by_id(crate::types::BrushId(unit.brush)) {
+        icon_slot = icon_slot.child(
+            canvas(chip::sprite_shape(brush, 20.0))
+                .key(format!("report-unit-icon-canvas-{side}-{index}"))
+                .size(20.0, 20.0)
+                .absolute(4.0, 2.0),
+        );
+    }
     let mut line = row()
         .key(format!("report-unit-{side}-{index}"))
         .w_full()
         .gap(8.0)
         .center_y()
+        .child(icon_slot)
         .child(
             text(unit.name)
                 .key(format!("report-unit-name-{side}-{index}"))
+                .grow(1.0)
                 .font(rt::display(
                     rt::BODY_SIZE,
                     if unit.total { 400.0 } else { 500.0 },
@@ -124,3 +144,7 @@ fn unit_row(side: usize, index: usize, unit: &UnitRow, won: bool) -> El {
     }
     line
 }
+
+#[cfg(test)]
+#[path = "result_teams_tests.rs"]
+mod tests;
