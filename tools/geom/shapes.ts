@@ -245,9 +245,9 @@ export const SHAPES: Shape[] = [
   {
     name: "Cavalry",
     body: "horse",
-    kit: ["rider", "rider.eye", "rider.pupil", "rider.helmet", "rider.plume", "lance", "lance.tip", "lance.flag"],
+    kit: ["saddle", "rider.boot", "rider", "rider.eye", "rider.pupil", "rider.helmet", "rider.plume", "lance", "lance.tip", "lance.flag"],
     comp: "horse",
-    note: "SHAPE_18 is cavalryBean(rider=true): the rider is a bean at scale 0.46 about (-0.18,-2.2) (beanBody/beanFace shape 19, HAT_19 steel helm with gold plume), not the full-size wide hat. The lance is raised from (0.3,-1.78) at rot -0.62 at rest, with steel tip and gold pennant; the boot ellipse on the flank is paint inside the horse and adds no silhouette.",
+    note: "SHAPE_18 is cavalryBean(rider=true): a saddle cloth in the unit tint under a boot down the flank, then the rider as a bean at scale 0.46 about (-0.18,-2.2) (beanBody/beanFace shape 19, HAT_19 steel helm with gold plume), not the full-size wide hat. The lance is raised from (0.3,-1.78) at rot -0.62 at rest, with steel tip and gold pennant.",
     ops: [
       // One `coat` tag for the whole horse: `cavalryBean` inks barrel/chest/neck/head as a single
       // coat union (then the rider over it), so the parts march as one layer in the coat colour.
@@ -258,6 +258,15 @@ export const SHAPES: Shape[] = [
       add(T([1.15, -1.95], [1.5, -1.85], 0.2, 0.15), "coat"),
       add(U(T([0.4, -1.1], [0.35, -0.1], 0.22, 0.12), T([-0.7, -1.2], [-0.75, -0.1], 0.24, 0.12)), "legs"),
       add(T([-1.15, -1.35], [-1.75, -1.05], 0.16, 0.06), "coat"),
+      // The saddle cloth in the unit tint (`sdBox(g-(-0.18,-1.76),(0.42,0.24))-0.08`, inked before the
+      // rider): no accent of its own, so it rides in the body layer with the rider's bean under it and
+      // its lower edge and corners show on the flank and either side of the seat. The cloth's own rim
+      // and darker inner band are dropped: a layer of their own busts MAX_OPS (see accents.ts).
+      add(B([-0.18, -1.76], [0.42, 0.24], 0.08), "saddle"),
+      // The boot down the flank (`sdEllipse(g-(0.02,-1.5),(0.15,0.11))` in MANE*0.6): the rider's leg
+      // on the horse's side. Paint only (ink 0): its 0.05 rim would bust MAX_OPS, so the fill alone
+      // carries it (accents.ts).
+      add(E([0.02, -1.5], [0.15, 0.11]), "rider.boot", 0),
       // The rider: `rg = (g-rc)/0.46 + BODY_C`, rc (-0.18,-2.2); its body ellipse is BODY_R scaled,
       // carried in the body layer (the shader paints it in the unit's own `base`, as the horse is here).
       add(E([-0.18, -2.2], [0.4692, 0.5175]), "rider"),

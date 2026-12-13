@@ -55,6 +55,26 @@ export const BODY: Accent = { color: [1, 1, 1], blend: 1, mul: 1, stage: 3 };
 /** One part of a `min()`, retagged, so a leg pair becomes one layer per leg. */
 const partOp = (part: Prim, tag: string): Op => ({ op: "u", tag, p: part });
 
+/**
+ * The leg that joins a standing bean's boot to its body, or null: `beanFeet`'s two ellipses
+ * (`FEET`, r (0.33, 0.2) at (±0.42, -0.18)) only just kiss the body ellipse (bottom -0.32 at
+ * x ±0.42 against the boot's top -0.38), so at any stride the boot floats as its own island.
+ * The taper runs from inside the body (0, -1.0) to the boot's centre and rides in the boot's
+ * own layer — same accent, one loop, no extra layer against the op budget — so it shifts with
+ * the foot exactly as the shader shifts the foot, and the body painted over it hides its top.
+ * The hip sits on the body's centre line, not above the boot: a foot at full stride is shifted
+ * ±0.75, and a hip above the boot would shift out of the body with it, leaving the leg a post
+ * beside the torso; (0, -1.0) shifted ±0.75 stays inside the body (half-width 0.93 there), so
+ * the leg angles out of the body at every phase. The prone boots (centres at y -0.3) keep the
+ * legs `poses.ts` already gives them.
+ */
+function standingLeg(part: Prim): Prim | null {
+	if (part.k !== "e") return null;
+	if (Math.abs(Math.abs(part.c[0]) - 0.42) > 0.001) return null;
+	if (Math.abs(part.c[1] + 0.18) > 0.001) return null;
+	return { k: "t", a: [0, -1.0], b: part.c, ra: 0.19, rb: 0.15 };
+}
+
 /** The point a tag bends about: an ear's wide base, a round ear's or a gut's centre. */
 function pivotOf(tag: string, p: Prim): [number, number] {
 	if (tag === "ear.flop") {
@@ -90,9 +110,10 @@ export function layersOf(name: string, ops: Op[], paints: Paint[] = []): Layer[]
 			prim.parts.forEach((part, i) => {
 				const boot =
 					table[`${tag}.${i}`] ?? table.foot ?? accent ?? BODY;
+				const leg = tag === "foot" ? standingLeg(part) : null;
 				out.push({
 					tag: `${tag}.${i}`,
-					ops: [partOp(part, tag)],
+					ops: leg ? [partOp(leg, tag), partOp(part, tag)] : [partOp(part, tag)],
 					accent: boot,
 					limb: i,
 					ink: inkOf(tag),

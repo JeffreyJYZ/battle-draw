@@ -1,9 +1,13 @@
 //! The collateral proof: regenerating `unit-geometry.json` is where unintended changes hide,
-//! so the 23 brushes the kit lane did not touch must paint byte-identical loops to before.
+//! so these 23 brushes must paint byte-identical loops unless a change names them.
+//! The table now pins each brush's silhouette as it stands after both the kit
+//! transcription and the feet work (the prone Sniper boots and the standing leg
+//! taper), so a later regeneration that moves one of them fails here.
 //! The hashes are FNV-1a over the f32 bits of the rest entry loops (the painted silhouette),
-//! the rest layer loops (tags included) and each pose's entry loops, recorded from
-//! `7ec4d6d:assets/data/unit-geometry.json` before regeneration and independently
-//! recomputed from that commit's file to confirm the table.
+//! the rest layer loops (tags included) and each pose's entry loops. Eighteen were recorded
+//! from `7ec4d6d:assets/data/unit-geometry.json` before regeneration and independently
+//! recomputed from that commit's file; the five the feet work moved were re-recorded
+//! from the regenerated file on 2026-12-13 (see the table comment).
 
 use crate::visuals::tests::data::{Row, RowLayer, RowLoop, rows};
 
@@ -67,15 +71,21 @@ fn hash(row: &Row) -> u32 {
     f.0
 }
 
-/// The 23 brushes the kit lane did not touch, hashed from `7ec4d6d`'s geometry file:
-/// Soldier, Flamethrower, Sniper, Roman, Archer, Boar, Rat, Ant, Ape, Alligator, Piranha,
-/// Snake, Cheetah, Slime, Giant, Dragon, Wall, Water, Ice, Mines, Banana Peel, Barrel, Tree.
+/// The 23 brushes the kit lane did not touch, hashed from `7ec4d6d`'s geometry file, with
+/// five re-recorded on 2026-12-13 for the feet work: Soldier, Flamethrower, Roman and
+/// Archer moved only by the standing leg taper in their `foot.0`/`foot.1` layers (Roman's
+/// `roman0` to `roman4` pose layers likewise); Sniper moved by that taper and by the prone
+/// boots splitting into `foot.0`/`foot.1` pose layers. The other eighteen are unchanged
+/// since `7ec4d6d` and stay as controls, at least one per remaining category (animals and
+/// mythical brushes, terrain and props). Soldier, Flamethrower, Sniper, Roman, Archer,
+/// Boar, Rat, Ant, Ape, Alligator, Piranha, Snake, Cheetah, Slime, Giant, Dragon, Wall,
+/// Water, Ice, Mines, Banana Peel, Barrel, Tree.
 const UNTOUCHED: &[(&str, u32)] = &[
-    ("Soldier", 0x44729c0a),
-    ("Flamethrower", 0x974c23f0),
-    ("Sniper", 0xffd72e9b),
-    ("Roman", 0x46162a47),
-    ("Archer", 0xff60ba1c),
+    ("Soldier", 0x93fae975),
+    ("Flamethrower", 0x772eefff),
+    ("Sniper", 0x9d01a886),
+    ("Roman", 0x1d8d1578),
+    ("Archer", 0x6f1f1cbd),
     ("Boar", 0x69c2d7eb),
     ("Rat", 0xe0b2cbf5),
     ("Ant", 0x4c6f8044),

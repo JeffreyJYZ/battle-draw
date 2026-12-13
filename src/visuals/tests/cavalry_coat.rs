@@ -63,8 +63,9 @@ fn cavalry_rider_reads_against_its_coat() {
         same(rider, tint),
         "rider drew {rider:?}, not the tint {tint:?}"
     );
-    // On the horse's barrel, clear of chest and rider: the coat layer in HORSE, lighter.
-    let (barrel_tag, barrel) = topmost("Cavalry", [-0.55, -1.45], tint);
+    // On the horse's barrel, clear of chest, rider and saddle cloth (the cloth now covers the
+    // old sample at x -0.55): the coat layer in HORSE, lighter.
+    let (barrel_tag, barrel) = topmost("Cavalry", [-0.9, -1.45], tint);
     assert_eq!(barrel_tag, "coat", "barrel sample is not the coat layer");
     assert!(
         same(barrel, HORSE_COAT),
