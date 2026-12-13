@@ -184,3 +184,60 @@ fn a_finished_battle_lays_out_rows_and_both_actions() {
     let acts = crate::demo_rows::actions(&rows);
     assert_eq!(acts.len(), 2, "the card drew {} actions", acts.len());
 }
+
+/// The paused team scene: a started team round held mid-fight, so the pill at
+/// its team offset, the midline, both labels and the counts all draw together.
+#[test]
+fn team_paused_scene_is_mid_fight_under_the_team_pill() {
+    assert_eq!(
+        SnapState::from_str("team-paused"),
+        Some(SnapState::TeamPaused)
+    );
+    let state = snap_state(SnapState::TeamPaused);
+    assert!(state.paused, "the scene did not pause");
+    let b = state.battle.as_ref().expect("no battle in the scene");
+    assert!(matches!(b.mode, Mode::Team), "not a team round");
+    assert!(b.started, "still holding, not mid-fight");
+    assert!(!b.done, "the round already finished");
+    let alive: Vec<_> = b.world.units.iter().filter(|u| u.alive).collect();
+    let mid = app::MIDLINE_X;
+    assert!(
+        alive.iter().any(|u| u.pos.x < mid),
+        "no unit left of midline"
+    );
+    assert!(
+        alive.iter().any(|u| u.pos.x > mid),
+        "no unit right of midline"
+    );
+    assert!(
+        alive.iter().any(|u| u.pos.x < mid && u.facing.cos() > 0.0),
+        "no left unit faces right"
+    );
+    assert!(
+        alive.iter().any(|u| u.pos.x > mid && u.facing.cos() < 0.0),
+        "no right unit faces left"
+    );
+    let rows = crate::ui::dump::dump(state, (W, H));
+    for key in ["paused", "midline", "team-red", "team-blue", "counts"] {
+        assert!(
+            crate::ui::dump::row_with_key(&rows, key).is_some(),
+            "missing {key}:\n{rows:#?}"
+        );
+    }
+    for label in ["Red team", "Blue team"] {
+        assert!(
+            rows.iter().any(|r| r.contains(&format!("text={label}"))),
+            "no {label} label drawn"
+        );
+    }
+    let pill = crate::ui::dump::row_with_key(&rows, "paused").expect("paused pill");
+    assert_eq!(
+        crate::ui::dump::rect_of(pill)[1],
+        crate::battle::chrome::PAUSED_TEAMS_Y,
+        "pill not at the team offset: {pill}"
+    );
+    assert!(
+        crate::ui::dump::row_with_key(&rows, "start").is_none(),
+        "the holding Start button still shows"
+    );
+}
