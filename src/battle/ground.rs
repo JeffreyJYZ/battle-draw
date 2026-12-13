@@ -100,7 +100,9 @@ pub fn terrain_color(kind: TerrainKind) -> (f32, f32, f32) {
     match kind {
         TerrainKind::Wall => (0.55, 0.55, 0.55),
         TerrainKind::Water => (0.30, 0.55, 0.82),
-        TerrainKind::Ice => (0.87, 0.94, 0.98),
+        // Matches `terrain_ice::ICE_LAND`: darkened from the bundle's land tint so ice reads
+        // on the white field (see `terrain_ice.rs`).
+        TerrainKind::Ice => (0.74, 0.87, 0.94),
         TerrainKind::Mines => (0.376, 0.408, 0.275),
         TerrainKind::Banana => (0.98, 0.859, 0.102),
         TerrainKind::Barrel => (0.55, 0.40, 0.28),

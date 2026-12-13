@@ -11,6 +11,14 @@ use crate::sim::snapshot::SnapTerrain;
 use crate::sim::terrain_cells::TILE;
 use crate::sim::terrain_mask::{RippleView, WaterCells};
 
+/// How close two dab centres may sit, in radii sum, for the painted field to bridge them:
+/// a stroke stamps water dabs at the kind's fixed spacing (40 px, `stamp_spacing`) whatever
+/// the dab radius, so a narrow stroke's dabs never touch and each reads as its own pond. The
+/// bundle paints a capsule between successive pointer points (`paintWater`, `:9619`), one
+/// body per stroke; bridging the painted mask along the segment between close consecutive
+/// dabs reproduces that body without touching the cells the sim reads.
+pub const BRIDGE_DIST: f32 = 1.75;
+
 /// Every water row's window merged into one field on the shared lattice.
 #[derive(Clone, Debug)]
 pub struct WaterUnion {
@@ -73,6 +81,9 @@ impl WaterUnion {
                 }
             }
         }
+        bridge(
+            &windows, &mut level, &mut wet, &mut deep, x0, y0, cell, cols, rws,
+        );
         Some(Self {
             cells: WaterCells {
                 cols: cols as u16,
@@ -92,6 +103,59 @@ impl WaterUnion {
                 rows: rws,
             },
         })
+    }
+}
+
+/// Paint the capsule between consecutive close dabs into the merged mask (`paintCapsule`):
+/// a dry cell whose centre lies within the smaller dab's radius of the segment takes the
+/// mean of the two centres' depth, so the stroke reads as one body with one outline and no
+/// seam. Cells already wet keep their published values untouched.
+fn bridge(
+    windows: &[(&SnapTerrain, &WaterCells)],
+    level: &mut [f32],
+    wet: &mut [f32],
+    deep: &mut [f32],
+    x0: f32,
+    y0: f32,
+    cell: f32,
+    cols: usize,
+    rows: usize,
+) {
+    let centre =
+        |t: &SnapTerrain, ch: &[f32]| ch[cell_at(x0, y0, cell, cols, rows, [t.pos.x, t.pos.y])];
+    for pair in windows.windows(2) {
+        let (a, b) = (pair[0].0, pair[1].0);
+        let (dx, dy) = (b.pos.x - a.pos.x, b.pos.y - a.pos.y);
+        let dist = dx.hypot(dy);
+        if dist == 0.0 || dist > BRIDGE_DIST * (a.radius + b.radius) {
+            continue;
+        }
+        // The bundle stamps overlap along the stroke; our dabs sit a spacing apart, so the
+        // capsule must reach a little past the dab radius to cover the corner cells a strict
+        // radius misses (those sit ~sqrt(r^2+(cell/2)^2) from the segment).
+        let capsule = a.radius.min(b.radius) + cell * 0.5;
+        let (dl, ll) = (
+            0.5 * (centre(a, deep) + centre(b, deep)),
+            0.5 * (centre(a, level) + centre(b, level)),
+        );
+        for r in 0..rows {
+            for c in 0..cols {
+                let j = r * cols + c;
+                if wet[j] > 0.0 {
+                    continue;
+                }
+                let (px, py) = (
+                    x0 + (c as f32 + 0.5) * cell - a.pos.x,
+                    y0 + (r as f32 + 0.5) * cell - a.pos.y,
+                );
+                let s = ((px * dx + py * dy) / (dist * dist)).clamp(0.0, 1.0);
+                if (px - dx * s).hypot(py - dy * s) <= capsule {
+                    wet[j] = 1.0;
+                    deep[j] = dl;
+                    level[j] = level[j].max(ll);
+                }
+            }
+        }
     }
 }
 

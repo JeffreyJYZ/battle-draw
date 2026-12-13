@@ -48,8 +48,59 @@ pub fn draw(sh: &mut Shape, snap: &Snapshot, time: f32) {
     // (`c3e6031.pretty.js:24503-24516`), so the layer is drawn once from the merged field at the
     // first water row's place in the order; overlapping dabs cannot double-paint.
     let water = terrain_water::union(&snap.terrains);
+    // Ice dabs stamp at the same fixed spacing as water's, so a narrow stroke's sheets sit
+    // apart with a seam line at every dab edge. Close consecutive sheets bridge with a
+    // ribbon in the sheet ink (the bundle's capsule along the stroke) and drop their rim
+    // lines, which would otherwise cross the run; an isolated sheet keeps its rim.
+    let ice_rows: Vec<usize> = snap
+        .terrains
+        .iter()
+        .enumerate()
+        .filter(|(_, t)| t.kind == KIND_ICE)
+        .map(|(i, _)| i)
+        .collect();
+    let mut rim = vec![true; snap.terrains.len()];
+    let mut ribbon_next: Vec<Option<usize>> = vec![None; snap.terrains.len()];
+    let mut bridged_prev = vec![false; snap.terrains.len()];
+    for w in ice_rows.windows(2) {
+        let (a, b) = (&snap.terrains[w[0]], &snap.terrains[w[1]]);
+        let d = (b.pos.x - a.pos.x).hypot(b.pos.y - a.pos.y);
+        if d > 0.0 && d <= super::terrain_water_union::BRIDGE_DIST * (a.radius + b.radius) {
+            rim[w[0]] = false;
+            rim[w[1]] = false;
+            ribbon_next[w[0]] = Some(w[1]);
+            bridged_prev[w[1]] = true;
+        }
+    }
+    // A run's end dab exposes its mask chip as a white notch inside the sheet's own edge.
+    // Cap each end dab with a butt-ended bar in the sheet ink, from its centre out to the
+    // mask's far edge along the run, drawn under the dab fill so the chip shows ink beneath
+    // instead of canvas: the run terminates at its own edge, no tile missing.
+    let mut cap_end: Vec<Option<[f32; 2]>> = vec![None; snap.terrains.len()];
+    for &i in &ice_rows {
+        let (has_next, has_prev) = (ribbon_next[i].is_some(), bridged_prev[i]);
+        if has_next == has_prev {
+            continue;
+        }
+        let t = &snap.terrains[i];
+        let n = &snap.terrains[if has_next {
+            ribbon_next[i].expect("has next")
+        } else {
+            ice_rows[ice_rows.iter().position(|&j| j == i).expect("ice row") - 1]
+        }];
+        let (dx, dy) = (t.pos.x - n.pos.x, t.pos.y - n.pos.y);
+        let len = dx.hypot(dy).max(1e-6);
+        let dir = [dx / len, dy / len];
+        let loops = terrain_detail::mask(brush_of(t), t.pos, prop_scale(t.kind, t.radius));
+        let extent = loops
+            .iter()
+            .flatten()
+            .map(|p| (p[0] - t.pos.x) * dir[0] + (p[1] - t.pos.y) * dir[1])
+            .fold(0.0f32, f32::max);
+        cap_end[i] = Some([t.pos.x + dir[0] * extent, t.pos.y + dir[1] * extent]);
+    }
     let mut water_done = false;
-    for t in &snap.terrains {
+    for (i, t) in snap.terrains.iter().enumerate() {
         if t.kind == KIND_WATER
             && t.water.is_some()
             && let Some(u) = &water
@@ -60,11 +111,56 @@ pub fn draw(sh: &mut Shape, snap: &Snapshot, time: f32) {
             }
             continue;
         }
-        draw_one(sh, t, deep.as_ref());
+        let ribbon = ribbon_next[i].map(|j| &snap.terrains[j]);
+        draw_one(sh, t, deep.as_ref(), rim[i], ribbon, cap_end[i]);
     }
 }
 
-fn draw_one(sh: &mut Shape, t: &SnapTerrain, deep: Option<&terrain_ice::DeepGrid>) {
+/// The capsule between two bridged ice dabs: a thick line in the sheet's own ink, as wide as
+/// the dab mask is tall, so the gap paints as sheet instead of canvas.
+fn ice_ribbon(sh: &mut Shape, t: &SnapTerrain, next: &SnapTerrain, quad: f32) {
+    let loops = terrain_detail::mask(brush_of(t), t.pos, quad);
+    let (_, y0, _, y1) = terrain_detail::bbox(&loops);
+    let crack = t.ice.map_or(0.0, |s| s.crack);
+    terrain_detail::line(
+        sh,
+        &[[t.pos.x, t.pos.y], [next.pos.x, next.pos.y]],
+        (y1 - y0).max(1.0),
+        terrain_detail::rgba(terrain_ice::base_color(crack)),
+    );
+}
+
+/// A run end cap: a butt-ended bar in the sheet ink from the end dab's centre out to its
+/// mask edge (`end`), as wide as the mask is tall. Drawn under the dab fill, so the chip
+/// hole in the mask shows this ink instead of the canvas.
+fn ice_cap(sh: &mut Shape, t: &SnapTerrain, end: [f32; 2], quad: f32) {
+    let loops = terrain_detail::mask(brush_of(t), t.pos, quad);
+    let (_, y0, _, y1) = terrain_detail::bbox(&loops);
+    let half = (y1 - y0).max(1.0) * 0.5;
+    let (dx, dy) = (end[0] - t.pos.x, end[1] - t.pos.y);
+    let len = dx.hypot(dy).max(1e-6);
+    let (px, py) = (-dy / len * half, dx / len * half);
+    let crack = t.ice.map_or(0.0, |s| s.crack);
+    *sh = std::mem::take(sh).fill_path_with(
+        &Path::new().polygon(vec![
+            [t.pos.x + px, t.pos.y + py],
+            [end[0] + px, end[1] + py],
+            [end[0] - px, end[1] - py],
+            [t.pos.x - px, t.pos.y - py],
+        ]),
+        FillRule::NonZero,
+        terrain_detail::rgba(terrain_ice::base_color(crack)),
+    );
+}
+
+fn draw_one(
+    sh: &mut Shape,
+    t: &SnapTerrain,
+    deep: Option<&terrain_ice::DeepGrid>,
+    rim: bool,
+    ribbon: Option<&SnapTerrain>,
+    cap: Option<[f32; 2]>,
+) {
     let brush = brush_of(t);
     // A prop's mask is drawn at its real footprint: the masks are authored with one unit about
     // the prop's radius (`tools/geom/masks.ts`, a wall ridge ±1.15 units for a footprint of
@@ -77,8 +173,14 @@ fn draw_one(sh: &mut Shape, t: &SnapTerrain, deep: Option<&terrain_ice::DeepGrid
         KIND_WALL => terrain_wall::draw(sh, brush, t, quad),
         KIND_WATER => terrain_water::draw_fallback(sh, brush, t, quad),
         KIND_ICE => {
+            if let Some(next) = ribbon {
+                ice_ribbon(sh, t, next, quad);
+            }
+            if let Some(end) = cap {
+                ice_cap(sh, t, end, quad);
+            }
             let under = terrain_ice::underlay(deep, t);
-            terrain_ice::draw(sh, brush, t, quad, under.as_ref());
+            terrain_ice::draw(sh, brush, t, quad, under.as_ref(), rim);
         }
         _ => prop(sh, brush, t, quad),
     }
@@ -155,3 +257,11 @@ pub fn kind_of(kind: u8) -> crate::sim::terrain::TerrainKind {
 #[cfg(test)]
 #[path = "terrain_layer_tests.rs"]
 mod tests;
+
+#[cfg(test)]
+#[path = "terrain_water_ice_tests.rs"]
+mod water_ice_tests;
+
+#[cfg(test)]
+#[path = "terrain_run_ends_tests.rs"]
+mod run_ends_tests;
