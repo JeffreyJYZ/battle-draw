@@ -249,13 +249,15 @@ export const SHAPES: Shape[] = [
     comp: "horse",
     note: "SHAPE_18 is cavalryBean(rider=true): the rider is a bean at scale 0.46 about (-0.18,-2.2) (beanBody/beanFace shape 19, HAT_19 steel helm with gold plume), not the full-size wide hat. The lance is raised from (0.3,-1.78) at rot -0.62 at rest, with steel tip and gold pennant; the boot ellipse on the flank is paint inside the horse and adds no silhouette.",
     ops: [
-      add(E([0.45, -1.32], [0.6, 0.48]), "chest"),
-      add(S(0.25, E([-0.25, -1.4], [0.9, 0.4]), E([-0.8, -1.4], [0.45, 0.4])), "barrel"),
-      add(T([0.75, -1.45], [1.05, -1.85], 0.32, 0.24), "neck"),
-      add(E([1.15, -1.95], [0.36, 0.31]), "head"),
-      add(T([1.15, -1.95], [1.5, -1.85], 0.2, 0.15), "muzzle"),
+      // One `coat` tag for the whole horse: `cavalryBean` inks barrel/chest/neck/head as a single
+      // coat union (then the rider over it), so the parts march as one layer in the coat colour.
+      add(E([0.45, -1.32], [0.6, 0.48]), "coat"),
+      add(S(0.25, E([-0.25, -1.4], [0.9, 0.4]), E([-0.8, -1.4], [0.45, 0.4])), "coat"),
+      add(T([0.75, -1.45], [1.05, -1.85], 0.32, 0.24), "coat"),
+      add(E([1.15, -1.95], [0.36, 0.31]), "coat"),
+      add(T([1.15, -1.95], [1.5, -1.85], 0.2, 0.15), "coat"),
       add(U(T([0.4, -1.1], [0.35, -0.1], 0.22, 0.12), T([-0.7, -1.2], [-0.75, -0.1], 0.24, 0.12)), "legs"),
-      add(T([-1.15, -1.35], [-1.75, -1.05], 0.16, 0.06), "tail"),
+      add(T([-1.15, -1.35], [-1.75, -1.05], 0.16, 0.06), "coat"),
       // The rider: `rg = (g-rc)/0.46 + BODY_C`, rc (-0.18,-2.2); its body ellipse is BODY_R scaled,
       // carried in the body layer (the shader paints it in the unit's own `base`, as the horse is here).
       add(E([-0.18, -2.2], [0.4692, 0.5175]), "rider"),
