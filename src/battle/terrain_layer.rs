@@ -11,14 +11,22 @@
 //! its crack-level Voronoi net, lake tint and sheen (`terrain_ice.rs`). What needs a per-pixel
 //! derivative or a live noise texture is named as approximated in the module that draws its
 //! closest static form.
+//!
+//! This module is the dispatch: it walks the snapshot's footprints in order and calls each
+//! kind's drawer. The ice ribbon and its end caps live in `terrain_layer_ice.rs`; the props
+//! (their silhouettes, their mask frame and the kind mapping) in `terrain_layer_props.rs`.
 
 use crate::sim::snapshot::{SnapTerrain, Snapshot};
-use crate::sim::terrain::TerrainKind;
-use crate::visuals;
 use rune::Shape;
-use rune::shape::{FillRule, Path};
 
-use super::{terrain_detail, terrain_ice, terrain_stamps, terrain_wall, terrain_water};
+use super::{terrain_detail, terrain_ice, terrain_wall, terrain_water};
+
+#[path = "terrain_layer_ice.rs"]
+mod ice_run;
+#[path = "terrain_layer_props.rs"]
+mod props;
+
+pub use props::{kind_of, prop_scale};
 
 /// Kinds, in `SnapTerrain::kind`'s numbering (`src/sim/snapshot.rs`).
 pub const KIND_WALL: u8 = 0;
@@ -116,43 +124,6 @@ pub fn draw(sh: &mut Shape, snap: &Snapshot, time: f32) {
     }
 }
 
-/// The capsule between two bridged ice dabs: a thick line in the sheet's own ink, as wide as
-/// the dab mask is tall, so the gap paints as sheet instead of canvas.
-fn ice_ribbon(sh: &mut Shape, t: &SnapTerrain, next: &SnapTerrain, quad: f32) {
-    let loops = terrain_detail::mask(brush_of(t), t.pos, quad);
-    let (_, y0, _, y1) = terrain_detail::bbox(&loops);
-    let crack = t.ice.map_or(0.0, |s| s.crack);
-    terrain_detail::line(
-        sh,
-        &[[t.pos.x, t.pos.y], [next.pos.x, next.pos.y]],
-        (y1 - y0).max(1.0),
-        terrain_detail::rgba(terrain_ice::base_color(crack)),
-    );
-}
-
-/// A run end cap: a butt-ended bar in the sheet ink from the end dab's centre out to its
-/// mask edge (`end`), as wide as the mask is tall. Drawn under the dab fill, so the chip
-/// hole in the mask shows this ink instead of the canvas.
-fn ice_cap(sh: &mut Shape, t: &SnapTerrain, end: [f32; 2], quad: f32) {
-    let loops = terrain_detail::mask(brush_of(t), t.pos, quad);
-    let (_, y0, _, y1) = terrain_detail::bbox(&loops);
-    let half = (y1 - y0).max(1.0) * 0.5;
-    let (dx, dy) = (end[0] - t.pos.x, end[1] - t.pos.y);
-    let len = dx.hypot(dy).max(1e-6);
-    let (px, py) = (-dy / len * half, dx / len * half);
-    let crack = t.ice.map_or(0.0, |s| s.crack);
-    *sh = std::mem::take(sh).fill_path_with(
-        &Path::new().polygon(vec![
-            [t.pos.x + px, t.pos.y + py],
-            [end[0] + px, end[1] + py],
-            [end[0] - px, end[1] - py],
-            [t.pos.x - px, t.pos.y - py],
-        ]),
-        FillRule::NonZero,
-        terrain_detail::rgba(terrain_ice::base_color(crack)),
-    );
-}
-
 fn draw_one(
     sh: &mut Shape,
     t: &SnapTerrain,
@@ -174,90 +145,15 @@ fn draw_one(
         KIND_WATER => terrain_water::draw_fallback(sh, brush, t, quad),
         KIND_ICE => {
             if let Some(next) = ribbon {
-                ice_ribbon(sh, t, next, quad);
+                ice_run::ice_ribbon(sh, t, next, quad);
             }
             if let Some(end) = cap {
-                ice_cap(sh, t, end, quad);
+                ice_run::ice_cap(sh, t, end, quad);
             }
             let under = terrain_ice::underlay(deep, t);
             terrain_ice::draw(sh, brush, t, quad, under.as_ref(), rim);
         }
-        _ => prop(sh, brush, t, quad),
-    }
-}
-
-/// The frame a prop's mask is drawn at, in points across (see [`draw_one`]).
-pub fn prop_scale(kind: u8, radius: f32) -> f32 {
-    if matches!(kind_of(kind), crate::sim::terrain::TerrainKind::Mines) {
-        12.0 * radius
-    } else {
-        6.0 * radius
-    }
-}
-
-/// A destructible prop draws as its own silhouette: a mine, a peel, a barrel, a tree. Their
-/// shading is per-primitive in the shader (a mine's lid and plate, a peel's three flaps), so
-/// this is one fill in the prop's colour - two for a tree, bark under its canopy.
-fn prop(sh: &mut Shape, brush: crate::types::BrushId, t: &SnapTerrain, quad: f32) {
-    let kind = kind_of(t.kind);
-    let rgb = crate::battle::ground::terrain_color(kind);
-    if kind == TerrainKind::Tree {
-        tree(sh, brush, t, quad, rgb);
-        return;
-    }
-    // A barrel and a mine are objects, not fields: each stamp paints its own silhouette
-    // (bulge, hoops, rim; disc, plate, spikes), so a stroke of them stays a row of
-    // objects instead of merging into one band at stamp spacing.
-    match kind {
-        TerrainKind::Barrel => terrain_stamps::barrel(sh, t.pos, t.radius),
-        TerrainKind::Mines => terrain_stamps::mine(sh, t.pos, t.radius),
-        _ => visuals::draw_terrain(sh, brush, t.pos, quad, terrain_detail::tint(rgb, 1.0)),
-    }
-}
-
-/// The tree's bark, `treeBean`'s `vec3(0.45, 0.31, 0.2)` (`c3e6031.pretty.js:22213`).
-const TREE_BARK: (f32, f32, f32) = (0.45, 0.31, 0.2);
-
-/// A tree is two inks, not one green blob: its whole mask in bark, then its canopy over it in
-/// leaf. The canopy is the reference's five `smin`'d circles at the tree's drawn size
-/// (`visuals::canopy_points`, the same frame the mask uses), so one stamp reads as a tree -
-/// canopy over trunk at [`visuals::canopy_trunk_ratio`] - even where the next stamp touches it.
-fn tree(
-    sh: &mut Shape,
-    brush: crate::types::BrushId,
-    t: &SnapTerrain,
-    quad: f32,
-    leaf: (f32, f32, f32),
-) {
-    let bark = rune::Color {
-        r: TREE_BARK.0,
-        g: TREE_BARK.1,
-        b: TREE_BARK.2,
-        a: 1.0,
-    };
-    visuals::draw_terrain(sh, brush, t.pos, quad, bark);
-    let canopy = visuals::canopy_points(t.pos, quad);
-    if canopy.len() < 3 {
-        return;
-    }
-    *sh = std::mem::take(sh).fill_path_with(
-        &Path::new().polygon(canopy),
-        FillRule::EvenOdd,
-        terrain_detail::tint(leaf, 1.0),
-    );
-}
-
-/// Map a snapshot kind back onto the sim's enum, for the palette lookup.
-pub fn kind_of(kind: u8) -> crate::sim::terrain::TerrainKind {
-    use crate::sim::terrain::TerrainKind;
-    match kind {
-        0 => TerrainKind::Wall,
-        1 => TerrainKind::Water,
-        2 => TerrainKind::Ice,
-        3 => TerrainKind::Mines,
-        4 => TerrainKind::Banana,
-        5 => TerrainKind::Barrel,
-        _ => TerrainKind::Tree,
+        _ => props::prop(sh, brush, t, quad),
     }
 }
 

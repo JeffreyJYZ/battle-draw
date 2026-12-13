@@ -327,6 +327,10 @@ pub enum SnapState {
     CountsEightExpanded,
     RunningBattle,
     AudioError,
+    PaletteArmy,
+    PaletteAnimals,
+    PaletteMythical,
+    PaletteTerrain,
 }
 
 impl SnapState {
@@ -350,6 +354,10 @@ impl SnapState {
             "counts-eight-expanded" => Some(Self::CountsEightExpanded),
             "running-battle" => Some(Self::RunningBattle),
             "audio-error" => Some(Self::AudioError),
+            "palette-army" => Some(Self::PaletteArmy),
+            "palette-animals" => Some(Self::PaletteAnimals),
+            "palette-mythical" => Some(Self::PaletteMythical),
+            "palette-terrain" => Some(Self::PaletteTerrain),
             _ => None,
         }
     }
@@ -476,6 +484,26 @@ pub fn snap_state(state: SnapState) -> AppState {
             s.audio = audio;
             s
         }
+        SnapState::PaletteArmy => {
+            let mut s = AppState::headless();
+            scene_palette_army(&mut s);
+            s
+        }
+        SnapState::PaletteAnimals => {
+            let mut s = AppState::headless();
+            scene_palette_animals(&mut s);
+            s
+        }
+        SnapState::PaletteMythical => {
+            let mut s = AppState::headless();
+            scene_palette_mythical(&mut s);
+            s
+        }
+        SnapState::PaletteTerrain => {
+            let mut s = AppState::headless();
+            scene_palette_terrain(&mut s);
+            s
+        }
     }
 }
 
@@ -489,6 +517,27 @@ pub fn capture_state(state: SnapState) -> AppState {
 
 pub fn state_for_snap(state: SnapState) -> AppState {
     snap_state(state)
+}
+
+/// An editor on one palette tab, empty canvas, so a capture reads that tab's chips alone.
+fn scene_palette(s: &mut AppState, tab: usize) {
+    s.editor.open_tab(tab);
+}
+
+pub fn scene_palette_army(s: &mut AppState) {
+    scene_palette(s, 0);
+}
+
+pub fn scene_palette_animals(s: &mut AppState) {
+    scene_palette(s, 1);
+}
+
+pub fn scene_palette_mythical(s: &mut AppState) {
+    scene_palette(s, 2);
+}
+
+pub fn scene_palette_terrain(s: &mut AppState) {
+    scene_palette(s, 3);
 }
 
 pub fn scene_audio_error(s: &mut AppState) {
