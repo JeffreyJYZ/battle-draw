@@ -5023,11 +5023,3 @@ dependencies = [
  "syn 3.0.10",
  "winnow",
 ]
-
-[[patch.unused]]
-name = "naga"
-version = "30.0.1"
-
-[[patch.unused]]
-name = "wgpu-hal"
-version = "30.0.1"

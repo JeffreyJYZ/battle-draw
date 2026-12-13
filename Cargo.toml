@@ -10,6 +10,14 @@ publish = false
 # path on their own; the feature exists so a device-free build can be checked by hand.
 null-audio = []
 
+[lib]
+name = "battle_draw"
+path = "src/lib.rs"
+
+[[bin]]
+name = "battle-draw"
+path = "src/main.rs"
+
 [profile.dev]
 opt-level = 3
 
@@ -29,8 +37,6 @@ serde_json = "1"
 # `parley_engine`, and upstream fixes elsewhere). They are vendored under `vendor/` so a
 # clean checkout builds on any machine and in CI without a local Rune checkout.
 [patch.crates-io]
-wgpu-hal = { path = "vendor/wgpu-hal" }
-naga = { path = "vendor/naga" }
 winit = { path = "vendor/winit" }
 sctk-adwaita = { path = "vendor/sctk-adwaita" }
 parley_engine = { path = "vendor/parley_engine" }
