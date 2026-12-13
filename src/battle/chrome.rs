@@ -3,6 +3,7 @@
 //! All of it comes from REPORT.md §1 and the reference's `#midline`, `#team-labels` and
 //! `#controls` rules: labels at 50 pt, the paused pill at 52 or 86, and the shared 36 pt strip.
 
+use crate::ui::layout;
 use crate::ui::theme as t;
 use rune::{Color, El, el, row, text};
 
@@ -142,6 +143,71 @@ pub fn paused_pill(teams: bool, viewport: (f32, f32)) -> El {
         .color(Color::WHITE)
 }
 
+/// A quiet "back to the editor" affordance, left of the four strip icons so their count and
+/// flush-right geometry stay untouched. It calls the same path Escape does.
+pub fn back_button(viewport: (f32, f32)) -> El {
+    let p = t::palette();
+    let rects = layout::icon_rects(viewport);
+    let first = rects[0];
+    let ink = p.icon;
+    let shape = rune::Shape::new()
+        .view_box(t::ICON_SIZE, t::ICON_SIZE)
+        .stroke_svg(
+            "M10.5 4.5 L5.5 8 L10.5 11.5",
+            1.6,
+            rune::LineCap::Round,
+            ink,
+        )
+        .stroke_svg("M5.5 8 L13 8", 1.6, rune::LineCap::Round, ink);
+    el().key("back")
+        .role("button")
+        .label("Back (Esc)")
+        .size(t::ICON_BTN, t::ICON_BTN)
+        .absolute(first[0] - t::ICON_BTN - t::ICON_BTN_GAP, t::ICON_BTN_Y)
+        .center()
+        .radius(t::ICON_BTN * 0.5)
+        .fill(Color::WHITE)
+        .border(1.0, p.hairline)
+        .cursor(rune::Cursor::Pointer)
+        .on_press(|s: &mut crate::app::AppState| s.back_to_editor())
+        .child(
+            rune::canvas(shape)
+                .key("back-glyph")
+                .size(t::ICON_SIZE, t::ICON_SIZE),
+        )
+}
+
+/// One tick while paused, sitting beside the paused pill. Only drawn when the round is paused.
+pub fn step_button(teams: bool, viewport: (f32, f32)) -> El {
+    let p = t::palette();
+    let y = if teams { PAUSED_TEAMS_Y } else { PAUSED_Y };
+    let pill_x = viewport.0 * 0.5 - 34.0;
+    let ink = p.icon;
+    let shape = rune::Shape::new()
+        .view_box(t::ICON_SIZE, t::ICON_SIZE)
+        .fill_svg("M5 4.5 L9.5 8 L5 11.5 Z", ink)
+        .fill_svg("M11.5 4.5 L13 4.5 L13 11.5 L11.5 11.5 Z", ink);
+    let size = 28.0;
+    el().key("step")
+        .role("button")
+        .label("Step (.)")
+        .size(size, size)
+        .absolute(pill_x + 78.0, y + (26.0 - size) * 0.5)
+        .center()
+        .radius(size * 0.5)
+        .fill(Color::WHITE)
+        .border(1.0, p.hairline)
+        .cursor(rune::Cursor::Pointer)
+        .on_press(|s: &mut crate::app::AppState| {
+            crate::run::step_once(s);
+        })
+        .child(
+            rune::canvas(shape)
+                .key("step-glyph")
+                .size(t::ICON_SIZE, t::ICON_SIZE),
+        )
+}
+
 /// The top-right button strip over a battle.
 ///
 /// It is the editor's own strip, drawn at the same place and size, so entering a battle never
@@ -162,3 +228,7 @@ pub fn buttons(
         audio_error,
     )
 }
+
+#[cfg(test)]
+#[path = "chrome_controls_tests.rs"]
+mod tests;

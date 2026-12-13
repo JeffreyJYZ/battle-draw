@@ -100,7 +100,9 @@ pub fn render_snapshot(
     }
     if paused {
         root = root.child(chrome::paused_pill(teams, viewport));
+        root = root.child(chrome::step_button(teams, viewport));
     }
+    root = root.child(chrome::back_button(viewport));
     for button in chrome::buttons(paused, muted, viewport, audio_error) {
         root = root.child(button);
     }
