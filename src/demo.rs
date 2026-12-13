@@ -374,7 +374,11 @@ pub fn snap_state(state: SnapState) -> AppState {
                 (2, 240.0, 380.0, 430.0),
                 (2, 900.0, 1040.0, 430.0),
             ] {
-                s.editor.drawing.strokes.push(app::stroke(brush, x0, x1, y));
+                // Record through history, as a real drag commit does, so the drawn
+                // scene's undo button reads live instead of disabled.
+                let e = &mut s.editor;
+                e.history
+                    .push(&mut e.drawing, app::stroke(brush, x0, x1, y));
             }
             s
         }
@@ -512,7 +516,7 @@ pub fn scene_stats(s: &mut AppState) {
     // before the `#stats` block is laid out. Pre-render one headless frame of
     // this same state to capture Rune's own instance count, then hand the
     // state back and record it, so the block prints the frame's real figure.
-    let mut tmp = std::mem::take(s);
+    let tmp = std::mem::take(s);
     let mut rt = rune::Runtime::new(tmp, app::view, (crate::W, crate::H), rune::Env::default());
     rt.frame(1.0 / 60.0);
     let n = rt.instances.len();

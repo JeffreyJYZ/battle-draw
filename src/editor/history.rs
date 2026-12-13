@@ -44,15 +44,13 @@ impl History {
         }
     }
 
-    /// Whether an undo would change anything. Test-only today; the UI drives undo through
-    /// [`History::undo`]'s return value.
-    #[cfg(test)]
+    /// Whether an undo would change anything. The palette's undo button reads this to show
+    /// its disabled state, so it is production surface, not test-only.
     pub fn can_undo(&self) -> bool {
         !self.undo.is_empty()
     }
 
     /// Whether a redo would change anything.
-    #[cfg(test)]
     pub fn can_redo(&self) -> bool {
         !self.redo.is_empty()
     }

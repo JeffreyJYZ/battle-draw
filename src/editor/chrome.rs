@@ -28,6 +28,8 @@ pub fn layer(s: &EditorState, viewport: (f32, f32)) -> El {
             s.tab_index,
             s.selected_brush as u32,
             s.hovered_chip,
+            s.history.can_undo(),
+            s.history.can_redo(),
             s.palette_pos,
         ));
     if s.has_units() {
