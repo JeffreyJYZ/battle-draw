@@ -19,14 +19,25 @@ fn push(s: &mut AppState, brush: u32, y: f32) {
 
 #[test]
 fn editor_counts_match_spawned_counts_brush_by_brush() {
+    // Brush 0 is drawn first but spawns fewer units; brush 2 is drawn second and spawns
+    // more. Heaviest-first would put brush 2 first, first-appearance puts brush 0 first, so
+    // the two orderings disagree and a regression on either side fails instead of coinciding.
     let mut s = AppState::new();
     push(&mut s, 0, 400.0);
+    s.editor.drawing.strokes.last_mut().unwrap().width = 12.0;
     push(&mut s, 2, 500.0);
+    s.editor.drawing.strokes.last_mut().unwrap().width = 30.0;
     let editor = s.editor.unit_counts();
+    assert!(
+        editor.len() == 2 && editor[0].0 == 0 && editor[1].0 == 2 && editor[0].1 < editor[1].1,
+        "fixture must disagree with heaviest-first: {editor:?}"
+    );
 
     let mut s2 = AppState::new();
     push(&mut s2, 0, 400.0);
+    s2.editor.drawing.strokes.last_mut().unwrap().width = 12.0;
     push(&mut s2, 2, 500.0);
+    s2.editor.drawing.strokes.last_mut().unwrap().width = 30.0;
     s2.start_battle();
     let mut snap = Snapshot::default();
     snap.rebuild(&s2.battle.as_ref().unwrap().world);
