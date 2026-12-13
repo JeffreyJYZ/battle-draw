@@ -18,7 +18,7 @@ use crate::visuals;
 use rune::Shape;
 use rune::shape::{FillRule, Path};
 
-use super::{terrain_detail, terrain_ice, terrain_wall, terrain_water};
+use super::{terrain_detail, terrain_ice, terrain_stamps, terrain_wall, terrain_water};
 
 /// Kinds, in `SnapTerrain::kind`'s numbering (`src/sim/snapshot.rs`).
 pub const KIND_WALL: u8 = 0;
@@ -205,7 +205,14 @@ fn prop(sh: &mut Shape, brush: crate::types::BrushId, t: &SnapTerrain, quad: f32
         tree(sh, brush, t, quad, rgb);
         return;
     }
-    visuals::draw_terrain(sh, brush, t.pos, quad, terrain_detail::tint(rgb, 1.0));
+    // A barrel and a mine are objects, not fields: each stamp paints its own silhouette
+    // (bulge, hoops, rim; disc, plate, spikes), so a stroke of them stays a row of
+    // objects instead of merging into one band at stamp spacing.
+    match kind {
+        TerrainKind::Barrel => terrain_stamps::barrel(sh, t.pos, t.radius),
+        TerrainKind::Mines => terrain_stamps::mine(sh, t.pos, t.radius),
+        _ => visuals::draw_terrain(sh, brush, t.pos, quad, terrain_detail::tint(rgb, 1.0)),
+    }
 }
 
 /// The tree's bark, `treeBean`'s `vec3(0.45, 0.31, 0.2)` (`c3e6031.pretty.js:22213`).

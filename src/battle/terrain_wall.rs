@@ -10,9 +10,12 @@
 //! `STONE_TONE` are colour ramps, drawn as one flat face colour; the Voronoi joints are exact nets
 //! but clipped to the mask by sampling; and a joint can cross a chip, because the stone is stroked
 //! after the chipped fills where the shader computes the chips first.
+//!
+//! Split by subject: the face's course geometry is `terrain_wall_courses.rs`, the top/front
+//! edge inking is `terrain_wall_edges.rs`; this module owns the fills, flagstones and cracks.
 
 use super::terrain_chips::chips;
-use super::terrain_detail::{Poly, alpha, bbox, inside, line, mask, mix, rgba, spans_y};
+use super::terrain_detail::{Poly, alpha, line, mask, mix, rgba};
 #[cfg(test)]
 use super::terrain_net::voronoi_edges;
 use super::terrain_net::{MaskKey, voronoi_edges_cached};
@@ -27,17 +30,19 @@ pub const WALL_FILL: (f32, f32, f32) = (102.0 / 255.0, 100.0 / 255.0, 98.0 / 255
 /// `walls.frag` (`:22228`): the top is its colour lifted this much, the face this much darker.
 const TOP_LIGHT: f32 = 1.21;
 const FACE_DARK: f32 = 0.68;
-/// `WALL_HEIGHT` px: the face hangs this far below the ridge's top.
-pub const WALL_FACE_PX: f32 = 7.0;
+/// `WALL_HEIGHT` px in the shader, deepened here from 7 to 10: at a stamp's size three
+/// brick courses in 7 px read as one tick row along the foot, which is the defect this
+/// fixes; 10 px lets the courses read as courses. Decided, not extracted.
+pub const WALL_FACE_PX: f32 = 10.0;
 /// `WALL_SHADOW` px and `SHADOW` alpha: the soft shadow on the ground below.
 const WALL_SHADOW_PX: f32 = 4.0;
 const SHADOW: f32 = 0.144;
 /// `BLOCK` / `FLAG` px: the face's blocks and the top's flagstones.
 pub const BLOCK: f32 = 13.0;
 pub const FLAG: f32 = 18.0;
-/// `MORTAR` and `FLAG_JOINT`: how much darker a joint is than the stone.
-const MORTAR: f32 = 0.8;
-const FLAG_JOINT: f32 = 0.92;
+/// `FLAG_JOINT`: how much darker a flagstone joint is than the stone. The face's mortar
+/// tone lives with the courses (`terrain_wall_courses.rs`).
+const FLAG_JOINT: f32 = 0.8;
 /// `CRACK` px and `CRACK_MOST`: the crack net's cell and the most of it that shows.
 pub const CRACK: f32 = 11.0;
 const CRACK_MOST: f32 = 0.5;
@@ -51,11 +56,6 @@ pub fn damage(t: &SnapTerrain) -> f32 {
     } else {
         (1.0 - t.hp).clamp(0.0, 1.0)
     }
-}
-
-/// The ridge's underside at column `x`: the bottom of its lowest inside span.
-fn ridge_bottom(loops: &[Poly], x: f32) -> Option<f32> {
-    spans_y(loops, x).last().map(|s| s.1)
 }
 
 /// Draw one wall: shadow, face, top, then courses, flagstones and cracks.
@@ -103,69 +103,10 @@ pub fn draw(sh: &mut Shape, brush: BrushId, t: &SnapTerrain, quad: f32) {
         &face_bites,
     );
     visuals::draw_terrain_cut(sh, brush, t.pos, quad, rgba(top), &bites);
-    courses(sh, &loops, face);
+    super::terrain_wall_courses::draw_courses(sh, &loops, face);
+    super::terrain_wall_edges::edges(sh, &loops, top, face);
     flagstones(sh, &loops, top, MaskKey::of(brush, t.pos, quad, FLAG));
     cracks(sh, &loops, d, top, MaskKey::of(brush, t.pos, quad, CRACK));
-}
-
-/// The face's courses: one horizontal joint halfway down it, and block joints every `BLOCK` px,
-/// the second course staggered half a block (`walls.frag:151-156`), as polylines.
-pub(crate) fn course_lines(loops: &[Poly]) -> Vec<Poly> {
-    let (x0, _, x1, _) = bbox(loops);
-    let mut out: Vec<Poly> = Vec::new();
-    // The course line follows the ridge's underside at half the face's depth.
-    let mut run: Vec<[f32; 2]> = Vec::new();
-    let mut x = x0;
-    while x <= x1 {
-        match ridge_bottom(loops, x) {
-            Some(b) => run.push([x, b + WALL_FACE_PX * 0.5]),
-            None => {
-                if run.len() >= 2 {
-                    out.push(std::mem::take(&mut run));
-                } else {
-                    run.clear();
-                }
-            }
-        }
-        x += 1.0;
-    }
-    if run.len() >= 2 {
-        out.push(run);
-    }
-    // One vertical joint per block per course, only where the face exists: the face is the mask
-    // shifted down, so a face point is on the wall when the mask holds it `WALL_FACE_PX` up.
-    let mut k = (x0 / BLOCK).ceil();
-    while k * BLOCK <= x1 {
-        for course in 0..2 {
-            let cx = (k + course as f32 * 0.5) * BLOCK;
-            let Some(b) = ridge_bottom(loops, cx) else {
-                continue;
-            };
-            let (y0, y1) = (
-                b + course as f32 * WALL_FACE_PX * 0.5,
-                b + (course as f32 + 1.0) * WALL_FACE_PX * 0.5,
-            );
-            let mut seg: Vec<[f32; 2]> = Vec::new();
-            for s in 0..=6 {
-                let y = y0 + (y1 - y0) * s as f32 / 6.0;
-                if inside(loops, [cx, y - WALL_FACE_PX]) {
-                    seg.push([cx, y]);
-                }
-            }
-            if seg.len() >= 2 {
-                out.push(seg);
-            }
-        }
-        k += 1.0;
-    }
-    out
-}
-
-fn courses(sh: &mut Shape, loops: &[Poly], face: (f32, f32, f32)) {
-    let joint = alpha((face.0 * MORTAR, face.1 * MORTAR, face.2 * MORTAR), 1.0);
-    for seg in course_lines(loops) {
-        line(sh, &seg, 1.0, joint);
-    }
 }
 
 /// The top's flagstones: the Voronoi joint net at `FLAG` px, faint over the stone.

@@ -16,7 +16,10 @@ mod terrain_ice;
 mod terrain_ice_sheen;
 mod terrain_net;
 mod terrain_ripple;
+mod terrain_stamps;
 mod terrain_wall;
+mod terrain_wall_courses;
+mod terrain_wall_edges;
 mod terrain_water;
 mod terrain_water_union;
 
