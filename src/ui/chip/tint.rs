@@ -1,11 +1,12 @@
-//! Chip tint maths: the brush's hue at the reference's saturation and lightness, in linear.
+//! Chip tint maths: the brush's hue and scaled saturation at the shared lightness, in linear.
 //!
-//! Hue, saturation and lightness are the axes that matter here: keeping the hue and fixing the
-//! other two is what makes each chip read as its brush while the row stays one family.
+//! Hue and saturation come from the brush, scaled rather than replaced, so a near-neutral brush
+//! stays near-neutral instead of repainting at full palette saturation. Lightness stays the one
+//! shared value, so the row still reads as one family.
 
 use rune::Color;
 
-/// HSL saturation the tile is drawn at. HSL and painted saturation differ: at [`TINT_VALUE`]
+/// Cap on the painted HSL saturation. HSL and painted saturation differ: at [`TINT_VALUE`]
 /// this renders as [`TINT_SATURATION_PAINTED`], the reference's own ink saturation.
 ///
 /// Measured from `docs/research/screens/05-battle-drawing.png`, the eight Army tiles: the
@@ -13,10 +14,17 @@ use rune::Color;
 /// 90th percentile of 0.550, and the per-chip dominant colour averages 0.360. A flat silhouette
 /// adopts the paint-core 0.550: at the mean it reproduced the washed-out tile the capture
 /// rejected, because one uniform fill has none of the reference's bright fills to carry it.
+/// The cap is that paint-core value, reached only by a fully saturated brush; it is not a floor.
 pub const TINT_SATURATION_HSL: f32 = 0.6189;
-/// What that renders as when measured `(max - min) / max` on the painted sRGB bytes.
+/// What the cap renders as when measured `(max - min) / max` on the painted sRGB bytes.
 #[cfg(test)]
 pub const TINT_SATURATION_PAINTED: f32 = 0.55;
+/// Scale from a brush's own HSL saturation to the painted one, capped at
+/// [`TINT_SATURATION_HSL`]. Derived from the saturated anchors: Soldier's colour
+/// `(58, 110, 216)` has HSL saturation 0.669 and maps to the cap (0.6189 / 0.669), and Roman's
+/// 0.651 lands just under it. A near-neutral brush therefore stays near-neutral: Ape's 0.054
+/// paints at 0.050 instead of the old flat 0.619.
+pub const TINT_SATURATION_SCALE: f32 = 0.9244;
 /// Lightness of the reference tile: a tint on white, not a filled swatch.
 pub const TINT_VALUE: f32 = 0.62;
 
@@ -47,17 +55,24 @@ pub fn saturation(rgb: (f32, f32, f32)) -> f32 {
     if max <= 0.0 { 0.0 } else { (max - min) / max }
 }
 
-/// The brush's hue pulled to `TINT_SATURATION_HSL` and set to a light value, in sRGB, then
+/// The brush's hue and scaled saturation, set to the shared light value, in sRGB, then
 /// converted to the linear colour the renderer wants.
 pub fn tint(brush_color: (f32, f32, f32)) -> Color {
-    let (h, _, _) = rgb_to_hsl(brush_color);
-    let (r, g, b) = hsl_to_rgb((h, TINT_SATURATION_HSL, TINT_VALUE));
+    let (h, s, _) = rgb_to_hsl(brush_color);
+    let painted = (s * TINT_SATURATION_SCALE).min(TINT_SATURATION_HSL);
+    let (r, g, b) = hsl_to_rgb((h, painted, TINT_VALUE));
     Color {
         r: srgb_to_linear(r.clamp(0.0, 1.0)),
         g: srgb_to_linear(g.clamp(0.0, 1.0)),
         b: srgb_to_linear(b.clamp(0.0, 1.0)),
         a: 1.0,
     }
+}
+
+/// A brush colour's own HSL saturation, for telling colourful brushes from near-neutral ones.
+#[cfg(test)]
+pub fn hsl_saturation(rgb: (f32, f32, f32)) -> f32 {
+    rgb_to_hsl(rgb).1
 }
 
 /// The tint as an sRGB triple, for asserting saturation on the painted bytes.
