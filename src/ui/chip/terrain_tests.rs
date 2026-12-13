@@ -87,11 +87,56 @@ fn mines_is_an_olive_disc_with_a_red_centre() {
     assert!(red, "no red centre fill near the middle of the mine");
 }
 
+/// Height/width of the reference peel's ink bbox in `ref-04-terrain.png`:
+/// 125 px tall (stem top to fallen-flap bottom) by 150 px wide (leftmost
+/// fallen tip to rightmost fallen tip), pale ground shadow excluded.
+const REF_PEEL_HW: f32 = 125.0 / 150.0;
+
+/// Edge-connected (4-neighbour) painted components in a raster grid.
+/// 4-connectivity, not 8: a corner-only touch is not a visible join at
+/// chip size, so one body must connect edge to edge.
+fn components(grid: &[Option<Rgb>], w: usize, h: usize) -> usize {
+    let mut seen = vec![false; w * h];
+    let mut n = 0;
+    for start in 0..w * h {
+        if grid[start].is_none() || seen[start] {
+            continue;
+        }
+        n += 1;
+        let mut stack = vec![start];
+        seen[start] = true;
+        while let Some(i) = stack.pop() {
+            let (x, y) = (i % w, i / w);
+            for (nx, ny) in [
+                (x.wrapping_sub(1), y),
+                (x + 1, y),
+                (x, y.wrapping_sub(1)),
+                (x, y + 1),
+            ] {
+                if nx < w && ny < h {
+                    let j = ny * w + nx;
+                    if grid[j].is_some() && !seen[j] {
+                        seen[j] = true;
+                        stack.push(j);
+                    }
+                }
+            }
+        }
+    }
+    n
+}
+
 #[test]
-fn banana_is_a_wide_yellow_peel() {
+fn banana_is_one_yellow_body_at_the_reference_ratio() {
     let g = chip_grid("Banana Peel");
     let (_, _, bw, bh) = bbox(&g, TILE.0 as usize, TILE.1 as usize);
-    assert!(bw > 1.25 * bh, "peel {bw}x{bh} does not sprawl");
+    let ratio = bh / bw;
+    assert!(
+        (ratio - REF_PEEL_HW).abs() < 0.12,
+        "peel {bw}x{bh} h/w {ratio:.3} is not the reference {REF_PEEL_HW:.3}"
+    );
+    let bodies = components(&g, TILE.0 as usize, TILE.1 as usize);
+    assert_eq!(bodies, 1, "peel paints {bodies} disconnected bodies");
     let yellow = count(&g, |c| c.0 > 0.8 && c.1 > 0.65 && c.2 < 0.45);
     assert!(yellow > 60, "peel has only {yellow} yellow pixels");
 }

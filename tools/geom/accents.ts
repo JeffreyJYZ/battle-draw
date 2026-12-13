@@ -71,6 +71,7 @@ const GRENADIER_HELMET = [0.184, 0.227, 0.173] as [number, number, number]; // :
 const BANDOLIER = [0.45, 0.3, 0.16] as [number, number, number]; // :20297
 const BOMB = [0.13, 0.13, 0.15] as [number, number, number]; // :20303
 const GOLD_PLUME = [0.95, 0.74, 0.22] as [number, number, number]; // :20381
+const HORSE_COAT = [0.88, 0.84, 0.78] as [number, number, number]; // :20369 HORSE, the cavalry mount's coat
 const NINJA_GRIP = hex(40, 34, 44); // :20411
 const MAGE_ORB = [0.55, 0.95, 1.0] as [number, number, number]; // beanWeapon 21 default orb (spell 0)
 const HOOD = [0.36, 0.56, 0.33] as [number, number, number]; // :20309
@@ -137,7 +138,12 @@ export const ACCENTS: Record<string, Record<string, Accent>> = {
 		bow: A(LIGHT_WOOD, STAGE.weapon),
 	},
 	Cavalry: {
-		foot: A(ROMAN_BOOTS, STAGE.feet), // hooves, MANE-dark in the shader; nearest palette row
+		// The mount's coat is HORSE (`cavalryBean`'s `coat`, :22213), not the unit tint the rider
+		// wears: the horse's parts share one `coat` tag in `shapes.ts` (the shader inks them as a
+		// single union), so the torso reads against the barrel and the head against the background.
+		coat: A(HORSE_COAT, STAGE.body),
+		"leg.0": A(HORSE_COAT, STAGE.feet), // horseLeg's leg fill is the coat; MANE is only its hoof paint
+		"leg.1": A(HORSE_COAT, STAGE.feet),
 		"rider.eye": A(IVORY, STAGE.eye), // beanFace shape 19, scaled 0.46
 		"rider.pupil": A(INK, STAGE.pupil),
 		"rider.helmet": A(STEEL, STAGE.head), // HAT_19

@@ -5,32 +5,76 @@ use super::geo::{INK, curve, ellipse, fill, ink_w, rounded_rect, stroke};
 use rune::Shape;
 
 pub(super) fn banana(sh: &mut Shape, b: (f32, f32, f32)) {
-    let w = (b.2 * 0.105).clamp(1.2, 4.0);
-    let yellow = (0.95, 0.82, 0.23);
-    // The two fallen peels lie flat and wide; the upright peel is narrower and curls at the tip.
-    let fallen = [
-        curve([0.54, 0.62], [0.70, 0.70], [0.92, 0.70], 10),
-        curve([0.46, 0.62], [0.26, 0.69], [0.08, 0.77], 10),
-        curve([0.48, 0.60], [0.34, 0.55], [0.21, 0.58], 8),
+    // One filled silhouette traced from the reference peel (bbox 150x125 in
+    // `ref-04-terrain.png`): stem at top, thick upright body, a small flap
+    // sticking left midway, and the two fallen flaps at the base, left-down
+    // and right-flat. Mapped into the art box scaled 0.86 wide by 0.70 tall,
+    // so the painted height/width stays at the reference ratio.
+    let m = |p: Pt| [0.07 + p[0] * 0.86, 0.16 + p[1] * 0.70];
+    let raw: [Pt; 21] = [
+        [0.28, 0.04],
+        [0.37, 0.02],
+        [0.41, 0.07],
+        [0.40, 0.13],
+        [0.49, 0.22],
+        [0.54, 0.42],
+        [0.58, 0.60],
+        [0.68, 0.67],
+        [0.96, 0.73],
+        [0.995, 0.77],
+        [0.90, 0.80],
+        [0.46, 0.79],
+        [0.34, 0.98],
+        [0.08, 0.97],
+        [0.01, 0.92],
+        [0.06, 0.87],
+        [0.27, 0.68],
+        [0.27, 0.60],
+        [0.06, 0.59],
+        [0.03, 0.52],
+        [0.27, 0.47],
     ];
-    let upright = curve([0.50, 0.58], [0.44, 0.34], [0.57, 0.20], 10);
-    for p in fallen.iter().chain([&upright]) {
-        let pw = if p.len() > 9 && std::ptr::eq(p, &upright) {
-            w * 0.7
-        } else {
-            w
-        };
-        stroke(sh, b, p, false, pw + ink_w(b) * 1.1, INK);
-        stroke(sh, b, p, false, pw, yellow);
-    }
+    // Continue up the body's left edge from the middle flap back to the stem.
+    let mut body: Vec<Pt> = raw.iter().map(|&p| m(p)).collect();
+    body.push(m([0.28, 0.24]));
+    body.push(m([0.29, 0.10]));
+    fill(sh, b, &body, (0.95, 0.86, 0.23));
+    stroke(sh, b, &body, true, ink_w(b), INK);
+    let on = |pts: &[Pt]| -> Vec<Pt> { pts.iter().map(|&p| m(p)).collect() };
+    let thin = (b.2 * 0.045).clamp(0.7, 2.0);
+    // Olive shade down the shaded right side of the upright body.
+    let shade = curve([0.47, 0.27], [0.51, 0.44], [0.53, 0.61], 10);
+    stroke(sh, b, &on(&shade), false, thin * 1.5, (0.58, 0.53, 0.27));
+    // Pale inner rind along the body's left edge.
+    let rind = curve([0.33, 0.30], [0.31, 0.48], [0.33, 0.65], 8);
+    stroke(sh, b, &on(&rind), false, thin, (0.90, 0.86, 0.66));
+    // Stem centreline, brown against the yellow shoulder it grows from,
+    // with a dark cap on the knobbed tip.
     stroke(
         sh,
         b,
-        &[[0.54, 0.27], [0.58, 0.20]],
+        &on(&[[0.33, 0.05], [0.37, 0.10], [0.41, 0.19]]),
         false,
-        w * 0.55,
+        thin,
         (0.42, 0.32, 0.16),
     );
+    stroke(
+        sh,
+        b,
+        &on(&[[0.31, 0.04], [0.38, 0.03]]),
+        false,
+        thin * 0.9,
+        INK,
+    );
+    // Dark underside of the right-hand fallen flap.
+    let under = curve([0.64, 0.71], [0.81, 0.75], [0.94, 0.77], 8);
+    stroke(sh, b, &on(&under), false, thin * 1.2, (0.58, 0.53, 0.27));
+    // Centreline of the small leftward flap.
+    let mid = curve([0.26, 0.53], [0.17, 0.53], [0.09, 0.55], 6);
+    stroke(sh, b, &on(&mid), false, thin * 0.8, INK);
+    // Pale centreline of the bottom-left fallen flap.
+    let fallen = curve([0.36, 0.89], [0.20, 0.93], [0.09, 0.94], 6);
+    stroke(sh, b, &on(&fallen), false, thin, (0.90, 0.86, 0.66));
 }
 
 pub(super) fn barrel(sh: &mut Shape, b: (f32, f32, f32)) {
