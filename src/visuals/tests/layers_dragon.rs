@@ -152,9 +152,11 @@ fn the_folded_wing_widens_the_resting_silhouette_over_the_back() {
 #[test]
 fn the_wing_leaves_one_brush_per_category_unchanged() {
     // Painted extents measured before the folded wing was drawn, at this fixture's spot and
-    // scale: Soldier (Army), Boar (Animals), Giant (Mythical) and Wall (Terrain).
+    // scale: Soldier (Army), Boar (Animals), Giant (Mythical) and Wall (Terrain). Soldier's
+    // bottom edge moved 0.0026 when standing units gained legs into their boots; the other
+    // three are unchanged since they were first pinned.
     let pinned = [
-        (0u32, (395.17007, 389.0072, 406.97537, 400.08624)),
+        (0u32, (395.17007, 389.0072, 406.97537, 400.08362)),
         (8, (393.41333, 389.82013, 407.62405, 400.07593)),
         (19, (395.23636, 387.95377, 404.94, 400.5409)),
         (22, (394.58377, 395.66666, 405.41623, 400.0)),
