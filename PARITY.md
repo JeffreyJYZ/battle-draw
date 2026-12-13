@@ -11,11 +11,11 @@ Status: **match** behaviour agrees; **differs** present but divergent; **missing
 | Status | Count |
 |---|---|
 | match | 90 |
-| differs | 18 |
+| differs | 19 |
 | missing | 1 |
 | invented | 2 |
 
-111 rows. Of the 19 differs or missing rows, the buckets are: accepted divergence 8, accepted by the feature-complete rule 11, open 0 (section 3).
+112 rows. Of the 20 differs or missing rows, the buckets are: accepted divergence 8, accepted by the feature-complete rule 11, deliberate additions 1, open 0 (section 3).
 
 ## 2. Feature parity
 
@@ -46,7 +46,7 @@ Status: **match** behaviour agrees; **differs** present but divergent; **missing
 | 23 | Necromancer evade hop | match | `sim/necromancer.rs:100-115`, `necromancer_seek.rs:45-100` | `c3:18376-18634` | ten directions, shared 6 s, puffs and Teleport |
 | 24 | Height axis, toss, gravity, damage | match | `sim/toss.rs:32-130`, `step.rs:30-43` | `c3:11267-11374`, `:17029-17034` | 900 gravity, exact landing sound and puff gate |
 | 25 | Airborne excluded from ground hits | match | `sim/attack.rs:16-19`, `combat.rs:99-105` | `c3:11322` | skipped by melee, projectile, terrain |
-| 26 | Holding gate + red Start pill | match | `app.rs:92-109`, `battle/chrome.rs:52-75` | `c3:10410-10446` | team mode only |
+| 26 | Holding gate + red Start pill | match | `app.rs:92-109`, `battle/chrome.rs:52-75` | `c3:10410-10446` | the hold is team mode only: a normal round is already running when its units appear, a team round is held at the midline until Start releases it |
 | 27 | 60 Hz clock, dt cap, catch-up | match | `sim/clock.rs:17-37` | `c3` loop `h.a` | 1/60, 0.25, 4 |
 | 28 | Movement accel/decel/turn/mass | match | `sim/motion.rs:67-146` | `c3:17100-17175` | sqrt(mass) scaling |
 | 29 | Team split at midline | match | `app_geometry.rs`, `app.rs:124` | `c3:9581`, `:9684` | centroid x vs mid |
@@ -132,6 +132,7 @@ Status: **match** behaviour agrees; **differs** present but divergent; **missing
 | 106 | Field placement search | match | `sim/spawn_place.rs:1-159`, `sim/spawn.rs`, `sim/battle_setup.rs` | `c3:8830-8845`, `:8914-8928` | every stamp tries six jittered points, rejects one in a drawn wall, and scores the rest by `clearance = min((1.5*spacing)², nearest²)`, keeping the best; a stamp whose every try is solid is dropped and counted. `clearance` never rejects a non-solid try, so crowding moves a body instead of dropping it: the dense `6561`/`13122` fixtures keep their counts, a wall across a stroke drops 10 of 59, and terrain is built before units so the second army avoids the first. The prop rule (`:8836-8840`) is dormant, because no drawable unit carries `prop` |
 | 107 | Result team row counts pushed to the right edge | match | `ui/result_teams.rs:132-137` | `1b` module 2201 CSS `.report-unit-counts{margin-left:auto}` | the counts span carries `margin-left:auto` (CSS) and the row is a flex row with `gap:8`, so `from → to` sits at the panel's right edge; the same rule applies to the `.report-unit-counts b` tabular figures |
 | 108 | Result team row draws the unit's icon before the name | match | `ui/result_teams.rs:99-121` | `1b` module 2201 CSS `.report-unit .unit-icon{flex:none;height:22px;margin:-2px -4px;width:28px}` and render `Et.h(brush, Et.a)` in a `28x22` slot | a 28x22 slot with -4/-2 px margins holds a 20x20 canvas painted via `chip::sprite_shape`; the slot is empty for the Total row (brush == u32::MAX), matching the reference's empty span |
+| 109 | Editor Start pill | differs | `editor/chrome.rs:32-74` | none on the drawing screen (the reference reaches the fight by Enter) | deliberate: a drawing with units always shows a red START above the palette, because a player who was never told the key had no visible way to begin. The pill reuses the battle's `START_W/H/BOTTOM` and calls `start_battle`, so both screens share one control shape |
 
 ## 3. Buckets for the differs and missing rows
 
@@ -153,6 +154,7 @@ Status: **match** behaviour agrees; **differs** present but divergent; **missing
 | 88 | differs | accepted by the rule | all five channels are drawn from the same `at()` values; only the shader's jaw cut and rebuilt tail/head chain are approximated by fills and a bend |
 | 93 | differs | accepted by the rule | shader-exact pixels: the shadow's radial falloff has no Shape primitive (linear gradients only), so four flat ellipses stand in at the measured extent, and the mark is present under every body |
 | 95 | differs | accepted by the rule | the card keeps every row and tile and fits 1280x720; the 20-point plot cap and the 4/2-point gap trims are surfacing, not a missing feature, and the reference's own answer is a scrollbar |
+| 109 | differs | deliberate addition | a visible START on the drawing screen, because the reference reaches the fight by Enter alone and a player who was not told had no way to discover it |
 
 **Open: none** - the open list is empty.
 
