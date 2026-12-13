@@ -1,10 +1,6 @@
-//! The water layer's shared field: every water row's window merged once onto one lattice.
-//!
-//! `water.frag` samples ONE mask texture over the whole battle and draws it on one quad
-//! (`c3e6031.pretty.js:24503-24516`), so two overlapping dabs are one pond painted once. The
-//! snapshot publishes a window per footprint (`WaterCells`), and every window is cut from the
-//! same `WaterField` (`src/sim/terrain_mask_field.rs`), so merging the windows recovers that
-//! field: a cell covered twice carries the same value twice and is drawn once.
+//! The water layer's shared field: every water row merged once onto one lattice.
+//! `water.frag` samples ONE mask over the battle (`c3e6031.pretty.js:24503-24516`), so
+//! overlapping dabs are one pond painted once; merging the per-footprint windows recovers it.
 
 use super::terrain_cells::{Lattice, cover};
 use crate::sim::snapshot::SnapTerrain;
@@ -12,23 +8,16 @@ use crate::sim::terrain_cells::TILE;
 use crate::sim::terrain_mask::{RippleView, WaterCells};
 
 /// How close two dab centres may sit, in radii sum, for the painted field to bridge them:
-/// a stroke stamps water dabs at the kind's fixed spacing (40 px, `stamp_spacing`) whatever
-/// the dab radius, so a narrow stroke's dabs never touch and each reads as its own pond. The
-/// bundle paints a capsule between successive pointer points (`paintWater`, `:9619`), one
-/// body per stroke; bridging the painted mask along the segment between close consecutive
-/// dabs reproduces that body without touching the cells the sim reads.
+/// dabs stamp at fixed 40 px spacing whatever the radius, so narrow dabs never touch; the
+/// bundle paints a capsule between pointer points (`paintWater`, `:9619`), reproduced here.
 pub const BRIDGE_DIST: f32 = 1.75;
 
 /// Every water row's window merged into one field on the shared lattice.
 #[derive(Clone, Debug)]
 pub struct WaterUnion {
-    /// The merged channels, its ripple window merged from every row's.
     pub cells: WaterCells,
-    /// The lattice the merged cells sit on, anchored like the sim's own grid.
     pub lat: Lattice,
 }
-
-/// The cell of `lat` holding the world point `p`, clamped onto the grid.
 fn cell_at(x0: f32, y0: f32, cell: f32, cols: usize, rows: usize, p: [f32; 2]) -> usize {
     let c = (((p[0] - x0) / cell).floor() as isize).clamp(0, cols as isize - 1) as usize;
     let r = (((p[1] - y0) / cell).floor() as isize).clamp(0, rows as isize - 1) as usize;
@@ -36,7 +25,6 @@ fn cell_at(x0: f32, y0: f32, cell: f32, cols: usize, rows: usize, p: [f32; 2]) -
 }
 
 impl WaterUnion {
-    /// Merge every published water window in `rows`; `None` when none carries cells.
     pub fn of(rows: &[SnapTerrain]) -> Option<Self> {
         let windows: Vec<(&SnapTerrain, &WaterCells)> = rows
             .iter()
@@ -107,9 +95,9 @@ impl WaterUnion {
 }
 
 /// Paint the capsule between consecutive close dabs into the merged mask (`paintCapsule`):
-/// a dry cell whose centre lies within the smaller dab's radius of the segment takes the
-/// mean of the two centres' depth, so the stroke reads as one body with one outline and no
-/// seam. Cells already wet keep their published values untouched.
+/// a cell within the smaller dab's radius of the segment takes a floor from the centres'
+/// values, scaled by its distance inside the capsule edge (edge cells are shore cells:
+/// thin wet, not deep); flooding at centre values painted a solid bar at every joint.
 fn bridge(
     windows: &[(&SnapTerrain, &WaterCells)],
     level: &mut [f32],
@@ -130,9 +118,7 @@ fn bridge(
         if dist == 0.0 || dist > BRIDGE_DIST * (a.radius + b.radius) {
             continue;
         }
-        // The bundle stamps overlap along the stroke; our dabs sit a spacing apart, so the
-        // capsule must reach a little past the dab radius to cover the corner cells a strict
-        // radius misses (those sit ~sqrt(r^2+(cell/2)^2) from the segment).
+        // Past the dab radius by half a cell, to cover corner cells a strict radius misses.
         let capsule = a.radius.min(b.radius) + cell * 0.5;
         let (dl, ll) = (
             0.5 * (centre(a, deep) + centre(b, deep)),
@@ -141,26 +127,26 @@ fn bridge(
         for r in 0..rows {
             for c in 0..cols {
                 let j = r * cols + c;
-                if wet[j] > 0.0 {
-                    continue;
-                }
                 let (px, py) = (
                     x0 + (c as f32 + 0.5) * cell - a.pos.x,
                     y0 + (r as f32 + 0.5) * cell - a.pos.y,
                 );
                 let s = ((px * dx + py * dy) / (dist * dist)).clamp(0.0, 1.0);
-                if (px - dx * s).hypot(py - dy * s) <= capsule {
-                    wet[j] = 1.0;
-                    deep[j] = dl;
-                    level[j] = level[j].max(ll);
+                let d = (px - dx * s).hypot(py - dy * s);
+                if d <= capsule {
+                    // Shore distance inside the capsule, in cells: wet softens in over the
+                    // first cell or two, deep only past a cell and a half.
+                    let shore = (capsule - d) / cell;
+                    wet[j] = wet[j].max((0.25 + 0.375 * shore).clamp(0.0, 1.0));
+                    deep[j] = deep[j].max(dl * ((shore - 1.0) / 2.0).clamp(0.0, 1.0));
+                    level[j] = level[j].max(ll * (shore / 2.5).clamp(0.0, 1.0));
                 }
             }
         }
     }
 }
 
-/// Every row's ripple window merged into one: all of them read the same height field, so a
-/// cell two windows share carries one height, and the union covers the whole water body.
+/// Every row's ripple window merged into one (all read the same height field).
 fn merge_ripple(rows: &[(&SnapTerrain, &WaterCells)]) -> Option<RippleView> {
     let first = rows.iter().find_map(|(_, w)| w.ripple.as_ref())?;
     let cell = first.cell;
@@ -208,3 +194,7 @@ fn merge_ripple(rows: &[(&SnapTerrain, &WaterCells)]) -> Option<RippleView> {
 #[cfg(test)]
 #[path = "terrain_water_union_tests.rs"]
 mod tests;
+
+#[cfg(test)]
+#[path = "terrain_water_union_long_tests.rs"]
+mod long_tests;
