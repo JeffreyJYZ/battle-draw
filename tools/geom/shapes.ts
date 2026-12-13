@@ -293,19 +293,28 @@ export const SHAPES: Shape[] = [
         add(C([-0.86, -2.0], 0.14), "headband.knot"),
         add(U(T([-0.85, -2.02], [-1.75, -1.86], 0.12, 0.05), T([-0.85, -1.98], [-1.55, -1.62], 0.11, 0.05)), "headband.tails"),
         // `beanWeapon` shape 46 at rest: pivot HAND-(0.05,0.05), angle -0.75, `w = rot(g-pivot, -0.75)`.
-        // Grip -0.5..0.04, guard ellipse at w (0.1,0), blade 0.14..1.85 curved by `0.07*x^2/3` in w.y.
+        // Grip -0.5..0.04 (r 0.095, `NINJA_GRIP * 0.6` in accents.ts); the inner grip paint
+        // -0.47..0.02 (r 0.05) rides the guard layer, lighter gunmetal over the darkened grip,
+        // because the Ninja sits at MAX_LAYERS 15 and the stripe gets no layer of its own.
+        // Guard ellipse at w (0.1,0): the reference (0.06,0.2) is 1.04x3.45 px at unit scale in
+        // gunmetal on the ninja's dark tint and does not read there, so (0.08,0.26) here; recorded
+        // divergence, see docs/reports/2026-12-13-katana.md.
+        // Blade: constant half-width 0.075 from w 0.14 to the tip wedge at 1.85 (the reference SDF),
+        // curved by `0.07*x^2/3` in w.y and carried as two segments; the old taper to 0.055 at the
+        // joint was narrower than the reference and washed out past the body edge.
         add(T([0.1342, -0.5042], [0.5293, -0.8723], 0.095, 0.095), "katana.grip"),
+        add(T([0.1561, -0.5247], [0.5147, -0.8586], 0.05, 0.05), "katana.guard"),
         add(
-          { k: "rot", ang: -0.75, c: [0.5732, -0.9132], p: E([0.5732, -0.9132], [0.06, 0.2]) },
+          { k: "rot", ang: -0.75, c: [0.5732, -0.9132], p: E([0.5732, -0.9132], [0.08, 0.26]) },
           "katana.guard",
         ),
-        add(T([0.6027, -0.9401], [1.2476, -1.5096], 0.075, 0.055), "katana.blade"),
-        add(T([1.2476, -1.5096], [1.9081, -2.0476], 0.055, 0.012), "katana.blade"),
+        add(T([0.6027, -0.9401], [1.7515, -1.9199], 0.075, 0.075), "katana.blade"),
+        add(T([1.7515, -1.9199], [1.9081, -2.0476], 0.075, 0.012), "katana.blade"),
       ],
       "bean+ninja",
     ),
     name: "Ninja",
-    note: "The verdict says no hat branch for shape 7; that is wrong. SHAPE_46 (ninja) has HAT_46: a headband `max(sdEllipse(g-BODY_C, BODY_R), abs(g.y+2.02+0.06*g.x)-0.12)` plus two tapered tails and a knot at (-0.86,-2.0) r 0.14. The mask is SHAPE_46's own `sdBox(face-(0.3,EYE_Y), (0.62,0.17))`, and the sash is beanBody shape 46 (`max(inner, abs(q.y-0.3)-0.11)`). The katana is beanWeapon shape 46 held low and forward at rest (-0.75 about the hand).",
+    note: "The verdict says no hat branch for shape 7; that is wrong. SHAPE_46 (ninja) has HAT_46: a headband `max(sdEllipse(g-BODY_C, BODY_R), abs(g.y+2.02+0.06*g.x)-0.12)` plus two tapered tails and a knot at (-0.86,-2.0) r 0.14. The mask is SHAPE_46's own `sdBox(face-(0.3,EYE_Y), (0.62,0.17))`, and the sash is beanBody shape 46 (`max(inner, abs(q.y-0.3)-0.11)`). The katana is beanWeapon shape 46 held low and forward at rest (-0.75 about the hand), its blade at the reference's constant 0.075 half-width; the guard is enlarged past the reference ellipse (0.08,0.26) and the grip darkened to the reference's *0.6 outer paint with its inner stripe riding the guard layer, all at MAX_LAYERS 15 (see docs/reports/2026-12-13-katana.md).",
   },
   {
     name: "Boar",
