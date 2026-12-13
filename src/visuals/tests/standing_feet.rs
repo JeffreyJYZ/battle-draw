@@ -213,9 +213,10 @@ fn standing_boots_keep_their_colour() {
 #[test]
 fn standing_feet_leave_rest_areas_unchanged() {
     // The join rides inside the boot layers; the rest silhouettes (entry loops) do not move.
+    // Soldier and Sniper pins include the 2026-12-13 rifle arm, which does protrude.
     for (name, area) in [
-        ("Soldier", 4.3868f32),
-        ("Sniper", 4.6479),
+        ("Soldier", 4.4733f32),
+        ("Sniper", 4.7668),
         ("Roman", 5.5386),
         ("Mage", 5.4437),
     ] {

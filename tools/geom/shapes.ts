@@ -86,6 +86,12 @@ const NECRO_HOOD = S(
 );
 /** `beanHeadgear` shape 21: a tall crooked cone with a wide brim. */
 const MAGE_HAT = U(T([0, -1.98], [-0.5, -3.2], 0.82, 0.05), E([0, -1.94], [1.45, 0.27]));
+/** A holding forearm: from inside the body to a hand under the weapon's grip, tagged `arm` with no
+/// accent, so it folds into the body layer (no new layer or loop against MAX_OPS/MAX_LAYERS) and
+/// paints in the body's own tint. The reference rigs no arm for a carried weapon — `beanWeapon`
+/// pivots the weapon at HAND (0.55,-0.795), inside the bean — so this is a deliberate divergence:
+/// the part of the weapon outside the body silhouette needs something under it. */
+const arm = (a: [number, number], b: [number, number]): Op => add(T(a, b, 0.17, 0.115), "arm");
 /** `beanBody` shape 8: the bandolier, clear of the mouth. */
 const BANDOLIER = T([-1.1, -1.665], [1.1, -0.145], 0.14, 0.14);
 /** `beanBody` shape 46: a ninja's sash, wrapped twice. */
@@ -167,6 +173,7 @@ export const SHAPES: Shape[] = [
       [
         add(HELMET, "helmet"),
         add(HELMET_BRIM, "helmet.brim"),
+        arm([0.12, -0.95], [1.24, -0.56]), // hand under the rifle's fore-end
         add(T([0.3, -0.62], [1.55, -0.78], 0.075, 0.06), "rifle"),
       ],
       "bean+soldierHelmet",
@@ -192,6 +199,7 @@ export const SHAPES: Shape[] = [
       [
         add(HAT_BRIM, "hat.brim"),
         add(HAT_CROWN, "hat.crown"),
+        arm([0.12, -0.95], [1.38, -0.56]), // hand under the rifle's fore-end
         add(T([-0.6, -0.66], [1.85, -0.74], 0.06, 0.045), "rifle"),
       ],
       "bean+wideHat",
@@ -204,6 +212,7 @@ export const SHAPES: Shape[] = [
       [
         add(ROMAN_CREST, "crest"),
         add(ROMAN_HELM, "helmet"),
+        arm([0.2, -0.9], [0.62, -0.28]), // hand up to the spear, behind the shield
         add(B([0.75, -0.795], [0.17, 0.7], 0.14), "shield"),
         add(T([0.2, -0.35], [1.62, -0.5], 0.06, 0.05), "spear"),
         add(E([1.85, -0.52], [0.34, 0.16]), "spear.head"),
@@ -219,6 +228,7 @@ export const SHAPES: Shape[] = [
         add(HELMET, "helmet"),
         add(HELMET_BRIM, "helmet.brim"),
         add(BANDOLIER, "bandolier"),
+        arm([0.25, -1.0], [0.92, -0.55]), // hand under the bomb
         // `beanWeapon` shape 8 at rest: `sdCircle(h-(0.25,0),0.38)` and its fuse segment, in `h = g-HAND`.
         add(C([0.8, -0.795], 0.38), "bomb"),
         add(T([0.93, -1.095], [1.07, -1.345], 0.06, 0.06), "bomb.fuse"),
@@ -235,6 +245,7 @@ export const SHAPES: Shape[] = [
         add(B([-0.75, -1.75], [0.12, 0.55], 0.1, -0.35), "quiver"),
         add(C([-0.81, -2.5], 0.12), "quiver.arrow"),
         add(C([-0.63, -2.48], 0.1), "quiver.arrow"),
+        arm([0.35, -1.25], [1.8, -0.98]), // forearm out to the bow grip
         add(U(T([1.32, -2.35], [1.9, -1.05], 0.055, 0.055), T([1.9, -1.05], [1.32, 0.25], 0.055, 0.055)), "bow"),
       ],
       "bean+archer",
@@ -489,6 +500,7 @@ export const SHAPES: Shape[] = [
       [
         add(MAGE_HAT, "hat"),
         add(T([0.3, -1.0], [0.42, -0.2], 0.44, 0.06), "beard"),
+        arm([0.25, -0.95], [0.77, -0.55]), // hand to the staff
         // `beanWeapon` shape 21 at rest: pivot HAND+(0.25,0), `w = rot(g-pivot, -1.45)`, staff
         // segment -0.8..1.6 r 0.12, orb circle at w (1.9,0) r 0.32 (its pulsing glow and flare star are paint/time, not geometry).
         add(T([0.7036, -0.0008], [0.9928, -2.3833], 0.12, 0.12), "staff"),
@@ -540,6 +552,7 @@ export const SHAPES: Shape[] = [
       [
         add(NECRO_HOOD, "hood"),
         add(Y([0, -1.345], [1.02, 1.125], -0.06), "robe.hem"),
+        arm([0.25, -0.95], [0.73, -0.55]), // hand to the staff
         // `beanWeapon` shape 45 at rest: pivot HAND+(0.2,0), `w = rot(g-pivot, -1.5)`, staff segment
         // -0.85..1.55 r 0.11 (its `0.04*sin(w.x*6)` gnarl is under half its radius and dropped);
         // the skull counter-rotates upright, so its dome circle and jaw box are axis-aligned here.

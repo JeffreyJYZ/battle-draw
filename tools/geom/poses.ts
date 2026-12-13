@@ -78,6 +78,8 @@ function sniperProne(): Op[] {
     add(E(PRONE_BODY_C, PRONE_BODY_R), "body"),
     add(E(add2([0, -1.97], PRONE_HEAD), [1.55, 0.26]), "hat.brim"),
     add(Y(add2([0, -2.05], PRONE_HEAD), [0.7, 0.55], -1.43), "hat.crown"),
+    // The standing arm carried prone: from inside the stretched body to a hand under the rifle.
+    add(T([0.35, -0.62], [1.65, -0.3], 0.16, 0.11), "arm"),
     add(
       {
         k: "t",
@@ -134,6 +136,7 @@ function roman(v: number): Op[] {
   }
   ops.push(add(Y([0, -1.87], [1.02, 0.66], -1.87), "helmet"));
   if (v === 2) ops.push(add(B([-0.55, -1.6], [0.13, 0.28], 0.06), "cheek"));
+  ops.push(add(T([0.2, -0.9], [0.62, -0.28], 0.17, 0.11), "arm")); // hand up to the spear, behind the shield
   const size: [number, number] = v === 4 ? [0.3, 0.95] : [0.22, 0.8];
   const scut: [number, number] = v === 4 ? [0.9, -0.845] : [0.75, -0.795];
   ops.push(add(B(scut, size, 0.12), "shield"));
