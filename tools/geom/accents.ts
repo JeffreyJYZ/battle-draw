@@ -69,6 +69,10 @@ const FLAMER_MASK = [0.43, 0.45, 0.48] as [number, number, number]; // :20279
 const FLAMER_GOGGLES = [0.96, 0.76, 0.106] as [number, number, number]; // :20285
 const GRENADIER_HELMET = [0.184, 0.227, 0.173] as [number, number, number]; // :20291
 const BANDOLIER = [0.45, 0.3, 0.16] as [number, number, number]; // :20297
+const BOMB = [0.13, 0.13, 0.15] as [number, number, number]; // :20303
+const GOLD_PLUME = [0.95, 0.74, 0.22] as [number, number, number]; // :20381
+const NINJA_GRIP = hex(40, 34, 44); // :20411
+const MAGE_ORB = [0.55, 0.95, 1.0] as [number, number, number]; // beanWeapon 21 default orb (spell 0)
 const HOOD = [0.36, 0.56, 0.33] as [number, number, number]; // :20309
 const QUIVER = [0.43, 0.27, 0.15] as [number, number, number]; // :20315
 const ROMAN_CREST = [0.88, 0.16, 0.15] as [number, number, number]; // :20321
@@ -122,6 +126,8 @@ export const ACCENTS: Record<string, Record<string, Accent>> = {
 		helmet: A(GRENADIER_HELMET, STAGE.head), // HAT_8
 		"helmet.brim": A(GRENADIER_HELMET, STAGE.head),
 		bandolier: A(BANDOLIER, STAGE.overlay), // beanBody shape 8
+		bomb: A(BOMB, STAGE.weapon), // beanWeapon shape 8
+		"bomb.fuse": A(INK, STAGE.weapon),
 	},
 	Archer: {
 		foot: BOOT,
@@ -132,15 +138,22 @@ export const ACCENTS: Record<string, Record<string, Accent>> = {
 	},
 	Cavalry: {
 		foot: A(ROMAN_BOOTS, STAGE.feet), // hooves, MANE-dark in the shader; nearest palette row
-		"hat.brim": A(SNIPER_HAT, STAGE.head), // the rider's HAT_6
-		"hat.crown": A(SNIPER_HAT, STAGE.head),
+		"rider.eye": A(IVORY, STAGE.eye), // beanFace shape 19, scaled 0.46
+		"rider.pupil": A(INK, STAGE.pupil),
+		"rider.helmet": A(STEEL, STAGE.head), // HAT_19
+		"rider.plume": A(GOLD_PLUME, STAGE.head),
 		lance: A(LIGHT_WOOD, STAGE.weapon),
+		"lance.tip": A(STEEL, STAGE.weapon),
+		"lance.flag": A(GOLD_PLUME, STAGE.weapon),
 	},
 	Ninja: {
 		foot: BOOT,
 		sash: A(WHITE, STAGE.overlay, 1, 0.62), // beanBody shape 46: fill * 0.62
 		"headband.knot": A(NINJA_BAND, STAGE.head), // HAT_46
 		"headband.tails": A(NINJA_BAND, STAGE.head),
+		"katana.grip": A(NINJA_GRIP, STAGE.weapon), // beanWeapon shape 46
+		"katana.guard": A(GUNMETAL, STAGE.weapon),
+		"katana.blade": A(STEEL, STAGE.weapon),
 	},
 	Boar: {
 		tusk: A(IVORY, STAGE.overlay),
@@ -159,6 +172,8 @@ export const ACCENTS: Record<string, Record<string, Accent>> = {
 		foot: BOOT,
 		hat: A(MAGE_HAT, STAGE.head),
 		beard: A(IVORY, STAGE.head),
+		staff: A(LIGHT_WOOD, STAGE.weapon), // beanWeapon shape 21
+		"staff.orb": A(MAGE_ORB, STAGE.weapon),
 	},
 	Necromancer: {
 		foot: BOOT,
@@ -170,6 +185,8 @@ export const ACCENTS: Record<string, Record<string, Accent>> = {
 	Zombie: {
 		// `mix(base, (0.745,0.784,0.588), 0.3)`: a third of the way from the body to pale cloth.
 		foot: A(ZOMBIE_FEET, STAGE.feet, 0.7),
+		"arm.far": A(WHITE, STAGE.back, 1, 0.78), // zombieArm far: base * 0.78, behind the body
+		"arm.near": A(WHITE, STAGE.weapon, 1, 1), // zombieArm near, in beanWeapon
 	},
 	Slime: { bubble: A(WHITE, STAGE.overlay, 0.55) }, // mix(base, white, 0.45)
 };

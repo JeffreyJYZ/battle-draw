@@ -11,11 +11,11 @@ Status: **match** behaviour agrees; **differs** present but divergent; **missing
 | Status | Count |
 |---|---|
 | match | 90 |
-| differs | 19 |
+| differs | 22 |
 | missing | 1 |
 | invented | 2 |
 
-112 rows. Of the 20 differs or missing rows, the buckets are: accepted divergence 8, accepted by the feature-complete rule 11, deliberate additions 1, open 0 (section 3).
+115 rows. Of the 23 differs or missing rows, the buckets are: accepted divergence 11, accepted by the feature-complete rule 11, deliberate additions 1, open 0 (section 3).
 
 ## 2. Feature parity
 
@@ -133,6 +133,9 @@ Status: **match** behaviour agrees; **differs** present but divergent; **missing
 | 107 | Result team row counts pushed to the right edge | match | `ui/result_teams.rs:132-137` | `1b` module 2201 CSS `.report-unit-counts{margin-left:auto}` | the counts span carries `margin-left:auto` (CSS) and the row is a flex row with `gap:8`, so `from → to` sits at the panel's right edge; the same rule applies to the `.report-unit-counts b` tabular figures |
 | 108 | Result team row draws the unit's icon before the name | match | `ui/result_teams.rs:99-121` | `1b` module 2201 CSS `.report-unit .unit-icon{flex:none;height:22px;margin:-2px -4px;width:28px}` and render `Et.h(brush, Et.a)` in a `28x22` slot | a 28x22 slot with -4/-2 px margins holds a 20x20 canvas painted via `chip::sprite_shape`; the slot is empty for the Total row (brush == u32::MAX), matching the reference's empty span |
 | 109 | Editor Start pill | differs | `editor/chrome.rs:32-74` | none on the drawing screen (the reference reaches the fight by Enter) | deliberate: a drawing with units always shows a red START above the palette, because a player who was never told the key had no visible way to begin. The pill reuses the battle's `START_W/H/BOTTOM` and calls `start_battle`, so both screens share one control shape |
+| 110 | Dragon horns | differs | `visuals/geo_shapes.rs`, `tools/geom/shapes.ts:473` | none (the reference shader has no horn SDF either) | accepted: the horns exist only in the site's hand-drawn chip icon, which this repo may not ship, so the rest silhouette has none |
+| 111 | Snake raised neck | differs | `tools/geom/shapes.ts:392-395`, `tools/geom/poses.ts:104-113` | the strike pose raises the neck in the field | accepted: our geometry is a flat taper and the strike raise is renderer behaviour this port does not model, so the snake reads by body and head alone |
+| 112 | Barrel hazard diamond in the chip | differs | `ui/chip/terrain_props.rs:55-57` | the site's chip icon draws it; the field barrel has none | deliberate: a terrain chip is an icon of the object, so it draws the plate its icon draws, while the field barrel stays without it exactly as the reference's field does |
 
 ## 3. Buckets for the differs and missing rows
 
@@ -155,6 +158,9 @@ Status: **match** behaviour agrees; **differs** present but divergent; **missing
 | 93 | differs | accepted by the rule | shader-exact pixels: the shadow's radial falloff has no Shape primitive (linear gradients only), so four flat ellipses stand in at the measured extent, and the mark is present under every body |
 | 95 | differs | accepted by the rule | the card keeps every row and tile and fits 1280x720; the 20-point plot cap and the 4/2-point gap trims are surfacing, not a missing feature, and the reference's own answer is a scrollbar |
 | 109 | differs | deliberate addition | a visible START on the drawing screen, because the reference reaches the fight by Enter alone and a player who was not told had no way to discover it |
+| 110 | differs | accepted divergence | Dragon horns exist only in the site's hand-drawn chip icon, which this repo may not ship |
+| 111 | differs | accepted divergence | the Snake's raised neck is strike-pose renderer behaviour this port does not model |
+| 112 | differs | accepted divergence | the Barrel's hazard diamond is chip art; the field barrel carries none in the reference either |
 
 **Open: none** - the open list is empty.
 
