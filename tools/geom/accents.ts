@@ -163,7 +163,7 @@ export const ACCENTS: Record<string, Record<string, Accent>> = {
 		sash: A(WHITE, STAGE.overlay, 1, 0.62), // beanBody shape 46: fill * 0.62
 		"headband.knot": A(NINJA_BAND, STAGE.head), // HAT_46
 		"headband.tails": A(NINJA_BAND, STAGE.head),
-		"katana.grip": A(NINJA_GRIP, STAGE.weapon), // beanWeapon shape 46
+		"katana.grip": A(NINJA_GRIP, STAGE.weapon, 0, 0.6), // beanWeapon shape 46 outer grip: `NINJA_GRIP * 0.6`
 		"katana.guard": A(GUNMETAL, STAGE.weapon),
 		"katana.blade": A(STEEL, STAGE.weapon),
 	},
