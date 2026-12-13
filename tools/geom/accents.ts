@@ -86,6 +86,7 @@ const NINJA_BAND = hex(214, 48, 49); // :20399
 const NECRO_HOOD = [0.17, 0.11, 0.23] as [number, number, number];
 const NECRO_STAFF = [0.24, 0.18, 0.15] as [number, number, number];
 const SKULL = [0.9, 0.87, 0.78] as [number, number, number];
+const SOCKET = [0.1, 0.06, 0.12] as [number, number, number]; // beside SKULL (`:22213`): the skull's dark sockets
 const WHITE = [1, 1, 1] as [number, number, number];
 const ZOMBIE_FEET = [0.745, 0.784, 0.588] as [number, number, number];
 
@@ -192,6 +193,9 @@ export const ACCENTS: Record<string, Record<string, Accent>> = {
 		"robe.hem": A(WHITE, STAGE.overlay, 1, 0.72), // beanBody shape 45: fill * 0.72
 		staff: A(NECRO_STAFF, STAGE.weapon),
 		"staff.skull": A(SKULL, STAGE.weapon),
+		// A `paint()` over the skull, never `inked()`: the sockets (`eyes` at raise 0 is SOCKET,
+		// `beanWeapon` shape 45, `:22213`).
+		"staff.socket": A(SOCKET, STAGE.weapon),
 	},
 	Zombie: {
 		// `mix(base, (0.745,0.784,0.588), 0.3)`: a third of the way from the body to pale cloth.

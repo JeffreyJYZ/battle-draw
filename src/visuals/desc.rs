@@ -45,7 +45,8 @@ impl PartKind {
     pub fn of_tag(tag: &str) -> PartKind {
         match tag {
             "rifle" | "bow" | "lance" | "lance.tip" | "lance.flag" | "spear" | "spear.head"
-            | "staff" | "staff.skull" | "staff.orb" | "bomb" | "bomb.fuse" | "katana.grip"
+            | "staff" | "staff.skull" | "staff.socket" | "staff.orb" | "bomb"
+            | "bomb.fuse" | "katana.grip"
             | "katana.guard" | "katana.blade" => PartKind::Weapon,
             "crest" => PartKind::Plume,
             "hat" => PartKind::HatCone,
