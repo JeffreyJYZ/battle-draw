@@ -1,7 +1,7 @@
 //! Holding phase and result bands: the extracted round gate and outcome bands.
 
 use super::*;
-use crate::sim::battle::{Band, DECISIVE_RATIO, PYRRHIC_RATIO, WIN_GRACE};
+use crate::sim::battle::WIN_GRACE;
 
 fn line(brush: u32) -> Drawing {
     Drawing {

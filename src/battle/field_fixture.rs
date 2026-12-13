@@ -87,32 +87,6 @@ pub fn bbox(pts: &[[f32; 2]]) -> (f32, f32, f32, f32) {
     (x0, x1 - x0, y0, y1 - y0)
 }
 
-/// One unit's fills, grouped: a unit is several fills (its feet, body, eyes, pupils, kit), so a test
-/// that means "this unit" wants all of them, not the first.
-pub fn unit_fills(sh: &Shape) -> Vec<(Color, Vec<[f32; 2]>)> {
-    fills(sh)
-}
-
-/// The body layer's fill: the widest part of the silhouette that is not kit, which is the unit's own
-/// colour. Read by position in the layer list's order rather than by index, so a brush that gains a
-/// layer does not silently change what the test measures.
-/// The body layer's fill: the widest part of the silhouette is not it (a soldier's helmet brim is
-/// wider), so this walks the layer list the shape was built from and picks the body's own fill by
-/// its position in the paint order.
-pub fn body_colour(sh: &Shape) -> Color {
-    let f = fills(sh);
-    let mut best = f[0].0;
-    let mut widest = f32::MIN;
-    for (c, pts) in &f {
-        let w = bbox(pts).1;
-        if w > widest {
-            widest = w;
-            best = *c;
-        }
-    }
-    best
-}
-
 /// Every point of every fill, as one silhouette: the union's bounding box is what a size test means
 /// when a unit is drawn in parts.
 pub fn all_points(sh: &Shape) -> Vec<[f32; 2]> {

@@ -5,7 +5,6 @@ use super::*;
 use super::super::specials::BOAR_HEAL_RATE as RATE;
 use super::super::terrain::TerrainKind;
 use super::super::world::World;
-use super::*;
 use crate::types::Vec2;
 
 #[test]

@@ -146,42 +146,42 @@ fn mvp_and_multi(b: &Battle, out: &mut Vec<Highlight>) {
     let mvp = mvp.filter(|m| m.0 >= 3);
     let multi = multi.filter(|m| m.0 >= 3);
     let joint = matches!((mvp, multi), (Some(m), Some(x)) if m.1 == x.1);
-    if let Some((n, _, brush, team)) = mvp {
-        if !(joint && multi.is_some_and(|x| x.0 >= n)) {
-            let extra = match (joint, multi) {
-                (true, Some(x)) => format!(", {} of them in one blast", x.0),
-                _ => String::new(),
-            };
-            out.push(Highlight {
-                kind: HighlightKind::Mvp,
-                label: hc::MVP,
-                text: format!(
-                    "{} took down {n}{extra}",
-                    txt::capitalize(&txt::pair(team, brush as u32))
-                ),
-                icon: Some(brush as u32),
-                team: Some(team),
-                score: (30.0 + 6.0 * n as f32).max(if joint {
-                    40.0 + 8.0 * multi.unwrap().0 as f32
-                } else {
-                    0.0
-                }),
-            });
-        }
+    if let Some((n, _, brush, team)) = mvp
+        && !(joint && multi.is_some_and(|x| x.0 >= n))
+    {
+        let extra = match (joint, multi) {
+            (true, Some(x)) => format!(", {} of them in one blast", x.0),
+            _ => String::new(),
+        };
+        out.push(Highlight {
+            kind: HighlightKind::Mvp,
+            label: hc::MVP,
+            text: format!(
+                "{} took down {n}{extra}",
+                txt::capitalize(&txt::pair(team, brush as u32))
+            ),
+            icon: Some(brush as u32),
+            team: Some(team),
+            score: (30.0 + 6.0 * n as f32).max(if joint {
+                40.0 + 8.0 * multi.unwrap().0 as f32
+            } else {
+                0.0
+            }),
+        });
     }
-    if let Some((n, _, brush, team)) = multi {
-        if !(joint && mvp.is_some_and(|m| n < m.0)) {
-            out.push(Highlight {
-                kind: HighlightKind::Multi,
-                label: hc::MULTI_KILL,
-                text: format!(
-                    "{} took out {n} in one blast",
-                    txt::capitalize(&txt::pair(team, brush as u32))
-                ),
-                icon: Some(brush as u32),
-                team: Some(team),
-                score: 40.0 + 8.0 * n as f32,
-            });
-        }
+    if let Some((n, _, brush, team)) = multi
+        && !(joint && mvp.is_some_and(|m| n < m.0))
+    {
+        out.push(Highlight {
+            kind: HighlightKind::Multi,
+            label: hc::MULTI_KILL,
+            text: format!(
+                "{} took out {n} in one blast",
+                txt::capitalize(&txt::pair(team, brush as u32))
+            ),
+            icon: Some(brush as u32),
+            team: Some(team),
+            score: 40.0 + 8.0 * n as f32,
+        });
     }
 }

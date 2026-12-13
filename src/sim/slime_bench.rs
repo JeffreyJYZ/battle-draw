@@ -1,7 +1,6 @@
 //! The leap at crowd size: 2000 Slimes, long enough for every one to hop several
 //! times, so the per-tick cost is measured on the real path.
 
-use super::*;
 use crate::sim::fmath::Det;
 use crate::sim::{battle, world};
 use crate::types::{Drawing, Vec2};

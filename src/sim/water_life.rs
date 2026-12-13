@@ -109,7 +109,7 @@ pub fn tick(w: &mut World, dt: f32) {
             if u.kind == UnitKind::AntHill {
                 // `:883`: `P * min(1, depth) * dt`, a hazard with no attacker.
                 damage::apply(w, i, HILL_DROWN_PER_SEC * depth.min(1.0) * dt, -1);
-                if (w.tick + i as u64) % HILL_SPLASH_TICKS == 0 {
+                if (w.tick + i as u64).is_multiple_of(HILL_SPLASH_TICKS) {
                     let at = Vec2 {
                         x: p.x + w.rng.signed() * radius,
                         y: p.y,
@@ -119,7 +119,7 @@ pub fn tick(w: &mut World, dt: f32) {
             }
         }
         let speed = u.vel.x.det_hypot(u.vel.y);
-        if speed > WAKE_SPEED && (w.tick + i as u64) % WAKE_TICKS == 0 {
+        if speed > WAKE_SPEED && (w.tick + i as u64).is_multiple_of(WAKE_TICKS) {
             // `:912-922`: the body's own Splash puff and sound, once on the
             // cadence. `splash_puff` also splats the surface the draw pass
             // later reads, as `makeRipples` does (`:28028-28035`).

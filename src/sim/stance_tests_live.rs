@@ -5,6 +5,7 @@
 //! prone roll never fires and a climber never gets a quiet moment to look for a tree.
 
 #[path = "stance_tests_fixtures.rs"]
+#[allow(dead_code)] // shared fixtures: each includer uses only its subset
 mod fixtures;
 use crate::sim::fmath::Det;
 use fixtures::{live_battle, live_tree};

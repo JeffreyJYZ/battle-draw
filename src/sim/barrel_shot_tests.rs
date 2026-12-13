@@ -6,13 +6,11 @@
 //! A mine is a painted terrain prop in the bundle (no `onDeath` unit), so a
 //! projectile does not set one off; mines stay contact-only.
 
-use crate::sim::blasts;
 use crate::sim::defs::index_of;
 use crate::sim::projectile::Projectile;
 use crate::sim::projectile_step::projectile_hits;
-use crate::sim::specials::BARREL_BLAST_DAMAGE;
 use crate::sim::terrain::{MINE_RADIUS, TerrainKind};
-use crate::sim::terrain_consts::{BARREL_RADIUS, MINE_DAMAGE};
+use crate::sim::terrain_consts::BARREL_RADIUS;
 use crate::sim::world::{World, mk_terrain, mk_unit};
 use crate::types::Vec2;
 

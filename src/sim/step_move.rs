@@ -185,8 +185,8 @@ pub(super) fn flee_goal(
     h /= len;
     d /= len;
     if w.units[i].burning > 0.0 {
-        h = 0.35 * h;
-        d = 0.35 * d;
+        h *= 0.35;
+        d *= 0.35;
         // The wander angle advances whether or not water is in reach.
         let draw = 9.0 * w.rng.signed() * dt;
         w.units[i].wander += draw;

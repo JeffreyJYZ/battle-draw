@@ -2,7 +2,7 @@
 //!
 //! The reference runs this inside each drilled unit's brain
 //! (`c3e6031.pretty.js:5615-5630`): the first tick a drilled body is inside
-//! 90 px of its target the cohort emits `Charge` once, at the cohort's centre,
+//! 90 px of its target the cohort emits `Charge` once, at the cohort centroid's x,
 //! with the cohort's own live size. Routing turns a Roman at `size >= 3` into
 //! `roman-charge` and adds `roman-charge-crowd` at `>= 11`
 //! (`route::arms::charge`).
@@ -17,7 +17,7 @@ pub const CHARGE_RANGE: f32 = 90.0;
 
 /// Extracted drilled charge (`c3e6031.pretty.js:5615-5630`): a drilled body
 /// that first closes inside [`CHARGE_RANGE`] makes its cohort emit `Charge`
-/// once, at the cohort centroid and the cohort's live size. Any other brush is
+/// once, at the cohort centroid's x and the cohort's live size. Any other brush is
 /// ignored, so only a Roman cohort reaches the `roman-charge` arms.
 pub fn drilled(w: &mut World, i: usize, dist: Option<f32>) {
     if !UNIT_DEFS[w.units[i].def].drilled {
@@ -37,28 +37,24 @@ pub fn drilled(w: &mut World, i: usize, dist: Option<f32>) {
         return;
     }
     let size = c.size as f32;
-    let (cx, cy) = centre(w, g);
+    let cx = centre_x(w, g);
     w.cohorts[g].charging = true;
     let who = super::voices::who(&w.units[i]);
     w.sounds
         .emit_source(crate::audio::Sfx::Charge, size, cx, w.w, who);
 }
 
-/// The live cohort's centroid, the reference's `groups.cx/cy` (`:5626-5627`).
-fn centre(w: &World, g: usize) -> (f32, f32) {
+/// The live cohort centroid's x, the reference's `groups.cx` (`:5626`). The sound
+/// queue carries only x for pan (`audio::Events` stores no y), so the centroid's y
+/// has no consumer; computing it was the unused `cy`.
+fn centre_x(w: &World, g: usize) -> f32 {
     let mut sx = 0.0;
-    let mut sy = 0.0;
     let mut n = 0u32;
     for u in w.units.iter().filter(|u| u.alive && u.cohort == g as i32) {
         sx += u.pos.x;
-        sy += u.pos.y;
         n += 1;
     }
-    if n == 0 {
-        (w.w * 0.5, w.h * 0.5)
-    } else {
-        (sx / n as f32, sy / n as f32)
-    }
+    if n == 0 { w.w * 0.5 } else { sx / n as f32 }
 }
 
 #[cfg(test)]

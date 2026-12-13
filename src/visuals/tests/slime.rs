@@ -114,7 +114,6 @@ fn a_slime_about_to_leap_coils_before_takeoff() {
 fn drawing_5000_moving_slimes_stays_cheap() {
     use std::time::Instant;
     let build = || -> f64 {
-        let mut sh = rune::Shape::new();
         let t = Instant::now();
         for i in 0..5000u32 {
             let m = Motion {

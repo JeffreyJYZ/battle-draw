@@ -80,10 +80,10 @@ impl Mixer {
         let audible = self.stage.iter().filter(|s| !s.layer.empty).count();
         self.gates.settle(now, audible);
         for i in 0..self.stage.len() {
-            if let Some(gate) = self.stage[i].layer.voice.and_then(Voice::gate) {
-                if GATES[gate as usize].per_second.is_some() {
-                    self.gates.note_asked(gate);
-                }
+            if let Some(gate) = self.stage[i].layer.voice.and_then(Voice::gate)
+                && GATES[gate as usize].per_second.is_some()
+            {
+                self.gates.note_asked(gate);
             }
         }
         // Descending rank, insertion order on ties: the bundle's sort is stable.

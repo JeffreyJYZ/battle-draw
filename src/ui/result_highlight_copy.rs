@@ -95,11 +95,12 @@ pub fn all() -> Vec<&'static str> {
         TEAM_WORDS[1],
     ];
     for cause in 0..=6 {
-        for w in [killer_verb(cause), fall_verb(cause), cause_word(cause)] {
-            if let Some(w) = w {
-                if !out.contains(&w) {
-                    out.push(w);
-                }
+        for w in [killer_verb(cause), fall_verb(cause), cause_word(cause)]
+            .into_iter()
+            .flatten()
+        {
+            if !out.contains(&w) {
+                out.push(w);
             }
         }
     }

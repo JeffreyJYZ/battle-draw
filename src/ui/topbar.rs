@@ -179,7 +179,7 @@ pub fn controls(
     let mut out = Vec::with_capacity(rects.len());
     for (i, name) in keys(mode).iter().enumerate() {
         let r = rects[i];
-        let live = is_live(mode, *name);
+        let live = is_live(mode, name);
         let lit = *name == "erase" && mode == BarMode::Editor && erasing;
         let ink = button_ink(mode, name);
         let glyph = glyph_for(name, paused);

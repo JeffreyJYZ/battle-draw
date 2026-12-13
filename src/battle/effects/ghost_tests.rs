@@ -2,7 +2,7 @@
 //! placement over its life (`c3e6031.pretty.js:22209`, `:27198-27246`).
 
 use super::draw::pop_shape;
-use super::ghost::{self, hem, highlight, pose, sheet};
+use super::ghost::{hem, highlight, pose, sheet};
 use super::headgear;
 use super::place::Frame;
 use super::*;

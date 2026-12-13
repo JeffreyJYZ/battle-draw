@@ -32,17 +32,12 @@ pub struct RowPose {
     pub name: String,
     pub sdf: Vec<Op>,
     pub loops: Vec<RowLoop>,
-    pub area: f32,
-    /// The pose's own layers, in the shader's paint order.
-    #[serde(default)]
-    pub layers: Vec<RowLayer>,
 }
 
 /// One layer of a brush or pose, as the generator wrote it: its part, its colour and its loops.
 #[derive(Deserialize)]
 pub struct RowLayer {
     pub tag: String,
-    pub limb: i8,
     pub stage: i32,
     pub accent: [f32; 3],
     pub blend: f32,

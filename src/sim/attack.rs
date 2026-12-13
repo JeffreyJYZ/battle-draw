@@ -44,16 +44,13 @@ pub fn attack(w: &mut World, i: usize, target: Option<usize>) {
     // no HP loss and still animates.
     w.units[i].stance.attack = 1.0;
 
-    match special_for(&name) {
-        Special::Infect => {
-            // Zombie: a bite that infects on top of the strike.
-            damage::apply(w, t, base, i as i32);
-            strike_sound(w, i);
-            specials_apply::infect(w, t, i);
-            w.units[i].cooldown = cd;
-            return;
-        }
-        _ => {}
+    if special_for(&name) == Special::Infect {
+        // Zombie: a bite that infects on top of the strike.
+        damage::apply(w, t, base, i as i32);
+        strike_sound(w, i);
+        specials_apply::infect(w, t, i);
+        w.units[i].cooldown = cd;
+        return;
     }
 
     // A brush whose JSON carries a projectile block fights at range with it:

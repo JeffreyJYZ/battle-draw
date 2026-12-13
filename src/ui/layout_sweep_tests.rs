@@ -3,7 +3,6 @@
 
 use crate::app::AppState;
 use crate::sim::battle::Band;
-use crate::types::Screen;
 use crate::ui::dump::dump;
 use crate::ui::result_probe::frame_at;
 use crate::ui::result_state::{Outcome, Report, TeamId};
@@ -329,12 +328,6 @@ fn result_text_fits() {
     let (o, r) = result_state();
     for (w, h) in SIZES {
         let rows = frame_at(o.clone(), r.clone(), (w, h));
-        let mut rt = Runtime::new(
-            crate::app::AppState::new(),
-            crate::app::view,
-            (w, h),
-            Env::default(),
-        );
         // reuse rows already; check text_size not in rows? rows is ElementInfo with text_size? ElementInfo has text_size field but dump? frame_at returns ElementInfo, yes.
         for e in &rows {
             if let Some(ts) = e.text_size {

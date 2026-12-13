@@ -21,11 +21,6 @@ pub fn spacing_for(brush: u32) -> Option<f32> {
         .filter(|s| *s > 0.0)
 }
 
-/// The area the sim measures for one stroke, from the spawner's own helper.
-pub fn stroke_area(stroke: &Stroke) -> f32 {
-    spawn::stroke_area(stroke)
-}
-
 /// Units one stroke spawns.
 pub fn stroke_units(stroke: &Stroke) -> u32 {
     let Some(spacing) = spacing_for(stroke.brush) else {
