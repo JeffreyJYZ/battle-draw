@@ -374,7 +374,11 @@ pub fn snap_state(state: SnapState) -> AppState {
                 (2, 240.0, 380.0, 430.0),
                 (2, 900.0, 1040.0, 430.0),
             ] {
-                s.editor.drawing.strokes.push(app::stroke(brush, x0, x1, y));
+                // Record through history, as a real drag commit does, so the drawn
+                // scene's undo button reads live instead of disabled.
+                let e = &mut s.editor;
+                e.history
+                    .push(&mut e.drawing, app::stroke(brush, x0, x1, y));
             }
             s
         }

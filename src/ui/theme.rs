@@ -120,6 +120,12 @@ pub const CHIP_RADIUS: f32 = 9.0;
 /// The silhouette inside a chip, inset from the tile. 4 pt lands the drawn ink at the
 /// reference's ~16% coverage; see `ui::chip::coverage`.
 pub const CHIP_INSET: f32 = 4.0;
+/// The undo/redo pair in the palette header: two round buttons on the tab row's centre line,
+/// at its right end, inside the panel's existing padding so the panel rect never grows.
+pub const HISTORY_BTN_SIZE: f32 = 24.0;
+pub const HISTORY_BTN_GAP: f32 = 4.0;
+/// The undo/redo glyph's view box.
+pub const HISTORY_ICON_SIZE: f32 = 16.0;
 
 /// Panel height is derived, never typed twice: padding, tab row, gap, chips.
 pub const PANEL_H: f32 = PANEL_PAD_Y * 2.0 + TAB_H + TAB_GAP + CHIP_H;
