@@ -220,19 +220,45 @@ pub fn controls(
     if let Some(err) = audio_error {
         let r = rects[3];
         let p = t::palette();
+        let style = t::display(12.0, 500.0);
+        // Measure the sentence the way the rest of the file does, then size the bubble to
+        // it: wide enough to hold the text on one line when it fits, capped at a maximum so a
+        // long sentence wraps instead of running off the canvas. The bubble hangs from the
+        // speaker, so its right edge is the speaker's right edge, clamped to the window.
+        let pad_x = 10.0;
+        let pad_y = 6.0;
+        let max_w = 260.0;
+        let min_w = 96.0;
+        let margin = 8.0;
+        let speaker_right = r[0] + r[2];
+        let right = speaker_right.min(viewport.0 - margin);
+        let unwrapped = rune::text::measure(err, &[], style, None).0;
+        let content_w = (unwrapped).min(max_w - 2.0 * pad_x);
+        let mut box_w = (content_w + 2.0 * pad_x).clamp(min_w, max_w);
+        if box_w > right - margin {
+            box_w = (right - margin).max(min_w);
+        }
+        let left = right - box_w;
+        let content_h = rune::text::measure(err, &[], style, Some(box_w - 2.0 * pad_x)).1;
+        let box_h = (content_h + 2.0 * pad_y).max(24.0);
         out.push(
             el().key("audio-error")
                 .role("tooltip")
                 .label(err.to_string())
-                .size(r[2] * 4.0, 24.0)
-                .absolute(r[0] - r[2] * 3.0, r[1] + r[3] + 4.0)
+                .w(box_w)
+                .h(box_h)
+                .absolute(left, r[1] + r[3] + 4.0)
                 .radius(8.0)
                 .fill(Color::WHITE)
                 .border(1.0, p.hairline)
+                .px(pad_x)
+                .py(pad_y)
                 .child(
                     text(err.to_string())
                         .key("audio-error-text")
-                        .font(t::display(12.0, 500.0))
+                        .wrap()
+                        .w(box_w - 2.0 * pad_x)
+                        .font(style)
                         .color(p.ink),
                 ),
         );
@@ -610,3 +636,7 @@ mod tests {
         );
     }
 }
+
+#[cfg(test)]
+#[path = "topbar_error_tests.rs"]
+mod error_tests;
