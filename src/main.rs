@@ -34,6 +34,7 @@ fn app_spec() -> AppSpec<app::AppState> {
             ("counts-eight-expanded", demo::scene_counts_eight_expanded),
             ("running-battle", demo::scene_running_battle),
             ("bestiary", demo::scene_bestiary),
+            ("kit-field", demo::scene_kit_field),
             ("audio-error", demo::scene_audio_error),
             ("palette-army", demo::scene_palette_army),
             ("palette-animals", demo::scene_palette_animals),

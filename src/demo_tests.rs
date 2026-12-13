@@ -343,3 +343,53 @@ fn bestiary_scene_fields_every_category_on_both_sides() {
         );
     }
 }
+
+/// The kit-field scene: the four transcribed weapons (Grenadier's bomb, Ninja's katana,
+/// Mage's staff, Necromancer's skull staff) on the field, a few a side, paused after a
+/// few seconds, with one counts row per brush (four rows, inside the panel fold).
+#[test]
+fn kit_field_scene_fields_the_four_kit_brushes_on_both_sides() {
+    assert_eq!(SnapState::from_str("kit-field"), Some(SnapState::KitField));
+    let state = snap_state(SnapState::KitField);
+    assert!(state.paused, "the kit-field scene did not pause");
+    assert!(state.ticks > 0, "the kit-field scene never ticked");
+    let b = state
+        .battle
+        .as_ref()
+        .expect("no battle in the kit-field scene");
+    assert!(!b.done, "the kit-field round already finished");
+    let mid = app::MIDLINE_X;
+    for name in ["Grenadier", "Ninja", "Mage", "Necromancer"] {
+        for left in [true, false] {
+            let on_side: Vec<_> = b
+                .world
+                .units
+                .iter()
+                .filter(|u| {
+                    u.alive
+                        && crate::sim::defs::UNIT_DEFS[u.def].name == name
+                        && (u.pos.x < mid) == left
+                })
+                .collect();
+            assert!(
+                on_side.len() >= 2,
+                "side left={left} fields fewer than two living {name}"
+            );
+            // Every unit of the brush faces the enemy: right on the left side,
+            // left on the right side.
+            assert!(
+                on_side.iter().all(|u| (u.facing.cos() > 0.0) == left),
+                "a living {name} on side left={left} does not face the enemy"
+            );
+        }
+    }
+    let rows = crate::ui::dump::dump(state, (W, H));
+    for key in [
+        "paused", "counts", "count-4", "count-7", "count-18", "count-21",
+    ] {
+        assert!(
+            crate::ui::dump::row_with_key(&rows, key).is_some(),
+            "missing {key}:\n{rows:#?}"
+        );
+    }
+}
