@@ -39,7 +39,7 @@ pub fn layer(s: &EditorState, viewport: (f32, f32)) -> El {
         // something to fight. Deliberate divergence; see docs/reports/2026-12-13-start-button-gate.md.
         root = root.child(start_button(viewport));
     }
-    root.child(pills::team_toggle(viewport, s.team_battle))
+    root.child(pills::team_toggle(viewport, s.team_battle, s.brush_size))
 }
 
 /// The editor's red Start control: the same big red pill as the battle's held round, but it
