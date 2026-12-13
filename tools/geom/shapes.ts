@@ -545,11 +545,18 @@ export const SHAPES: Shape[] = [
         // the skull counter-rotates upright, so its dome circle and jaw box are axis-aligned here.
         add(T([0.6899, 0.0529], [0.8596, -2.3411], 0.11, 0.11), "staff"),
         add(S(0.1, C([0.8879, -2.7901], 0.38), B([0.9079, -2.4701], [0.2, 0.12], 0.04)), "staff.skull"),
+        // The skull's socket `paint()` at rest (`raise` 0, so `eyes` is SOCKET, not the NECRO_EYE
+        // glow): r 0.1 at `o + (0.15k + 0.04, -0.04)` for k -1, 1. `o` here is [0.8879, -2.7401]:
+        // the dome at `o + (0, -0.05)` and the jaw at `o + (0.02, 0.27)` above give it exactly.
+        // Interior fill, ink 0 (paint, never inked). The shader's teeth bars (0.03 wide on the jaw)
+        // are omitted: sub-pixel at unit scale, and the generator's bounds sampling drops one.
+        add(C([0.7779, -2.7801], 0.1), "staff.socket", 0),
+        add(C([1.0779, -2.7801], 0.1), "staff.socket", 0),
       ],
       "bean+necro",
     ),
     name: "Necromancer",
-    note: "SHAPE_45 / HAT_45. The hood's hood-shape is smin'd with a peak; the robe's hem and belt are paint. The staff is beanWeapon shape 45 raised at rest (rot -1.5 about HAND+(0.2,0)): a long taper with the skull (dome smin jaw box) upright at its head-height end, keeping the `staff`/`staff.skull` tags.",
+    note: "SHAPE_45 / HAT_45. The hood's hood-shape is smin'd with a peak; the robe's hem and belt are paint. The staff is beanWeapon shape 45 raised at rest (rot -1.5 about HAND+(0.2,0)): a long taper with the skull (dome smin jaw box) upright at its head-height end, keeping the `staff`/`staff.skull` tags. The skull's dark sockets are the shader's own `paint()` at rest (raise 0: SOCKET, not the cast glow), carried as interior `staff.socket` fills; its 0.03-wide teeth bars are omitted as sub-pixel (see the ops).",
   },
   {
     name: "Wall",

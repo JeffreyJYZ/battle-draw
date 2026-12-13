@@ -119740,9 +119740,11 @@
     "hood",
     "robe.hem",
     "staff",
-    "staff.skull"
+    "staff.skull",
+    "staff.socket",
+    "staff.socket"
    ],
-   "note": "SHAPE_45 / HAT_45. The hood's hood-shape is smin'd with a peak; the robe's hem and belt are paint. The staff is beanWeapon shape 45 raised at rest (rot -1.5 about HAND+(0.2,0)): a long taper with the skull (dome smin jaw box) upright at its head-height end, keeping the `staff`/`staff.skull` tags.",
+   "note": "SHAPE_45 / HAT_45. The hood's hood-shape is smin'd with a peak; the robe's hem and belt are paint. The staff is beanWeapon shape 45 raised at rest (rot -1.5 about HAND+(0.2,0)): a long taper with the skull (dome smin jaw box) upright at its head-height end, keeping the `staff`/`staff.skull` tags. The skull's dark sockets are the shader's own `paint()` at rest (raise 0: SOCKET, not the cast glow), carried as interior `staff.socket` fills; its 0.03-wide teeth bars are omitted as sub-pixel (see the ops).",
    "sdf": [
     {
      "op": "u",
@@ -119893,6 +119895,30 @@
         "rot": 0
        }
       ]
+     }
+    },
+    {
+     "op": "u",
+     "tag": "staff.socket",
+     "prim": {
+      "k": "c",
+      "c": [
+       0.7779,
+       -2.7801
+      ],
+      "r": 0.1
+     }
+    },
+    {
+     "op": "u",
+     "tag": "staff.socket",
+     "prim": {
+      "k": "c",
+      "c": [
+       1.0779,
+       -2.7801
+      ],
+      "r": 0.1
      }
     },
     {
@@ -123744,6 +123770,201 @@
       }
      ],
      "area": 0.517
+    },
+    {
+     "tag": "staff.socket",
+     "limb": -1,
+     "stage": 7,
+     "accent": [
+      0.1,
+      0.06,
+      0.12
+     ],
+     "blend": 0,
+     "mul": 1,
+     "ink": 0,
+     "shade": 0,
+     "pivot": [
+      0,
+      0
+     ],
+     "undead": false,
+     "skeletal": false,
+     "sdf": [
+      {
+       "op": "u",
+       "tag": "staff.socket",
+       "prim": {
+        "k": "c",
+        "c": [
+         0.7779,
+         -2.7801
+        ],
+        "r": 0.1
+       }
+      },
+      {
+       "op": "u",
+       "tag": "staff.socket",
+       "prim": {
+        "k": "c",
+        "c": [
+         1.0779,
+         -2.7801
+        ],
+        "r": 0.1
+       }
+      }
+     ],
+     "loops": [
+      {
+       "pts": [
+        [
+         0.7761,
+         -2.8801
+        ],
+        [
+         0.8145,
+         -2.8732
+        ],
+        [
+         0.8473,
+         -2.8521
+        ],
+        [
+         0.8695,
+         -2.8202
+        ],
+        [
+         0.8779,
+         -2.7821
+        ],
+        [
+         0.8712,
+         -2.7441
+        ],
+        [
+         0.8499,
+         -2.7107
+        ],
+        [
+         0.8173,
+         -2.6882
+        ],
+        [
+         0.7792,
+         -2.6801
+        ],
+        [
+         0.7412,
+         -2.6871
+        ],
+        [
+         0.7082,
+         -2.7084
+        ],
+        [
+         0.686,
+         -2.7407
+        ],
+        [
+         0.6779,
+         -2.7787
+        ],
+        [
+         0.6848,
+         -2.8167
+        ],
+        [
+         0.7054,
+         -2.849
+        ],
+        [
+         0.7377,
+         -2.8717
+        ],
+        [
+         0.7758,
+         -2.8801
+        ]
+       ],
+       "hole": false
+      },
+      {
+       "pts": [
+        [
+         1.0761,
+         -2.8801
+        ],
+        [
+         1.1145,
+         -2.8732
+        ],
+        [
+         1.1473,
+         -2.8521
+        ],
+        [
+         1.1695,
+         -2.8202
+        ],
+        [
+         1.1779,
+         -2.7821
+        ],
+        [
+         1.1712,
+         -2.7441
+        ],
+        [
+         1.1499,
+         -2.7107
+        ],
+        [
+         1.1187,
+         -2.6888
+        ],
+        [
+         1.0804,
+         -2.6801
+        ],
+        [
+         1.0412,
+         -2.6871
+        ],
+        [
+         1.0088,
+         -2.7078
+        ],
+        [
+         0.9865,
+         -2.7395
+        ],
+        [
+         0.9779,
+         -2.7775
+        ],
+        [
+         0.9844,
+         -2.8156
+        ],
+        [
+         1.0054,
+         -2.849
+        ],
+        [
+         1.0365,
+         -2.8711
+        ],
+        [
+         1.0746,
+         -2.88
+        ]
+       ],
+       "hole": false
+      }
+     ],
+     "area": 0.0612
     },
     {
      "tag": "skeleton.rim",

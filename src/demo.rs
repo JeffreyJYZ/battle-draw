@@ -327,6 +327,7 @@ pub enum SnapState {
     CountsEightExpanded,
     RunningBattle,
     Bestiary,
+    KitField,
     AudioError,
     PaletteArmy,
     PaletteAnimals,
@@ -355,6 +356,7 @@ impl SnapState {
             "counts-eight-expanded" => Some(Self::CountsEightExpanded),
             "running-battle" => Some(Self::RunningBattle),
             "bestiary" => Some(Self::Bestiary),
+            "kit-field" => Some(Self::KitField),
             "audio-error" => Some(Self::AudioError),
             "palette-army" => Some(Self::PaletteArmy),
             "palette-animals" => Some(Self::PaletteAnimals),
@@ -480,6 +482,11 @@ pub fn snap_state(state: SnapState) -> AppState {
         SnapState::Bestiary => {
             let mut s = AppState::headless();
             scene_bestiary(&mut s);
+            s
+        }
+        SnapState::KitField => {
+            let mut s = AppState::headless();
+            scene_kit_field(&mut s);
             s
         }
         SnapState::AudioError => {
@@ -784,6 +791,38 @@ pub fn scene_bestiary(s: &mut AppState) {
     s.start_battle();
     if let Some(b) = s.battle.as_mut() {
         for _ in 0..3 * 60 {
+            if b.done {
+                break;
+            }
+            b.tick(1.0 / 60.0);
+            s.ticks += 1;
+        }
+    }
+    s.paused = true;
+}
+
+/// The four transcribed kit brushes on the field, a sibling of [`scene_bestiary`]:
+/// Grenadier (4), Ninja (7), Mage (18) and Necromancer (21), three a side in mirrored
+/// lanes so each weapon is judged on its own cluster, facing the enemy. A sibling rather
+/// than four more bestiary lanes because the merged counts panel folds past seven rows
+/// (`MAX_ROWS`), which would hide brushes instead of showing them; four rows stay legible.
+/// Ticked two seconds so the movers have advanced and posed, then held paused; the
+/// starting gap keeps every brush alive and out of contact, and the Necromancer, which
+/// idles with no corpse to raise, stays at its stamp facing the enemy.
+pub fn scene_kit_field(s: &mut AppState) {
+    crate::battle::hud::set_expanded(false);
+    for (brush, y) in [(4u32, 170.0f32), (7, 275.0), (18, 380.0), (21, 485.0)] {
+        // Forty points at brush width 12 stamps three units a side at these brushes'
+        // spacing, and the right side is drawn right-to-left so it faces the midline.
+        for (x0, x1) in [(70.0f32, 110.0f32), (1210.0, 1170.0)] {
+            s.editor.drawing.strokes.push(app::stroke(brush, x0, x1, y));
+        }
+    }
+    s.start_battle();
+    // Two seconds, not the bestiary's three: a Ninja at run speed covers the starting
+    // gap in three and is brawling at the midline by then, weapons buried in the pile.
+    if let Some(b) = s.battle.as_mut() {
+        for _ in 0..2 * 60 {
             if b.done {
                 break;
             }

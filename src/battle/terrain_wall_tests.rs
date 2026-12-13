@@ -122,8 +122,8 @@ fn the_top_is_laid_in_flagstones() {
 
 #[test]
 fn a_damaged_wall_shows_chips() {
-    // The mask's green channel is the damage, read here from the remaining `hp`: an intact wall
-    // is one contour, a half-ruined one is bitten all round its edge.
+    // The mask's green channel is the damage, read here from the remaining `hp`: an intact wall's
+    // top is the mask plus its two end-taper cuts, a half-ruined one is bitten all round its edge.
     let top_contours = |hp: f32| -> usize {
         let sh = rendered(hp, 40.0);
         let mut fills = 0;
@@ -139,7 +139,10 @@ fn a_damaged_wall_shows_chips() {
     };
     let whole = top_contours(0.0);
     let hurt = top_contours(0.5);
-    assert_eq!(whole, 1, "an intact wall's top is its mask alone");
+    assert_eq!(
+        whole, 3,
+        "an intact wall's top is its mask plus the two end cuts"
+    );
     assert!(
         hurt > whole,
         "a damaged wall drew {hurt} contours, not more than {whole}"

@@ -43,6 +43,8 @@ mod layers_shade;
 mod layers_walk;
 #[path = "motion.rs"]
 mod motion;
+#[path = "necromancer_skull.rs"]
+mod necromancer_skull;
 #[path = "parts.rs"]
 mod parts;
 #[path = "skeleton.rs"]
