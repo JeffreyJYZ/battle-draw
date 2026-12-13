@@ -10,7 +10,7 @@ mod tabs;
 mod tooltip;
 
 pub use drag::on_palette_drag;
-pub use history::{history_ink, history_rects, history_shape};
+pub use history::{history_fill, history_ink, history_rects, history_ring, history_shape};
 pub use tabs::{CATEGORIES, TAB_LABELS, TABS, Tab, brushes_for_tab};
 
 use crate::editor::EditorState;
@@ -72,3 +72,7 @@ mod palette_move_tests;
 #[cfg(test)]
 #[path = "palette_history_tests.rs"]
 mod palette_history_tests;
+
+#[cfg(test)]
+#[path = "palette_history_ink_tests.rs"]
+mod palette_history_ink_tests;

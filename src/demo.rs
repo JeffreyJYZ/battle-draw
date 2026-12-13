@@ -625,7 +625,11 @@ pub fn scene_drawn(s: &mut AppState) {
         (2, 240.0, 380.0, 430.0),
         (2, 900.0, 1040.0, 430.0),
     ] {
-        s.editor.drawing.strokes.push(app::stroke(brush, x0, x1, y));
+        // Through the history, not straight into the drawing: the capture path relaunches as
+        // `--scene drawn`, and a scene that pushes strokes directly leaves `can_undo()` false,
+        // so the editor's undo button paints disabled over a drawing that has four strokes.
+        let stroke = app::stroke(brush, x0, x1, y);
+        s.editor.history.push(&mut s.editor.drawing, stroke);
     }
 }
 
