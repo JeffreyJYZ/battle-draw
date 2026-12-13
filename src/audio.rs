@@ -278,11 +278,19 @@ impl Engine {
     /// render silent, as the reference's `master.gain.value = this.muted ? 0 : 0.8`
     /// (`c3e6031.pretty.js:7913`) does.
     pub fn from_args_muted(muted: bool) -> Self {
-        Self::new_muted(!std::env::args().any(|a| a == "--no-audio"), muted)
+        Self::new_muted_device(!std::env::args().any(|a| a == "--no-audio"), muted, None)
     }
 
     /// A device on or off, muted at construction: `false`/`false` is the test and demo shape.
     pub fn new_muted(enabled: bool, muted: bool) -> Self {
+        Self::new_muted_device(enabled, muted, None)
+    }
+
+    /// Like [`Self::new_muted`] but asks for a named output device when `device_name`
+    /// is `Some`. `None` is the default device, so a normal launch is unchanged. A
+    /// name no machine has makes `device::open` return `Err` from the same code path
+    /// a player's launch uses; this is a debug/capture entry point only.
+    pub fn new_muted_device(enabled: bool, muted: bool, device_name: Option<&str>) -> Self {
         let mut mixer = Mixer::new();
         mixer.set_muted(muted);
         let mixer = Arc::new(Mutex::new(mixer));
@@ -290,7 +298,7 @@ impl Engine {
         let (stream, audio_error) = (None, None);
         #[cfg(all(not(test), not(feature = "null-audio")))]
         let (stream, audio_error) = if enabled {
-            match device::open(mixer.clone()) {
+            match device::open(mixer.clone(), device_name) {
                 Ok(stream) => (Some(stream), None),
                 Err(e) => {
                     // One line, not a swallowed `eprintln` behind a `None`: the reason

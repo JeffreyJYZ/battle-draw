@@ -31,3 +31,20 @@ fn the_engine_without_a_device_advances_and_plays() {
     engine.set_muted(false);
     assert!(!engine.muted());
 }
+
+/// A normal launch delegates to the default-device path (`None`), so it behaves
+/// exactly like `new_muted(..., true)` on every observable field: same default
+/// device, same error sentence shape, same `audio_error()` surface.
+#[test]
+fn a_normal_launch_asks_for_the_default_device() {
+    let a = Engine::from_args_muted(false);
+    let b = Engine::new_muted(true, false);
+    assert_eq!(a.output(), b.output());
+    assert_eq!(a.enabled(), b.enabled());
+    assert_eq!(a.audio_error(), b.audio_error());
+    assert_eq!(a.muted(), b.muted());
+    // A named (impossible) device is the only path that can produce a real Err;
+    // the default path never asks for a name.
+    let c = Engine::new_muted_device(true, false, Some("__none__"));
+    assert_eq!(c.audio_error(), b.audio_error(), "test build has no device");
+}

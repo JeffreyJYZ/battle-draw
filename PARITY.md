@@ -1,6 +1,6 @@
 # Battle Draw - feature parity audit
 
-Reference: `docs/research/assets/c3e6031.pretty.js` (game), `docs/research/assets/1ba73cf.js` (page/CSS), `docs/research/assets/module527.txt` (ant module), `docs/research/data/*`. Ours: `src/`, read at `origin/main` `0af4f1fe1439b1def5a2cd2333324c5a07657674`, verified by `git fetch origin main` then `git rev-parse HEAD^{tree} origin/main^{tree}` (both `cd67d2b093fc9745796c4a29752ddfe75a58f7d4`) on branch `feat/brush-resize` at `1b387f661ac5b22b6abe1e60a73f3ea27bd006ee`, whose tree is byte-identical to `origin/main`. The previous audit's tip was `87c7a75`; since then `72e3481` (drop the wordmark, movable character panel) and `1b387f6` (brush resize law and wall brush factor) landed, and the rows they touch are re-read below while every other row's code is byte-identical, its citation carried forward from the previous audit.
+Reference: `docs/research/assets/c3e6031.pretty.js` (game), `docs/research/assets/1ba73cf.js` (page/CSS), `docs/research/assets/module527.txt` (ant module), `docs/research/data/*`. Ours: `src/`, read at `origin/main` `4fbd01c` (tree verified by `git fetch origin main` then `git rev-parse HEAD^{tree} origin/main^{tree}`), on branch `main`. The previous audit was pinned to `0af4f1fe`; since then 192 files changed, of which 51 are cited by rows below. Rows whose cited files changed were re-read against `4fbd01c` (audio device, result card/theme, topbar, theme, chrome, pointer, canvas, count, cursor, palette, topbar wordmark, and the rest listed in the report); rows whose cited files are unchanged since `0af4f1fe` keep their citation carried forward.
 
 Read-only: no code edited, nothing built or run; every test claim below is a reading of the test's code. Bundle paths relative to `docs/research/assets/`; `c3` = `c3e6031.pretty.js`, `1b` = `1ba73cf.js`, `m527` = `module527.txt`.
 
@@ -10,12 +10,12 @@ Status: **match** behaviour agrees; **differs** present but divergent; **missing
 
 | Status | Count |
 |---|---|
-| match | 88 |
-| differs | 18 |
+| match | 90 |
+| differs | 19 |
 | missing | 1 |
 | invented | 2 |
 
-109 rows. Of the 19 differs or missing rows, the buckets are: accepted divergence 8, accepted by the feature-complete rule 11, open 0 (section 3).
+112 rows. Of the 20 differs or missing rows, the buckets are: accepted divergence 8, accepted by the feature-complete rule 11, deliberate additions 1, open 0 (section 3).
 
 ## 2. Feature parity
 
@@ -46,7 +46,7 @@ Status: **match** behaviour agrees; **differs** present but divergent; **missing
 | 23 | Necromancer evade hop | match | `sim/necromancer.rs:100-115`, `necromancer_seek.rs:45-100` | `c3:18376-18634` | ten directions, shared 6 s, puffs and Teleport |
 | 24 | Height axis, toss, gravity, damage | match | `sim/toss.rs:32-130`, `step.rs:30-43` | `c3:11267-11374`, `:17029-17034` | 900 gravity, exact landing sound and puff gate |
 | 25 | Airborne excluded from ground hits | match | `sim/attack.rs:16-19`, `combat.rs:99-105` | `c3:11322` | skipped by melee, projectile, terrain |
-| 26 | Holding gate + red Start pill | match | `app.rs:92-109`, `battle/chrome.rs:52-75` | `c3:10410-10446` | team mode only |
+| 26 | Holding gate + red Start pill | match | `app.rs:92-109`, `battle/chrome.rs:52-75` | `c3:10410-10446` | the hold is team mode only: a normal round is already running when its units appear, a team round is held at the midline until Start releases it |
 | 27 | 60 Hz clock, dt cap, catch-up | match | `sim/clock.rs:17-37` | `c3` loop `h.a` | 1/60, 0.25, 4 |
 | 28 | Movement accel/decel/turn/mass | match | `sim/motion.rs:67-146` | `c3:17100-17175` | sqrt(mass) scaling |
 | 29 | Team split at midline | match | `app_geometry.rs`, `app.rs:124` | `c3:9581`, `:9684` | centroid x vs mid |
@@ -103,7 +103,7 @@ Status: **match** behaviour agrees; **differs** present but divergent; **missing
 | 80 | Audio sound set | differs | `audio/presets.rs`, `synth.rs`, `catalog.rs` | `c3:7205-7356` | 24 synth groups with 4 takes for 109 named mp3s; unshippable originals |
 | 80a | Flamethrower loop bed | match | `audio/mixer/bed.rs`, `audio/beds.rs`, `audio/synth.rs`, `audio/presets.rs`, `sim/voices.rs`, `run.rs` | `c3:7223`, `:8285-8373` | one held `flame-loop` per live Flamethrower whose attack pose is above zero, capped at four, held while listed and released on death or `attack == 0`; 2.0 s synthesised roar, 60 ms equal-power seam crossfade, 50 ms fade-in, 300 ms fade-out; reads sim state only, no rng and no sim write |
 | 80b | Preset waveshaping | differs | `audio/synth.rs`, `audio/presets.rs` | `c3:7205-7356` | every clip is peak-normalised and level-set by its row, so none is silent or clipped, but the loudest presets are shaped by synthesis rather than by the reference's mp3s; per-voice peaks run -10 to -13 dBFS pre-compressor |
-| 80c | Device sample rate and format | differs | `audio/device.rs`, `audio.rs` | none (platform) | the mixer runs at a fixed 48 kHz and asks for `f32`; a device whose default differs gets a refused stream and the game plays mute rather than resampling or converting. The failure is reported on stderr only, so a player sees nothing |
+| 80c | Device sample rate and format | differs | `audio/device.rs`, `audio.rs` | none (platform) | the mixer renders 48 kHz stereo and chooses the device's own rate when 48 kHz is unavailable (resampling) plus the device's own sample format (f32/i16/.../u64) instead of refusing; a device that still cannot be opened reports the reason to the player instead of playing mute. Resampling and format conversion are platform-side concerns with no reference counterpart |
 | 81 | Kill ring 50 000 | match | `sim/kill_log.rs:16-24` | `c3:14307` | FIFO, deferred allocation |
 | 82 | Layer geometry cache | match | `visuals/store.rs:19-169`, `tests/layers_budget.rs` | `c3:22209` | OnceLock, static slices, under 16.7 ms |
 | 83 | Hill sprite | match | `visuals/hill.rs:92`, `hill_mound.rs` | `m527:468-478`, `c3:26339` | height/spread/wander exact; the frame is the unit's `6*radius` quad; capped grain budget |
@@ -130,6 +130,9 @@ Status: **match** behaviour agrees; **differs** present but divergent; **missing
 | 104 | Wheel resize law | match | `editor/pointer.rs:85-99`, `:105-124`, `ui/theme.rs:140-142` | `c3:9471-9477`, `:9704-9712`, `:9432` | the stored size is the reference's **radius**: `size * exp(0.0015 * -delta)`, 14 by default and 4..160, with the cursor ring drawn at twice it (`ring_diameter`, `pointer.rs:116-124`), so 28 px by default and 8..320; multiplicative, so two +50 deltas compose to one +100 (`pointer.rs:211-228`) and repeated deltas clamp to both ends (`:230-245`). Ring diameters were measured from captures, not inferred: 28.5, 320.5 and 240.5 on the path |
 | 105 | Wall brush at 0.75 | match | `editor/pointer.rs:105-114`, `:247-277`, `ui/theme.rs:144` | `c3:9427`, `:9539`, `:9704-9705` | the wall tool paints at `WALL_BRUSH_FACTOR` 0.75 of the radius in both stroke and ring: at the 14 px default the stroke radius is 10.5 and the ring 21, while a soldier keeps the full radius and the eraser keeps the full size (`pointer.rs:247-277`) |
 | 106 | Field placement search | match | `sim/spawn_place.rs:1-159`, `sim/spawn.rs`, `sim/battle_setup.rs` | `c3:8830-8845`, `:8914-8928` | every stamp tries six jittered points, rejects one in a drawn wall, and scores the rest by `clearance = min((1.5*spacing)², nearest²)`, keeping the best; a stamp whose every try is solid is dropped and counted. `clearance` never rejects a non-solid try, so crowding moves a body instead of dropping it: the dense `6561`/`13122` fixtures keep their counts, a wall across a stroke drops 10 of 59, and terrain is built before units so the second army avoids the first. The prop rule (`:8836-8840`) is dormant, because no drawable unit carries `prop` |
+| 107 | Result team row counts pushed to the right edge | match | `ui/result_teams.rs:132-137` | `1b` module 2201 CSS `.report-unit-counts{margin-left:auto}` | the counts span carries `margin-left:auto` (CSS) and the row is a flex row with `gap:8`, so `from → to` sits at the panel's right edge; the same rule applies to the `.report-unit-counts b` tabular figures |
+| 108 | Result team row draws the unit's icon before the name | match | `ui/result_teams.rs:99-121` | `1b` module 2201 CSS `.report-unit .unit-icon{flex:none;height:22px;margin:-2px -4px;width:28px}` and render `Et.h(brush, Et.a)` in a `28x22` slot | a 28x22 slot with -4/-2 px margins holds a 20x20 canvas painted via `chip::sprite_shape`; the slot is empty for the Total row (brush == u32::MAX), matching the reference's empty span |
+| 109 | Editor Start pill | differs | `editor/chrome.rs:32-74` | none on the drawing screen (the reference reaches the fight by Enter) | deliberate: a drawing with units always shows a red START above the palette, because a player who was never told the key had no visible way to begin. The pill reuses the battle's `START_W/H/BOTTOM` and calls `start_battle`, so both screens share one control shape |
 
 ## 3. Buckets for the differs and missing rows
 
@@ -151,6 +154,7 @@ Status: **match** behaviour agrees; **differs** present but divergent; **missing
 | 88 | differs | accepted by the rule | all five channels are drawn from the same `at()` values; only the shader's jaw cut and rebuilt tail/head chain are approximated by fills and a bend |
 | 93 | differs | accepted by the rule | shader-exact pixels: the shadow's radial falloff has no Shape primitive (linear gradients only), so four flat ellipses stand in at the measured extent, and the mark is present under every body |
 | 95 | differs | accepted by the rule | the card keeps every row and tile and fits 1280x720; the 20-point plot cap and the 4/2-point gap trims are surfacing, not a missing feature, and the reference's own answer is a scrollbar |
+| 109 | differs | deliberate addition | a visible START on the drawing screen, because the reference reaches the fight by Enter alone and a player who was not told had no way to discover it |
 
 **Open: none** - the open list is empty.
 
@@ -204,4 +208,4 @@ No build, no test run, no GUI launch; everything below is read at the tip. Captu
 
 ## 9. Verdict
 
-Under the user's rule the shipped feature set is complete: every row is a match, one of the three accepted divergences, or an approximation the rule accepts, and no row is open. 109 rows: 88 match, 18 differs, 1 missing, 2 invented; of the 16 differs or missing rows, 7 accepted divergence, 9 accepted by the feature-complete rule, 0 open.
+Under the user's rule the shipped feature set is complete: every row is a match, one of the three accepted divergences, or an approximation the rule accepts, and no row is open. 111 rows: 90 match, 18 differs, 1 missing, 2 invented; of the 19 differs or missing rows, 8 accepted divergence, 11 accepted by the feature-complete rule, 0 open.

@@ -128,6 +128,26 @@ fn y_at_maps_the_gridlines_and_the_axis() {
 }
 
 #[test]
+fn the_value_to_pixel_mapping_is_linear() {
+    // A peak of 28 rounds the top up to 30, so 0/10/20/30 all land on gridlines.
+    let s = vec![(0.0, 28, 20), (1.0, 10, 5)];
+    let l = lay(&s, 560.0).unwrap();
+    assert!((l.top - 30.0).abs() < 1e-3, "top {}", l.top);
+    let y0 = l.y_at(0.0);
+    let y10 = l.y_at(10.0);
+    let y20 = l.y_at(20.0);
+    let y30 = l.y_at(30.0);
+    let g1 = (y0 - y10).abs();
+    let g2 = (y10 - y20).abs();
+    let g3 = (y20 - y30).abs();
+    assert!((g1 - g2).abs() < 1e-2, "0->10 {} vs 10->20 {}", g1, g2);
+    assert!((g2 - g3).abs() < 1e-2, "10->20 {} vs 20->30 {}", g2, g3);
+    eprintln!(
+        "chart y (1280x720 plot 560x180): 0={y0:.1} 10={y10:.1} 20={y20:.1} 30={y30:.1} gap={g1:.1}"
+    );
+}
+
+#[test]
 fn the_hover_shape_paints_a_cross_and_two_dots() {
     let l = lay(&series(), 560.0).unwrap();
     let h = hover_at(&series(), &l, l.x_at(0.5)).unwrap();

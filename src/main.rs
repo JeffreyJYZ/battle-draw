@@ -52,6 +52,7 @@ fn app_spec() -> AppSpec<app::AppState> {
             ("counts-eight", demo::scene_counts_eight),
             ("counts-eight-expanded", demo::scene_counts_eight_expanded),
             ("running-battle", demo::scene_running_battle),
+            ("audio-error", demo::scene_audio_error),
         ],
         // Luckiest Guy for the wordmark, title and result banner; Roboto for body text
         // (`ui::theme::DISPLAY`).
