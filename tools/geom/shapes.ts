@@ -90,6 +90,8 @@ const MAGE_HAT = U(T([0, -1.98], [-0.5, -3.2], 0.82, 0.05), E([0, -1.94], [1.45,
 const BANDOLIER = T([-1.1, -1.665], [1.1, -0.145], 0.14, 0.14);
 /** `beanBody` shape 46: a ninja's sash, wrapped twice. */
 const SASH = Y([0, -1.345], [1.02, 1.125], -0.19);
+/** The held kit below is each `beanWeapon` branch at rest (pose and sway channels 0), its `w`/`h`
+/// segments turned back into the `g` frame from `HAND (0.55,-0.795)` (each branch names its pivot). */
 /** `beanHeadgear` shape 46: a red headband `max(sdEllipse(g-BODY_C, BODY_R), abs(g.y+2.02+0.06*g.x)-0.12)`. */
 const NINJA_BAND: Prim = {
   k: "min",
@@ -213,11 +215,18 @@ export const SHAPES: Shape[] = [
   },
   {
     ...bean(
-      [add(HELMET, "helmet"), add(HELMET_BRIM, "helmet.brim"), add(BANDOLIER, "bandolier")],
+      [
+        add(HELMET, "helmet"),
+        add(HELMET_BRIM, "helmet.brim"),
+        add(BANDOLIER, "bandolier"),
+        // `beanWeapon` shape 8 at rest: `sdCircle(h-(0.25,0),0.38)` and its fuse segment, in `h = g-HAND`.
+        add(C([0.8, -0.795], 0.38), "bomb"),
+        add(T([0.93, -1.095], [1.07, -1.345], 0.06, 0.06), "bomb.fuse"),
+      ],
       "bean+grenadier",
     ),
     name: "Grenadier",
-    note: "HAT_8 plus the shape-8 bandolier. The bomb is beanWeapon shape 8, drawn only while thrown.",
+    note: "HAT_8 plus the shape-8 bandolier. The bomb is beanWeapon shape 8, held at rest (`pose.y<=0.5`): a circle at HAND+(0.25,0) r 0.38 with a lit fuse; the animated spark star moves with time and is not geometry.",
   },
   {
     ...bean(
@@ -236,9 +245,9 @@ export const SHAPES: Shape[] = [
   {
     name: "Cavalry",
     body: "horse",
-    kit: ["hat.brim", "hat.crown", "rider", "lance"],
+    kit: ["rider", "rider.eye", "rider.pupil", "rider.helmet", "rider.plume", "lance", "lance.tip", "lance.flag"],
     comp: "horse",
-    note: "SHAPE_18 is cavalryBean(rider=true): a horse with the rider's hat (HAT_6 is the rider's), NOT a bean plus a hat. The verdict's 'bean + wide-brim hat' row describes the hat only.",
+    note: "SHAPE_18 is cavalryBean(rider=true): the rider is a bean at scale 0.46 about (-0.18,-2.2) (beanBody/beanFace shape 19, HAT_19 steel helm with gold plume), not the full-size wide hat. The lance is raised from (0.3,-1.78) at rot -0.62 at rest, with steel tip and gold pennant; the boot ellipse on the flank is paint inside the horse and adds no silhouette.",
     ops: [
       add(E([0.45, -1.32], [0.6, 0.48]), "chest"),
       add(S(0.25, E([-0.25, -1.4], [0.9, 0.4]), E([-0.8, -1.4], [0.45, 0.4])), "barrel"),
@@ -247,9 +256,23 @@ export const SHAPES: Shape[] = [
       add(T([1.15, -1.95], [1.5, -1.85], 0.2, 0.15), "muzzle"),
       add(U(T([0.4, -1.1], [0.35, -0.1], 0.22, 0.12), T([-0.7, -1.2], [-0.75, -0.1], 0.24, 0.12)), "legs"),
       add(T([-1.15, -1.35], [-1.75, -1.05], 0.16, 0.06), "tail"),
-      add(HAT_BRIM, "hat.brim"),
-      add(HAT_CROWN, "hat.crown"),
-      add(T([1.0, -0.9], [2.4, -0.75], 0.06, 0.03), "lance"),
+      // The rider: `rg = (g-rc)/0.46 + BODY_C`, rc (-0.18,-2.2); its body ellipse is BODY_R scaled,
+      // carried in the body layer (the shader paints it in the unit's own `base`, as the horse is here).
+      add(E([-0.18, -2.2], [0.4692, 0.5175]), "rider"),
+      add(E([-0.226, -2.3449], [0.138, 0.138]), "rider.eye"),
+      add(E([0.1236, -2.3449], [0.138, 0.138]), "rider.eye"),
+      add(E([-0.1777, -2.3449], [0.069, 0.069]), "rider.pupil"),
+      add(E([0.1719, -2.3449], [0.069, 0.069]), "rider.pupil"),
+      // HAT_19: the dome cut at rg.y+1.82, and the plume ellipse turned 0.5 about its centre.
+      add(Y([-0.18, -2.4553], [0.4692, 0.3128], -2.4185), "rider.helmet"),
+      add(
+        { k: "rot", ang: 0.5, c: [-0.295, -2.7543], p: E([-0.295, -2.7543], [0.0828, 0.1564]) },
+        "rider.plume",
+      ),
+      // The lance at rest: `w = rot(g-(0.3,-1.78), -0.62)`, shaft -0.2..1.95 r 0.085, tip to 2.18, flag 1.5..1.92.
+      add(T([0.1372, -1.6638], [1.8871, -2.913], 0.085, 0.085), "lance"),
+      add(T([1.8871, -2.913], [2.0743, -3.0467], 0.1, 0.012), "lance.tip"),
+      add(T([1.5905, -2.5539], [1.9324, -2.7979], 0.11, 0.02), "lance.flag"),
     ],
   },
   {
@@ -258,11 +281,20 @@ export const SHAPES: Shape[] = [
         add(SASH, "sash"),
         add(C([-0.86, -2.0], 0.14), "headband.knot"),
         add(U(T([-0.85, -2.02], [-1.75, -1.86], 0.12, 0.05), T([-0.85, -1.98], [-1.55, -1.62], 0.11, 0.05)), "headband.tails"),
+        // `beanWeapon` shape 46 at rest: pivot HAND-(0.05,0.05), angle -0.75, `w = rot(g-pivot, -0.75)`.
+        // Grip -0.5..0.04, guard ellipse at w (0.1,0), blade 0.14..1.85 curved by `0.07*x^2/3` in w.y.
+        add(T([0.1342, -0.5042], [0.5293, -0.8723], 0.095, 0.095), "katana.grip"),
+        add(
+          { k: "rot", ang: -0.75, c: [0.5732, -0.9132], p: E([0.5732, -0.9132], [0.06, 0.2]) },
+          "katana.guard",
+        ),
+        add(T([0.6027, -0.9401], [1.2476, -1.5096], 0.075, 0.055), "katana.blade"),
+        add(T([1.2476, -1.5096], [1.9081, -2.0476], 0.055, 0.012), "katana.blade"),
       ],
       "bean+ninja",
     ),
     name: "Ninja",
-    note: "The verdict says no hat branch for shape 7; that is wrong. SHAPE_46 (ninja) has HAT_46: a headband `max(sdEllipse(g-BODY_C, BODY_R), abs(g.y+2.02+0.06*g.x)-0.12)` plus two tapered tails and a knot at (-0.86,-2.0) r 0.14. The mask is SHAPE_46's own `sdBox(face-(0.3,EYE_Y), (0.62,0.17))`, and the sash is beanBody shape 46 (`max(inner, abs(q.y-0.3)-0.11)`).",
+    note: "The verdict says no hat branch for shape 7; that is wrong. SHAPE_46 (ninja) has HAT_46: a headband `max(sdEllipse(g-BODY_C, BODY_R), abs(g.y+2.02+0.06*g.x)-0.12)` plus two tapered tails and a knot at (-0.86,-2.0) r 0.14. The mask is SHAPE_46's own `sdBox(face-(0.3,EYE_Y), (0.62,0.17))`, and the sash is beanBody shape 46 (`max(inner, abs(q.y-0.3)-0.11)`). The katana is beanWeapon shape 46 held low and forward at rest (-0.75 about the hand).",
   },
   {
     name: "Boar",
@@ -414,9 +446,18 @@ export const SHAPES: Shape[] = [
     ],
   },
   {
-    ...bean([add(E([0.3, -1.45], [0.26, 0.2]), "jaw")], "bean+zombieJaw"),
+    ...bean(
+      [
+        add(E([0.3, -1.45], [0.26, 0.2]), "jaw"),
+        // `zombieArm` at rest: `sdBox(w-(0.475, far?-0.3:0.2), (0.575,0.05))-0.1` in `w = g-HAND`;
+        // the far arm (higher, darker) is drawn behind the body, the near in beanWeapon.
+        add(B([1.025, -1.095], [0.575, 0.05], 0.1), "arm.far"),
+        add(B([1.025, -0.595], [0.575, 0.05], 0.1), "arm.near"),
+      ],
+      "bean+zombieJaw",
+    ),
     name: "Zombie",
-    note: "SHAPE_3: beanBody's shape-3 branch paints a torn shirt, and beanFace kind 1 draws the mismatched eyes and the hanging jaw (rad (0.26,0.16) at (ex+0.05, EYE_Y+0.55)). The shirt is paint only, so it adds no silhouette.",
+    note: "SHAPE_3: beanBody's shape-3 branch paints a torn shirt, and beanFace kind 1 draws the mismatched eyes and the hanging jaw (rad (0.26,0.16) at (ex+0.05, EYE_Y+0.55)). The shirt is paint only, so it adds no silhouette. Both forward arms are `zombieArm` in every living state; only a dead zombie's hang limp (ZOMBIE_LIMP), which the rest shape does not model.",
   },
   {
     name: "Slime",
@@ -433,9 +474,19 @@ export const SHAPES: Shape[] = [
     ],
   },
   {
-    ...bean([add(MAGE_HAT, "hat"), add(T([0.3, -1.0], [0.42, -0.2], 0.44, 0.06), "beard")], "bean+mageHat"),
+    ...bean(
+      [
+        add(MAGE_HAT, "hat"),
+        add(T([0.3, -1.0], [0.42, -0.2], 0.44, 0.06), "beard"),
+        // `beanWeapon` shape 21 at rest: pivot HAND+(0.25,0), `w = rot(g-pivot, -1.45)`, staff
+        // segment -0.8..1.6 r 0.12, orb circle at w (1.9,0) r 0.32 (its pulsing glow and flare star are paint/time, not geometry).
+        add(T([0.7036, -0.0008], [0.9928, -2.3833], 0.12, 0.12), "staff"),
+        add(C([1.029, -2.6812], 0.32), "staff.orb"),
+      ],
+      "bean+mageHat",
+    ),
     name: "Mage",
-    note: "HAT_21: a wide brim, a tall cone tapering to a floppy tip, a gold band and a star. The beard is `sdTaper(gHead,(0.3,-1.0),(0.42,-0.2),0.44,0.06)`.",
+    note: "HAT_21: a wide brim, a tall cone tapering to a floppy tip, a gold band and a star. The beard is `sdTaper(gHead,(0.3,-1.0),(0.42,-0.2),0.44,0.06)`. The staff and orb are beanWeapon shape 21 raised at rest (rot -1.45 about HAND+(0.25,0)).",
   },
   {
     name: "Giant",
@@ -478,13 +529,16 @@ export const SHAPES: Shape[] = [
       [
         add(NECRO_HOOD, "hood"),
         add(Y([0, -1.345], [1.02, 1.125], -0.06), "robe.hem"),
-        add(T([0.2, -0.9], [0.78, -0.42], 0.06, 0.06), "staff"),
-        add(C([0.8, -0.36], 0.2), "staff.skull"),
+        // `beanWeapon` shape 45 at rest: pivot HAND+(0.2,0), `w = rot(g-pivot, -1.5)`, staff segment
+        // -0.85..1.55 r 0.11 (its `0.04*sin(w.x*6)` gnarl is under half its radius and dropped);
+        // the skull counter-rotates upright, so its dome circle and jaw box are axis-aligned here.
+        add(T([0.6899, 0.0529], [0.8596, -2.3411], 0.11, 0.11), "staff"),
+        add(S(0.1, C([0.8879, -2.7901], 0.38), B([0.9079, -2.4701], [0.2, 0.12], 0.04)), "staff.skull"),
       ],
       "bean+necro",
     ),
     name: "Necromancer",
-    note: "SHAPE_45 / HAT_45. The hood's hood-shape is smin'd with a peak; the robe's hem and belt are paint. The staff is beanWeapon shape 45, a taper with a skull (circle + box) on top.",
+    note: "SHAPE_45 / HAT_45. The hood's hood-shape is smin'd with a peak; the robe's hem and belt are paint. The staff is beanWeapon shape 45 raised at rest (rot -1.5 about HAND+(0.2,0)): a long taper with the skull (dome smin jaw box) upright at its head-height end, keeping the `staff`/`staff.skull` tags.",
   },
   {
     name: "Wall",

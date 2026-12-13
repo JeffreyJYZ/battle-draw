@@ -44,9 +44,9 @@ impl PartKind {
     /// The sway a layer's tag names, read once when the geometry file is parsed.
     pub fn of_tag(tag: &str) -> PartKind {
         match tag {
-            "rifle" | "bow" | "lance" | "spear" | "spear.head" | "staff" | "staff.skull" => {
-                PartKind::Weapon
-            }
+            "rifle" | "bow" | "lance" | "lance.tip" | "lance.flag" | "spear" | "spear.head"
+            | "staff" | "staff.skull" | "staff.orb" | "bomb" | "bomb.fuse" | "katana.grip"
+            | "katana.guard" | "katana.blade" => PartKind::Weapon,
             "crest" => PartKind::Plume,
             "hat" => PartKind::HatCone,
             "headband.tails" => PartKind::Tails,

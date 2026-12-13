@@ -11,6 +11,12 @@ mod face;
 mod facing;
 #[path = "giant_carry.rs"]
 mod giant_carry;
+#[path = "kit_body.rs"]
+mod kit_body;
+#[path = "kit_untouched.rs"]
+mod kit_untouched;
+#[path = "kit_weapons.rs"]
+mod kit_weapons;
 #[path = "layers_beast.rs"]
 mod layers_beast;
 #[path = "layers_budget.rs"]

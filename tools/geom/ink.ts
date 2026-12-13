@@ -40,8 +40,17 @@ export const INK_WIDTH: Record<string, number> = {
 	spear: 0.06, // romanShield's pilum: `inked(..., 0.06)`
 	"spear.head": 0.04, // `inked(..., sdEllipse(...), STEEL, 0.04)`
 	lance: 0.06, // cavalry lance, same shape as a spear
-	staff: 0.06, // necromancer's staff shank
+	"lance.tip": 0.05, // cavalry lance tip, `inked(..., STEEL, 0.05, aa)`
+	"lance.flag": 0.04, // cavalry pennant, `inked(..., GOLD_PLUME, 0.04, aa)`
+	"rider.plume": 0.07, // HAT_19 plume, `inked(..., GOLD_PLUME, 0.07, aa)`
+	bomb: 0.06, // beanWeapon shape 8, `inked(..., BOMB, 0.06, aa)`
+	"katana.guard": 0.04, // beanWeapon shape 46 guard ellipse
+	"katana.blade": 0.05, // beanWeapon shape 46 blade
+	"arm.far": 0.09, // zombieArm, `inked(acc, arm, ..., 0.09, aa)`
+	"arm.near": 0.09,
+	staff: 0.06, // necromancer's staff shank and the mage's (both inked 0.06)
 	"staff.skull": 0.07, // `inked(acc, skull, SKULL, 0.07, aa)`
+	"staff.orb": 0.07, // mage orb, `inked(acc, sdCircle(o, 0.32), orb, 0.07, aa)`
 	quiver: 0.1, // `inked(..., QUIVER, 0.1, aa)`
 	goggles: 0.1, // flamethrower's goggles
 	mask: 0.1, // flamethrower's gas mask
@@ -66,6 +75,10 @@ export const PAINT_ONLY = new Set([
 	"eye.brow",
 	"eye.lid",
 	"sash",
+	"bomb.fuse", // beanWeapon shape 8 fuse: a `paint()` segment
+	"katana.grip", // beanWeapon shape 46 grip: two `paint()` segments
+	"rider.eye", // beanFace shape 19 eyes: `paint()` (the ink ring is the inset white)
+	"rider.pupil",
 	"bandolier",
 	"robe.hem",
 	"robe.band",
