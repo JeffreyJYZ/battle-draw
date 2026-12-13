@@ -1,7 +1,7 @@
 //! The body-radii frame a unit is drawn in, and one layer's path inside it.
 //!
 //! Split from `draw` so the painting and the geometry stay two readable files. `pos` is a unit's
-//! feet; a layer's coordinates are body radii up from there, turned and mirrored by its facing.
+//! feet; a layer's coordinates are body radii up from there, mirrored by its facing.
 
 use super::Loop;
 use crate::types::Vec2;
@@ -30,9 +30,10 @@ pub(crate) struct Frame {
     feet: Vec2,
     /// One body radius in points: the reference's quad spans +-3 radii, so `quad / 6`.
     r: f32,
-    /// The facing's cosine and sine, so each point is one multiply and one add.
-    cf: f32,
-    sf: f32,
+    /// The facing mirror: `+1` faces right, `-1` faces left, so each point is one multiply.
+    /// A heading is an angle, but the reference mirrors by its sign (`size.x *= facing`,
+    /// `c3e6031.pretty.js:27693`): a unit never turns with its heading.
+    mx: f32,
     /// A Slime's jelly shear: its top moves this many body radii per radius up (`:22213`).
     shear: f32,
     /// The same jelly's upward stretch, `1 / (1 - |shear| / 2)` (`:22213`).
@@ -47,8 +48,10 @@ impl Frame {
         Frame {
             feet,
             r: quad.max(0.5) / 6.0,
-            cf: facing.cos(),
-            sf: facing.sin(),
+            // The heading's sign, never its angle: cos >= 0 faces right. Rotating by the
+            // heading put a left-facing unit on its back (PI) and a unit heading up or
+            // down on its side (PI/2), because the turn flipped the vertical order too.
+            mx: if facing.cos() >= 0.0 { 1.0 } else { -1.0 },
             shear: 0.0,
             stretch: 1.0,
             squash: 1.0,
@@ -95,17 +98,14 @@ impl Frame {
 
     /// One point of a layer, in body radii, taken into the field: the jelly's shear and stretch
     /// first (the shader reassigns `g` before it draws any of the Slime's parts), then the hop's
-    /// whole-body squash about the quad's centre, then the turn and the feet.
+    /// whole-body squash about the quad's centre, then the facing mirror and the feet. The
+    /// mirror flips only the horizontal coordinate, so the vertical order is the same at
+    /// either facing.
     pub(crate) fn at(&self, x: f32, y: f32) -> [f32; 2] {
         let (x, y) = (x + self.shear * y, y * self.stretch);
         let x = x * self.squash;
         let y = -BODY_LIFT + (y + BODY_LIFT) / self.squash;
-        let u = x * self.r;
-        let v = y * self.r;
-        [
-            self.feet.x + u * self.cf - v * self.sf,
-            self.feet.y + u * self.sf + v * self.cf,
-        ]
+        [self.feet.x + x * self.r * self.mx, self.feet.y + y * self.r]
     }
 }
 
