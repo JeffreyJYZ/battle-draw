@@ -1,5 +1,5 @@
-//! Barrel and mine stamps: a three-stamp run is objects in a row, not a flat band, and
-//! neighbours meet with no white seam between them.
+//! Barrel and mine stamps: a long run is objects in a row, not a flat band, and a
+//! background gap stands between neighbours at stamp spacing.
 
 use super::super::terrain_detail::{inside, spans_x};
 use super::*;
@@ -96,34 +96,32 @@ fn a_barrel_is_wider_at_its_bulge_than_at_its_ends() {
 }
 
 #[test]
-fn barrels_in_a_run_part_at_their_ends_and_meet_at_the_bulge() {
+fn barrels_in_a_long_run_read_as_separate_objects() {
+    // Eight stamps at the sim's spacing, the length a drawn stroke actually makes: a row
+    // that meets at the bulge reads as one tube, so every height must part. The stamp
+    // radius is the scene's brush width (12), wider than the kind's own 9: the silhouette
+    // must still size to the kind and part.
     let r = 9.0;
     let spacing = 2.0 * r;
-    let run: Vec<SnapTerrain> = (0..3)
-        .map(|i| stamp(BARREL_KIND, CX + i as f32 * spacing, r))
+    let run: Vec<SnapTerrain> = (0..8)
+        .map(|i| stamp(BARREL_KIND, CX + i as f32 * spacing, 12.0))
         .collect();
     let sh = rendered(run);
-    // Near the top each barrel is its own span: a plank would be one span the whole way.
     let top_spans = spans_at(&sh, CY - 1.15 * r + 1.5);
-    assert_eq!(top_spans.len(), 3, "barrel ends merged into {top_spans:?}");
-    // At mid-body the bulges meet: one span, and no white seam on the centreline between
-    // neighbouring centres.
+    assert_eq!(top_spans.len(), 8, "barrel ends merged into {top_spans:?}");
     let mid_spans = spans_at(&sh, CY);
     assert_eq!(
         mid_spans.len(),
-        1,
-        "barrel bulges did not meet: {mid_spans:?}"
+        8,
+        "barrel bulges merged into a tube: {mid_spans:?}"
     );
-    for pair in 0..2 {
-        let x0 = CX + pair as f32 * spacing;
-        let mut x = x0;
-        while x <= x0 + spacing {
-            assert!(
-                covered(&sh, [x, CY]),
-                "white seam in a barrel run at x {x:.1}"
-            );
-            x += 0.5;
-        }
+    // A background column stands between neighbours at mid-body, where the bulge is widest.
+    for pair in 0..7 {
+        let mid = CX + pair as f32 * spacing + spacing * 0.5;
+        assert!(
+            !covered(&sh, [mid, CY]),
+            "no gap between barrels at x {mid:.1}"
+        );
     }
 }
 
@@ -139,14 +137,14 @@ fn a_mine_disc_stands_clear_of_its_spike_tips() {
         .map(|p| p[0])
         .fold(0.0f32, f32::max);
     assert!(
-        tip_x > CX + r * SPIKE_REACH - 0.5,
+        tip_x > CX + r * MINE_DISC * SPIKE_REACH - 0.5,
         "spike tip at {tip_x:.1}, disc edge at {:.1}",
-        CX + r
+        CX + r * MINE_DISC
     );
     assert!(
-        tip_x - (CX + r) > 1.5,
+        tip_x - (CX + r * MINE_DISC) > 0.8,
         "no gap between disc edge and spike tip: {:.1}",
-        tip_x - (CX + r)
+        tip_x - (CX + r * MINE_DISC)
     );
     // The plate and its light ride on the disc: both colours present on one stamp.
     let has = |c: rune::Color| {
@@ -159,14 +157,15 @@ fn a_mine_disc_stands_clear_of_its_spike_tips() {
 }
 
 #[test]
-fn mines_in_a_run_stay_distinct_and_leave_no_white_seam() {
+fn mines_in_a_run_read_as_separate_discs_with_gaps() {
+    // Stamp radius is the scene brush width (12); the disc sizes to the kind's own 9.45.
     let r = 9.45;
     let spacing = 2.0 * r;
-    let run: Vec<SnapTerrain> = (0..3)
-        .map(|i| stamp(MINE_KIND, CX + i as f32 * spacing, r))
+    let run: Vec<SnapTerrain> = (0..8)
+        .map(|i| stamp(MINE_KIND, CX + i as f32 * spacing, 12.0))
         .collect();
     let sh = rendered(run);
-    // One plate per mine: three discs, not one strip.
+    // One plate per mine: eight discs, not one strip.
     let plates = fills(&sh)
         .iter()
         .filter(|(c, _)| {
@@ -175,19 +174,15 @@ fn mines_in_a_run_stay_distinct_and_leave_no_white_seam() {
                 && (c.b - MINE_PLATE.2).abs() < 0.02
         })
         .count();
-    assert_eq!(plates, 3, "a mine run drew {plates} plates");
-    // The centreline between neighbouring centres is inked all the way: spike tips and
-    // disc edges meet, with no white seam, at the disc's own centre height.
-    let top_y = CY - 0.5 * MINE_SIDE * r;
-    for pair in 0..2 {
-        let x0 = CX + pair as f32 * spacing;
-        let mut x = x0 + spacing * 0.2;
-        while x <= x0 + spacing * 0.8 {
-            assert!(
-                covered(&sh, [x, top_y]),
-                "white seam in a mine run at x {x:.1}"
-            );
-            x += 0.5;
-        }
+    assert_eq!(plates, 8, "a mine run drew {plates} plates");
+    // At the disc's own centre height a background column stands between neighbours:
+    // discs and spike tips alike stop short of the midpoint.
+    let top_y = CY - 0.5 * MINE_SIDE * r * MINE_DISC;
+    for pair in 0..7 {
+        let mid = CX + pair as f32 * spacing + spacing * 0.5;
+        assert!(
+            !covered(&sh, [mid, top_y]),
+            "mine discs run together at x {mid:.1}"
+        );
     }
 }

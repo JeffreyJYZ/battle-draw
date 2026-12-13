@@ -72,6 +72,7 @@ const BANDOLIER = [0.45, 0.3, 0.16] as [number, number, number]; // :20297
 const BOMB = [0.13, 0.13, 0.15] as [number, number, number]; // :20303
 const GOLD_PLUME = [0.95, 0.74, 0.22] as [number, number, number]; // :20381
 const HORSE_COAT = [0.88, 0.84, 0.78] as [number, number, number]; // :20369 HORSE, the cavalry mount's coat
+const MANE = [0.36, 0.26, 0.19] as [number, number, number]; // :20375 MANE, mane/tail/hooves and the rider's boot
 const NINJA_GRIP = hex(40, 34, 44); // :20411
 const MAGE_ORB = [0.55, 0.95, 1.0] as [number, number, number]; // beanWeapon 21 default orb (spell 0)
 const HOOD = [0.36, 0.56, 0.33] as [number, number, number]; // :20309
@@ -144,6 +145,10 @@ export const ACCENTS: Record<string, Record<string, Accent>> = {
 		coat: A(HORSE_COAT, STAGE.body),
 		"leg.0": A(HORSE_COAT, STAGE.feet), // horseLeg's leg fill is the coat; MANE is only its hoof paint
 		"leg.1": A(HORSE_COAT, STAGE.feet),
+		// The boot down the flank: `inked(..., MANE * 0.6, 0.05)` after the saddle cloth, before the
+		// rider's bean. Stage 3 sorts it after the body layer (its tag sorts after `body`), so it
+		// paints over the cloth; the op carries ink 0, as one more rim layer busts MAX_OPS.
+		"rider.boot": A(MANE, STAGE.overlay, 0, 0.6),
 		"rider.eye": A(IVORY, STAGE.eye), // beanFace shape 19, scaled 0.46
 		"rider.pupil": A(INK, STAGE.pupil),
 		"rider.helmet": A(STEEL, STAGE.head), // HAT_19

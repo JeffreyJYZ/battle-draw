@@ -7,6 +7,8 @@
 
 #[path = "cavalry_coat.rs"]
 mod cavalry_coat;
+#[path = "cavalry_rider.rs"]
+mod cavalry_rider;
 #[path = "face.rs"]
 mod face;
 #[path = "facing.rs"]
@@ -27,6 +29,8 @@ mod layers_budget;
 mod layers_colour;
 #[path = "layers_dragon.rs"]
 mod layers_dragon;
+#[path = "layers_dragon_pair.rs"]
+mod layers_dragon_pair;
 #[path = "layers_fixture.rs"]
 mod layers_fixture;
 #[path = "layers_ink.rs"]
@@ -47,5 +51,9 @@ mod skeleton;
 mod skeleton_bench;
 #[path = "slime.rs"]
 mod slime;
+#[path = "sniper_prone.rs"]
+mod sniper_prone;
+#[path = "standing_feet.rs"]
+mod standing_feet;
 #[path = "undead.rs"]
 mod undead;

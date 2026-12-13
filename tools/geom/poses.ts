@@ -21,7 +21,7 @@
 // branch is `SNAKE_GAPE_UP`.)
 
 import type { Prim } from "./prims.ts";
-import { type Op, B, E, T, Y, add, SHAPES } from "./shapes.ts";
+import { type Op, B, E, T, U, Y, add, SHAPES } from "./shapes.ts";
 
 const rot = (ang: number, c: [number, number], p: Prim): Prim => ({ k: "rot", ang, c, p });
 const tr = (d: [number, number], p: Prim): Prim => ({ k: "tr", d, p });
@@ -64,9 +64,17 @@ const PRONE_FEET: [number, number] = [-1.45, -0.12];
 const PRONE_HAND: [number, number] = [0.5, 0.3];
 
 function sniperProne(): Op[] {
+  // The boots trail behind the stretched body, and the legs join them to it: as two loose
+  // `feet` ellipses the far boot marched as a second body loop past the ellipse's rear — the
+  // detached ball in every prone capture, in the body's own colour because `feet` (plural)
+  // matched no accent and fell into the body layer. One `min()` of feet splits into the boot
+  // layers `layers.ts` already gives the standing sniper; the tapered legs stay body-coloured
+  // and run from inside the body out to each boot's centre.
+  const boot = (dx: number): Prim => E(add2([dx, -0.18], PRONE_FEET), [0.33, 0.2]);
   return [
-    add(E(add2([-0.42, -0.18], PRONE_FEET), [0.33, 0.2]), "feet"),
-    add(E(add2([0.42, -0.18], PRONE_FEET), [0.33, 0.2]), "feet"),
+    add(T([-0.95, -0.52], add2([-0.42, -0.18], PRONE_FEET), 0.17, 0.14), "body"),
+    add(T([-0.85, -0.34], add2([0.42, -0.18], PRONE_FEET), 0.17, 0.14), "body"),
+    add(U(boot(-0.42), boot(0.42)), "feet"),
     add(E(PRONE_BODY_C, PRONE_BODY_R), "body"),
     add(E(add2([0, -1.97], PRONE_HEAD), [1.55, 0.26]), "hat.brim"),
     add(Y(add2([0, -2.05], PRONE_HEAD), [0.7, 0.55], -1.43), "hat.crown"),
