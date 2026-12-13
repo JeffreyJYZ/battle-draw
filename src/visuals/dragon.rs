@@ -16,8 +16,9 @@
 //! - The tail: `tswing = sin(tail * PI)` lifts and gathers it, and the head turns by `pitch`,
 //!   both as a bend of the body (`dragon_warp.rs`).
 //!
-//! Every channel at rest draws nothing here: the resting silhouette stays the geometry file's
-//! own, byte for byte.
+//! The wing is drawn in every state (`dragonBean` calls `dragonWing` unconditionally): at
+//! rest `open` is 0, so it lies folded along the back. Every other channel at rest draws
+//! nothing here, so the rest of the silhouette stays the geometry file's own.
 
 #[path = "dragon_beat.rs"]
 mod beat;
@@ -70,7 +71,7 @@ pub struct DragonPose {
 }
 
 impl DragonPose {
-    /// A Dragon at rest: every channel 0, so nothing is drawn over the resting silhouette.
+    /// A Dragon at rest: every channel 0, so its wing lies folded and nothing else is drawn.
     pub const REST: DragonPose = DragonPose {
         wings: 0.0,
         flap: 0.0,
@@ -97,7 +98,7 @@ pub(super) fn turn_sc(p: [f32; 2], s: f32, c: f32) -> [f32; 2] {
     [c * p[0] + s * p[1], -s * p[0] + c * p[1]]
 }
 
-/// What the leap draws behind the unit's layers: the far wing.
+/// The far wing, behind the unit's layers: drawn in every state, folded at rest.
 pub(crate) fn behind(
     shape: &mut rune::Shape,
     brush: BrushId,
@@ -105,16 +106,15 @@ pub(crate) fn behind(
     m: &Motion,
     body: Colour,
 ) {
-    if brush.0 != BRUSH_DRAGON || m.dragon.at_rest() {
+    if brush.0 != BRUSH_DRAGON {
         return;
     }
     let leap = Leap::new(m.dragon, m.time, m.dart_seed);
-    if leap.open > 0.0 {
-        wing::draw(shape, f, &leap, body, true);
-    }
+    wing::draw(shape, f, &leap, body, true);
 }
 
-/// What the leap draws over the unit's layers: the near wing, then the open jaws.
+/// The near wing, then the open jaws, over the unit's layers. The wing is drawn in every
+/// state, folded at rest; the jaws only while the pose is live.
 pub(crate) fn front(
     shape: &mut rune::Shape,
     brush: BrushId,
@@ -122,14 +122,14 @@ pub(crate) fn front(
     m: &Motion,
     body: Colour,
 ) {
-    if brush.0 != BRUSH_DRAGON || m.dragon.at_rest() {
+    if brush.0 != BRUSH_DRAGON {
         return;
     }
     let leap = Leap::new(m.dragon, m.time, m.dart_seed);
-    if leap.open > 0.0 {
-        wing::draw(shape, f, &leap, body, false);
+    wing::draw(shape, f, &leap, body, false);
+    if !m.dragon.at_rest() {
+        jaw::draw(shape, f, &leap, body);
     }
-    jaw::draw(shape, f, &leap, body);
 }
 
 /// A colour tuple, the shape of `LayerDesc::color`.

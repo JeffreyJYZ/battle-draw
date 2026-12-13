@@ -2,14 +2,15 @@
 //! `dragonBean` (`:22213`) shapes them.
 //!
 //! Each test reads the built `Shape` back, so it holds what was drawn: a leaping Dragon's wing is
-//! wider than the kick's half-spread one and a walking Dragon has none; two flap values draw
-//! different wings; an open jaw is not a shut one; the tail sweep bends the body and the head
-//! turn moves the eye; and every channel at rest draws exactly the silhouette that was there
-//! before the pose existed.
+//! wider than the kick's half-spread one and a walking Dragon's is folded along its back; two
+//! flap values draw different wings, folded or spread; an open jaw is not a shut one; the tail
+//! sweep bends the body and the head turn moves the eye; and at rest only the folded wing is
+//! added to the silhouette that was there before the pose existed.
 
-use super::layers_fixture::{bbox, counts, draw, draw_moved, fills, same};
+use super::layers_fixture::{bbox, counts, draw, draw_moved, fills, ops_of, same};
 use crate::types::Vec2;
 use crate::visuals::*;
+use rune::shape::Op;
 
 const DRAGON: u32 = 20;
 const AT: Vec2 = Vec2 { x: 400.0, y: 400.0 };
@@ -38,7 +39,7 @@ fn drawn(m: Motion) -> Vec<(rune::Color, Vec<[f32; 2]>)> {
     fills(&draw_moved(DRAGON, AT, 26.0, Step::Left, m))
 }
 
-/// The near wing's membrane points, or none while no wing is out.
+/// The near wing's membrane points: folded at rest, spread in the leap.
 fn wing(m: Motion) -> Option<Vec<[f32; 2]>> {
     let pts: Vec<[f32; 2]> = drawn(m)
         .into_iter()
@@ -50,16 +51,16 @@ fn wing(m: Motion) -> Option<Vec<[f32; 2]>> {
 
 #[test]
 fn a_leaping_dragon_spreads_wider_wings_than_a_walking_one() {
-    assert_eq!(wing(Motion::REST), None, "a walking dragon drew a wing");
     let span = |m: Motion| {
         let (x0, _, x1, _) = bbox(&wing(m).expect("no wing drawn"));
         x1 - x0
     };
+    let folded = span(Motion::REST);
     let kick = span(leap(0.35, 0.0, 0.0, 0.0, 0.0));
     let leap = span(leap(1.0, 0.0, 0.0, 0.0, 0.0));
     assert!(
-        leap > kick,
-        "a leaping dragon's wing ({leap}) is not wider than the kick's ({kick})"
+        folded < kick && kick < leap,
+        "wing spans folded ({folded}), kick ({kick}) and leap ({leap}) are not in that order"
     );
 }
 
@@ -70,8 +71,13 @@ fn two_flap_values_draw_different_wings() {
     let a = wing(leap(1.0, 0.0, 0.0, 0.0, 0.0)).expect("no wing at flap 0");
     let b = wing(leap(1.0, 1.0, 0.0, 0.0, 0.0)).expect("no wing at flap 1");
     assert_ne!(a, b, "two flap values drew the same wing");
-    // With the wings folded in, the flap alone draws nothing.
-    assert_eq!(wing(leap(0.0, 1.0, 0.0, 0.0, 0.0)), None);
+    // With the wings folded in, the flap still turns the folded wing about its shoulder.
+    let folded_still = wing(leap(0.0, 0.0, 0.0, 0.0, 0.0)).expect("no folded wing at rest pose");
+    let folded_flap = wing(leap(0.0, 1.0, 0.0, 0.0, 0.0)).expect("no folded wing while flapping");
+    assert_ne!(
+        folded_still, folded_flap,
+        "the flap did not turn the folded wing"
+    );
 }
 
 #[test]
@@ -97,12 +103,75 @@ fn the_tail_sweeps_and_the_head_turns() {
     assert_ne!(rest, turned, "the head turn moved nothing");
 }
 
+/// Every painted point of a shape: fill and gradient contours plus stroke centrelines.
+fn all_points(sh: &rune::Shape) -> Vec<[f32; 2]> {
+    let mut out = Vec::new();
+    for op in ops_of(sh) {
+        match op {
+            Op::FillCompound { contours, .. } | Op::FillCompoundGradient { contours, .. } => {
+                out.extend(contours.iter().flatten().copied());
+            }
+            Op::Stroke { points, .. } => out.extend(points.iter().copied()),
+            _ => {}
+        }
+    }
+    out
+}
+
 #[test]
-fn every_channel_at_rest_is_the_current_draw() {
-    // Measured before the leap pose existed: the Dragon's draw was 9 shape ops, 5 fills and 277
-    // points. At rest the pose must add nothing to that.
+fn the_folded_wing_widens_the_resting_silhouette_over_the_back() {
+    // Painted points in body radii (the fixture's quad is 26, so one radius is 26/6 points)
+    // against the geometry file's own loops: over the back (the neck and head start past
+    // x 0.3, the tail sweep ends before -1.45) the folded wing's wrist and first finger must
+    // rise clear of the body outline, by more than an ink rim's half-width.
+    let r = 26.0 / 6.0;
+    let painted: Vec<[f32; 2]> = all_points(&draw(DRAGON, AT, Step::Left))
+        .iter()
+        .map(|p| [(p[0] - AT.x) / r, (p[1] - AT.y) / r])
+        .collect();
+    let body: Vec<[f32; 2]> = silhouette(BrushId(DRAGON))
+        .iter()
+        .flat_map(|l| l.pts.iter().map(|&(x, y)| [x, y]))
+        .collect();
+    for (lo, hi) in [(-1.45, -0.65), (-0.65, -0.15)] {
+        let top = |pts: &[[f32; 2]]| {
+            pts.iter()
+                .filter(|p| p[0] >= lo && p[0] < hi)
+                .map(|p| p[1])
+                .fold(f32::MAX, f32::min)
+        };
+        let (wing_top, body_top) = (top(&painted), top(&body));
+        assert!(
+            wing_top < body_top - 0.15,
+            "back bin [{lo}, {hi}): painted top {wing_top} is not over 0.15 radii above \
+             the body outline {body_top}"
+        );
+    }
+}
+
+#[test]
+fn the_wing_leaves_one_brush_per_category_unchanged() {
+    // Painted extents measured before the folded wing was drawn, at this fixture's spot and
+    // scale: Soldier (Army), Boar (Animals), Giant (Mythical) and Wall (Terrain).
+    let pinned = [
+        (0u32, (395.17007, 389.0072, 406.97537, 400.08624)),
+        (8, (393.41333, 389.82013, 407.62405, 400.07593)),
+        (19, (395.23636, 387.95377, 404.94, 400.5409)),
+        (22, (394.58377, 395.66666, 405.41623, 400.0)),
+    ];
+    for (brush, want) in pinned {
+        let got = bbox(&all_points(&draw(brush, AT, Step::Left)));
+        assert_eq!(got, want, "brush {brush} painted extent changed");
+    }
+}
+
+#[test]
+fn at_rest_only_the_folded_wing_is_added() {
+    // Measured with the folded wing drawn: the Dragon's draw is 23 shape ops, 17 fills and
+    // 589 points, the wingless rest draw's 9/5/277 plus its two wings (14 ops, 12 fills,
+    // 312 points). At rest the pose adds the folded wing and nothing else.
     let rest = draw(DRAGON, AT, Step::Left);
-    assert_eq!(counts(&rest), (9, 5, 277), "the resting draw changed");
+    assert_eq!(counts(&rest), (23, 17, 589), "the resting draw changed");
     // Explicit zeros draw what no motion draws, and the default is that same rest.
     let zeroed = Motion {
         dragon: DragonPose::REST,
