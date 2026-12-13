@@ -53,19 +53,20 @@ pub(super) fn chip_row(
                 // A chip owns its own (empty) drag so a press that starts on it never
                 // propagates to the panel's move handler: the chip still selects.
                 .on_drag(|_: &mut EditorState, _d: &mut rune::Drag, _tx: &mut rune::Tx| {})
-                .child(chip_interior(brush, r)),
+                .child(chip_interior(brush, r, selected)),
         );
     }
     chip_row
 }
 
-/// A chip's interior: the silhouette canvas, filling the chip.
-fn chip_interior(brush: &Brush, rect: layout::Rect) -> El {
+/// A chip's interior: the silhouette canvas, filling the chip. The chosen brush's interior carries
+/// the pale selected field inset by its border, so the element's ring stays visible.
+fn chip_interior(brush: &Brush, rect: layout::Rect, selected: bool) -> El {
     el().key("chip-art")
         .size(rect[2], rect[3])
         .radius(t::CHIP_RADIUS)
         .child(
-            canvas(chip::chip_shape(brush, (rect[2], rect[3])))
+            canvas(chip::chip_shape_for(brush, (rect[2], rect[3]), selected))
                 .key("chip-silhouette")
                 .size(rect[2], rect[3])
                 .absolute(0.0, 0.0),
