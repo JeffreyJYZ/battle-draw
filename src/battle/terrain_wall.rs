@@ -15,7 +15,7 @@
 //! edge inking is `terrain_wall_edges.rs`; this module owns the fills, flagstones and cracks.
 
 use super::terrain_chips::chips;
-use super::terrain_detail::{Poly, alpha, line, mask, mix, rgba};
+use super::terrain_detail::{Poly, alpha, bbox, line, mask, mix, rgba};
 #[cfg(test)]
 use super::terrain_net::voronoi_edges;
 use super::terrain_net::{MaskKey, voronoi_edges_cached};
@@ -34,9 +34,16 @@ const FACE_DARK: f32 = 0.68;
 /// brick courses in 7 px read as one tick row along the foot, which is the defect this
 /// fixes; 10 px lets the courses read as courses. Decided, not extracted.
 pub const WALL_FACE_PX: f32 = 10.0;
-/// `WALL_SHADOW` px and `SHADOW` alpha: the soft shadow on the ground below.
-const WALL_SHADOW_PX: f32 = 4.0;
+/// `WALL_SHADOW` px and `SHADOW` alpha: the soft shadow on the ground below. The shader reaches
+/// 4 px past the foot with its sample shifted (-1.5, +11) (`walls.frag:22228`); here the visible
+/// strip is condensed to 3 px and centred on the base, because the shifted slab read as a second
+/// bar lying beside the wall rather than as its contact shadow.
+const WALL_SHADOW_PX: f32 = 3.0;
 const SHADOW: f32 = 0.144;
+/// How much of the ridge height the end taper cuts from each outer corner, as a fraction: the
+/// mask's own corner round is only 0.1 units (`tools/geom/masks.ts:28`), too small to read at a
+/// stamp's size, so the run ends are tapered into a squared pier instead of ending square-cut.
+pub(crate) const END_TAPER_FRAC: f32 = 0.18;
 /// `BLOCK` / `FLAG` px: the face's blocks and the top's flagstones.
 pub const BLOCK: f32 = 13.0;
 pub const FLAG: f32 = 18.0;
@@ -63,12 +70,14 @@ pub fn draw(sh: &mut Shape, brush: BrushId, t: &SnapTerrain, quad: f32) {
     let loops = mask(brush, t.pos, quad);
     let d = damage(t);
     // The shadow first, under everything the wall stands on. It follows the solid mask, not the
-    // chips: the shader's `solid()` sample is the ridge, and a chip is a hole in the paint.
+    // chips: the shader's `solid()` sample is the ridge, and a chip is a hole in the paint. It is
+    // centred on the base (no x shift), so the strip showing below the foot reads as ground
+    // contact under the wall, not as a slab offset beside it.
     visuals::draw_terrain(
         sh,
         brush,
         Vec2 {
-            x: t.pos.x - 1.5,
+            x: t.pos.x,
             y: t.pos.y + WALL_FACE_PX + WALL_SHADOW_PX,
         },
         quad,
@@ -87,10 +96,16 @@ pub fn draw(sh: &mut Shape, brush: BrushId, t: &SnapTerrain, quad: f32) {
     // Chips are holes in the paint: the top's at its own edge, the face's the same cut dropped by
     // the face's offset (`chips(px - (0, drop))` in the shader).
     let bites = chips(&loops, d);
-    let face_bites: Vec<Poly> = bites
+    let mut face_bites: Vec<Poly> = bites
         .iter()
         .map(|c| c.iter().map(|p| [p[0], p[1] + WALL_FACE_PX]).collect())
         .collect();
+    // Tapered ends: cut the outer corners (the top's upper pair, the face's foot pair) so a run
+    // ends as a squared pier. Interior stamps lose the same corner to the background and show the
+    // previous stamp's identical fill beneath, so the taper only reads at a run's true ends.
+    let mut top_bites = bites.clone();
+    top_bites.extend(corner_cuts(&loops, 0.0, true));
+    face_bites.extend(corner_cuts(&loops, WALL_FACE_PX, false));
     visuals::draw_terrain_cut(
         sh,
         brush,
@@ -102,11 +117,31 @@ pub fn draw(sh: &mut Shape, brush: BrushId, t: &SnapTerrain, quad: f32) {
         rgba(face),
         &face_bites,
     );
-    visuals::draw_terrain_cut(sh, brush, t.pos, quad, rgba(top), &bites);
+    visuals::draw_terrain_cut(sh, brush, t.pos, quad, rgba(top), &top_bites);
     super::terrain_wall_courses::draw_courses(sh, &loops, face);
     super::terrain_wall_edges::edges(sh, &loops, top, face);
     flagstones(sh, &loops, top, MaskKey::of(brush, t.pos, quad, FLAG));
     cracks(sh, &loops, d, top, MaskKey::of(brush, t.pos, quad, CRACK));
+}
+
+/// Triangle cuts for one pair of outer corners of the mask shifted down `dy`: the top pair when
+/// `top`, the foot pair otherwise. Each triangle reaches 1 px past the bbox so the even-odd cut
+/// takes the whole corner.
+fn corner_cuts(loops: &[Poly], dy: f32, top: bool) -> Vec<Poly> {
+    let (x0, y0, x1, y1) = bbox(loops);
+    let t = (y1 - y0) * END_TAPER_FRAC;
+    let (y0, y1) = (y0 + dy, y1 + dy);
+    if top {
+        vec![
+            vec![[x0 - 1.0, y0 - 1.0], [x0 + t, y0 - 1.0], [x0 - 1.0, y0 + t]],
+            vec![[x1 + 1.0, y0 - 1.0], [x1 - t, y0 - 1.0], [x1 + 1.0, y0 + t]],
+        ]
+    } else {
+        vec![
+            vec![[x0 - 1.0, y1 + 1.0], [x0 + t, y1 + 1.0], [x0 - 1.0, y1 - t]],
+            vec![[x1 + 1.0, y1 + 1.0], [x1 - t, y1 + 1.0], [x1 + 1.0, y1 - t]],
+        ]
+    }
 }
 
 /// The top's flagstones: the Voronoi joint net at `FLAG` px, faint over the stone.
@@ -139,3 +174,7 @@ fn cracks(sh: &mut Shape, loops: &[Poly], d: f32, top: (f32, f32, f32), key: Mas
 #[cfg(test)]
 #[path = "terrain_wall_tests.rs"]
 mod tests;
+
+#[cfg(test)]
+#[path = "terrain_wall_ground_tests.rs"]
+mod ground_tests;
