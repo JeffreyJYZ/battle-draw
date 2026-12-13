@@ -3,7 +3,7 @@
 use super::EditorState;
 use crate::battle::hud;
 use crate::ui::theme as t;
-use crate::ui::{palette, pills, topbar};
+use crate::ui::{layout, palette, pills, topbar};
 use rune::{Color, El, el, text};
 
 /// Everything drawn over the canvas, in paint order.
@@ -21,44 +21,78 @@ pub fn layer(s: &EditorState, viewport: (f32, f32)) -> El {
             s.muted,
             s.erase_mode,
             s.audio_error.as_deref(),
-        ))
-        .child(super::hint::hint_bar(viewport))
-        .child(palette::panel(
-            viewport,
-            s.tab_index,
-            s.selected_brush as u32,
-            s.hovered_chip,
-            s.history.can_undo(),
-            s.history.can_redo(),
-            s.palette_pos,
         ));
+    // While paused the PAUSED pill owns the strip under the top bar (`#paused` at 52 pt in
+    // the reference, over `#hint` at 46 pt, which the reference hides unless it carries an
+    // error): the hint yields instead of reading through the pill.
+    if !s.paused {
+        root = root.child(super::hint::hint_bar(viewport));
+    }
+    let panel = placed_panel_rect(viewport, s.palette_pos);
+    root = root.child(palette::panel(
+        viewport,
+        s.tab_index,
+        s.selected_brush as u32,
+        s.hovered_chip,
+        s.history.can_undo(),
+        s.history.can_redo(),
+        s.palette_pos,
+    ));
     if s.has_units() {
         root = root.child(hud::counts_panel_with(s.unit_counts().as_slice(), viewport));
         // A drawn army needs a visible way to begin: the reference only offers Enter on this
         // screen, which a player cannot discover, so we keep a red Start pill whenever there is
         // something to fight. Deliberate divergence; see docs/reports/2026-12-13-start-button-gate.md.
-        root = root.child(start_button(viewport));
+        root = root.child(start_button(viewport, panel));
     }
-    root.child(pills::team_toggle(viewport, s.team_battle, s.brush_size))
+    root.child(pills::team_toggle(
+        viewport,
+        s.team_battle,
+        s.brush_size,
+        super::pointer::ring_diameter(s),
+    ))
+}
+
+/// Clearance between the Start pill and the palette panel it belongs to, shadow included.
+pub const START_PANEL_GAP: f32 = 16.0;
+
+/// The panel rect the palette paints, at its dragged position clamped inside the window.
+fn placed_panel_rect(viewport: (f32, f32), pos: Option<(f32, f32)>) -> layout::Rect {
+    match pos {
+        Some(p) => layout::panel_rect_at(layout::clamp_panel_pos(viewport, p)),
+        None => layout::panel_rect(viewport),
+    }
+}
+
+/// Start's rect against the placed palette: centred on the panel, one gap above its top
+/// edge. When that spot would sit in the hint strip at the top of the window, the pill
+/// flips one gap below the panel instead of overlapping the panel or the top bar, and the
+/// result is clamped inside the viewport either way.
+pub fn start_rect(viewport: (f32, f32), panel: layout::Rect) -> layout::Rect {
+    use crate::battle::chrome::{START_H, START_W};
+    let x = (panel[0] + panel[2] * 0.5 - START_W * 0.5).clamp(0.0, (viewport.0 - START_W).max(0.0));
+    let above = panel[1] - START_PANEL_GAP - START_H;
+    let y = if above >= t::HINT_Y + t::HINT_H {
+        above
+    } else {
+        panel[1] + panel[3] + START_PANEL_GAP
+    };
+    let y = y.clamp(0.0, (viewport.1 - START_H).max(0.0));
+    [x, y, START_W, START_H]
 }
 
 /// The editor's red Start control: the same big red pill as the battle's held round, but it
 /// begins a battle from the current drawing (`AppState::start_battle`) instead of releasing a
-/// held one.
-pub fn start_button(viewport: (f32, f32)) -> El {
+/// held one. It anchors to the placed palette, so dragging the panel carries it along.
+pub fn start_button(viewport: (f32, f32), panel: layout::Rect) -> El {
     let ink = rune::color::hex("#1d1a22").unwrap_or(Color::BLACK);
     let fill = rune::color::hex("#f74444").unwrap_or(Color::WHITE);
+    let r = start_rect(viewport, panel);
     el().key("start")
         .role("button")
         .label("Start (Enter)")
-        .size(
-            crate::battle::chrome::START_W,
-            crate::battle::chrome::START_H,
-        )
-        .absolute(
-            viewport.0 * 0.5 - crate::battle::chrome::START_W * 0.5,
-            viewport.1 - crate::battle::chrome::START_BOTTOM - crate::battle::chrome::START_H,
-        )
+        .size(r[2], r[3])
+        .absolute(r[0], r[1])
         .center()
         .radius(crate::battle::chrome::START_H * 0.5)
         .fill(fill)
@@ -76,109 +110,8 @@ pub fn start_button(viewport: (f32, f32)) -> El {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::EditorState;
-    use crate::ui::{dump, hit, layout, palette, theme as t};
-
-    const V: (f32, f32) = (t::CANVAS_W, t::CANVAS_H);
-
-    /// The chip rects the panel paints for `tab`.
-    fn chip_rects(tab: usize) -> Vec<layout::Rect> {
-        let n = palette::brushes_for_tab(tab).len();
-        layout::chip_rects(layout::panel_rect(V), n)
-    }
-
-    /// The tab rects the panel paints.
-    fn tab_rects() -> Vec<layout::Rect> {
-        layout::tab_rects(layout::panel_rect(V), &palette::TAB_LABELS)
-    }
-
-    #[test]
-    fn every_chip_hit_lands_on_its_own_index() {
-        for tab in 0..4 {
-            let rects = chip_rects(tab);
-            for (i, r) in rects.iter().enumerate() {
-                let (x, y) = layout::center(*r);
-                assert_eq!(hit::hit_chip(&rects, x, y), Some(i), "tab {tab} chip {i}");
-            }
-        }
-    }
-
-    #[test]
-    fn tab_hit_lands_on_its_own_index() {
-        let rects = tab_rects();
-        for (i, r) in rects.iter().enumerate() {
-            let (x, y) = layout::center(*r);
-            assert_eq!(hit::hit_tab(&rects, x, y), Some(i));
-        }
-    }
-
-    #[test]
-    fn a_press_outside_the_panel_hits_nothing() {
-        let rects = chip_rects(0);
-        assert_eq!(hit::hit_chip(&rects, 8.0, 8.0), None);
-        let tabs = tab_rects();
-        assert_eq!(hit::hit_tab(&tabs, 8.0, 8.0), None);
-    }
-
-    #[test]
-    fn the_unit_pill_is_conditional_on_the_spawn_rule() {
-        let mut s = EditorState::new();
-        assert!(!s.has_units(), "an empty drawing must show no pill");
-        s.drawing.strokes.push(crate::types::Stroke {
-            points: vec![
-                crate::types::Vec2 { x: 100.0, y: 400.0 },
-                crate::types::Vec2 { x: 500.0, y: 400.0 },
-            ],
-            width: 12.0,
-            brush: 0,
-        });
-        assert!(s.has_units(), "a real stroke must show the pill");
-    }
-
-    #[test]
-    fn a_click_too_small_to_spawn_shows_no_pill() {
-        // One point under the brush radius: the sim floors this to zero units.
-        let mut s = EditorState::new();
-        s.drawing.strokes.push(crate::types::Stroke {
-            points: vec![crate::types::Vec2 { x: 100.0, y: 400.0 }],
-            width: 1.0,
-            brush: 0,
-        });
-        assert_eq!(s.unit_count(), 0);
-        assert!(!s.has_units());
-    }
-
-    #[test]
-    fn the_editor_offers_start_once_there_is_something_to_fight() {
-        use crate::ui::dump::{dump, row_with_key};
-        let s = EditorState::new();
-        let rows = dump(s, V);
-        assert!(
-            row_with_key(&rows, "start").is_none(),
-            "empty drawing must not offer Start"
-        );
-
-        let mut s = EditorState::new();
-        s.drawing.strokes.push(crate::types::Stroke {
-            points: vec![
-                crate::types::Vec2 { x: 100.0, y: 400.0 },
-                crate::types::Vec2 { x: 500.0, y: 400.0 },
-            ],
-            width: 12.0,
-            brush: 0,
-        });
-        let rows = dump(s, V);
-        let start_row = row_with_key(&rows, "start").expect("a drawn army must offer Start");
-        let [sx, sy, sw, sh] = crate::ui::dump::rect_of(start_row);
-        let panel = layout::panel_rect(V);
-        // The pill's bottom edge must clear the palette panel's top edge, shadow included.
-        assert!(
-            sy + sh + 4.0 <= panel[1],
-            "start pill overlaps the palette panel: start bottom {} panel top {}",
-            sy + sh,
-            panel[1]
-        );
-        let _ = (sx, sw);
-    }
-}
+#[path = "chrome_collisions_tests.rs"]
+mod collisions_tests;
+#[cfg(test)]
+#[path = "chrome_tests.rs"]
+mod tests;

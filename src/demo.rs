@@ -625,7 +625,11 @@ pub fn scene_drawn(s: &mut AppState) {
         (2, 240.0, 380.0, 430.0),
         (2, 900.0, 1040.0, 430.0),
     ] {
-        s.editor.drawing.strokes.push(app::stroke(brush, x0, x1, y));
+        // Through the history, not straight into the drawing: the capture path relaunches as
+        // `--scene drawn`, and a scene that pushes strokes directly leaves `can_undo()` false,
+        // so the editor's undo button paints disabled over a drawing that has four strokes.
+        let stroke = app::stroke(brush, x0, x1, y);
+        s.editor.history.push(&mut s.editor.drawing, stroke);
     }
 }
 
@@ -846,10 +850,17 @@ pub fn scene_cursor_max(s: &mut AppState) {
     s.editor.cursor = crate::editor::BrushCursor::at(true, 640.0, 360.0);
 }
 
-/// The wall tool at the largest brush size, so the ring shows the 0.75 factor.
+/// The wall tool at the largest brush size, so the ring shows the 0.75 factor. The wall
+/// lives on the Terrain tab, so the scene opens that tab and records the pick as a chip
+/// press does: with the Army row up, nothing on screen explains the smaller ring.
 pub fn scene_cursor_wall(s: &mut AppState) {
     s.editor.brush_size = crate::ui::theme::MAX_BRUSH_SIZE;
     s.editor.selected_brush = 22;
+    let tab = s.editor.tab_for_selected();
+    s.editor.open_tab(tab);
+    // `open_tab` restores that tab's remembered pick; the scene wants the wall itself.
+    s.editor.selected_brush = 22;
+    s.editor.remember_pick(22);
     s.editor.cursor = crate::editor::BrushCursor::at(true, 640.0, 360.0);
 }
 
