@@ -147,12 +147,18 @@ pub fn paused_pill(teams: bool, viewport: (f32, f32)) -> El {
 /// It is the editor's own strip, drawn at the same place and size, so entering a battle never
 /// moves or shrinks the controls. Erase and clear are inert here because the field is no longer
 /// editable; pause and sound are live. The speaker is the drawn vector, never a font glyph.
-pub fn buttons(paused: bool, muted: bool, viewport: (f32, f32)) -> Vec<El> {
+pub fn buttons(
+    paused: bool,
+    muted: bool,
+    viewport: (f32, f32),
+    audio_error: Option<&str>,
+) -> Vec<El> {
     crate::ui::topbar::controls(
         viewport,
         crate::ui::topbar::BarMode::Battle,
         muted,
         false,
         paused,
+        audio_error,
     )
 }

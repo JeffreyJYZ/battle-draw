@@ -12,10 +12,11 @@ pub(super) struct Spec {
     pub(super) max_window: u8,
     /// Extracted `jitter` on playback rate (`:7194-7204`, `:8531`).
     pub(super) jitter: f32,
-    /// Reconstructed: sweep start and end, attack and decay seconds, noise mix 0..1.
+    /// Reconstructed: sweep start and end, attack, sustain and decay seconds, noise mix 0..1.
     pub(super) hz0: f32,
     pub(super) hz1: f32,
     pub(super) attack: f32,
+    pub(super) sustain: f32,
     pub(super) decay: f32,
     pub(super) noise: f32,
 }
@@ -53,21 +54,28 @@ pub(super) fn lcg(state: &mut u32) -> f32 {
     (*state >> 8) as f32 / 16_777_216.0
 }
 
-/// Synthesise one take: a swept triangle plus a noise burst under one attack/decay
-/// envelope, peak-normalised so the extracted `volume` is the only gain applied.
+/// Synthesise one take: a swept triangle plus a noise burst under an
+/// attack / sustain / decay envelope, peak-normalised so the extracted `volume`
+/// is the only gain applied.
 pub(super) fn synth(spec: &Spec, v: Variant) -> Box<[f32]> {
+    let attack = spec.attack;
+    let sustain = spec.sustain;
     let decay = spec.decay * v.decay;
-    let total = spec.attack + decay;
+    let total = attack + sustain + decay;
     let n = (total * SAMPLE_RATE as f32).ceil() as usize;
     let mut out = vec![0.0f32; n];
     let mut phase = 0.0f32;
     let mut state = v.seed | 1;
     for (i, s) in out.iter_mut().enumerate() {
         let t = i as f32 / SAMPLE_RATE as f32;
-        let env = if t < spec.attack {
-            t / spec.attack.max(1e-6)
+        let env = if t < attack {
+            t / attack.max(1e-6)
+        } else if t < attack + sustain {
+            1.0
         } else {
-            (1.0 - (t - spec.attack) / decay.max(1e-6)).max(0.0).powi(2)
+            (1.0 - (t - attack - sustain) / decay.max(1e-6))
+                .max(0.0)
+                .powi(2)
         };
         let hz = (spec.hz0 + (spec.hz1 - spec.hz0) * (t / total.max(1e-6))) * v.rate;
         phase += hz / SAMPLE_RATE as f32;

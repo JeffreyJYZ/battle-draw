@@ -156,6 +156,7 @@ impl AppState {
             muted,
             seed: 1,
             ticks: 0,
+            audio_error: audio.audio_error().map(str::to_string),
             audio,
             mute_pref,
             team_applied: false,

@@ -14,7 +14,13 @@ use crate::sim::snapshot::Snapshot;
 use crate::ui::theme as t;
 use rune::{El, canvas, col};
 
-pub fn render(battle: &Battle, paused: bool, muted: bool, viewport: (f32, f32)) -> El {
+pub fn render(
+    battle: &Battle,
+    paused: bool,
+    muted: bool,
+    audio_error: Option<&str>,
+    viewport: (f32, f32),
+) -> El {
     let mut snap = Snapshot::default();
     snap.rebuild(&battle.world);
     // One presentation update per frame, before the field is built, so the flash and pool
@@ -29,6 +35,7 @@ pub fn render(battle: &Battle, paused: bool, muted: bool, viewport: (f32, f32)) 
         matches!(battle.mode, Mode::Team),
         paused,
         muted,
+        audio_error,
         !battle.started,
         viewport,
     )
@@ -40,6 +47,7 @@ pub fn render_snapshot(
     teams: bool,
     paused: bool,
     muted: bool,
+    audio_error: Option<&str>,
     holding: bool,
     viewport: (f32, f32),
 ) -> El {
@@ -93,7 +101,7 @@ pub fn render_snapshot(
     if paused {
         root = root.child(chrome::paused_pill(teams, viewport));
     }
-    for button in chrome::buttons(paused, muted, viewport) {
+    for button in chrome::buttons(paused, muted, viewport, audio_error) {
         root = root.child(button);
     }
     root
@@ -247,7 +255,7 @@ mod tests {
             1,
         );
         b.world.time = 0.5;
-        render(&b, false, false, SIZE);
+        render(&b, false, false, None, SIZE);
         assert_eq!(effects::frame(|e| e.particles.iter().count()), 0);
     }
 }

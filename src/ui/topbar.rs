@@ -120,7 +120,7 @@ pub fn window_titlebar() -> Titlebar {
 /// The bar spans the window (the content is inset, not the bar) and its controls are placed
 /// against the drawing area, so the icons end flush with the canvas's right edge. It is the
 /// window's drag region, since a custom titlebar leaves dragging to `.window_drag()` bands.
-pub fn bar(viewport: (f32, f32), muted: bool, erasing: bool) -> El {
+pub fn bar(viewport: (f32, f32), muted: bool, erasing: bool, audio_error: Option<&str>) -> El {
     let content = layout::content_rect(viewport);
     el().key("topbar")
         .w_full()
@@ -128,7 +128,14 @@ pub fn bar(viewport: (f32, f32), muted: bool, erasing: bool) -> El {
         .absolute(0.0, 0.0)
         .window_drag()
         .child(outlined_title(content))
-        .children(controls(viewport, BarMode::Editor, muted, erasing, false))
+        .children(controls(
+            viewport,
+            BarMode::Editor,
+            muted,
+            erasing,
+            false,
+            audio_error,
+        ))
 }
 
 /// The centred hollow display title: outlined lettering with no fill.
@@ -165,6 +172,7 @@ pub fn controls(
     muted: bool,
     erasing: bool,
     paused: bool,
+    audio_error: Option<&str>,
 ) -> Vec<El> {
     let p = t::palette();
     let rects = layout::icon_rects(viewport);
@@ -175,6 +183,7 @@ pub fn controls(
         let lit = *name == "erase" && mode == BarMode::Editor && erasing;
         let ink = button_ink(mode, name);
         let glyph = glyph_for(name, paused);
+        let sound_muted = (muted || audio_error.is_some()) && *name == "sound";
         let mut b = el()
             .key(format!("icon-{name}"))
             .role("button")
@@ -193,7 +202,7 @@ pub fn controls(
                 Cursor::Default
             })
             .child(
-                canvas(glyph_shape(glyph, muted && *name == "sound", ink))
+                canvas(glyph_shape(glyph, sound_muted, ink))
                     .key("icon-glyph")
                     .size(t::ICON_SIZE, t::ICON_SIZE),
             );
@@ -207,6 +216,26 @@ pub fn controls(
             };
         }
         out.push(b);
+    }
+    if let Some(err) = audio_error {
+        let r = rects[3];
+        let p = t::palette();
+        out.push(
+            el().key("audio-error")
+                .role("tooltip")
+                .label(err.to_string())
+                .size(r[2] * 4.0, 24.0)
+                .absolute(r[0] - r[2] * 3.0, r[1] + r[3] + 4.0)
+                .radius(8.0)
+                .fill(Color::WHITE)
+                .border(1.0, p.hairline)
+                .child(
+                    text(err.to_string())
+                        .key("audio-error-text")
+                        .font(t::display(12.0, 500.0))
+                        .color(p.ink),
+                ),
+        );
     }
     out
 }
@@ -259,7 +288,7 @@ pub fn glyph_shape(glyph: Glyph, muted: bool, ink: Color) -> Shape {
 mod tests {
     use super::*;
     use crate::app::AppState;
-    use crate::ui::dump::{dump, rect_of, row_with_key};
+    use crate::ui::dump::{dump, rect_of, row_with_key, text_of};
 
     #[test]
     fn four_named_buttons_with_the_reference_glyph_kinds() {
@@ -427,10 +456,50 @@ mod tests {
     }
 
     #[test]
+    fn a_failed_device_marks_the_sound_button_and_shows_its_reason() {
+        let size = (t::CANVAS_W, t::CANVAS_H);
+        let mut editor = AppState::headless();
+        editor.audio_error = Some("no default output device".to_string());
+        let editor_rows = dump(editor, size);
+        let mut battle = battle_state();
+        battle.audio_error = Some("no default output device".to_string());
+        let battle_rows = dump(battle, size);
+        for rows in [editor_rows, battle_rows] {
+            assert!(
+                rows.iter()
+                    .any(|r| text_of(r).contains("no default output device")),
+                "reason missing:\n{rows:#?}"
+            );
+        }
+    }
+
+    #[test]
+    fn a_player_mute_shows_no_device_error() {
+        let size = (t::CANVAS_W, t::CANVAS_H);
+        let mut s = AppState::headless();
+        s.muted = true;
+        let rows = dump(s, size);
+        assert!(
+            row_with_key(&rows, "audio-error").is_none(),
+            "mute was reported as a broken device:\n{rows:#?}"
+        );
+    }
+
+    #[test]
+    fn a_healthy_engine_shows_no_device_error() {
+        let size = (t::CANVAS_W, t::CANVAS_H);
+        let rows = dump(AppState::headless(), size);
+        assert!(
+            row_with_key(&rows, "audio-error").is_none(),
+            "a healthy engine showed an error:\n{rows:#?}"
+        );
+    }
+
+    #[test]
     fn buttons_are_each_a_child_of_the_bar() {
         let v = (t::CANVAS_W, t::CANVAS_H);
-        let bar = bar(v, false, false);
-        let children = bar.children(controls(v, BarMode::Editor, false, false, false));
+        let bar = bar(v, false, false, None);
+        let children = bar.children(controls(v, BarMode::Editor, false, false, false, None));
         assert_eq!(children.key_ref(), Some("topbar"));
     }
 

@@ -160,5 +160,7 @@ mod events;
 mod fuzz;
 #[path = "tests/limits.rs"]
 mod limits;
+#[path = "tests/presets_envelope.rs"]
+mod presets_envelope;
 #[path = "tests/shock_emit.rs"]
 mod shock_emit;
