@@ -43,5 +43,7 @@ fn click_key(rt: &mut Runtime<AppState>, key: &str) {
 mod stepper_geometry;
 #[path = "pills_stepper_press_tests.rs"]
 mod stepper_press;
+#[path = "pills_stepper_truth_tests.rs"]
+mod stepper_truth;
 #[path = "pills_toggle_tests.rs"]
 mod toggle;

@@ -19,9 +19,10 @@ pub mod sweep;
 
 pub use count::{drawing_unit_count, drawing_unit_counts};
 pub use cursor::BrushCursor;
+pub use cursor::cursor_shape;
 pub use history::History;
 pub use keys::on_key;
-pub use pointer::{on_wheel, wheel_size};
+pub use pointer::{on_wheel, ring_diameter, wheel_size};
 
 /// Everything the editor screen holds, as fields of the app state.
 ///

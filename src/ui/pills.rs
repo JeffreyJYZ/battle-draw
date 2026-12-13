@@ -5,13 +5,9 @@ use crate::ui::layout;
 use crate::ui::theme as t;
 use rune::{Color, Cursor, El, el, row, text};
 
-/// Stepper width: buttons, dot slot and readout inside 104 pt, clearing the panel at 1024 pt.
-pub const BRUSH_STEP_W: f32 = 104.0;
-pub const BRUSH_STEP_DY: f32 = 100.0;
-const STEP_GAP: f32 = 8.0;
-const STEP_BTN: f32 = 20.0;
-const DOT_MAX: f32 = 20.0;
-const DOT_MIN: f32 = 4.0;
+#[path = "pills_stepper.rs"]
+mod stepper;
+pub use stepper::{BRUSH_STEP_DY, BRUSH_STEP_W, brush_stepper_rect, dot_diameter, step_size};
 
 /// The rounded pill at bottom left: unit icon, live unit count, brush name.
 pub fn unit_pill(viewport: (f32, f32), count: u32, brush: &str) -> El {
@@ -51,101 +47,10 @@ pub fn unit_pill(viewport: (f32, f32), count: u32, brush: &str) -> El {
         )
 }
 
-/// The stepper's rect: the toggle's own height, its right edge one gap left of the toggle.
-pub fn brush_stepper_rect(viewport: (f32, f32)) -> layout::Rect {
-    let tg = layout::toggle_rect(viewport);
-    [
-        tg[0] - STEP_GAP - BRUSH_STEP_W,
-        tg[1],
-        BRUSH_STEP_W,
-        t::TOGGLE_H,
-    ]
-}
-
-/// Dot diameter: sqrt from DOT_MIN (smallest radius) to DOT_MAX (largest); readout exact.
-pub fn dot_diameter(size: f32) -> f32 {
-    let u = ((size - t::MIN_BRUSH_SIZE) / (t::MAX_BRUSH_SIZE - t::MIN_BRUSH_SIZE)).clamp(0.0, 1.0);
-    DOT_MIN + (DOT_MAX - DOT_MIN) * u.sqrt()
-}
-
-pub fn step_size(size: f32, grow: bool) -> f32 {
-    crate::editor::wheel_size(size, if grow { -BRUSH_STEP_DY } else { BRUSH_STEP_DY })
-}
-
-fn stepper_at(x: f32, y: f32, size: f32) -> El {
-    let p = t::palette();
-    let n = size.round() as i32;
-    let d = dot_diameter(size);
-    row()
-        .key("brush-size")
-        .role("group")
-        .label(format!("Brush size {n}"))
-        .size(BRUSH_STEP_W, t::TOGGLE_H)
-        .absolute(x, y)
-        .center_y()
-        .gap(4.0)
-        .px(4.0)
-        .radius(t::TOGGLE_H * 0.5)
-        .fill(Color::WHITE)
-        .border(1.0, p.hairline)
-        .on_drag(|_: &mut EditorState, _d: &mut rune::Drag, _tx: &mut rune::Tx| {})
-        .child(step_button(false, size))
-        .child(
-            el().key("brush-dot-slot")
-                .size(DOT_MAX, DOT_MAX)
-                .center()
-                .child(
-                    el().key("brush-dot")
-                        .size(d, d)
-                        .radius(d * 0.5)
-                        .fill(p.tab_active),
-                ),
-        )
-        .child(
-            text(n.to_string())
-                .key("brush-size-label")
-                .w(24.0)
-                .font(t::display(12.0, 500.0))
-                .color(p.tab_active),
-        )
-        .child(step_button(true, size))
-}
-
-/// One stepper button: live it steps through `on_wheel`; at the limit no press, dimmed mark.
-fn step_button(grow: bool, size: f32) -> El {
-    let p = t::palette();
-    let enabled = (step_size(size, grow) - size).abs() > 1e-6;
-    let key = ["brush-size-minus", "brush-size-plus"][grow as usize];
-    let label = ["Decrease brush size", "Increase brush size"][grow as usize];
-    let fill = [Color::TRANSPARENT, p.chip_selected][enabled as usize];
-    let cursor = [Cursor::Default, Cursor::Pointer][enabled as usize];
-    let mut b = el()
-        .key(key)
-        .role("button")
-        .label(label)
-        .size(STEP_BTN, STEP_BTN)
-        .center()
-        .radius(STEP_BTN * 0.5)
-        .fill(fill)
-        .cursor(cursor)
-        .on_drag(|_: &mut EditorState, _d: &mut rune::Drag, _tx: &mut rune::Tx| {})
-        .child(
-            text(if grow { "+" } else { "−" })
-                .key(format!("{key}-mark"))
-                .font(t::display(16.0, 500.0))
-                .color(if enabled { p.icon } else { p.ink_muted }),
-        );
-    if enabled {
-        let dy = if grow { -BRUSH_STEP_DY } else { BRUSH_STEP_DY };
-        b = b.on_press_tx(move |s: &mut EditorState, tx| {
-            crate::editor::on_wheel(s, dy, tx);
-        });
-    }
-    b
-}
-
 /// Bottom-right cluster: stepper left of the toggle; the wrapper carries no press.
-pub fn team_toggle(viewport: (f32, f32), on: bool, brush_size: f32) -> El {
+/// `brush_size` is the stored radius the stepper steps; `painted_diameter` is
+/// the diameter the selected tool paints (and the ring shows).
+pub fn team_toggle(viewport: (f32, f32), on: bool, brush_size: f32, painted_diameter: f32) -> El {
     let p = t::palette();
     let r = layout::toggle_rect(viewport);
     let toggle = row()
@@ -178,7 +83,12 @@ pub fn team_toggle(viewport: (f32, f32), on: bool, brush_size: f32) -> El {
     el().size(r[2], r[3])
         .absolute(r[0], r[1])
         .child(toggle)
-        .child(stepper_at(-(BRUSH_STEP_W + STEP_GAP), 0.0, brush_size))
+        .child(stepper::stepper_at(
+            -(BRUSH_STEP_W + stepper::STEP_GAP),
+            0.0,
+            brush_size,
+            painted_diameter,
+        ))
 }
 
 fn knob(on: bool) -> El {
