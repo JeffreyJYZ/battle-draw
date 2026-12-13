@@ -19,10 +19,13 @@ const DT: f32 = 1.0 / 60.0;
 const TICKS: usize = 1200;
 const SEED: u64 = 0x5eed;
 
-/// Recorded on macOS aarch64 on 2026-12-11, after the flee goal moved onto the
-/// `zt` threat vector (`ai::threat`, `It`'s `burn` branch). Linux CI must print
-/// this same line.
-const GOLDEN: u64 = 0x5dba_e6df_c1d7_9a90;
+/// Recorded on macOS aarch64 on 2026-12-13, after projectile spawn moved from
+/// the shooter's feet to its drawn muzzle (`attack_fire::muzzle_offset`): the
+/// same velocities now travel on parallel paths offset to weapon height, so
+/// positions and health diverge from the 2026-12-11 recording, which followed
+/// the flee goal moving onto the `zt` threat vector (`ai::threat`, `It`'s
+/// `burn` branch). Linux CI must print this same line.
+const GOLDEN: u64 = 0x2c82_e200_ba4d_d62a;
 
 fn brush(name: &str) -> u32 {
     let i = index_of(name);
