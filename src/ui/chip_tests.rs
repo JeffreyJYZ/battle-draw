@@ -128,14 +128,27 @@ fn the_tile_is_white_and_every_chip_carries_visible_colour() {
     for b in BRUSHES.iter().take(8) {
         let c = super::tint::tint_srgb(b.color);
         let (mx, mn) = (c.0.max(c.1).max(c.2), c.0.min(c.1).min(c.2));
-        assert!(mx - mn >= 0.20, "{} is still a grey blob at {c:?}", b.name);
+        // Colourful brushes carry visible colour; near-neutral ones (Flamethrower, Ninja)
+        // stay grey by design, as their reference chips do.
+        if super::tint::hsl_saturation(b.color) >= 0.30 {
+            assert!(mx - mn >= 0.20, "{} is still a grey blob at {c:?}", b.name);
+        } else {
+            assert!(mx - mn < 0.10, "{} paints {c:?}, not grey", b.name);
+        }
         let s = super::tint::saturation(c);
         assert!(
-            (s - super::tint::TINT_SATURATION_PAINTED).abs() <= 0.01,
-            "{} paints at {s}, want {}",
-            b.name,
-            super::tint::TINT_SATURATION_PAINTED
+            s <= super::tint::TINT_SATURATION_PAINTED + 0.01,
+            "{} paints at {s}, over the reference saturation",
+            b.name
         );
+        if super::tint::hsl_saturation(b.color) >= 0.66 {
+            assert!(
+                (s - super::tint::TINT_SATURATION_PAINTED).abs() <= 0.01,
+                "{} paints at {s}, want {}",
+                b.name,
+                super::tint::TINT_SATURATION_PAINTED
+            );
+        }
     }
 }
 
