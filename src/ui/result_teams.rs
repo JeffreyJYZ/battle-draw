@@ -30,7 +30,7 @@ pub fn team_panels(outcome: &Outcome, report: &Report) -> El {
 pub fn panel(report: &TeamReport, won: bool) -> El {
     let side = report.team.index();
     let ink = if won { Color::WHITE } else { rt::ink() };
-    let mut col_panel = col()
+    let col_panel = col()
         .key(format!("report-team-{side}"))
         .role("group")
         .label(report.team.name())
