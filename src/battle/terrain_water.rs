@@ -209,5 +209,9 @@ fn waves(sh: &mut Shape, l: &Poly, time: f32) {
 #[path = "terrain_water_tests.rs"]
 mod tests;
 
+#[cfg(test)]
+#[path = "terrain_water_surface_tests.rs"]
+mod surface_tests;
+
 #[path = "terrain_water_taint.rs"]
 mod taint;

@@ -162,8 +162,16 @@ fn draw_one(
 mod tests;
 
 #[cfg(test)]
+#[path = "terrain_layer_footprint_tests.rs"]
+mod footprint_tests;
+
+#[cfg(test)]
 #[path = "terrain_water_ice_tests.rs"]
 mod water_ice_tests;
+
+#[cfg(test)]
+#[path = "terrain_ice_stroke_tests.rs"]
+mod ice_stroke_tests;
 
 #[cfg(test)]
 #[path = "terrain_run_ends_tests.rs"]

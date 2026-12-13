@@ -1,4 +1,4 @@
-//! Water: the per-cell depth ramp, the moving surface and the wobbled shore.
+//! Water: the per-cell depth ramp, the coverage-band fills the published cells draw.
 
 use super::*;
 use crate::sim::snapshot::{SnapMotion, Snapshot};
@@ -67,20 +67,6 @@ fn fills(sh: &Shape) -> Vec<(rune::Color, Vec<[f32; 2]>)> {
         .collect()
 }
 
-fn strokes(sh: &Shape) -> Vec<(rune::Color, Vec<[f32; 2]>)> {
-    sh.ops
-        .iter()
-        .filter_map(|op| match op {
-            Op::Stroke { points, color, .. } => Some((*color, points.clone())),
-            _ => None,
-        })
-        .collect()
-}
-
-fn near(a: rune::Color, b: (f32, f32, f32)) -> bool {
-    (a.r - b.0).abs() < 0.02 && (a.g - b.1).abs() < 0.02 && (a.b - b.2).abs() < 0.02
-}
-
 /// A channel value in its quantised band, the middle of the run it batches to.
 fn band(v: f32) -> f32 {
     (v * MIX_BANDS as f32).round().min(MIX_BANDS as f32) / MIX_BANDS as f32
@@ -146,56 +132,5 @@ fn the_band_mix_follows_the_deep_channel_not_the_level() {
         drawn.len() > 2,
         "the deep channel drew {} distinct mixes",
         drawn.len()
-    );
-}
-
-#[test]
-fn the_surface_moves_between_two_times() {
-    let at = |time| strokes(&rendered(pond(Some(cells())), time));
-    let (a, b) = (at(0.0), at(2.5));
-    assert!(!a.is_empty(), "no surface at all");
-    assert!(a != b, "the water drew the same surface at two times");
-}
-
-#[test]
-fn the_half_depth_line_sits_where_the_depth_channel_is_half() {
-    // `water.frag` draws its thin drop line at `|t.y - 0.5|`, the depth channel's half. The
-    // fixture's channel is `0.9 - 0.2d`, so that ring is 16 px out from the centre.
-    let st = strokes(&rendered(pond(Some(cells())), 0.0));
-    let drop = st
-        .iter()
-        .find(|(c, p)| {
-            near(
-                *c,
-                (WATER_DEEP.0 * 0.8, WATER_DEEP.1 * 0.8, WATER_DEEP.2 * 0.8),
-            ) && p.len() >= 2
-        })
-        .expect("water drew no half-depth line");
-    for p in &drop.1 {
-        let d = (p[0] - 400.0).hypot(p[1] - 400.0);
-        assert!(
-            (d - 16.0).abs() <= 8.0,
-            "a half-depth point {d:.1} px out is not on the ring"
-        );
-    }
-}
-
-#[test]
-fn the_shore_rim_wobbles() {
-    // The rim is the shader's wobbled cut, not a plain inset: the noise it is placed by varies
-    // along it, and the rim is drawn at all.
-    let st = strokes(&rendered(pond(Some(cells())), 0.0));
-    let rim = st
-        .iter()
-        .find(|(c, p)| near(*c, RIM) && p.len() >= 8)
-        .expect("water drew no shore rim");
-    let w: Vec<f32> = rim.1.iter().map(|p| wobble(p[0], p[1])).collect();
-    let (lo, hi) = w
-        .iter()
-        .fold((f32::MAX, f32::MIN), |(a, b), &v| (a.min(v), b.max(v)));
-    assert!(
-        hi - lo > 0.02,
-        "the shore is a plain inset: wobble spread {:.3}",
-        hi - lo
     );
 }
