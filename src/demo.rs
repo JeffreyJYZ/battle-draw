@@ -850,10 +850,17 @@ pub fn scene_cursor_max(s: &mut AppState) {
     s.editor.cursor = crate::editor::BrushCursor::at(true, 640.0, 360.0);
 }
 
-/// The wall tool at the largest brush size, so the ring shows the 0.75 factor.
+/// The wall tool at the largest brush size, so the ring shows the 0.75 factor. The wall
+/// lives on the Terrain tab, so the scene opens that tab and records the pick as a chip
+/// press does: with the Army row up, nothing on screen explains the smaller ring.
 pub fn scene_cursor_wall(s: &mut AppState) {
     s.editor.brush_size = crate::ui::theme::MAX_BRUSH_SIZE;
     s.editor.selected_brush = 22;
+    let tab = s.editor.tab_for_selected();
+    s.editor.open_tab(tab);
+    // `open_tab` restores that tab's remembered pick; the scene wants the wall itself.
+    s.editor.selected_brush = 22;
+    s.editor.remember_pick(22);
     s.editor.cursor = crate::editor::BrushCursor::at(true, 640.0, 360.0);
 }
 
