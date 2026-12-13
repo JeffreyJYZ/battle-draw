@@ -7,6 +7,8 @@
 
 #[path = "face.rs"]
 mod face;
+#[path = "facing.rs"]
+mod facing;
 #[path = "giant_carry.rs"]
 mod giant_carry;
 #[path = "layers_beast.rs"]

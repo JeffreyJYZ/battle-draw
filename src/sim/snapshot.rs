@@ -79,7 +79,14 @@ pub struct SnapTerrain {
 #[derive(Clone, Debug, Default)]
 pub struct SnapProjectile {
     pub pos: Vec2,
+    pub vel: Vec2,
     pub kind: u8,
+    /// Blast radius on expiry or contact (0 = no blast).
+    pub blast: f32,
+    /// Projectile damage, used to size thrown/mine-class shots.
+    pub damage: f32,
+    /// A plasma bolt (`plasma: true`).
+    pub plasma: bool,
     /// Extracted tracer trail length in px (`c3e6031.pretty.js:11466`, Sniper
     /// 140), 0 when untraced. The renderer owns the drawing.
     pub trail: f32,

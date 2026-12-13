@@ -19,6 +19,7 @@ fn app_spec() -> AppSpec<app::AppState> {
             ("paused", demo::scene_paused),
             ("stats", demo::scene_stats),
             ("team", demo::scene_team),
+            ("team-paused", demo::scene_team_paused),
             ("drawn", demo::scene_drawn),
             ("terrain-editor", demo::scene_terrain_editor),
             ("terrain-field", demo::scene_terrain_field),

@@ -28,8 +28,11 @@ use crate::types::{BrushId, Vec2};
 use crate::visuals;
 use rune::Shape;
 
-/// `ice.frag` (`fbb34fa.js`): pale frost on land, bluer and glassier over water.
-pub const ICE_LAND: (f32, f32, f32) = (0.87, 0.94, 0.98);
+/// `ice.frag` (`fbb34fa.js`): pale frost on land, bluer and glassier over water. The bundle's
+/// land `(0.87, 0.94, 0.98)` is near-invisible on this field's white canvas at 720p (luma
+/// 0.08 under white), so the land tint sits darker at the same hue: luma 0.16 under white,
+/// still plainly paler than the lake blue. A recorded divergence, not parity.
+pub const ICE_LAND: (f32, f32, f32) = (0.74, 0.87, 0.94);
 pub const ICE_LAKE: (f32, f32, f32) = (0.66, 0.84, 0.94);
 /// The crack net's cell, px (`ice.frag` `px / 16.0`), its line colour and how much of it shows.
 pub const ICE_CELL: f32 = 16.0;
@@ -40,24 +43,32 @@ pub const ICE_SHOW: f32 = 1.3;
 /// The thin bluer line along the sheet's edge, `vec3(0.5, 0.7, 0.84)` at 0.75.
 const RIM: (f32, f32, f32) = (0.5, 0.7, 0.84);
 
+/// The frost ink at a sheet's crack level: `mix(c, c*(0.82, 0.9, 0.95), 0.6*smoothstep(0.5, 1, crack))`
+/// (`ice.frag`). Shared with the layer pass, which paints the same ink along a bridged run.
+pub fn base_color(crack: f32) -> (f32, f32, f32) {
+    let wear = 0.6 * smoothstep(0.5, 1.0, crack);
+    mix(
+        ICE_LAND,
+        (ICE_LAND.0 * 0.82, ICE_LAND.1 * 0.9, ICE_LAND.2 * 0.95),
+        wear,
+    )
+}
+
 /// Draw one ice sheet: frost, lake tint, sheen, crack net and edge line. `under` is the
-/// per-cell water under it when the row itself carries none (`underlay`).
+/// per-cell water under it when the row itself carries none (`underlay`). `rim` draws the
+/// sheet's edge line; a dab bridged into a run passes false, so no seam crosses the sheet.
 pub fn draw(
     sh: &mut Shape,
     brush: BrushId,
     t: &SnapTerrain,
     quad: f32,
     under: Option<&WaterCells>,
+    rim: bool,
 ) {
     let loops = mask(brush, t.pos, quad);
     let sheet = t.ice.unwrap_or_default();
-    // The sheet darkens as it cracks: `mix(c, c*(0.82, 0.9, 0.95), 0.6*smoothstep(0.5, 1, crack))`.
     let wear = 0.6 * smoothstep(0.5, 1.0, sheet.crack);
-    let base = mix(
-        ICE_LAND,
-        (ICE_LAND.0 * 0.82, ICE_LAND.1 * 0.9, ICE_LAND.2 * 0.95),
-        wear,
-    );
+    let base = base_color(sheet.crack);
     // The sheet carries its own chip as a hole in the mask, so one fill is the shape; the
     // per-cell mask adds the broken cells as further holes of the same even-odd fill.
     let area = bbox(&loops);
@@ -106,8 +117,10 @@ pub fn draw(
             }
         }
     }
-    if let Some(outer) = loops.first() {
-        line(sh, outer, 1.0, alpha(RIM, 0.75));
+    if rim && let Some(outer) = loops.first() {
+        // The bundle's rim at 0.75 over its near-white land vanished with the land; at this
+        // tint a heavier line keeps the edge at 720p.
+        line(sh, outer, 1.75, alpha(RIM, 0.85));
     }
 }
 

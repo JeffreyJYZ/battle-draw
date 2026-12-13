@@ -82,6 +82,25 @@ pub fn button_ink(mode: BarMode, key: &str) -> Color {
     }
 }
 
+/// How much of the live ring a disabled control keeps: half-strength over its white fill, so in
+/// one strip the dead rings sit visibly paler than the live ones beside them.
+const DISABLED_RING_ALPHA: f32 = 0.5;
+
+/// The ring a control is drawn in: the hairline at full strength for a live one, half-strength
+/// for an inert one. Ring and glyph fade together, the undo/redo pair's disabled language: a
+/// dead control keeps neither the live ring nor the live ink, so it cannot pass for a button
+/// that works. The sound control keeps its live ring even when the audio device failed: that
+/// failure is its own state (crossed glyph, reason bubble), not a disabled control, and its
+/// press still toggles the mute.
+pub fn button_ring(mode: BarMode, key: &str) -> Color {
+    let p = t::palette();
+    if is_live(mode, key) {
+        p.hairline
+    } else {
+        p.hairline.alpha(DISABLED_RING_ALPHA)
+    }
+}
+
 /// The glyph a key draws.
 fn glyph_for(key: &str, paused: bool) -> Glyph {
     match key {
@@ -164,8 +183,8 @@ pub fn outlined_title(content: layout::Rect) -> El {
 /// The four round buttons, positioned from [`layout::icon_rects`].
 ///
 /// One strip serves both screens, so entering a battle never moves or resizes the controls. A
-/// live control takes the pointer and a press; an inert one is dimmed in the mark and takes
-/// neither, which is the reference's own disabled treatment.
+/// live control takes the pointer and a press; an inert one fades in ring and mark alike and
+/// takes neither, which is the reference's own disabled treatment.
 pub fn controls(
     viewport: (f32, f32),
     mode: BarMode,
@@ -183,6 +202,8 @@ pub fn controls(
         let lit = *name == "erase" && mode == BarMode::Editor && erasing;
         let ink = button_ink(mode, name);
         let glyph = glyph_for(name, paused);
+        // A failed audio device crosses the speaker and shows its reason below; it does not
+        // disable the control, whose ring, pointer and press stay live (see `button_ring`).
         let sound_muted = (muted || audio_error.is_some()) && *name == "sound";
         let mut b = el()
             .key(format!("icon-{name}"))
@@ -192,10 +213,10 @@ pub fn controls(
             .absolute(r[0], r[1])
             .center()
             .radius(t::ICON_BTN * 0.5)
-            // The fill stays white on both states: the reference's disabled cue is the mark,
-            // not a fill over the same white field, which could not be seen.
+            // The fill stays white on both states: the reference's disabled cue is the mark
+            // and the ring, not a fill over the same white field, which could not be seen.
             .fill(if lit { p.chip_selected } else { Color::WHITE })
-            .border(1.0, p.hairline)
+            .border(1.0, button_ring(mode, name))
             .cursor(if live {
                 Cursor::Pointer
             } else {
@@ -640,3 +661,7 @@ mod tests {
 #[cfg(test)]
 #[path = "topbar_error_tests.rs"]
 mod error_tests;
+
+#[cfg(test)]
+#[path = "topbar_disabled_tests.rs"]
+mod disabled_tests;

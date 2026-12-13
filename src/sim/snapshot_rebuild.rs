@@ -133,7 +133,11 @@ impl Snapshot {
             if p.alive {
                 self.projectiles.push(SnapProjectile {
                     pos: p.pos,
+                    vel: p.vel,
                     kind: 0,
+                    blast: p.blast,
+                    damage: p.damage,
+                    plasma: p.plasma,
                     trail: p.trail,
                 });
             }

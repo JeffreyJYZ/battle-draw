@@ -11,7 +11,7 @@
 //! channel: the shader's fade in over 0.5 s and out over 3 s, its two 3x3 mean passes
 //! (`c3e6031.pretty.js:24577-24626`) and its swirling 0.7 mix (`:22220`) live in `taint`.
 
-use super::terrain_cells::{Lattice, outline, runs};
+use super::terrain_cells::{Lattice, WET_BANDS, cover, outline, runs};
 use super::terrain_contour::iso_lines;
 use super::terrain_detail::{Poly, bbox, line, mix, spans_x};
 use super::terrain_ripple;
@@ -77,7 +77,12 @@ pub fn union(rows: &[SnapTerrain]) -> Option<WaterUnion> {
 pub fn draw_union(sh: &mut Shape, u: &WaterUnion, time: f32) {
     draw_depth(sh, &u.cells, &u.lat);
     taint::draw(sh, &u.cells, &u.lat, time);
-    let rims = outline(&u.cells, &u.lat);
+    // A body one cell tall has no outline loop (the walk needs a point per side per row), so
+    // it would draw with no edge at all; its rim falls back to one rect per wet row-run.
+    let mut rims = outline(&u.cells, &u.lat);
+    if rims.is_empty() {
+        rims = run_rects(&u.cells, &u.lat);
+    }
     for rim in &rims {
         if rim.len() < 3 {
             continue;
@@ -96,6 +101,29 @@ pub fn draw_union(sh: &mut Shape, u: &WaterUnion, time: f32) {
     }
 }
 
+/// One closed rect loop per maximal horizontal run of wet cells: the rim path for a field
+/// too thin for an outline loop, so a lone cell still draws its edge.
+fn run_rects(f: &WaterCells, lat: &Lattice) -> Vec<Poly> {
+    let mut out = Vec::new();
+    for r in 0..lat.rows {
+        let mut c = 0;
+        while c < lat.cols {
+            if cover(f, r * lat.cols + c) <= 0.0 {
+                c += 1;
+                continue;
+            }
+            let start = c;
+            while c < lat.cols && cover(f, r * lat.cols + c) > 0.0 {
+                c += 1;
+            }
+            let (x0, x1) = (lat.left(start), lat.left(c));
+            let (y0, y1) = (lat.top(r), lat.top(r + 1));
+            out.push(vec![[x0, y0], [x1, y0], [x1, y1], [x0, y1], [x0, y0]]);
+        }
+    }
+    out
+}
+
 /// The depth ramp: one compound fill per band, each run at `mix(band, deep, m.g)` with the
 /// shader's alpha from the coverage channel. Shallow bands paint first, deep over them.
 fn draw_depth(sh: &mut Shape, f: &WaterCells, lat: &Lattice) {
@@ -111,10 +139,14 @@ fn draw_depth(sh: &mut Shape, f: &WaterCells, lat: &Lattice) {
             i += 1;
         }
         let c = mix(WATER_BAND, WATER_DEEP, band.depth(MIX_BANDS));
+        // A run's key floors the coverage into its band, so draw at the band's top: a fully
+        // wet cell then lands on the shader's own alpha (`m.r * 0.92` at `m.r` 1), where the
+        // band middle left every cell at 0.805 and the whole body washed toward the canvas.
+        let wet = (band.wet() + 0.5 / WET_BANDS as f32).min(1.0);
         *sh = std::mem::take(sh).fill_path_with(
             &path,
             rune::shape::FillRule::NonZero,
-            lit(c, 1.0, band.wet() * 0.92),
+            lit(c, 1.0, wet * 0.92),
         );
     }
 }

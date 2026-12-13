@@ -59,8 +59,9 @@ pub fn drawing_unit_count(drawing: &Drawing) -> u32 {
     drawing.strokes.iter().map(stroke_units).sum()
 }
 
-/// Per-brush unit counts the drawing would spawn, sorted heaviest first (ties by brush id),
-/// matching the battle counts panel's order.
+/// Per-brush unit counts the drawing would spawn, in first-appearance order — the order the
+/// strokes were drawn, matching the battle counts panel's order. No sort by count: the panel
+/// stays put while counts change mid-battle, so the editor preview must agree.
 pub fn drawing_unit_counts(drawing: &Drawing) -> Vec<(u32, u32)> {
     let mut per: Vec<(u32, u32)> = Vec::new();
     for stroke in &drawing.strokes {
@@ -74,7 +75,6 @@ pub fn drawing_unit_counts(drawing: &Drawing) -> Vec<(u32, u32)> {
             None => per.push((id, n)),
         }
     }
-    per.sort_by(|a, b| b.1.cmp(&a.1).then(a.0.cmp(&b.0)));
     per
 }
 

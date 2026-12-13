@@ -312,6 +312,7 @@ pub enum SnapState {
     Paused,
     Stats,
     Team,
+    TeamPaused,
     Drawn,
     PausedEditor,
     TerrainEditor,
@@ -334,6 +335,7 @@ impl SnapState {
             "paused" => Some(Self::Paused),
             "stats" => Some(Self::Stats),
             "team" => Some(Self::Team),
+            "team-paused" => Some(Self::TeamPaused),
             "drawn" => Some(Self::Drawn),
             "paused-editor" => Some(Self::PausedEditor),
             "terrain-editor" => Some(Self::TerrainEditor),
@@ -366,6 +368,11 @@ pub fn snap_state(state: SnapState) -> AppState {
             s
         }
         SnapState::Team => demo_state(true),
+        SnapState::TeamPaused => {
+            let mut s = AppState::headless();
+            scene_team_paused(&mut s);
+            s
+        }
         SnapState::Drawn => {
             let mut s = AppState::headless();
             for (brush, x0, x1, y) in [
@@ -568,6 +575,25 @@ pub fn scene_team(s: &mut AppState) {
     s.editor.team_battle = true;
     push_demo_drawing(s);
     s.start_battle();
+}
+
+/// A team round underway, then paused: the seeded team scene released with
+/// `start_round`, ticked three seconds so both blocks advance and face each
+/// other, then held. The busiest battle chrome there is — pill at its team
+/// offset, midline, both labels, counts — in one capture.
+pub fn scene_team_paused(s: &mut AppState) {
+    scene_team(s);
+    s.start_round();
+    if let Some(b) = s.battle.as_mut() {
+        for _ in 0..3 * 60 {
+            if b.done {
+                break;
+            }
+            b.tick(1.0 / 60.0);
+            s.ticks += 1;
+        }
+    }
+    s.paused = true;
 }
 
 /// The seeded two-block drawing the demo fights: soldiers in front, snipers behind, a wall
