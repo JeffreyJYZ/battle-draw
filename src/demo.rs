@@ -326,6 +326,7 @@ pub enum SnapState {
     CountsEight,
     CountsEightExpanded,
     RunningBattle,
+    Bestiary,
     AudioError,
     PaletteArmy,
     PaletteAnimals,
@@ -353,6 +354,7 @@ impl SnapState {
             "counts-eight" => Some(Self::CountsEight),
             "counts-eight-expanded" => Some(Self::CountsEightExpanded),
             "running-battle" => Some(Self::RunningBattle),
+            "bestiary" => Some(Self::Bestiary),
             "audio-error" => Some(Self::AudioError),
             "palette-army" => Some(Self::PaletteArmy),
             "palette-animals" => Some(Self::PaletteAnimals),
@@ -473,6 +475,11 @@ pub fn snap_state(state: SnapState) -> AppState {
         SnapState::RunningBattle => {
             let mut s = AppState::headless();
             scene_running_battle(&mut s);
+            s
+        }
+        SnapState::Bestiary => {
+            let mut s = AppState::headless();
+            scene_bestiary(&mut s);
             s
         }
         SnapState::AudioError => {
@@ -717,6 +724,51 @@ pub fn scene_running_battle(s: &mut AppState) {
             s.ticks += 1;
         }
     }
+}
+
+/// One brush of every category on each side of the midline, so a capture checks
+/// every family's field scale at once: per side Dragon (20, Mythical, wide),
+/// Cavalry (6, Army, wide), Alligator (12, Animals, wide), Zombie (16, Mythical)
+/// and Soldier (0, Army), plus a Wall (22) and a Tree (28) off the unit lanes.
+/// The pair is mirrored, so the merged counts panel carries one row per unit
+/// brush (five, inside its fold limit). Ticked three seconds so the units have
+/// moved and posed, then held paused; nothing is in contact yet, so every brush
+/// fielded is still alive and readable, the Dragon at rest with its wing folded.
+pub fn scene_bestiary(s: &mut AppState) {
+    crate::battle::hud::set_expanded(false);
+    for (brush, len, y) in [
+        (20u32, 105.0f32, 165.0f32),
+        (6, 80.0, 260.0),
+        (12, 75.0, 355.0),
+        (16, 85.0, 450.0),
+        (0, 85.0, 545.0),
+    ] {
+        // The right side is drawn right-to-left, toward the midline, so its
+        // stamps face the enemy and both forces advance inside three seconds;
+        // drawn left-to-right they spend that time turning around.
+        for (x0, x1) in [(70.0f32, 70.0 + len), (1210.0, 1210.0 - len)] {
+            s.editor.drawing.strokes.push(app::stroke(brush, x0, x1, y));
+        }
+    }
+    for (brush, x0, x1, y) in [
+        (22u32, 70.0f32, 190.0f32, 85.0f32),
+        (22, 1090.0, 1210.0, 85.0),
+        (28, 250.0, 370.0, 640.0),
+        (28, 910.0, 1030.0, 640.0),
+    ] {
+        s.editor.drawing.strokes.push(app::stroke(brush, x0, x1, y));
+    }
+    s.start_battle();
+    if let Some(b) = s.battle.as_mut() {
+        for _ in 0..3 * 60 {
+            if b.done {
+                break;
+            }
+            b.tick(1.0 / 60.0);
+            s.ticks += 1;
+        }
+    }
+    s.paused = true;
 }
 
 /// A cursor over the empty canvas, so the brush ring renders at the current size

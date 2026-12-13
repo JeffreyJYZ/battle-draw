@@ -267,3 +267,79 @@ fn palette_scenes_open_their_own_tab() {
         );
     }
 }
+
+/// The bestiary scene: paused after a few seconds, both sides fielding a brush
+/// from every category including a wide one, and the view draws one counts row
+/// per unit brush fielded.
+#[test]
+fn bestiary_scene_fields_every_category_on_both_sides() {
+    use crate::types::BrushCategory;
+    assert_eq!(SnapState::from_str("bestiary"), Some(SnapState::Bestiary));
+    let state = snap_state(SnapState::Bestiary);
+    assert!(state.paused, "the bestiary scene did not pause");
+    assert!(state.ticks > 0, "the bestiary scene never ticked");
+    let b = state
+        .battle
+        .as_ref()
+        .expect("no battle in the bestiary scene");
+    assert!(!b.done, "the bestiary round already finished");
+    let mid = app::MIDLINE_X;
+    let cats = [
+        BrushCategory::Army,
+        BrushCategory::Animals,
+        BrushCategory::Mythical,
+        BrushCategory::Terrain,
+    ];
+    for left in [true, false] {
+        let brushes: Vec<u32> = state
+            .editor
+            .drawing
+            .strokes
+            .iter()
+            .filter(|st| {
+                let cx = st.points.iter().map(|p| p.x).sum::<f32>() / st.points.len().max(1) as f32;
+                (cx < mid) == left
+            })
+            .map(|st| st.brush)
+            .collect();
+        for cat in cats {
+            assert!(
+                brushes.iter().any(|&id| {
+                    crate::data::brush_by_id(crate::types::BrushId(id))
+                        .is_some_and(|b| b.category == cat)
+                }),
+                "side left={left} drew no {cat:?} brush: {brushes:?}"
+            );
+        }
+        for wide in [6u32, 12, 20] {
+            assert!(
+                brushes.contains(&wide),
+                "side left={left} drew no wide brush {wide}: {brushes:?}"
+            );
+        }
+        for name in ["Soldier", "Cavalry", "Alligator", "Zombie", "Dragon"] {
+            assert!(
+                b.world.units.iter().any(|u| {
+                    u.alive
+                        && crate::sim::defs::UNIT_DEFS[u.def].name == name
+                        && (u.pos.x < mid) == left
+                }),
+                "no living {name} on side left={left}"
+            );
+        }
+    }
+    assert!(
+        b.world.terrains.iter().any(|t| t.pos.x < mid)
+            && b.world.terrains.iter().any(|t| t.pos.x > mid),
+        "terrain missing on a side"
+    );
+    let rows = crate::ui::dump::dump(state, (W, H));
+    for key in [
+        "paused", "counts", "count-0", "count-6", "count-12", "count-16", "count-20",
+    ] {
+        assert!(
+            crate::ui::dump::row_with_key(&rows, key).is_some(),
+            "missing {key}:\n{rows:#?}"
+        );
+    }
+}
