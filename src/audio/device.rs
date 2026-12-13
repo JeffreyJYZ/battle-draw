@@ -12,12 +12,35 @@ use cpal::traits::{DeviceTrait, HostTrait, StreamTrait};
 use cpal::{FromSample, SampleFormat, SizedSample, StreamConfig};
 use std::sync::{Arc, Mutex};
 
-/// Open the default output device and start a stream that renders the shared mixer.
-/// `Err` carries the reason no stream exists, so the caller can show it.
-pub fn open(mixer: Arc<Mutex<Mixer>>) -> Result<cpal::Stream, String> {
-    let device = cpal::default_host()
-        .default_output_device()
-        .ok_or_else(|| "no default output device".to_string())?;
+/// Open an output device and start a stream that renders the shared mixer.
+/// `device_name` selects by name when `Some`; `None` keeps the default output
+/// device, so a normal launch is unchanged. `Err` carries the reason no stream
+/// exists, so the caller can show it.
+pub fn open(mixer: Arc<Mutex<Mixer>>, device_name: Option<&str>) -> Result<cpal::Stream, String> {
+    let host = cpal::default_host();
+    let device = match device_name {
+        None => host
+            .default_output_device()
+            .ok_or_else(|| "no default output device".to_string())?,
+        Some(name) => {
+            let mut found = None;
+            for d in host
+                .output_devices()
+                .map_err(|e| format!("the output device list failed: {e}"))?
+            {
+                let dn = d
+                    .description()
+                    .ok()
+                    .map(|desc| desc.name().to_string())
+                    .unwrap_or_else(|| d.to_string());
+                if dn == name {
+                    found = Some(d);
+                    break;
+                }
+            }
+            found.ok_or_else(|| format!("no output device named \"{name}\""))?
+        }
+    };
     let default = device
         .default_output_config()
         .map_err(|e| format!("the default output config failed: {e}"))?;

@@ -325,6 +325,7 @@ pub enum SnapState {
     CountsEight,
     CountsEightExpanded,
     RunningBattle,
+    AudioError,
 }
 
 impl SnapState {
@@ -346,6 +347,7 @@ impl SnapState {
             "counts-eight" => Some(Self::CountsEight),
             "counts-eight-expanded" => Some(Self::CountsEightExpanded),
             "running-battle" => Some(Self::RunningBattle),
+            "audio-error" => Some(Self::AudioError),
             _ => None,
         }
     }
@@ -454,6 +456,15 @@ pub fn snap_state(state: SnapState) -> AppState {
             scene_running_battle(&mut s);
             s
         }
+        SnapState::AudioError => {
+            // A device no machine has: `open` runs the real failure path a player's
+            // launch calls, rather than painting `audio_error` by hand. Capture-only.
+            let mut s = AppState::headless();
+            let audio = crate::audio::Engine::new_muted_device(true, s.muted, Some("__none__"));
+            s.audio_error = audio.audio_error().map(str::to_string);
+            s.audio = audio;
+            s
+        }
     }
 }
 
@@ -467,6 +478,14 @@ pub fn capture_state(state: SnapState) -> AppState {
 
 pub fn state_for_snap(state: SnapState) -> AppState {
     snap_state(state)
+}
+
+pub fn scene_audio_error(s: &mut AppState) {
+    // Capture-only: ask for a device no machine has so `audio::device::open`
+    // returns the real `Err` a player's launch would get. Never a user path.
+    let audio = crate::audio::Engine::new_muted_device(true, s.muted, Some("__none__"));
+    s.audio_error = audio.audio_error().map(str::to_string);
+    s.audio = audio;
 }
 
 pub fn scene_paused(s: &mut AppState) {
