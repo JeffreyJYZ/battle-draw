@@ -5,8 +5,8 @@
 //! (`raise` 0), where `o` is the skull frame the dome and jaw already give.
 
 use super::layers_fixture::{draw_at, fills, layers_of, row, same};
-use crate::visuals::tests::data::{idx, in_drawn};
 use crate::types::Vec2;
+use crate::visuals::tests::data::{idx, in_drawn};
 use crate::visuals::*;
 
 /// `SKULL` beside the SDFs (`:22213`): the skull fill the sockets sit on.
@@ -122,7 +122,11 @@ fn necromancers_sockets_survive_at_unit_scale_and_ride_the_staff() {
         .find(|l| l.tag == "staff.socket")
         .expect("Necromancer has no staff.socket layer");
     // The sockets are painted on the skull, so they take the staff's sway with it.
-    assert_eq!(socket.part, PartKind::Weapon, "sockets do not ride the staff");
+    assert_eq!(
+        socket.part,
+        PartKind::Weapon,
+        "sockets do not ride the staff"
+    );
     assert!(
         socket.extent >= (MIN_PART_PX * 0.5) / UNIT_RADIUS,
         "socket layer extent {} is under the draw's gate",
