@@ -27,25 +27,6 @@ use super::world::Unit;
 /// `drawUnitAreaFactor`, `0.8660254` = sqrt(3)/2).
 const UNIT_AREA_FACTOR: f32 = 0.866_025_4;
 
-/// The area the sim measures for one stroke: a disc at the first point plus a
-/// band per segment. Shared by unit and terrain stamping.
-pub fn stroke_area(stroke: &Stroke) -> f32 {
-    // Bundle `d` is the brush radius (`:8810` `d = Math.max(r, 0.5*spacing)`),
-    // and the paint calls pass `this.radius` (`:9566`, `:9590`, `:9539`).
-    // Stored `stroke.width` is that radius, used directly, never halved.
-    let d = stroke.width;
-    let mut area = 0.0f32;
-    if !stroke.points.is_empty() {
-        area += std::f32::consts::PI * d * d;
-    }
-    for w in stroke.points.windows(2) {
-        let dx = w[1].x - w[0].x;
-        let dy = w[1].y - w[0].y;
-        area += 2.0 * d * (dx * dx + dy * dy).sqrt();
-    }
-    area
-}
-
 /// Stroke area with the bundle radius clamp (`:8810`): `d` is the stored
 /// brush radius floored at half the spacing. Single home for the formula;
 /// the editor preview and counts call this instead of reproducing it.

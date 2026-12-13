@@ -104,9 +104,9 @@ impl Battle {
         // Stance after the brain: `prone`/`climb` are written by the unit's own brain in the
         // bundle (`c3e6031.pretty.js:20515`, `17806`), so they are resolved from the state this
         // tick produced rather than from last tick's.
-        for i in 0..n {
+        for (i, &target) in targets.iter().enumerate().take(n) {
             if w.units[i].alive {
-                super::stance::tick(w, i, targets[i], dt);
+                super::stance::tick(w, i, target, dt);
             }
         }
         // Footsteps: the footfalls the walk phase set this tick, at the

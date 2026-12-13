@@ -24,7 +24,7 @@ pub(super) struct Row {
 /// NAME, never by the sample group a name collapses into, so two names sharing
 /// a [`Preset`] never share a window.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(super) enum Key {
+pub(crate) enum Key {
     /// An arm named this reference sound, so its own name is the key.
     Voice(Voice),
     /// An arm routed straight to a preset: this port does not model the names

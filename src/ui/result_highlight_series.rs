@@ -131,10 +131,11 @@ fn stand(b: &Battle, r: usize, out: &mut Vec<Highlight>) {
             alone_since = Some(s[i].0);
         } else if cur > 1 {
             alone_since = None;
-        } else if cur == 0 && prev == 1 {
-            if let Some(d) = alone_since {
-                held = s[i].0 - d;
-            }
+        } else if cur == 0
+            && prev == 1
+            && let Some(d) = alone_since
+        {
+            held = s[i].0 - d;
         }
     }
     if held < 5.0 {

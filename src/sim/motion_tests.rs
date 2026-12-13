@@ -1,10 +1,8 @@
 //! Tests for `motion`, split out to keep the file under 200 lines.
 
 use super::*;
-use crate::sim::fmath::Det;
-
-use super::*;
 use crate::sim::defs::index_of;
+use crate::sim::fmath::Det;
 use crate::sim::world::mk_unit;
 
 fn ramp(mass: f32, accel: f32) -> f32 {

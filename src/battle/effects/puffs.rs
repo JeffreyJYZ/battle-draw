@@ -112,6 +112,7 @@ pub fn dust(x: f32, y: f32, size: f32, age: f32, seed: u32, out: &mut [Quad]) ->
 /// 0.3(c-0.5)`, size `(1.4+1.4c)*size*(1-0.6r)`, drop `-8+10r^2*size` (`:27841-27860`), alpha
 /// `1-r^2` (`:27844`), depth key `(0.37*l + q)` (`:27861`). `c` is the ring-slot hash
 /// `fract(43758.5453*sin(12.9898*(l+1)+78.233q))` (`:27847`).
+#[allow(clippy::too_many_arguments)] // mirrors the bundle emitter's scalar set (writeExitSpray)
 pub fn spray(
     x: f32,
     y: f32,

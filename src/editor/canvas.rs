@@ -9,10 +9,16 @@ use crate::visuals;
 use rune::{Color, Shape};
 use std::cell::RefCell;
 
+/// Cached canvas geometry and the key it was built for.
+struct Cached {
+    key: (usize, usize, u32, u32),
+    shape: Shape,
+}
+
 thread_local! {
     /// Cached geometry for the committed strokes, keyed by their slice identity, length and
     /// viewport, so a frame that changes nothing rebuilds nothing.
-    static COMMITTED: RefCell<Option<(usize, usize, u32, u32, Shape)>> = RefCell::new(None);
+    static COMMITTED: RefCell<Option<Cached>> = const { RefCell::new(None) };
 }
 
 /// The full-bleed canvas shape for a viewport: white, then the committed and in-progress
@@ -27,16 +33,19 @@ pub fn canvas_shape(strokes: &[Stroke], current: Option<&Stroke>, w: f32, h: f32
     );
     let committed = COMMITTED.with(|c| {
         let mut c = c.borrow_mut();
-        if let Some((ptr, len, wb, hb, sh)) = c.as_ref() {
-            if *ptr == key.0 && *len == key.1 && *wb == key.2 && *hb == key.3 {
-                return sh.clone();
-            }
+        if let Some(cached) = c.as_ref()
+            && cached.key == key
+        {
+            return cached.shape.clone();
         }
         let mut sh = Shape::new().view_box(w, h).rect([0.0, 0.0, w, h], p.canvas);
         for st in strokes {
             draw_stroke(&mut sh, st);
         }
-        *c = Some((key.0, key.1, key.2, key.3, sh.clone()));
+        *c = Some(Cached {
+            key,
+            shape: sh.clone(),
+        });
         sh
     });
     let mut sh = committed;
@@ -110,10 +119,12 @@ pub fn stroke_color(st: &Stroke) -> Color {
 }
 
 /// How many sprites this stroke paints: the same stamp count the spawner produces.
+#[cfg_attr(not(test), allow(dead_code))] // sprite counts are read by editor tests only
 pub fn stroke_sprites(st: &Stroke) -> usize {
     stamp_count(st)
 }
 
+#[cfg_attr(not(test), allow(dead_code))] // only stroke_sprites calls it, and only tests read that
 fn stamp_count(st: &Stroke) -> usize {
     if let Some(kind) = terrain::kind_for_brush(st.brush) {
         let spacing = terrain::stamp_spacing(kind);
@@ -134,7 +145,7 @@ fn stamp_count(st: &Stroke) -> usize {
 /// stamp position, at the spacing and size the simulation uses. The stroke itself is unchanged.
 pub fn draw_stroke(sh: &mut Shape, st: &Stroke) {
     let col = stroke_color(st);
-    let brush_id = BrushId(st.brush as u32);
+    let brush_id = BrushId(st.brush);
     let brush = BRUSHES.get(st.brush as usize);
     if let Some(kind) = terrain::kind_for_brush(st.brush) {
         let spacing = terrain::stamp_spacing(kind);

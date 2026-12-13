@@ -6,7 +6,6 @@ use crate::ui::palette;
 
 #[test]
 fn first_visit_to_a_tab_selects_its_first_chip() {
-    let mut e = EditorState::new();
     for tab in 0..4 {
         let mut e = EditorState::new();
         e.open_tab(tab);

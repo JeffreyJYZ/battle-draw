@@ -5,7 +5,6 @@
 //! (`:10044-10068`).
 
 use crate::sim::battle::Battle;
-use crate::ui::result_copy as copy;
 use crate::ui::result_state::{TeamId, TeamReport, report_for};
 
 /// Both teams' tallies, red first.

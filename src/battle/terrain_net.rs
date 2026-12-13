@@ -86,10 +86,13 @@ impl MaskKey {
     }
 }
 
+/// One Voronoi-net edge as cached: its length with the polygon edge.
+type NetEdge = (f32, Poly);
+
 thread_local! {
     /// The nets built this process, by mask identity. A static prop's outline does not change
     /// between frames, so its Voronoi net is walked once and read from here after that.
-    static NETS: RefCell<HashMap<MaskKey, Rc<Vec<(f32, Poly)>>>> = RefCell::new(HashMap::new());
+    static NETS: RefCell<HashMap<MaskKey, Rc<Vec<NetEdge>>>> = RefCell::new(HashMap::new());
 }
 
 /// Most nets kept: a battle's props are bounded and a drifting peel adds a few entries, so past

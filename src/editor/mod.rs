@@ -21,6 +21,7 @@ pub use count::{drawing_unit_count, drawing_unit_counts};
 pub use cursor::BrushCursor;
 pub use history::History;
 pub use keys::on_key;
+pub use pointer::{on_wheel, wheel_size};
 
 /// Everything the editor screen holds, as fields of the app state.
 ///

@@ -291,6 +291,8 @@ impl Engine {
     /// name no machine has makes `device::open` return `Err` from the same code path
     /// a player's launch uses; this is a debug/capture entry point only.
     pub fn new_muted_device(enabled: bool, muted: bool, device_name: Option<&str>) -> Self {
+        #[cfg(test)]
+        let _ = device_name; // the device-open call below is cfg(not(test))
         let mut mixer = Mixer::new();
         mixer.set_muted(muted);
         let mixer = Arc::new(Mutex::new(mixer));

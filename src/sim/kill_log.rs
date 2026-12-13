@@ -79,23 +79,12 @@ pub struct KillRecord {
 
 /// Fixed-capacity kill ring. `Copy` entries and a plain buffer: a kill never
 /// allocates, and a disabled log does nothing at all.
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, Default)]
 pub struct KillLog {
     pub enabled: bool,
     ring: Vec<KillRecord>,
     head: usize,
     len: usize,
-}
-
-impl Default for KillLog {
-    fn default() -> Self {
-        Self {
-            enabled: false,
-            ring: Vec::new(),
-            head: 0,
-            len: 0,
-        }
-    }
 }
 
 impl KillLog {

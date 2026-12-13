@@ -149,7 +149,7 @@ fn chart_panel(outcome: &Outcome, plot_h: f32) -> El {
 /// The plot itself, or an empty placeholder when nothing has been sampled yet.
 fn plot(outcome: &Outcome, plot_w: f32, plot_h: f32) -> El {
     let host = col().key("report-plot").w(plot_w);
-    let plot_h = plot_h.min(rt::CHART_MAX_H).max(0.0);
+    let plot_h = plot_h.clamp(0.0, rt::CHART_MAX_H);
     let Some(layout) = chart::layout(&outcome.series, plot_w, plot_h) else {
         return host.h(chart_scale::H_NARROW);
     };

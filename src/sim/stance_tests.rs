@@ -8,6 +8,7 @@ use crate::sim::world::World;
 use crate::types::Vec2;
 
 #[path = "stance_tests_fixtures.rs"]
+#[allow(dead_code)] // shared fixtures: each includer uses only its subset
 mod fixtures;
 use fixtures::{AT, duel, index, run, tree};
 

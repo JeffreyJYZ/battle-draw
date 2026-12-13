@@ -139,9 +139,3 @@ pub fn draw(
 pub fn is_ghostable(brush: u32) -> bool {
     brush != 14 && brush < 64
 }
-
-/// The ghost quad's half-extent in ghost units, for a reader that needs it.
-#[cfg_attr(not(test), allow(dead_code))]
-pub const fn extent() -> f32 {
-    super::GHOST_EXTENT
-}

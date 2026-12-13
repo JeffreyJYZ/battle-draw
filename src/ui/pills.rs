@@ -1,10 +1,17 @@
-//! Bottom pills: the unit-count pill at bottom left, the `Team battle` toggle at bottom right.
-//!
-//! Both sit on the drawing area's bottom line, which the reference shows flush to the canvas.
+//! Bottom pills: unit count bottom-left; brush stepper and team toggle bottom-right.
 
+use crate::editor::EditorState;
 use crate::ui::layout;
 use crate::ui::theme as t;
 use rune::{Color, Cursor, El, el, row, text};
+
+/// Stepper width: buttons, dot slot and readout inside 104 pt, clearing the panel at 1024 pt.
+pub const BRUSH_STEP_W: f32 = 104.0;
+pub const BRUSH_STEP_DY: f32 = 100.0;
+const STEP_GAP: f32 = 8.0;
+const STEP_BTN: f32 = 20.0;
+const DOT_MAX: f32 = 20.0;
+const DOT_MIN: f32 = 4.0;
 
 /// The rounded pill at bottom left: unit icon, live unit count, brush name.
 pub fn unit_pill(viewport: (f32, f32), count: u32, brush: &str) -> El {
@@ -44,16 +51,109 @@ pub fn unit_pill(viewport: (f32, f32), count: u32, brush: &str) -> El {
         )
 }
 
-/// The `Team battle` toggle at bottom right: 121 × 28, track and label side by side.
-pub fn team_toggle(viewport: (f32, f32), on: bool) -> El {
+/// The stepper's rect: the toggle's own height, its right edge one gap left of the toggle.
+pub fn brush_stepper_rect(viewport: (f32, f32)) -> layout::Rect {
+    let tg = layout::toggle_rect(viewport);
+    [
+        tg[0] - STEP_GAP - BRUSH_STEP_W,
+        tg[1],
+        BRUSH_STEP_W,
+        t::TOGGLE_H,
+    ]
+}
+
+/// Dot diameter: sqrt from DOT_MIN (smallest radius) to DOT_MAX (largest); readout exact.
+pub fn dot_diameter(size: f32) -> f32 {
+    let u = ((size - t::MIN_BRUSH_SIZE) / (t::MAX_BRUSH_SIZE - t::MIN_BRUSH_SIZE)).clamp(0.0, 1.0);
+    DOT_MIN + (DOT_MAX - DOT_MIN) * u.sqrt()
+}
+
+pub fn step_size(size: f32, grow: bool) -> f32 {
+    crate::editor::wheel_size(size, if grow { -BRUSH_STEP_DY } else { BRUSH_STEP_DY })
+}
+
+fn stepper_at(x: f32, y: f32, size: f32) -> El {
+    let p = t::palette();
+    let n = size.round() as i32;
+    let d = dot_diameter(size);
+    row()
+        .key("brush-size")
+        .role("group")
+        .label(format!("Brush size {n}"))
+        .size(BRUSH_STEP_W, t::TOGGLE_H)
+        .absolute(x, y)
+        .center_y()
+        .gap(4.0)
+        .px(4.0)
+        .radius(t::TOGGLE_H * 0.5)
+        .fill(Color::WHITE)
+        .border(1.0, p.hairline)
+        .on_drag(|_: &mut EditorState, _d: &mut rune::Drag, _tx: &mut rune::Tx| {})
+        .child(step_button(false, size))
+        .child(
+            el().key("brush-dot-slot")
+                .size(DOT_MAX, DOT_MAX)
+                .center()
+                .child(
+                    el().key("brush-dot")
+                        .size(d, d)
+                        .radius(d * 0.5)
+                        .fill(p.tab_active),
+                ),
+        )
+        .child(
+            text(n.to_string())
+                .key("brush-size-label")
+                .w(24.0)
+                .font(t::display(12.0, 500.0))
+                .color(p.tab_active),
+        )
+        .child(step_button(true, size))
+}
+
+/// One stepper button: live it steps through `on_wheel`; at the limit no press, dimmed mark.
+fn step_button(grow: bool, size: f32) -> El {
+    let p = t::palette();
+    let enabled = (step_size(size, grow) - size).abs() > 1e-6;
+    let key = ["brush-size-minus", "brush-size-plus"][grow as usize];
+    let label = ["Decrease brush size", "Increase brush size"][grow as usize];
+    let fill = [Color::TRANSPARENT, p.chip_selected][enabled as usize];
+    let cursor = [Cursor::Default, Cursor::Pointer][enabled as usize];
+    let mut b = el()
+        .key(key)
+        .role("button")
+        .label(label)
+        .size(STEP_BTN, STEP_BTN)
+        .center()
+        .radius(STEP_BTN * 0.5)
+        .fill(fill)
+        .cursor(cursor)
+        .on_drag(|_: &mut EditorState, _d: &mut rune::Drag, _tx: &mut rune::Tx| {})
+        .child(
+            text(if grow { "+" } else { "−" })
+                .key(format!("{key}-mark"))
+                .font(t::display(16.0, 500.0))
+                .color(if enabled { p.icon } else { p.ink_muted }),
+        );
+    if enabled {
+        let dy = if grow { -BRUSH_STEP_DY } else { BRUSH_STEP_DY };
+        b = b.on_press_tx(move |s: &mut EditorState, tx| {
+            crate::editor::on_wheel(s, dy, tx);
+        });
+    }
+    b
+}
+
+/// Bottom-right cluster: stepper left of the toggle; the wrapper carries no press.
+pub fn team_toggle(viewport: (f32, f32), on: bool, brush_size: f32) -> El {
     let p = t::palette();
     let r = layout::toggle_rect(viewport);
-    row()
+    let toggle = row()
         .key("team-toggle")
         .role("switch")
         .label("Team battle")
         .size(r[2], r[3])
-        .absolute(r[0], r[1])
+        .absolute(0.0, 0.0)
         .center_y()
         .gap(5.0)
         .px(6.0)
@@ -61,9 +161,7 @@ pub fn team_toggle(viewport: (f32, f32), on: bool) -> El {
         .fill(Color::WHITE)
         .border(1.0, p.hairline)
         .cursor(Cursor::Pointer)
-        .on_press(|s: &mut crate::editor::EditorState| {
-            s.team_battle = !s.team_battle;
-        })
+        .on_press(|s: &mut EditorState| s.team_battle = !s.team_battle)
         .child(
             el().key("toggle-track")
                 .size(t::TOGGLE_TRACK_W, t::TOGGLE_TRACK_H)
@@ -76,7 +174,11 @@ pub fn team_toggle(viewport: (f32, f32), on: bool) -> El {
                 .key("toggle-label")
                 .font(t::display(12.0, 500.0))
                 .color(p.tab_active),
-        )
+        );
+    el().size(r[2], r[3])
+        .absolute(r[0], r[1])
+        .child(toggle)
+        .child(stepper_at(-(BRUSH_STEP_W + STEP_GAP), 0.0, brush_size))
 }
 
 fn knob(on: bool) -> El {
@@ -94,35 +196,5 @@ fn knob(on: bool) -> El {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn unit_pill_never_unreadable() {
-        for name in ["Rat", "Flamethrower", "Banana Peel", "Necromancer"] {
-            assert!(layout::pill_width(name) >= t::UNIT_PILL_MIN_W);
-        }
-    }
-
-    #[test]
-    fn the_toggle_is_the_reference_size() {
-        let r = layout::toggle_rect((t::REF_W, t::REF_H));
-        assert!((r[2] - 121.0).abs() < 1e-3);
-        assert!((r[3] - 28.0).abs() < 1e-3);
-    }
-
-    #[test]
-    fn the_toggle_fits_its_own_contents() {
-        // Track + gap + label + padding must fit inside the reference's 121 pt pill.
-        let label = "Team battle".chars().count() as f32 * 6.2;
-        let need = 6.0 + t::TOGGLE_TRACK_W + 5.0 + label + 6.0;
-        assert!(need <= 121.0, "contents need {need} of 121");
-    }
-
-    #[test]
-    fn toggle_knob_stays_inside_its_track() {
-        let travel = t::TOGGLE_TRACK_W - t::TOGGLE_KNOB - 2.0;
-        assert!(travel > 0.0);
-        assert!(travel + t::TOGGLE_KNOB <= t::TOGGLE_TRACK_W);
-    }
-}
+#[path = "pills_tests.rs"]
+mod tests;

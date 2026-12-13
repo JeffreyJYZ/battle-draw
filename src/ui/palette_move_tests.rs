@@ -4,7 +4,7 @@ use crate::app::AppState;
 use crate::ui::layout;
 use crate::ui::palette;
 use crate::ui::theme as t;
-use rune::{ElementInfo, Env, Pick, Runtime};
+use rune::{Env, Pick, Runtime};
 
 fn runtime(state: AppState, size: (f32, f32)) -> Runtime<AppState> {
     let mut rt = Runtime::new(state, crate::app::view, size, Env::default());

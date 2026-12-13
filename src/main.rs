@@ -1,29 +1,9 @@
 //! Battle Draw.
 
-use rune::{App, AppSpec, Cx, El};
-
-mod app;
-mod app_geometry;
-mod audio;
-mod battle;
-mod data;
-mod demo;
-mod demo_rows;
-mod dev;
-mod editor;
-mod prefs;
-mod run;
-mod sim;
-mod types;
-mod ui;
-mod visuals;
-
+use battle_draw::{app, demo, run, ui};
 #[cfg(test)]
-#[path = "test_alloc.rs"]
-mod test_alloc;
-
-const W: f32 = 1280.0;
-const H: f32 = 720.0;
+use battle_draw::{dev, types};
+use rune::{App, AppSpec, Cx, El};
 
 fn view(s: &app::AppState, cx: &mut Cx<app::AppState>) -> El {
     app::view(s, cx)
@@ -81,21 +61,21 @@ fn main() {
         a.strip_prefix("--snap-state=")
             .or_else(|| a.strip_prefix("--snap-state "))
     });
-    if let Some(name) = snap_state {
-        if demo::SnapState::from_str(name).is_some() {
-            let mut new_args: Vec<String> = args
-                .iter()
-                .filter(|a| !a.starts_with("--snap-state"))
-                .cloned()
-                .collect();
-            new_args.push("--scene".to_string());
-            new_args.push(name.to_string());
-            let status = std::process::Command::new(std::env::current_exe().unwrap())
-                .args(&new_args)
-                .status()
-                .expect("failed to relaunch for snap state");
-            std::process::exit(status.code().unwrap_or(1));
-        }
+    if let Some(name) = snap_state
+        && demo::SnapState::from_str(name).is_some()
+    {
+        let mut new_args: Vec<String> = args
+            .iter()
+            .filter(|a| !a.starts_with("--snap-state"))
+            .cloned()
+            .collect();
+        new_args.push("--scene".to_string());
+        new_args.push(name.to_string());
+        let status = std::process::Command::new(std::env::current_exe().unwrap())
+            .args(&new_args)
+            .status()
+            .expect("failed to relaunch for snap state");
+        std::process::exit(status.code().unwrap_or(1));
     }
     let app = App::new(app_spec())
         // Record Rune's drawn-instance count for the `#stats` block's `draw` line
@@ -125,8 +105,7 @@ fn main() {
 mod launch_tests;
 
 /// The input matrix lives here, not under `run`, because it drives the app through
-/// `dev::e2e_support`, and `dev` is a binary-only module: declaring it from `run` breaks
-/// `cargo test --lib`, where that path does not exist.
+/// `dev::e2e_support` and reads the launch spec's window through the binary root.
 #[cfg(test)]
 #[path = "run_keys_tests.rs"]
 mod input_tests;

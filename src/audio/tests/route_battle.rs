@@ -12,9 +12,7 @@
 //! - Pan follows source x via `pan_at` (`mixer/pan.rs`).
 //! - Mute stops output but not routing (`mixer/mix.rs`, `start_voice`).
 use crate::app::{self, AppState};
-use crate::audio::Brush;
 use crate::run;
-use crate::sim::unit_kind::UnitKind;
 use crate::types::Screen;
 
 fn demo_state() -> AppState {

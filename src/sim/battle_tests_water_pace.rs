@@ -4,7 +4,7 @@
 
 use super::*;
 use crate::sim::fmath::Det;
-use crate::sim::terrain::{self, TerrainKind};
+use crate::sim::terrain::TerrainKind;
 use crate::sim::{terrain_hazards, world};
 
 #[test]

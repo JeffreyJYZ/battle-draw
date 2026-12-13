@@ -106,7 +106,7 @@ fn causes(b: &Battle, out: &mut Vec<Highlight>) {
         }
     }
     let mut top: Vec<(u32, u32)> = by_cause.into_iter().filter(|(_, n)| *n >= 2).collect();
-    top.sort_by(|a, b| b.1.cmp(&a.1));
+    top.sort_by_key(|a| std::cmp::Reverse(a.1));
     top.truncate(3);
     let sum: u32 = top.iter().map(|(_, n)| *n).sum();
     let total = b.entries.len() as u32;

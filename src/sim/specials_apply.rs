@@ -73,7 +73,7 @@ pub fn water_heal(w: &mut World, i: usize, dt: f32) {
         return;
     }
     w.units[i].hp = (w.units[i].hp + BOAR_HEAL_RATE * dt).min(max);
-    if (w.tick + i as u64) % BOAR_HEAL_PUFF_TICKS == 0 {
+    if (w.tick + i as u64).is_multiple_of(BOAR_HEAL_PUFF_TICKS) {
         let dx = 4.0 * w.rng.signed();
         let angle = w.rng.next_f32() * std::f32::consts::TAU;
         w.dust.add(

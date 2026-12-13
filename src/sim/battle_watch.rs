@@ -67,7 +67,7 @@ impl Battle {
         if start == 0 {
             return 0.0;
         }
-        let alive = self.world.alive_of(side) as u32;
+        let alive = self.world.alive_of(side);
         alive as f32 / start as f32
     }
 

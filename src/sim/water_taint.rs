@@ -27,7 +27,7 @@ pub const CATCH_RATE: f32 = 0.15;
 /// One tick of the water pass's taint half, after the fluid pass has run.
 pub fn tick(w: &mut World, dt: f32) {
     // `t.tick % j == 0 && e.spreadTaint(t.time, T)` (`:819`).
-    if w.tick % SPREAD_TICKS == 0 {
+    if w.tick.is_multiple_of(SPREAD_TICKS) {
         w.water.spread(w.time);
     }
     for i in 0..w.units.len() {
@@ -41,7 +41,7 @@ pub fn tick(w: &mut World, dt: f32) {
         if plagued {
             // `(t.tick + i) % _ == 0 && e.taintAt(A, S, t.time + O, t.time)`
             // (`:907-908`), `O = 25` seconds of life.
-            if (w.tick + i as u64) % STAMP_TICKS == 0 {
+            if (w.tick + i as u64).is_multiple_of(STAMP_TICKS) {
                 w.water.infect(pos, w.time);
             }
         } else if w.units[i].alive
