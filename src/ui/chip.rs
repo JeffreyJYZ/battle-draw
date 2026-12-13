@@ -2,6 +2,7 @@
 //! (the reference tile is about 16% ink). Body in the brush's tinted hue, kit/eyes in their own
 //! palette; a plain tinted disc only when the silhouette is empty. See `tint.rs` for the hue.
 
+mod terrain;
 mod tint;
 mod unit;
 
@@ -21,8 +22,7 @@ fn art_side(size: (f32, f32)) -> f32 {
     (size.0.min(size.1) - 2.0 * crate::ui::theme::CHIP_INSET).max(1.0)
 }
 
-/// The rectangle a chip silhouette may span: the full tile width inside the border, so a wide
-/// silhouette's width can overhang the square art box, by the art box's height.
+/// Span a silhouette may use: full tile width inside the border, art-box height.
 fn fit_box(size: (f32, f32)) -> (f32, f32) {
     ((size.0 - 2.0 * SELECTED_BORDER).max(1.0), art_side(size))
 }
@@ -51,6 +51,9 @@ pub fn chip_shape_for(brush: &Brush, size: (f32, f32), selected: bool) -> Shape 
         x: ox + side * 0.5,
         y: oy + side * 0.5,
     };
+    if terrain::is_terrain(brush) && terrain::draw(&mut sh, brush, (ox, oy), side) {
+        return sh;
+    }
     if visuals::silhouette(brush.id).is_empty() {
         // Fallback: one tinted disc, still far short of a full-tile swatch.
         let q = side * 0.25;
@@ -73,6 +76,9 @@ pub fn sprite_shape(brush: &Brush, size: f32) -> Shape {
         y: side * 0.5,
     };
     let mut sh = Shape::new().view_box(side, side);
+    if terrain::is_terrain(brush) && terrain::draw(&mut sh, brush, (0.0, 0.0), side) {
+        return sh;
+    }
     if visuals::silhouette(brush.id).is_empty() {
         let q = side * 0.25;
         return sh.rounded_rect([q, q, side * 0.5, side * 0.5], q, tint(brush.color));
@@ -81,15 +87,13 @@ pub fn sprite_shape(brush: &Brush, size: f32) -> Shape {
     sh
 }
 
-/// How much of the chip's square the fitted silhouette spans. Chosen so the drawn outline lands
-/// on the reference tile's 16.1% coverage: a filled shape reaches it by size.
+/// Silhouette fit: the drawn outline lands on the tile's 16.1% coverage, reached by size.
 pub const FIT: f32 = 0.78;
-
-/// Selected border width: field inset by this so the element's `chip_selected_border` ring shows.
+/// Field inset by this so the element's `chip_selected_border` ring shows.
 const SELECTED_BORDER: f32 = 2.0;
-/// Aspect above which a silhouette is contained by height, width overhanging the square art box.
+/// Aspect above which a silhouette is contained by height, width overhanging the art box.
 const WIDE_ASPECT: f32 = 1.25;
-/// Fraction of usable width a wide silhouette may span at most, so the overhang stays in the tile.
+/// Max fraction of usable width a wide silhouette spans, so the overhang stays in the tile.
 const WIDE_WIDTH_FIT: f32 = 0.98;
 
 /// The drawn transform of a silhouette inside a chip: uniform scale to the fitted box, centred
@@ -136,10 +140,8 @@ fn fit_loops(loops: &[visuals::Loop], centre: Vec2, box_size: (f32, f32)) -> Opt
     })
 }
 
-/// Whether the silhouette's ink covers the point `at`, in tile coordinates.
-///
-/// This is the silhouette's own geometry, evaluated by the even-odd rule: it measures the
-/// outline the layered chip is fitted to, not the colours painted inside it.
+/// Whether the silhouette's ink covers `at`: its own geometry by the even-odd rule, not the
+/// colours painted inside it.
 #[cfg_attr(not(test), allow(dead_code))]
 pub fn inked(brush: &Brush, size: (f32, f32), at: (f32, f32)) -> bool {
     let loops = visuals::silhouette(brush.id);
