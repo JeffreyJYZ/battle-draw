@@ -7,7 +7,8 @@
 //! the rest layer loops (tags included) and each pose's entry loops. Eighteen were recorded
 //! from `7ec4d6d:assets/data/unit-geometry.json` before regeneration and independently
 //! recomputed from that commit's file; the five the feet work moved were re-recorded
-//! from the regenerated file on 2026-12-13 (see the table comment).
+//! from the regenerated file on 2026-12-13 (see the table comment), as were the four the
+//! rifle arm moved later that day.
 
 use crate::visuals::tests::data::{Row, RowLayer, RowLoop, rows};
 
@@ -75,17 +76,20 @@ fn hash(row: &Row) -> u32 {
 /// five re-recorded on 2026-12-13 for the feet work: Soldier, Flamethrower, Roman and
 /// Archer moved only by the standing leg taper in their `foot.0`/`foot.1` layers (Roman's
 /// `roman0` to `roman4` pose layers likewise); Sniper moved by that taper and by the prone
-/// boots splitting into `foot.0`/`foot.1` pose layers. The other eighteen are unchanged
-/// since `7ec4d6d` and stay as controls, at least one per remaining category (animals and
+/// boots splitting into `foot.0`/`foot.1` pose layers. Four more were re-recorded on
+/// 2026-12-13 for the holding arm folded into the body layer: Soldier, Sniper and Archer
+/// (the arm protrudes past the body silhouette, so their entry loops move) and Roman (the
+/// arm sits inside its entry union, so only its body layer loop moves). The other eighteen
+/// are unchanged since `7ec4d6d` and stay as controls, at least one per remaining category (animals and
 /// mythical brushes, terrain and props). Soldier, Flamethrower, Sniper, Roman, Archer,
 /// Boar, Rat, Ant, Ape, Alligator, Piranha, Snake, Cheetah, Slime, Giant, Dragon, Wall,
 /// Water, Ice, Mines, Banana Peel, Barrel, Tree.
 const UNTOUCHED: &[(&str, u32)] = &[
-    ("Soldier", 0x93fae975),
+    ("Soldier", 0xe6ca7766),
     ("Flamethrower", 0x772eefff),
-    ("Sniper", 0x9d01a886),
-    ("Roman", 0x1d8d1578),
-    ("Archer", 0x6f1f1cbd),
+    ("Sniper", 0x4d45c542),
+    ("Roman", 0x0069ff6d),
+    ("Archer", 0xa09e5311),
     ("Boar", 0x69c2d7eb),
     ("Rat", 0xe0b2cbf5),
     ("Ant", 0x4c6f8044),

@@ -175,9 +175,10 @@ fn same_state_snipers_paint_equal_bounds() {
 #[test]
 fn one_brush_per_category_is_unchanged() {
     // Pinned rest areas: only the Sniper's prone pose changed, so a moved pin moved another brush.
+    // Soldier and Sniper pins include the 2026-12-13 rifle arm, which does protrude.
     for (name, area) in [
-        ("Soldier", 4.3868f32),
-        ("Sniper", 4.6479),
+        ("Soldier", 4.4733f32),
+        ("Sniper", 4.7668),
         ("Boar", 3.7676),
         ("Zombie", 4.4438),
         ("Wall", 2.4905),

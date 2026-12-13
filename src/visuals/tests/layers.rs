@@ -49,6 +49,8 @@ mod motion;
 mod necromancer_skull;
 #[path = "parts.rs"]
 mod parts;
+#[path = "rifle_arm.rs"]
+mod rifle_arm;
 #[path = "skeleton.rs"]
 mod skeleton;
 #[path = "skeleton_bench.rs"]
