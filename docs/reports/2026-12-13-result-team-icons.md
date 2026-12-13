@@ -126,5 +126,8 @@ Honest bottom line: our port already has a glyph small enough for the box — `c
   `src/ui/result_teams_tests.rs` (moved out so `result_teams.rs` stays inside the 200-line cap).
 - Gate: `nice -n 20 env CARGO_BUILD_JOBS=2 bash scripts/gate.sh` green at 1222 lib and 1261
   bin, 0 failed, before the tests were split; the split's own gate is the same suites.
-- Capture: still owed. `--snap --snap-state=result` produced no file in the lane's run, so the
-  icon has not been looked at on screen yet.
+- Capture: `docs/research/captures/2026-12-13/result.png`, taken with
+  `RUNE_OPEN_INACTIVE=1 target/debug/battle-draw --snap <path> --settle --snap-state=result`.
+  The lane's earlier attempt passed `--no-audio`, which this binary does not accept, and that
+  is why the process never exited and wrote no file. Looked at: both red rows carry their
+  brush glyph, the Total row carries none, and the counts sit flush on the panel edge.
