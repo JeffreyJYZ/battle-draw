@@ -5,6 +5,9 @@
 //! was the body colour, every part met with no edge, and nothing moved. Each test file here holds
 //! one half of the fix, reading the built `Shape` back rather than the data that fed it.
 
+#[path = "arm_layer.rs"]
+mod arm_layer;
+
 #[path = "cavalry_coat.rs"]
 mod cavalry_coat;
 #[path = "cavalry_rider.rs"]

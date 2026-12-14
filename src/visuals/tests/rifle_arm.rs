@@ -50,8 +50,8 @@ fn arms_reach_under_the_rifles_outside_the_body() {
             "{name} probe {p:?} is inside the bare bean"
         );
         assert!(
-            in_drawn(&layer(&r, "body").loops, p),
-            "{name} body layer misses the arm probe {p:?}: no forearm under the rifle"
+            in_drawn(&layer(&r, "arm").loops, p),
+            "{name} arm layer misses the arm probe {p:?}: no forearm under the rifle"
         );
         assert!(
             seg_dist(p, a, b) < 0.12,
@@ -186,8 +186,8 @@ fn a_prone_snipers_arm_reaches_under_the_rifle() {
     let body = prone
         .layers
         .iter()
-        .find(|l| l.tag == "body")
-        .expect("a prone body");
+        .find(|l| l.tag == "arm")
+        .expect("a prone arm");
     // Arm centreline point, outside the prone ellipse (centre (0.1,-0.7), radii (1.4,0.68)).
     let p = [1.455f32, -0.348];
     let norm2 = ((p[0] - 0.1) / 1.4).powi(2) + ((p[1] + 0.7) / 0.68).powi(2);
