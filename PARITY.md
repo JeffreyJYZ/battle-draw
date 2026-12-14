@@ -11,11 +11,11 @@ Status: **match** behaviour agrees; **differs** present but divergent; **missing
 | Status | Count |
 |---|---|
 | match | 90 |
-| differs | 22 |
+| differs | 25 |
 | missing | 1 |
-| invented | 2 |
+| invented | 6 |
 
-115 rows. Of the 23 differs or missing rows, the buckets are: accepted divergence 11, accepted by the feature-complete rule 11, deliberate additions 1, open 0 (section 3).
+122 rows. Of the 26 differs or missing rows, the buckets are: accepted divergence 11, accepted by the feature-complete rule 11, deliberate additions 4, open 0 (section 3).
 
 ## 2. Feature parity
 
@@ -136,6 +136,13 @@ Status: **match** behaviour agrees; **differs** present but divergent; **missing
 | 110 | Dragon horns | differs | `visuals/geo_shapes.rs`, `tools/geom/shapes.ts:473` | none (the reference shader has no horn SDF either) | accepted: the horns exist only in the site's hand-drawn chip icon, which this repo may not ship, so the rest silhouette has none |
 | 111 | Snake raised neck | differs | `tools/geom/shapes.ts:392-395`, `tools/geom/poses.ts:104-113` | the strike pose raises the neck in the field | accepted: our geometry is a flat taper and the strike raise is renderer behaviour this port does not model, so the snake reads by body and head alone |
 | 112 | Barrel hazard diamond in the chip | differs | `ui/chip/terrain_props.rs:55-57` | the site's chip icon draws it; the field barrel has none | deliberate: a terrain chip is an icon of the object, so it draws the plate its icon draws, while the field barrel stays without it exactly as the reference's field does |
+| 113 | Brush-size stepper | invented | `ui/pills_stepper.rs`, `ui/pills.rs` | none (the reference resizes by scroll only) | deliberate: a player could not see the brush size or set it without a wheel, so the corner shows the painted diameter, a proportional dot and −/+ that call the wheel's own size path |
+| 114 | Battle back control | invented | `battle/chrome.rs:148-174` | none (Escape only) | deliberate: a running round had no visible way out, so the control sits left of the four strip icons, which stay four |
+| 115 | Battle step control | invented | `battle/chrome.rs:176-210` | none (`.` only, while paused) | deliberate: it exists only while the round is paused, drawn as a triangle against a bar so it cannot be confused with the strip's bare triangle, which resumes |
+| 116 | Per-team counts in team mode | invented | `battle/hud/teams.rs` | one merged panel (`countByType`, `c3:7050`) | deliberate: a team battle's merged number belongs to neither half, so team mode shows both sides with the dot each label uses, and a wiped side stays at zero |
+| 117 | Rifle forearm | differs | `tools/geom/layers.ts` | none (weapons pivot at a hand node inside the bean, no arm) | deliberate: at our unit scale a gun with no limb reads as a stick on a head, so a forearm folds into the body layer; the weapon's own bounds are unchanged |
+| 118 | Katana blade and guard weight | differs | `tools/geom/shapes.ts`, `ui/chip/terrain*` n/a | steel core 0.60 px, guard 3.37 px across | deliberate: the reference's blade is under a pixel at unit radius, so ours holds 0.075 half-width to the tip wedge (1.60 px painted) and the guard is 4.40 px, for a 3.1 px margin over the blade |
+| 119 | Joined standing boots | differs | `tools/geom/layers.ts` | boots kiss the body and float beside it at stride extremes | deliberate: floating boots read as debris at our unit scale, so a leg taper runs inside each standing bean's foot layer; the prone boots are separate |
 
 ## 3. Buckets for the differs and missing rows
 
@@ -158,6 +165,9 @@ Status: **match** behaviour agrees; **differs** present but divergent; **missing
 | 93 | differs | accepted by the rule | shader-exact pixels: the shadow's radial falloff has no Shape primitive (linear gradients only), so four flat ellipses stand in at the measured extent, and the mark is present under every body |
 | 95 | differs | accepted by the rule | the card keeps every row and tile and fits 1280x720; the 20-point plot cap and the 4/2-point gap trims are surfacing, not a missing feature, and the reference's own answer is a scrollbar |
 | 109 | differs | deliberate addition | a visible START on the drawing screen, because the reference reaches the fight by Enter alone and a player who was not told had no way to discover it |
+| 117 | differs | deliberate addition | a forearm under every held weapon, because a gun with no limb reads as a stick attached to a head at unit scale |
+| 118 | differs | deliberate addition | a katana blade and guard heavier than the reference's, whose steel core is under a pixel at the size the game is played |
+| 119 | differs | deliberate addition | standing boots joined to the body, because the reference's float at stride extremes and read as debris here |
 | 110 | differs | accepted divergence | Dragon horns exist only in the site's hand-drawn chip icon, which this repo may not ship |
 | 111 | differs | accepted divergence | the Snake's raised neck is strike-pose renderer behaviour this port does not model |
 | 112 | differs | accepted divergence | the Barrel's hazard diamond is chip art; the field barrel carries none in the reference either |
