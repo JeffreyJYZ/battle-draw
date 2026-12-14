@@ -11,11 +11,11 @@ Status: **match** behaviour agrees; **differs** present but divergent; **missing
 | Status | Count |
 |---|---|
 | match | 91 |
-| differs | 25 |
+| differs | 26 |
 | missing | 1 |
 | invented | 6 |
 
-123 rows. Of the 26 differs or missing rows, the buckets are: accepted divergence 13, accepted by the rule 8, deliberate additions 5, open 0 (section 3).
+124 rows. Of the 27 differs or missing rows, the buckets are: accepted divergence 14, accepted by the rule 8, deliberate additions 5, open 0 (section 3).
 
 ## 2. Feature parity
 
@@ -144,6 +144,7 @@ Status: **match** behaviour agrees; **differs** present but divergent; **missing
 | 118 | Katana blade and guard weight | differs | `tools/geom/shapes.ts:324-325` | `c3e6031.pretty.js:22213` — `sdSegment(b, vec2(0.14, 0.0), vec2(1.85, 0.0)) - 0.075`, STEEL inked 0.05: bundle half-width (core) **0.647 px**, painted full width **1.640 px** at a Ninja's 8.63-unit radius; guard 0.4 radii = **3.452 px** | ours holds a 0.10 half-width to the tip wedge: painted full width **2.037 px**, guard **5.316 px**. Matched ratios: painted full width 1.24×. At 1x the 0.09/0.10/0.12 blades do not visibly differ (0.17 px change is sub-pixel), so the thinner width is kept for fidelity to the 0.075 reference, not because a still proves legibility. Numbers recomputed in matched units (prior 3.6× mixed half-width vs painted full width) |
 | 119 | Joined standing boots | differs | `tools/geom/layers.ts` | `c3e6031.pretty.js:22213` — the boot is `sdEllipse(g - vec2(0.42 + b.x, -0.18 - b.y), vec2(0.33, 0.2))`, so each boot rides the stride offset `b` and slides out from under the body at full stride: at rest its top (−0.38) sits 0.06 radii above the body's underside (−0.32), and at ±0.75 stride it is beside the torso with nothing between | deliberate: a boot that leaves the body reads as debris at our unit scale, so a leg taper runs inside each standing bean's own foot layer — same accent, one loop, no extra layer — and the prone boots keep the legs `poses.ts` already gives them |
 | 120 | Forearm reads as a limb | differs | `tools/geom/shapes.ts:94`, `tools/geom/accents.ts`, `tools/geom/layers.ts` | the reference rigs no arm at all | deliberate: six of the eight armed beans carry the arm as its own layer — body tint at `mul` 0.8 with a 0.0873-radii ink rim, which is 0.75 px at unit scale — so the arm reads as a limb rather than a rifle floating at the body's edge. **Roman and Ninja are the named exceptions**: both sit at `MAX_LAYERS` 15 / `MAX_OPS` 23, and the rib-rim merge that might have freed a slot was rejected because `skeleton.rim` draws the cage's internal band (`rimPrim`), not a silhouette rim, so merging would drop the rib rim or draw a body outline instead (`docs/reports/2026-12-14-arm-layer.md`) |
+| 121 | Result is an overlay over the last battle frame | differs | `app_view.rs:23-43`, `battle/view.rs:103-125`, `ui/result.rs:68-87`, `ui/result_theme.rs:111-118`, `app_view_tests.rs:58-136` | `c3:8717-8738` (`draw` every RAF frame), `c3:10228-10252` (`:10235` renders the sim unconditionally), `c3:10443-10461` (`watchRound` neither clears nor stops), `1b` `.report{background:rgba(20,18,24,.45)}` | the field's last frame is drawn full-viewport under an rgba(20,18,24,.45) scrim with the card above it, with no pause button, strip or counts panel; accepted divergence: that frame is frozen, while the bundle keeps stepping the sim behind the card, because motion nobody asked for needs no state machine here |
 
 ## 3. Buckets for the differs and missing rows
 
@@ -171,6 +172,7 @@ Status: **match** behaviour agrees; **differs** present but divergent; **missing
 | 118 | differs | deliberate addition | bundle beanWeapon shape 46 paints the blade at a constant 0.075-radii half-width (c3e6031.pretty.js:22213, `sdSegment(b, vec2(0.14, 0.0), vec2(1.85, 0.0)) - 0.075`, STEEL inked 0.05) = 0.647 px core / 1.640 px painted full at a Ninja's 8.63 px radius, and the guard as `sdEllipse(w - vec2(0.1, 0.0), vec2(0.06, 0.2))` = 0.4 radii (3.452 px) across the blade; neither term is pose- or scale-driven. Ours paints a 0.10-radii half-width blade (painted full 2.037 px) and a 0.52-radii guard (painted 5.316 px), deliberately heavier so the sword reads at 1280x720; at 1x the 0.09/0.10/0.12 blades do not visibly differ, so the thinner width is kept for fidelity to the 0.075 reference. The divergence stands, now with checkable numbers in matched units |
 | 119 | differs | deliberate addition | standing boots joined to the body, because the reference's float at stride extremes and read as debris here |
 | 120 | differs | deliberate addition | an arm the reference never rigs, shaded and rimmed so a rifle is carried rather than floating; Roman and Ninja keep the body-coloured arm at the layer cap |
+| 121 | differs | accepted divergence | the result keeps the last field frame instead of ticking the sim behind the card; the bundle's `watchRound` neither clears nor stops it (`c3:10443-10461`), but that motion was never asked for |
 | 112 | differs | accepted divergence | the Barrel's hazard diamond is chip art; the field barrel carries none in the reference either |
 | 80b | differs | accepted divergence | every preset is peak-normalised, so the timbre is ours from the transcribed branch rather than the site's unshippable mp3s |
 | 80c | differs | accepted divergence | the device layer picks the rate and format the hardware offers and resamples into it; the reference has no device negotiation to copy |
@@ -199,7 +201,7 @@ Status: **match** behaviour agrees; **differs** present but divergent; **missing
 
 ## 5. Kept divergences
 
-- **Accepted divergences** (user, 2026-12-08): the recorded sound bank (rows 79-80), the unpublished pose channels (rows 35, 87), the Frog (rows 35, 86), the dropped `NEAL.FUN` wordmark (row 103).
+- **Accepted divergences** (user, 2026-12-08): the recorded sound bank (rows 79-80), the unpublished pose channels (rows 35, 87), the Frog (rows 35, 86), the dropped `NEAL.FUN` wordmark (row 103), the frozen last battle frame behind the result card (row 121).
 - **Holds-ground hold expiry** (row 10): a holds-ground unit holds `Alert` against a target outside its weapon range, as the bundle does, and it holds indefinitely while it keeps shooting: the patience is measured from the unit's last attack (`fired_at`, the extracted `c3:11492`), so every shot resets it. Only a unit that cannot get a shot off for `HOLD_PATIENCE` 6 s walks in to its standoff and fights. The bundle's `z()` (`c3:12976-12995`) sets no goal past `minDistance`, so two Snipers in the band between weapon reach and sight stand at each other and the round never ends. Seed 2 of `battles_terminate` draws 252 Snipers, which is how the state is reachable without a contrived fixture.
 - **Kept by the user**: undo/redo (row 72), app-side history the reference never had; reduced fear amplitude (row 9), `fear::SCALE = 0.3`; the movable character panel (row 102), dragging the palette out of the way of the drawing.
 - **Deliberate improvements**: water wobble drift (row 56), `WOBBLE_DRIFT` at `battle/terrain_water.rs:33-47`, the shader's wobble has no time term; plague corpse seepage (row 6), `water_taint.rs:10-13`, an extension to the bundle's `alive` guard; the Slime's walking pulse (row 85), the reference's `gait.bounce` is zero.
