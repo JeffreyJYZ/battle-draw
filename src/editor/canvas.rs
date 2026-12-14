@@ -118,6 +118,17 @@ pub fn stroke_color(st: &Stroke) -> Color {
     Color { r, g, b, a: 1.0 }
 }
 
+/// The footprint radius a terrain stamp paints at for brush `width` and `kind`.
+///
+/// This is the radius the preview passes into the field's draw path and the
+/// radius `spawn_terrain` publishes for the stamp that lands. The half-kind
+/// floor is the port's own rule, shared by both. Mine and barrel art is capped
+/// only in `terrain_stamps::{mine, barrel}`, which the preview now calls through
+/// `terrain_layer::draw`, so there is one cap and the two cannot drift.
+pub fn terrain_stamp_radius(kind: terrain::TerrainKind, width: f32) -> f32 {
+    width.max(terrain::terrain_radius(kind) * 0.5)
+}
+
 /// How many sprites this stroke paints: the same stamp count the spawner produces.
 #[cfg_attr(not(test), allow(dead_code))] // sprite counts are read by editor tests only
 pub fn stroke_sprites(st: &Stroke) -> usize {
@@ -151,20 +162,20 @@ pub fn draw_stroke(sh: &mut Shape, st: &Stroke) {
         let spacing = terrain::stamp_spacing(kind);
         let budget = spawn::stamp_budget(st, spacing);
         // Match the field: the painted body is the drawn brush's own radius,
-        // never smaller than half the kind's silhouette (spawn_terrain).
-        let radius = st.width.max(terrain::terrain_radius(kind) * 0.5);
-        let scale = if matches!(kind, terrain::TerrainKind::Mines) {
-            12.0 * radius
-        } else {
-            6.0 * radius
-        };
+        // never smaller than half the kind's silhouette. Mine and barrel art is
+        // capped by `terrain_stamps` through the field's draw path below.
+        let radius = terrain_stamp_radius(kind, st.width);
+        let scale = 6.0 * radius;
         let stamps = spawn::spacing_stamp_points(st, spacing, budget);
         match kind {
             terrain::TerrainKind::Wall
             | terrain::TerrainKind::Water
-            | terrain::TerrainKind::Ice => {
-                // Use the field's own draw path (shaded wall, water union, ice sheet)
-                // via a snapshot of this stroke's stamps, so the preview matches.
+            | terrain::TerrainKind::Ice
+            | terrain::TerrainKind::Mines
+            | terrain::TerrainKind::Barrel => {
+                // Use the field's own draw path (shaded wall, water union, ice sheet,
+                // the capped mine and barrel stamps) via a snapshot of this stroke's
+                // stamps, so the preview matches the stamp that lands.
                 let mut snap = crate::sim::snapshot::Snapshot::default();
                 for (pt, _) in &stamps {
                     snap.terrains
@@ -408,3 +419,7 @@ mod tests {
         assert_eq!(stroke_sprites(&st), 0);
     }
 }
+
+#[cfg(test)]
+#[path = "terrain_stamp_radius_tests.rs"]
+mod stamp_radius_tests;
