@@ -78,6 +78,117 @@ fn the_panel_bottom_stays_inside_the_window_folded_and_expanded() {
     }
     set_expanded(false);
 }
+
+/// Stated minimum margin the expanded panel keeps from every viewport edge: the panel's
+/// own inset, so the bottom-pinned panel never sits closer to an edge than it does to
+/// the side it is pinned to.
+const STATED_MARGIN: f32 = PANEL_INSET;
+
+fn worst_merged_host(s: &crate::app::AppState, cx: &mut rune::Cx<crate::app::AppState>) -> El {
+    let _ = s;
+    let counts: [(u32, u32); 8] = [
+        (0, 1),
+        (1, 1),
+        (2, 1),
+        (3, 1),
+        (4, 1),
+        (5, 1),
+        (6, 1),
+        (7, 1),
+    ];
+    col()
+        .key("counts-host")
+        .w_full()
+        .h_full()
+        .child(counts_panel_with(&counts, cx.window_size()))
+}
+
+fn worst_team_host(s: &crate::app::AppState, cx: &mut rune::Cx<crate::app::AppState>) -> El {
+    let _ = s;
+    let rows: Vec<(u32, u32, u32)> = (0..29).map(|b| (b, 1, 1)).collect();
+    col()
+        .key("counts-host")
+        .w_full()
+        .h_full()
+        .child(crate::battle::hud::counts_panel_teams(
+            rows.as_slice(),
+            cx.window_size(),
+        ))
+}
+
+fn assert_expanded_fits(rt: &rune::Runtime<crate::app::AppState>, w: f32, h: f32) {
+    let els = rt.elements();
+    let panel = els
+        .iter()
+        .find(|e| e.key.as_deref() == Some("counts"))
+        .expect("the panel drew");
+    let [px, py, pw, ph] = panel.rect;
+    assert!(
+        py >= STATED_MARGIN - 0.5,
+        "{w}x{h}: panel top {py} is closer than {STATED_MARGIN} to the top"
+    );
+    assert!(
+        h - (py + ph) >= STATED_MARGIN - 0.5,
+        "{w}x{h}: panel bottom margin {} is less than {STATED_MARGIN}",
+        h - (py + ph)
+    );
+    for e in &els {
+        let [x, y, ew, eh] = e.rect;
+        if x < px - 0.5 || y < py - 0.5 || x + ew > px + pw + 0.5 || y + eh > py + ph + 0.5 {
+            // Only count rows and the fold as "inside the panel"; the host fills the window.
+            if e.key.as_deref() == Some("counts-host") {
+                continue;
+            }
+            assert!(
+                x >= px - 0.5
+                    && y >= py - 0.5
+                    && x + ew <= px + pw + 0.5
+                    && y + eh <= py + ph + 0.5,
+                "{w}x{h}: {:?} rect {:?} is not inside the panel {:?}",
+                e.key,
+                e.rect,
+                panel.rect
+            );
+        }
+    }
+    assert!(
+        els.iter().any(|e| e.key.as_deref() == Some("count-more")),
+        "{w}x{h}: the fold is missing"
+    );
+    let _ = (pw,);
+}
+
+#[test]
+fn the_expanded_panel_fits_with_margin_for_the_largest_category() {
+    for (w, h) in [(1280.0, 720.0), (1024.0, 640.0)] {
+        set_expanded(true);
+        let mut rt = rune::Runtime::new(
+            crate::app::AppState::headless(),
+            worst_merged_host,
+            (w, h),
+            rune::Env::default(),
+        );
+        rt.frame(0.0);
+        assert_expanded_fits(&rt, w, h);
+    }
+    set_expanded(false);
+}
+
+#[test]
+fn the_expanded_team_panel_fits_with_margin_for_the_union_of_both_teams() {
+    for (w, h) in [(1280.0, 720.0)] {
+        set_expanded(true);
+        let mut rt = rune::Runtime::new(
+            crate::app::AppState::headless(),
+            worst_team_host,
+            (w, h),
+            rune::Env::default(),
+        );
+        rt.frame(0.0);
+        assert_expanded_fits(&rt, w, h);
+    }
+    set_expanded(false);
+}
 #[test]
 fn the_normal_panel_is_unchanged_by_the_team_split() {
     fn normal_host(s: &crate::app::AppState, cx: &mut rune::Cx<crate::app::AppState>) -> El {
