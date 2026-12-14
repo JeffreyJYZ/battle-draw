@@ -25,5 +25,9 @@ mod startup_tests;
 mod e2e_tests;
 
 #[cfg(test)]
+#[path = "e2e_hover_tests.rs"]
+mod e2e_hover_tests;
+
+#[cfg(test)]
 #[path = "play_tests.rs"]
 mod play_tests;

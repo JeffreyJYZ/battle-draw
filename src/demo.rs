@@ -325,6 +325,8 @@ pub enum SnapState {
     ResultHover,
     CountsEight,
     CountsEightExpanded,
+    TeamMany,
+    TeamManyExpanded,
     RunningBattle,
     Bestiary,
     KitField,
@@ -354,6 +356,8 @@ impl SnapState {
             "result-hover" => Some(Self::ResultHover),
             "counts-eight" => Some(Self::CountsEight),
             "counts-eight-expanded" => Some(Self::CountsEightExpanded),
+            "team-many" => Some(Self::TeamMany),
+            "team-many-expanded" => Some(Self::TeamManyExpanded),
             "running-battle" => Some(Self::RunningBattle),
             "bestiary" => Some(Self::Bestiary),
             "kit-field" => Some(Self::KitField),
@@ -472,6 +476,16 @@ pub fn snap_state(state: SnapState) -> AppState {
         SnapState::CountsEightExpanded => {
             let mut s = AppState::headless();
             scene_counts_eight_expanded(&mut s);
+            s
+        }
+        SnapState::TeamMany => {
+            let mut s = AppState::headless();
+            scene_team_many(&mut s);
+            s
+        }
+        SnapState::TeamManyExpanded => {
+            let mut s = AppState::headless();
+            scene_team_many_expanded(&mut s);
             s
         }
         SnapState::RunningBattle => {
@@ -742,6 +756,56 @@ fn push_eight_brushes(s: &mut AppState) {
     }
 }
 
+/// A team round with more distinct brushes per side than MAX_ROWS, so the team counts
+/// panel folds and can be captured in both states. Reuses the team setup.
+pub fn scene_team_many(s: &mut AppState) {
+    crate::battle::hud::set_expanded(false);
+    s.editor.team_battle = true;
+    push_team_many_brushes(s);
+    s.start_battle();
+    s.start_round();
+    if let Some(b) = s.battle.as_mut() {
+        for _ in 0..3 * 60 {
+            if b.done {
+                break;
+            }
+            b.tick(1.0 / 60.0);
+            s.ticks += 1;
+        }
+    }
+    s.paused = true;
+}
+
+pub fn scene_team_many_expanded(s: &mut AppState) {
+    crate::battle::hud::set_expanded(true);
+    s.editor.team_battle = true;
+    push_team_many_brushes(s);
+    s.start_battle();
+    s.start_round();
+    if let Some(b) = s.battle.as_mut() {
+        for _ in 0..3 * 60 {
+            if b.done {
+                break;
+            }
+            b.tick(1.0 / 60.0);
+            s.ticks += 1;
+        }
+    }
+    s.paused = true;
+}
+
+fn push_team_many_brushes(s: &mut AppState) {
+    for brush in 0..8u32 {
+        let y = 260.0 + brush as f32 * 24.0;
+        let mut st = app::stroke(brush, 120.0, 520.0, y);
+        st.width = 20.0;
+        s.editor.drawing.strokes.push(st);
+        let mut st = app::stroke(brush, 760.0, 1160.0, y);
+        st.width = 20.0;
+        s.editor.drawing.strokes.push(st);
+    }
+}
+
 /// A normal round underway: the seeded battle ticked for a few seconds without a renderer,
 /// then left running. Seven seconds is mid-round: both blocks are advancing and trading
 /// shots, with the first deaths behind them.
@@ -875,3 +939,7 @@ mod ring_capture_tests;
 #[cfg(test)]
 #[path = "demo_stats_tests.rs"]
 mod demo_stats_tests;
+
+#[cfg(test)]
+#[path = "team_fold_tests.rs"]
+mod team_fold_tests;
