@@ -28,11 +28,14 @@ fn refused_snap_state_names() {
             err.contains(&format!("{bad:?}")),
             "message does not name the bad value {bad:?}: {err}"
         );
-        // The refusal lists the valid names, so a caller can see what to type.
-        assert!(
-            err.contains("kit-field"),
-            "message does not list valid names: {err}"
-        );
+        // The refusal lists every valid name, including the raised-beast scene, so a caller
+        // can see what to type.
+        for good in ["kit-field", "risen-beasts"] {
+            assert!(
+                err.contains(good),
+                "message does not list valid names: {err}"
+            );
+        }
     }
 }
 

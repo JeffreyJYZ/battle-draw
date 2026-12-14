@@ -111,8 +111,9 @@ pub fn draw_layers(
         if !layer.body && layer.extent < min_extent && !layer.skeletal {
             continue;
         }
-        // A risen unit's overlays: the shader paints them inside `if (undead)` (`:22213`).
-        if layer.undead && !m.undead {
+        // Risen overlays paint inside `if (undead)`; a raised beast's pupil is skipped because
+        // only `beanFace` reads `skeletal` for eyes, and beasts never call it (`:22213`).
+        if (layer.undead && !m.undead) || (m.undead && m.skeletal && layer.tag == "eye.pupil") {
             continue;
         }
         let part = part_of(brush, layer, &m);
@@ -139,9 +140,8 @@ pub fn draw_layers(
         // pupil is the shader's pinprick instead of the living pupil.
         let fill =
             super::skeleton::body_fill(&m, layers, cage, layer, &f, shift, part).unwrap_or(path);
-        // A skeleton's eye is a dark socket with a pinprick of light; otherwise a risen unit's
-        // eye is the shader's milky white (`:22213`, `undead ? vec3(0.95, 0.94, 0.77) : IVORY`)
-        // and a charging boar's pupil is red, never while risen.
+        // `skeleton::eye_colour` scopes SOCKET/NECRO_EYE to bean faces; a risen unit's other eye
+        // is the shader's milky white (`:22213`) and a charging boar's pupil is red, never risen.
         let (r, g, b) = if let Some(c) = super::skeleton::eye_colour(&m, layer.tag) {
             c
         } else {

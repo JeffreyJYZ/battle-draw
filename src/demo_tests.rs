@@ -5,6 +5,37 @@ use crate::types::Screen;
 use rune::{Env, Runtime, Tx};
 
 #[test]
+fn the_risen_beasts_scene_publishes_an_undead_beast_and_giant() {
+    // The raise is the sim's own: the scene only strokes units, holds a team round, releases it
+    // and ticks. The raised bodies carry the Zombie brush, so their source is the corpse radius
+    // they kept, not a brush the snapshot can name. A Rat and a Giant both have to be up.
+    let s = snap_state(SnapState::RisenBeasts);
+    let b = s.battle.as_ref().expect("the risen scene has no battle");
+    let mut snap = crate::sim::snapshot::Snapshot::default();
+    snap.rebuild(&b.world);
+    let radius_of = |brush: u32| {
+        crate::sim::defs::unit_def_for_brush(brush)
+            .unwrap_or_else(|| panic!("no def for brush {brush}"))
+            .radius
+    };
+    let raised_from = |brush: u32| {
+        let r = radius_of(brush);
+        snap.units
+            .iter()
+            .zip(snap.motion.iter())
+            .any(|(u, m)| u.alive && m.undead && m.skeleton && (u.radius - r).abs() < 0.5)
+    };
+    assert!(
+        raised_from(9),
+        "the scene raised no Rat: no risen beast to show"
+    );
+    assert!(
+        raised_from(19),
+        "the scene raised no Giant: no risen Giant to show"
+    );
+}
+
+#[test]
 fn the_result_layout_gate_really_fails_an_unfinished_battle() {
     // An editor/empty state has no result screen, so the gate must refuse it.
     assert!(!layout_result(AppState::new()));
