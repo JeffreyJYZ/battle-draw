@@ -80,3 +80,7 @@ fn team_header(side: &str, name: &str, rgb: (f32, f32, f32), ink: Color) -> El {
 #[cfg(test)]
 #[path = "teams_tests.rs"]
 mod tests;
+
+#[cfg(test)]
+#[path = "trees_panel_tests.rs"]
+mod trees_panel_tests;
