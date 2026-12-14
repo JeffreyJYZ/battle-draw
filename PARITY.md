@@ -15,7 +15,7 @@ Status: **match** behaviour agrees; **differs** present but divergent; **missing
 | missing | 1 |
 | invented | 6 |
 
-123 rows. Of the 27 differs or missing rows, the buckets are: accepted divergence 15, accepted by the rule 8, deliberate additions 4, open 0 (section 3).
+123 rows. Of the 27 differs or missing rows, the buckets are: accepted divergence 14, accepted by the rule 8, deliberate additions 5, open 0 (section 3).
 
 ## 2. Feature parity
 
@@ -143,7 +143,7 @@ Status: **match** behaviour agrees; **differs** present but divergent; **missing
 | 117 | Rifle forearm | differs | `tools/geom/layers.ts` | none (weapons pivot at a hand node inside the bean, no arm) | deliberate: at our unit scale a gun with no limb reads as a stick on a head, so a forearm folds into the body layer; the weapon's own bounds are unchanged |
 | 118 | Katana blade and guard weight | differs | `tools/geom/shapes.ts`, `ui/chip/terrain*` n/a | steel core 0.60 px, guard 3.37 px across | deliberate: the reference's blade is under a pixel at unit radius, so ours holds 0.075 half-width to the tip wedge (1.60 px painted) and the guard is 4.40 px, for a 3.1 px margin over the blade |
 | 119 | Joined standing boots | differs | `tools/geom/layers.ts` | boots kiss the body and float beside it at stride extremes | deliberate: floating boots read as debris at our unit scale, so a leg taper runs inside each standing bean's foot layer; the prone boots are separate |
-| 120 | Forearm is body-coloured | differs | `tools/geom/shapes.ts:94`, `tools/geom/layers.ts` | the reference rigs no arm at all | accepted: a shade of its own needs an accent entry, and an accent splits the arm into a layer of its own — the Roman already holds `MAX_LAYERS` 15 and 23 ops (`visuals/catalogue.rs:19`), so shading it broke eight budget tests. The arm therefore stays the body's colour, and at 1280 it reads as a nub rather than a limb |
+| 120 | Forearm reads as a limb | differs | `tools/geom/shapes.ts:94`, `tools/geom/accents.ts`, `tools/geom/layers.ts` | the reference rigs no arm at all | deliberate: six of the eight armed beans carry the arm as its own layer — body tint at `mul` 0.8 with a 0.0873-radii ink rim, which is 0.75 px at unit scale — so the arm reads as a limb rather than a rifle floating at the body's edge. **Roman and Ninja are the named exceptions**: both sit at `MAX_LAYERS` 15 / `MAX_OPS` 23, and the rib-rim merge that might have freed a slot was rejected because `skeleton.rim` draws the cage's internal band (`rimPrim`), not a silhouette rim, so merging would drop the rib rim or draw a body outline instead (`docs/reports/2026-12-14-arm-layer.md`) |
 
 ## 3. Buckets for the differs and missing rows
 
@@ -169,7 +169,7 @@ Status: **match** behaviour agrees; **differs** present but divergent; **missing
 | 117 | differs | deliberate addition | a forearm under every held weapon, because a gun with no limb reads as a stick attached to a head at unit scale |
 | 118 | differs | deliberate addition | a katana blade and guard heavier than the reference's, whose steel core is under a pixel at the size the game is played |
 | 119 | differs | deliberate addition | standing boots joined to the body, because the reference's float at stride extremes and read as debris here |
-| 120 | differs | accepted divergence | the forearm keeps the body's colour, because a shade of its own would cost a layer the bean budget does not have |
+| 120 | differs | deliberate addition | an arm the reference never rigs, shaded and rimmed so a rifle is carried rather than floating; Roman and Ninja keep the body-coloured arm at the layer cap |
 | 110 | differs | accepted divergence | Dragon horns exist only in the site's hand-drawn chip icon, which this repo may not ship |
 | 111 | differs | accepted divergence | the Snake's raised neck is strike-pose renderer behaviour this port does not model |
 | 112 | differs | accepted divergence | the Barrel's hazard diamond is chip art; the field barrel carries none in the reference either |

@@ -85,11 +85,11 @@ fn hash(row: &Row) -> u32 {
 /// Boar, Rat, Ant, Ape, Alligator, Piranha, Snake, Cheetah, Slime, Giant, Dragon, Wall,
 /// Water, Ice, Mines, Banana Peel, Barrel, Tree.
 const UNTOUCHED: &[(&str, u32)] = &[
-    ("Soldier", 0xba71aaa0),
+    ("Soldier", 0xfdb9f825),
     ("Flamethrower", 0x772eefff),
-    ("Sniper", 0x4a29ac7b),
+    ("Sniper", 0xa6697191),
     ("Roman", 0x738175c8),
-    ("Archer", 0xb2e84e38),
+    ("Archer", 0x9e934389),
     ("Boar", 0x69c2d7eb),
     ("Rat", 0xe0b2cbf5),
     ("Ant", 0x4c6f8044),

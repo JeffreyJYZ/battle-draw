@@ -103,6 +103,9 @@ export const ACCENTS: Record<string, Record<string, Accent>> = {
 		helmet: A(SOLDIER_HELMET, STAGE.head), // beanHelmet (HAT_0)
 		"helmet.brim": A(SOLDIER_HELMET, STAGE.head),
 		rifle: A(GUNMETAL, STAGE.weapon), // beanWeapon shape 0
+		// Holding forearm: a shade of the body's own tint (mul 0.8), its own layer now that
+		// the Roman is the only brush left at the cap. See docs/reports/2026-12-14-arm-layer.md.
+		arm: A(WHITE, STAGE.overlay, 1, 0.8),
 	},
 	Flamethrower: {
 		foot: BOOT,
@@ -115,6 +118,7 @@ export const ACCENTS: Record<string, Record<string, Accent>> = {
 		"hat.brim": A(SNIPER_HAT, STAGE.head), // HAT_6
 		"hat.crown": A(SNIPER_HAT, STAGE.head),
 		rifle: A(GUNMETAL, STAGE.weapon),
+		arm: A(WHITE, STAGE.overlay, 1, 0.8),
 	},
 	Roman: {
 		foot: A(ROMAN_BOOTS, STAGE.feet), // `shape == 7 ? ROMAN_BOOTS : FEET`
@@ -131,6 +135,7 @@ export const ACCENTS: Record<string, Record<string, Accent>> = {
 		bandolier: A(BANDOLIER, STAGE.overlay), // beanBody shape 8
 		bomb: A(BOMB, STAGE.weapon), // beanWeapon shape 8
 		"bomb.fuse": A(INK, STAGE.weapon),
+		arm: A(WHITE, STAGE.overlay, 1, 0.8),
 	},
 	Archer: {
 		foot: BOOT,
@@ -138,6 +143,7 @@ export const ACCENTS: Record<string, Record<string, Accent>> = {
 		quiver: A(QUIVER, STAGE.back),
 		"quiver.arrow": A(IVORY, STAGE.back),
 		bow: A(LIGHT_WOOD, STAGE.weapon),
+		arm: A(WHITE, STAGE.overlay, 1, 0.8),
 	},
 	Cavalry: {
 		// The mount's coat is HORSE (`cavalryBean`'s `coat`, :22213), not the unit tint the rider
@@ -186,6 +192,7 @@ export const ACCENTS: Record<string, Record<string, Accent>> = {
 		beard: A(IVORY, STAGE.head),
 		staff: A(LIGHT_WOOD, STAGE.weapon), // beanWeapon shape 21
 		"staff.orb": A(MAGE_ORB, STAGE.weapon),
+		arm: A(WHITE, STAGE.overlay, 1, 0.8),
 	},
 	Necromancer: {
 		foot: BOOT,
@@ -196,6 +203,7 @@ export const ACCENTS: Record<string, Record<string, Accent>> = {
 		// A `paint()` over the skull, never `inked()`: the sockets (`eyes` at raise 0 is SOCKET,
 		// `beanWeapon` shape 45, `:22213`).
 		"staff.socket": A(SOCKET, STAGE.weapon),
+		arm: A(WHITE, STAGE.overlay, 1, 0.8),
 	},
 	Zombie: {
 		// `mix(base, (0.745,0.784,0.588), 0.3)`: a third of the way from the body to pale cloth.
