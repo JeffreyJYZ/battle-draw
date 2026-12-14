@@ -91,7 +91,7 @@ const MAGE_HAT = U(T([0, -1.98], [-0.5, -3.2], 0.82, 0.05), E([0, -1.94], [1.45,
 /// paints in the body's own tint. The reference rigs no arm for a carried weapon — `beanWeapon`
 /// pivots the weapon at HAND (0.55,-0.795), inside the bean — so this is a deliberate divergence:
 /// the part of the weapon outside the body silhouette needs something under it. */
-const arm = (a: [number, number], b: [number, number]): Op => add(T(a, b, 0.17, 0.115), "arm");
+const arm = (a: [number, number], b: [number, number]): Op => add(T(a, b, 0.24, 0.17), "arm");
 /** `beanBody` shape 8: the bandolier, clear of the mouth. */
 const BANDOLIER = T([-1.1, -1.665], [1.1, -0.145], 0.14, 0.14);
 /** `beanBody` shape 46: a ninja's sash, wrapped twice. */
@@ -230,7 +230,7 @@ export const SHAPES: Shape[] = [
         add(BANDOLIER, "bandolier"),
         arm([0.25, -1.0], [0.92, -0.55]), // hand under the bomb
         // `beanWeapon` shape 8 at rest: `sdCircle(h-(0.25,0),0.38)` and its fuse segment, in `h = g-HAND`.
-        add(C([0.8, -0.795], 0.38), "bomb"),
+        add(C([0.8, -0.795], 0.55), "bomb"),
         add(T([0.93, -1.095], [1.07, -1.345], 0.06, 0.06), "bomb.fuse"),
       ],
       "bean+grenadier",
@@ -316,11 +316,11 @@ export const SHAPES: Shape[] = [
         add(T([0.1342, -0.5042], [0.5293, -0.8723], 0.095, 0.095), "katana.grip"),
         add(T([0.1561, -0.5247], [0.5147, -0.8586], 0.05, 0.05), "katana.guard"),
         add(
-          { k: "rot", ang: -0.75, c: [0.5732, -0.9132], p: E([0.5732, -0.9132], [0.08, 0.26]) },
+          { k: "rot", ang: -0.75, c: [0.5732, -0.9132], p: E([0.5732, -0.9132], [0.08, 0.30]) },
           "katana.guard",
         ),
-        add(T([0.6027, -0.9401], [1.7515, -1.9199], 0.075, 0.075), "katana.blade"),
-        add(T([1.7515, -1.9199], [1.9081, -2.0476], 0.075, 0.012), "katana.blade"),
+        add(T([0.6027, -0.9401], [1.7515, -1.9199], 0.12, 0.12), "katana.blade"),
+        add(T([1.7515, -1.9199], [1.9081, -2.0476], 0.12, 0.012), "katana.blade"),
       ],
       "bean+ninja",
     ),
@@ -572,8 +572,8 @@ export const SHAPES: Shape[] = [
         // the dome at `o + (0, -0.05)` and the jaw at `o + (0.02, 0.27)` above give it exactly.
         // Interior fill, ink 0 (paint, never inked). The shader's teeth bars (0.03 wide on the jaw)
         // are omitted: sub-pixel at unit scale, and the generator's bounds sampling drops one.
-        add(C([0.7779, -2.7801], 0.1), "staff.socket", 0),
-        add(C([1.0779, -2.7801], 0.1), "staff.socket", 0),
+        add(C([0.7779, -2.7801], 0.14), "staff.socket", 0),
+        add(C([1.0779, -2.7801], 0.14), "staff.socket", 0),
       ],
       "bean+necro",
     ),

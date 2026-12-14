@@ -177,8 +177,8 @@ fn one_brush_per_category_is_unchanged() {
     // Pinned rest areas: only the Sniper's prone pose changed, so a moved pin moved another brush.
     // Soldier and Sniper pins include the 2026-12-13 rifle arm, which does protrude.
     for (name, area) in [
-        ("Soldier", 4.4733f32),
-        ("Sniper", 4.7668),
+        ("Soldier", 4.5345f32), // arm taper 0.17x0.115 -> 0.24x0.17, 2026-12-14
+        ("Sniper", 4.8454),     // arm taper 0.17x0.115 -> 0.24x0.17, 2026-12-14
         ("Boar", 3.7676),
         ("Zombie", 4.4438),
         ("Wall", 2.4905),
