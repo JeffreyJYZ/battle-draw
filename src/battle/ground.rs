@@ -3,10 +3,11 @@
 //! Measured from `screens/05-battle-drawing.png` and `06-team-battle.png`: the battlefield is
 //! pure white edge to edge. Every row of the field area outside the ink samples
 //! `255,255,255` (the whole image is 98.3% `#ffffff`), so the reference has no horizon band and
-//! no ground-edge line: its floor reads from the soft contact shadow under each body. The wall
-//! shader paints its ground shadow at `SHADOW` 0.144 (`c3e6031.pretty.js:22228`), the darkest
-//! ground mark in the reference, and a unit's own shadow is the wide flat ellipse under its
-//! feet (`05-battle-drawing.png`: about 50 px across and 7 px deep at radius 8.63).
+//! no ground-edge line: its floor reads from the soft contact shadow under each body. That
+//! shadow is black over white, and its darkest plateau samples `rgb(177,177,177)` under a
+//! standing Soldier: an alpha of `(255 - 177)/255 = 0.306`, the shader's 0.3 within two 8-bit
+//! steps. The wall shader's `SHADOW` 0.144 (`c3e6031.pretty.js:22228`) is a different mark and
+//! must not be used as the unit shadow's centre.
 //!
 //! So the ground is the canvas itself, and the only thing drawn for it is a shadow.
 
@@ -17,13 +18,19 @@ use rune::Shape;
 
 /// Ground colour: the reference field is the white canvas (sampled #ffffff).
 pub const GROUND_COLOR: (f32, f32, f32) = (1.0, 1.0, 1.0);
-/// The wall shader's `SHADOW` (`walls.frag`, `c3e6031.pretty.js:22228`): the darkest ground mark
-/// the reference paints.
+/// The wall shader's `SHADOW` (`walls.frag`, `c3e6031.pretty.js:22228`). This is the wall's
+/// ground mark, not the unit contact shadow; the two were once conflated.
 pub const GROUND_SHADOW: f32 = 0.144;
-/// A unit's contact shadow across, over its quad width (measured: ~50 px at radius 8.63, and
-/// the quad is 6 radii = 51.8 px).
-pub const SHADOW_SPREAD: f32 = 0.97;
-/// The same shadow's depth, over the quad width (~7 px at radius 8.63).
+/// The unit contact shadow's rendered centre. `05-battle-drawing.png` samples `rgb 177` on the
+/// white field under a standing Soldier: `(255 - 177)/255 = 0.306`, which is the shader's
+/// `(1 - smoothstep(0.5, 1.5, |p|)) * 0.3` at its plateau, within two 8-bit steps.
+pub const CONTACT_CENTER_ALPHA: f32 = 0.3;
+/// A unit's contact shadow across, over its quad width. `05-battle-drawing.png`'s standing
+/// Soldier (radius 8.63, quad 6 radii = 51.8 px) spans 28 px, x=603..630 at y=408, so the
+/// spread is 28/51.8 = 0.54. The old 0.97 drew a 51 px shadow at the same radius.
+pub const SHADOW_SPREAD: f32 = 0.54;
+/// The same shadow's depth, over the quad width: 5 px at radius 8.63 in both the reference
+/// (y=408..412) and ours (y=486..490), so this is unchanged.
 pub const SHADOW_DEPTH: f32 = 0.13;
 /// Points around each shadow ellipse: its rings are small, so twenty keeps them smooth.
 const SHADOW_PTS: usize = 20;
@@ -33,15 +40,16 @@ const SHADOW_PTS: usize = 20;
 /// program's shadow quad, `(1 - smoothstep(0.5, 1.5, length(p))) * 0.3`), and a vector fill
 /// only carries linear gradients, so a few rings stand in for it.
 ///
-/// The alphas follow a linear ramp of cumulative darkness, `GROUND_SHADOW * i / 4` at each
-/// ring's edge, each solved so it composites to its target over the rings before it. The stack
-/// therefore keeps the shader's total darkness at the centre exactly:
-/// `1 - (1 - 0.036)(1 - 0.0373444)(1 - 0.0387931)(1 - 0.0403587) = 0.144`.
+/// The alphas follow a linear ramp of cumulative darkness, `CONTACT_CENTER_ALPHA * i / 4` at
+/// each ring's edge, each solved so it composites to its target over the rings before it:
+/// `a_i = 1 - (1 - c_i)/(1 - c_(i-1))`, `c_i = 0.3*i/4`. The stack therefore keeps the
+/// reference's rendered centre darkness exactly:
+/// `1 - (1-0.075)(1-0.0810811)(1-0.0882353)(1-0.0967742) = 0.3`.
 pub const SHADOW_RINGS: [(f32, f32); 4] = [
-    (1.0, 0.036),
-    (0.85, 0.037_344_4),
-    (0.7, 0.038_793_1),
-    (0.55, 0.040_358_7),
+    (1.0, 0.075),
+    (0.85, 0.081_081_1),
+    (0.7, 0.088_235_3),
+    (0.55, 0.096_774_2),
 ];
 
 pub fn ground_color() -> rune::Color {
@@ -123,79 +131,5 @@ pub fn terrain_colors() -> [(TerrainKind, (f32, f32, f32)); 7] {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-    use crate::battle::backdrop::SKY_COLOR;
-
-    fn luma(c: (f32, f32, f32)) -> f32 {
-        0.299 * c.0 + 0.587 * c.1 + 0.114 * c.2
-    }
-
-    #[test]
-    fn terrain_lookup_total() {
-        assert_eq!(terrain_colors().len(), 7);
-    }
-
-    /// The ground mark has to read against the sky: black at `GROUND_SHADOW`, composited over
-    /// the white field, is the floor under a body.
-    #[test]
-    fn the_ground_shadow_contrasts_with_the_sky() {
-        let a = GROUND_SHADOW;
-        let over_sky = (
-            SKY_COLOR.0 * (1.0 - a),
-            SKY_COLOR.1 * (1.0 - a),
-            SKY_COLOR.2 * (1.0 - a),
-        );
-        let contrast = luma(SKY_COLOR) - luma(over_sky);
-        assert!(
-            contrast > 0.08,
-            "the shadow only darkens the sky by {contrast:.3}"
-        );
-    }
-
-    /// The ground is the reference's white, never a grey band: the horizon was an invention.
-    #[test]
-    fn the_ground_is_the_reference_white() {
-        assert_eq!(GROUND_COLOR, (1.0, 1.0, 1.0));
-        assert_eq!(GROUND_COLOR, SKY_COLOR);
-    }
-
-    /// The shadow is a bounded stack of rings whose composite at the centre is still the
-    /// shader's 0.144: a soft edge must not darken or lighten the mark it stands for.
-    #[test]
-    fn the_shadow_is_a_bounded_stack_that_keeps_its_darkness() {
-        assert!(
-            (3..=4).contains(&SHADOW_RINGS.len()),
-            "{} shadow fills is not a handful",
-            SHADOW_RINGS.len()
-        );
-        let total = 1.0 - SHADOW_RINGS.iter().map(|&(_, a)| 1.0 - a).product::<f32>();
-        assert!(
-            (total - GROUND_SHADOW).abs() < 1e-6,
-            "the stack composites to {total}, not {GROUND_SHADOW}"
-        );
-        for w in SHADOW_RINGS.windows(2) {
-            assert!(w[1].0 < w[0].0, "a ring did not shrink inward");
-            assert!(w[1].1 > w[0].1, "an inner ring is not darker");
-        }
-    }
-
-    /// And the drawn shadow really is that stack: one translucent fill per ring, no more.
-    #[test]
-    fn a_unit_shadow_paints_one_fill_per_ring() {
-        use rune::Shape;
-        use rune::shape::Op;
-        let mut sh = Shape::new();
-        unit_shadow(&mut sh, Vec2 { x: 10.0, y: 20.0 }, 51.8);
-        let fills = sh
-            .ops
-            .iter()
-            .filter(|op| matches!(op, Op::Fill { .. }))
-            .count();
-        assert_eq!(
-            fills,
-            SHADOW_RINGS.len(),
-            "the shadow painted {fills} fills"
-        );
-    }
-}
+#[path = "contact_shadow_tests.rs"]
+mod contact_shadow_tests;
