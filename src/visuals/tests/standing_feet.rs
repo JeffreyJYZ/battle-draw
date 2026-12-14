@@ -215,10 +215,10 @@ fn standing_feet_leave_rest_areas_unchanged() {
     // The join rides inside the boot layers; the rest silhouettes (entry loops) do not move.
     // Soldier and Sniper pins include the 2026-12-13 rifle arm, which does protrude.
     for (name, area) in [
-        ("Soldier", 4.4733f32),
-        ("Sniper", 4.7668),
+        ("Soldier", 4.5345f32), // arm taper 0.17x0.115 -> 0.24x0.17, 2026-12-14
+        ("Sniper", 4.8454),     // arm taper 0.17x0.115 -> 0.24x0.17, 2026-12-14
         ("Roman", 5.5386),
-        ("Mage", 5.4437),
+        ("Mage", 5.4515), // arm taper 0.17x0.115 -> 0.24x0.17, 2026-12-14
     ] {
         let r = rows().into_iter().find(|r| r.name == name).expect(name);
         assert!(

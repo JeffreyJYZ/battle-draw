@@ -5,7 +5,7 @@ Rust + Rune reimplementation of neal.fun/battle-draw. Public at https://github.c
 ## Rules for this repo
 
 - **Merge on green without asking** (user, 2026-12-07): when a PR here has a green CI run, approve and squash-merge it as the owner. No per-PR confirmation. Publishing, tagging and release builds still need an explicit yes.
-- **One tree, one target**: work in the checkout, never a worktree per lane, never a second `target/`. The repo's `target/` is 27 GiB; duplicating it has already filled the disk twice.
+- **One tree, one target**: work in the checkout, never a worktree per lane, never a second `target/`. The repo's `target/` is 27 GiB cold and reached **79 GiB after one day of gate runs** (measured 2026-12-14), because cargo never prunes superseded artifacts — 278k files and 238 rlibs under `debug/deps`, with two `librune` rlibs at 372 MiB each. `cargo-sweep` 0.8.0 is not usable here: every form, including `--dry-run`, answers `Failed to clean "…/target": No such file or directory` while `target` plainly exists, so a reset is `cargo clean` (approved) and never a hand-rolled delete inside `deps/`.
 - **No GUI launch from an agent**: every launch steals focus. Verification is `cargo test`, `--demo`, and the view-tree dump. `tools/capture.sh` exists but is opt-in by the user only.
 - **Never run `git reset`/`checkout`/`stash`/`clean`** in this checkout while lanes are live; one lane already reverted another's files that way.
 - **Rune is a git dependency pinned by rev**, and the nine patched crates are vendored under `vendor/` because `rune-text` needs `parley_engine`'s `line-dictionaries` feature. Do not remove those patches to "clean up"; the build fails.
