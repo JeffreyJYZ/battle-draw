@@ -337,37 +337,66 @@ pub enum SnapState {
     PaletteTerrain,
 }
 
+/// The single source of truth for `--snap-state`: name and state in one table, so
+/// the parser, the valid-name list and the refusal message cannot drift apart.
+pub const SNAP_STATE_TABLE: &[(&str, SnapState)] = &[
+    ("paused", SnapState::Paused),
+    ("stats", SnapState::Stats),
+    ("team", SnapState::Team),
+    ("team-paused", SnapState::TeamPaused),
+    ("drawn", SnapState::Drawn),
+    ("paused-editor", SnapState::PausedEditor),
+    ("terrain-editor", SnapState::TerrainEditor),
+    ("terrain-field", SnapState::TerrainField),
+    ("moved-palette", SnapState::MovedPalette),
+    ("cursor", SnapState::Cursor),
+    ("cursor-max", SnapState::CursorMax),
+    ("cursor-wall", SnapState::CursorWall),
+    ("result", SnapState::Result),
+    ("result-hover", SnapState::ResultHover),
+    ("counts-eight", SnapState::CountsEight),
+    ("counts-eight-expanded", SnapState::CountsEightExpanded),
+    ("team-many", SnapState::TeamMany),
+    ("team-many-expanded", SnapState::TeamManyExpanded),
+    ("running-battle", SnapState::RunningBattle),
+    ("bestiary", SnapState::Bestiary),
+    ("kit-field", SnapState::KitField),
+    ("audio-error", SnapState::AudioError),
+    ("palette-army", SnapState::PaletteArmy),
+    ("palette-animals", SnapState::PaletteAnimals),
+    ("palette-mythical", SnapState::PaletteMythical),
+    ("palette-terrain", SnapState::PaletteTerrain),
+];
+
 impl SnapState {
     pub fn from_str(s: &str) -> Option<Self> {
-        match s {
-            "paused" => Some(Self::Paused),
-            "stats" => Some(Self::Stats),
-            "team" => Some(Self::Team),
-            "team-paused" => Some(Self::TeamPaused),
-            "drawn" => Some(Self::Drawn),
-            "paused-editor" => Some(Self::PausedEditor),
-            "terrain-editor" => Some(Self::TerrainEditor),
-            "terrain-field" => Some(Self::TerrainField),
-            "moved-palette" => Some(Self::MovedPalette),
-            "cursor" => Some(Self::Cursor),
-            "cursor-max" => Some(Self::CursorMax),
-            "cursor-wall" => Some(Self::CursorWall),
-            "result" => Some(Self::Result),
-            "result-hover" => Some(Self::ResultHover),
-            "counts-eight" => Some(Self::CountsEight),
-            "counts-eight-expanded" => Some(Self::CountsEightExpanded),
-            "team-many" => Some(Self::TeamMany),
-            "team-many-expanded" => Some(Self::TeamManyExpanded),
-            "running-battle" => Some(Self::RunningBattle),
-            "bestiary" => Some(Self::Bestiary),
-            "kit-field" => Some(Self::KitField),
-            "audio-error" => Some(Self::AudioError),
-            "palette-army" => Some(Self::PaletteArmy),
-            "palette-animals" => Some(Self::PaletteAnimals),
-            "palette-mythical" => Some(Self::PaletteMythical),
-            "palette-terrain" => Some(Self::PaletteTerrain),
-            _ => None,
-        }
+        SNAP_STATE_TABLE
+            .iter()
+            .find(|(name, _)| *name == s)
+            .map(|(_, state)| *state)
+    }
+
+    /// The `--snap-state` table itself: name and state in one place. Tests read
+    /// the names from here, so the list and the parser share one source.
+    pub fn valid_names() -> &'static [(&'static str, SnapState)] {
+        SNAP_STATE_TABLE
+    }
+
+    /// Parse a `--snap-state` value, returning a message naming the bad value and
+    /// listing every valid name when it is not recognised. No fuzzy matching: an
+    /// empty, differently-cased or differently-punctuated value is refused too.
+    pub fn parse_result(s: &str) -> Result<Self, String> {
+        Self::from_str(s).ok_or_else(|| {
+            format!(
+                "battle-draw: unknown --snap-state value {:?}; valid states: {}",
+                s,
+                SNAP_STATE_TABLE
+                    .iter()
+                    .map(|(name, _)| *name)
+                    .collect::<Vec<_>>()
+                    .join(", ")
+            )
+        })
     }
 }
 
@@ -943,3 +972,7 @@ mod demo_stats_tests;
 #[cfg(test)]
 #[path = "team_fold_tests.rs"]
 mod team_fold_tests;
+
+#[cfg(test)]
+#[path = "snap_state_tests.rs"]
+mod snap_state_tests;
