@@ -54,6 +54,8 @@ mod necromancer_skull;
 mod parts;
 #[path = "rifle_arm.rs"]
 mod rifle_arm;
+#[path = "risen_eyes.rs"]
+mod risen_eyes;
 #[path = "skeleton.rs"]
 mod skeleton;
 #[path = "skeleton_bench.rs"]

@@ -19,9 +19,15 @@ pub(crate) const CAGE_TAG: &str = "skeleton";
 pub(crate) const SOCKET: (f32, f32, f32) = (0.1, 0.06, 0.12);
 /// The pinprick of light deep in a skeleton's socket, `NECRO_EYE` (`:22213`).
 pub(crate) const NECRO_EYE: (f32, f32, f32) = (0.72, 0.42, 1.0);
-/// The pinprick's radius, as a share of the eye's: `rr * 0.28` (`:22213`).
+/// The bean face's eye radius, `er = 0.3 * s` with `s = 1` (`beanFace`, `:22213`). The pinprick's
+/// fractions are shares of this face radius, not of the shrunken white drawn inside it.
+pub const FACE_R: f32 = 0.3;
+/// The eye white's radius, `white = e + 0.09 * s * INKW`, i.e. `0.3 - 0.09` (`beanFace`, `:22213`).
+/// The geometry stores this inset white; the face radius is recovered by [`FACE_R`] / this value.
+pub const WHITE_R: f32 = 0.21;
+/// The pinprick's radius, as a share of the face's: `rr * 0.28` (`:22213`).
 pub const PIN_R: f32 = 0.28;
-/// The pinprick's centre, from the eye's, as a share of it: `vec2(rr * 0.15, 0.0)` (`:22213`).
+/// The pinprick's centre, from the face's, as a share of it: `vec2(rr * 0.15, 0.0)` (`:22213`).
 pub const PIN_AT: f32 = 0.15;
 /// Points round the drawn pinprick (a multiple of four, so its box is exactly its radius).
 const PIN_STEPS: usize = 12;
@@ -39,15 +45,17 @@ fn unit_circle() -> &'static [[f32; 2]; PIN_STEPS] {
     })
 }
 
-/// The colour a skeleton's eye parts take (`:22213`), or `None` for a living unit or a
-/// non-eye layer: its eye white is the dark `SOCKET`, its pupil a pinprick of `NECRO_EYE`.
+/// The colour a `beanFace` eye takes when the skeleton bit is set (`:22213`), or `None` for a
+/// living unit, a beast, or any non-eye layer. The shader reads `skeletal` only inside
+/// `beanFace` (and the cage branch): a beast paints its own `eye.disc`/`eye.pupil`, so SOCKET and
+/// NECRO_EYE must never reach those tags. The Cavalry rider's bean face keeps its `rider.` tags.
 pub(crate) fn eye_colour(m: &Motion, tag: &str) -> Option<(f32, f32, f32)> {
     if !m.skeletal {
         return None;
     }
     match tag {
-        "eye" | "eye.disc" => Some(SOCKET),
-        "pupil" | "eye.pupil" => Some(NECRO_EYE),
+        "eye" | "rider.eye" => Some(SOCKET),
+        "pupil" | "rider.pupil" => Some(NECRO_EYE),
         _ => None,
     }
 }
@@ -83,7 +91,7 @@ pub(crate) fn body_fill(
     shift: (f32, f32),
     part: Part,
 ) -> Option<Path> {
-    if layer.tag == "pupil" {
+    if layer.tag == "pupil" || layer.tag == "rider.pupil" {
         return m
             .skeletal
             .then(|| pinprick(layers, f, shift, part))
@@ -93,16 +101,18 @@ pub(crate) fn body_fill(
     (layer.body || layer.tag == SHADE_TAG).then(|| cage_path(c, f, shift, part))
 }
 
-/// The eye a pupil belongs to: the bean face's `eye`. A beast's `eye.pupil` on its `eye.disc`
-/// is drawn by its own shape function, not this face, so it keeps its own pupil.
+/// The eye a pupil belongs to: the bean face's `eye`, or the Cavalry rider's scaled bean face.
+/// A beast's `eye.pupil` on its `eye.disc` is drawn by its own shape function, not this face.
 fn eye_of(layers: &[LayerDesc]) -> Option<&LayerDesc> {
-    layers.iter().find(|l| l.tag == "eye")
+    layers
+        .iter()
+        .find(|l| l.tag == "eye" || l.tag == "rider.eye")
 }
 
 /// The pinprick in each of the eye's sockets, in the frame's own points.
 fn pinprick(layers: &[LayerDesc], f: &Frame, shift: (f32, f32), part: Part) -> Option<Path> {
     let eye = eye_of(layers)?;
-    // The eye's own transform sizes the socket the pinprick sits in.
+    // The eye's own transform sizes the face the pinprick is cut out of.
     let k = part.scale.map_or(1.0, |(_, s)| s[0].abs());
     let mut path = Path::new();
     for l in eye.loops {
@@ -110,12 +120,14 @@ fn pinprick(layers: &[LayerDesc], f: &Frame, shift: (f32, f32), part: Part) -> O
             continue;
         };
         let (bx, by) = bend(cx, cy, shift, part);
-        let rr = rr * k;
+        // The loop is the inset white (r 0.21); the shader's fractions are of the face (r 0.3).
+        // The ratio keeps a scaled bean face (a rider's, at 0.46) at its own radius too.
+        let face = rr * k * (FACE_R / WHITE_R);
         // The centre goes through the frame; the radius is one body radius scaled, which is the
         // frame's own scale and a circle whatever the facing (a slime's shear would skew it, and
         // no slime has this face).
-        let at = f.at(bx + rr * PIN_AT, by);
-        let rad = rr * PIN_R * f.body_radius();
+        let at = f.at(bx + face * PIN_AT, by);
+        let rad = face * PIN_R * f.body_radius();
         let mut pts = [[0.0f32; 2]; PIN_STEPS];
         for (p, u) in pts.iter_mut().zip(unit_circle()) {
             *p = [at[0] + u[0] * rad, at[1] + u[1] * rad];

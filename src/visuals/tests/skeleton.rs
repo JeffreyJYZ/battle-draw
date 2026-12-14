@@ -7,6 +7,7 @@
 
 use super::layers_fixture::{INK, bbox, draw_moved, row, same};
 use crate::types::Vec2;
+use crate::visuals::skeleton::{FACE_R, PIN_AT, PIN_R, WHITE_R};
 use crate::visuals::tests::data::sdf;
 use crate::visuals::*;
 use rune::shape::Op;
@@ -167,25 +168,32 @@ fn a_skeleton_pupil_is_the_pinpricks_size_and_offset() {
     for (socket, pin) in sockets.iter().zip(pins.iter()) {
         let (sx0, sy0, sx1, sy1) = bbox(socket);
         let (px0, py0, px1, py1) = bbox(pin);
-        let rr = (sx1 - sx0) / 2.0;
+        // The loop is the inset white (r 0.21); the shader's `rr` is the face (r 0.3).
+        let white = (sx1 - sx0) / 2.0;
+        let face = white * FACE_R / WHITE_R;
         let (scx, scy) = ((sx0 + sx1) / 2.0, (sy0 + sy1) / 2.0);
         let (pcx, pcy) = ((px0 + px1) / 2.0, (py0 + py1) / 2.0);
-        // The shader: `sdCircle(g - c - vec2(rr*0.15, 0), rr*0.28)` (`:22213`).
+        // The shader: `sdCircle(g - c - vec2(rr*0.15, 0), rr*0.28)` (`:22213`), with `rr = 0.3`.
         assert!(
-            ((pcx - scx) - rr * 0.15).abs() < 0.01,
-            "pinprick offset {} is not rr*0.15 = {}",
+            ((pcx - scx) - face * PIN_AT).abs() < 0.01,
+            "pinprick offset {} is not face*PIN_AT = {}",
             pcx - scx,
-            rr * 0.15
+            face * PIN_AT
         );
         assert!(
             (pcy - scy).abs() < 0.01,
             "pinprick is off the socket's centre"
         );
         assert!(
-            ((px1 - px0) / 2.0 - rr * 0.28).abs() < 0.01,
-            "pinprick radius {} is not rr*0.28 = {}",
+            ((px1 - px0) / 2.0 - face * PIN_R).abs() < 0.01,
+            "pinprick radius {} is not face*PIN_R = {}",
             (px1 - px0) / 2.0,
-            rr * 0.28
+            face * PIN_R
+        );
+        // The old base (the white's 0.21) would have been 30% short; it must fail here.
+        assert!(
+            ((px1 - px0) / 2.0 - white * PIN_R).abs() > 0.01,
+            "pinprick radius still comes from the white's radius"
         );
     }
 }
