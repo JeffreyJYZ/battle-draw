@@ -32,6 +32,8 @@ fn app_spec() -> AppSpec<app::AppState> {
             ("result-hover", demo::scene_result_hover),
             ("counts-eight", demo::scene_counts_eight),
             ("counts-eight-expanded", demo::scene_counts_eight_expanded),
+            ("team-many", demo::scene_team_many),
+            ("team-many-expanded", demo::scene_team_many_expanded),
             ("running-battle", demo::scene_running_battle),
             ("bestiary", demo::scene_bestiary),
             ("kit-field", demo::scene_kit_field),
