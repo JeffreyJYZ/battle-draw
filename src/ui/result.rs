@@ -66,6 +66,16 @@ pub fn view_with(outcome: &Outcome, report: &Report) -> El {
 /// The same screen, measured against an explicit viewport so the card's chart
 /// can give up height before its tiles leave the card.
 pub fn view_with_at(outcome: &Outcome, report: &Report, viewport: (f32, f32)) -> El {
+    view_at(outcome, report, viewport, rt::page())
+}
+
+/// The same screen laid over the battle's frozen last frame. Its page is transparent so
+/// the scrim and the field below stay visible; the banner, card and actions are unchanged.
+pub fn view_overlay_at(outcome: &Outcome, report: &Report, viewport: (f32, f32)) -> El {
+    view_at(outcome, report, viewport, Color::TRANSPARENT)
+}
+
+fn view_at(outcome: &Outcome, report: &Report, viewport: (f32, f32), page: Color) -> El {
     let (enter, curve) = result_in();
     col()
         .key("result")
@@ -74,7 +84,7 @@ pub fn view_with_at(outcome: &Outcome, report: &Report, viewport: (f32, f32)) ->
         .center()
         .gap(rt::RESULT_GAP)
         .padding(rt::PAGE_PAD)
-        .fill(rt::page())
+        .fill(page)
         .transition(enter)
         .transition_motion(curve, curve)
         .child(banner(outcome))

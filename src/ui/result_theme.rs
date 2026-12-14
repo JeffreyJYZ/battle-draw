@@ -108,6 +108,15 @@ pub fn page() -> Color {
     theme::palette().canvas
 }
 
+/// `.report{background:rgba(20,18,24,.45)}` (`1b` module 2201): the full-viewport scrim
+/// between the last battle frame and the card. Declared in sRGB like every token here.
+pub fn scrim() -> Color {
+    Color {
+        a: 0.45,
+        ..lin("#141218")
+    }
+}
+
 pub fn red() -> Color {
     lin("#f74444") // `TEAM_COLORS[0]`, `.report-title.left`
 }

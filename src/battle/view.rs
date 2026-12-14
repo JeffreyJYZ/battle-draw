@@ -51,26 +51,7 @@ pub fn render_snapshot(
     holding: bool,
     viewport: (f32, f32),
 ) -> El {
-    // Depth order: one sort per frame into a reused vec, never a pass per unit.
-    let mut order: Vec<usize> = (0..snap.units.len()).collect();
-    order.sort_by(|&a, &b| {
-        snap.units[a]
-            .pos
-            .y
-            .partial_cmp(&snap.units[b].pos.y)
-            .unwrap_or(std::cmp::Ordering::Equal)
-    });
-
-    let (w, h) = (t::CANVAS_W, t::CANVAS_H);
-    let canvas_shape = field::shape(snap, &order, w, h);
-
-    let mut root = col().key("battle").w_full().h_full().child(
-        canvas(canvas_shape)
-            .key("canvas")
-            .w_full()
-            .h_full()
-            .absolute(0.0, 0.0),
-    );
+    let mut root = col().key("battle").w_full().h_full().child(field_el(snap));
     if teams {
         root = root
             .child(chrome::midline(viewport))
@@ -114,6 +95,34 @@ pub fn render_snapshot(
         root = root.child(button);
     }
     root
+}
+
+/// The fight's own painting: ground, terrain and units, with no counts panel, midline,
+/// labels, buttons or pause state. The result screen lays this frame over the viewport;
+/// it never asks for a live snapshot, so the field stays frozen behind the card.
+pub fn field_only(battle: &Battle) -> El {
+    let mut snap = Snapshot::default();
+    snap.rebuild(&battle.world);
+    field_el(&snap)
+}
+
+/// One canvas of one snapshot, sorted back to front. Shared by the live battle and the
+/// result's frozen frame so both draw the same field in the same depth order.
+fn field_el(snap: &Snapshot) -> El {
+    // Depth order: one sort per frame into a reused vec, never a pass per unit.
+    let mut order: Vec<usize> = (0..snap.units.len()).collect();
+    order.sort_by(|&a, &b| {
+        snap.units[a]
+            .pos
+            .y
+            .partial_cmp(&snap.units[b].pos.y)
+            .unwrap_or(std::cmp::Ordering::Equal)
+    });
+    canvas(field::shape(snap, &order, t::CANVAS_W, t::CANVAS_H))
+        .key("canvas")
+        .w_full()
+        .h_full()
+        .absolute(0.0, 0.0)
 }
 
 #[cfg(test)]
