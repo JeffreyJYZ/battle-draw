@@ -175,6 +175,25 @@ fn the_sword_is_held_4_connected_to_the_body() {
 }
 
 #[test]
+fn the_katana_painted_widths_are_pinned() {
+    let ninja = row();
+    let guard = layer(&ninja, "katana.guard");
+    let blade = layer(&ninja, "katana.blade");
+    let at_blade = [1.441, -1.655];
+    // Matched units: painted full width and guard painted width (px).
+    let painted_full = painted_px(blade, at_blade);
+    let guard_px = painted_px(guard, GUARD_C);
+    assert!(
+        (painted_full - 2.037).abs() < 0.05,
+        "painted full width {painted_full:.3} px, expected ~2.037"
+    );
+    assert!(
+        (guard_px - 5.316).abs() < 0.05,
+        "guard painted width {guard_px:.3} px, expected ~5.316"
+    );
+}
+
+#[test]
 fn the_katana_fits_the_layer_and_op_budgets() {
     let ninja = row();
     let ops: usize = ninja
