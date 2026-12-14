@@ -7,8 +7,8 @@ use rune::{Env, Runtime, Tx};
 #[test]
 fn the_risen_beasts_scene_publishes_an_undead_beast_and_giant() {
     // The raise is the sim's own: the scene only strokes units, holds a team round, releases it
-    // and ticks. The raised bodies carry the Zombie brush, so their source is the corpse radius
-    // they kept, not a brush the snapshot can name. A Rat and a Giant both have to be up.
+    // and ticks. A Rat keeps its brush and a Giant takes the Zombie brush, each at the corpse's
+    // radius, so both kinds have to be up.
     let s = snap_state(SnapState::RisenBeasts);
     let b = s.battle.as_ref().expect("the risen scene has no battle");
     let mut snap = crate::sim::snapshot::Snapshot::default();

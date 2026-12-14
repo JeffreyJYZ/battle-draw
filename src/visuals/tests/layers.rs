@@ -52,6 +52,8 @@ mod motion;
 mod necromancer_skull;
 #[path = "parts.rs"]
 mod parts;
+#[path = "raise_body_tests.rs"]
+mod raise_body_tests;
 #[path = "rifle_arm.rs"]
 mod rifle_arm;
 #[path = "risen_eyes.rs"]

@@ -57,6 +57,8 @@ pub fn push_unit(
         forage_timer: 0.0,
         cohort: -1,
         kind: super::world::kind_of(&def.name),
+        undead: def.name == "Zombie",
+        risen_from: None,
         death_dropped: false,
         bravery: 1.0,
         plague: 0.0,

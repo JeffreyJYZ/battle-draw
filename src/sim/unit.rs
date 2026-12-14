@@ -165,6 +165,10 @@ pub struct Unit {
     /// Necromancer raised from a corpse, which draws as a rib cage rather than
     /// a whole brush. Only the raise sets it.
     pub skeleton: bool,
+    /// Extracted `look.undead` (`c3e6031.pretty.js:5134`): the eye and overlays follow this flag, not the brush.
+    pub undead: bool,
+    /// Extracted `risenFrom` (`:5144`, `:10538`): def index of the corpse body kept on the raise.
+    pub risen_from: Option<usize>,
     /// The render-facing animation channels stepped every tick: mood, sway, walk
     /// phase and the Giant's meal timer ([`super::anim`]).
     pub anim: super::anim::Anim,

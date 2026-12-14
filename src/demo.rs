@@ -937,13 +937,13 @@ pub fn scene_kit_field(s: &mut AppState) {
     s.paused = true;
 }
 
-/// Necromancers on both sides, a Rat and a Giant on the right, Giants on the left, and a live
-/// Boar lane along the bottom edge for comparison. A held team round is released with
+/// Necromancers on both sides, a Rat, a Boar and a Giant on the right, Giants on the left, and a
+/// live Boar lane along the bottom edge for comparison. A held team round is released with
 /// [`AppState::start_round`], then ticked for thirty seconds: the left Giants kill the right
-/// Rat and Giant, and a Necromancer raises both corpses as undead skeletal bodies, clustered
-/// round the middle. Nothing sets `undead` by hand; the raise comes from the sim's own brain.
-/// The raised bodies carry the Zombie brush at their corpse's radius, so the scene shows the
-/// sim's real raise, not a painted stand-in.
+/// bodies, and a Necromancer raises those corpses as undead skeletal bodies, clustered round the
+/// middle. Nothing sets `undead` by hand; the raise comes from the sim's own brain. The Rat and
+/// Boar keep their own brushes on the raise (`He(..., !0)`), the Giant takes the Zombie brush, and
+/// both carry the corpse's radius, so the scene shows the sim's real mapping, not a painted stand-in.
 pub fn scene_risen_beasts(s: &mut AppState) {
     crate::battle::hud::set_expanded(false);
     s.editor.team_battle = true;
@@ -954,6 +954,7 @@ pub fn scene_risen_beasts(s: &mut AppState) {
         (19, 430.0, 470.0, 320.0),
         (8, 100.0, 140.0, 660.0),
         (9, 610.0, 630.0, 300.0),
+        (8, 660.0, 690.0, 310.0),
         (19, 640.0, 660.0, 300.0),
         (21, 890.0, 910.0, 300.0),
     ] {

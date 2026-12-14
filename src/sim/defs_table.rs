@@ -56,6 +56,34 @@ pub fn hopper_for(name: &str) -> bool {
     name == "Slime"
 }
 
+/// Whether a corpse of this brush keeps its own body when a Necromancer raises it.
+///
+/// The bundle registers every risen type through `He(base, type, keep)` (`c3e6031.pretty.js:5129-5173`).
+/// Passing `!0` takes the `{...base, ...r}` arm, so the risen body keeps the corpse's own silhouette,
+/// kit and stats; omitting it takes the Zombie template arm (`...Ie.a`) with only the corpse's physical
+/// fields copied. The `!0` registrations are `:5741` Boar, `:5747` Slime, `:5751` Cavalry, `:5757`
+/// Frog, `:5761` Rat, `:5766` Ant, `:5767` SoldierAnt, `:5769` Ape, `:5771` ApeCavalry, `:5774`
+/// Alligator and `:5786` Cheetah. The template registrations are `:5740` Soldier, `:5742`
+/// Flamethrower, `:5743` Sniper, `:5744` Roman, `:5745` Grenadier, `:5746` Archer, `:5752` Knight,
+/// `:5756` Mage, `:5759` Giant, `:5782` Necromancer, `:5784` Ninja. Frog, ApeCavalry and Knight have
+/// no brush in this port; they stay in the table so the mapping is complete.
+pub fn keeps_body_on_raise(name: &str) -> bool {
+    matches!(
+        name,
+        "Boar"
+            | "Slime"
+            | "Cavalry"
+            | "Frog"
+            | "Rat"
+            | "Ant"
+            | "SoldierAnt"
+            | "Ape"
+            | "ApeCavalry"
+            | "Alligator"
+            | "Cheetah"
+    )
+}
+
 static RAW: &str = include_str!("../../assets/data/unit-stats.json");
 
 /// Extracted hill body (`module527.txt:405-424`): radius `G = 7`, `maxHp z = 150`,

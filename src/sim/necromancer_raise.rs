@@ -4,6 +4,7 @@
 //! reservation `H` (`:18635-18649`) and the raise loop (`:18413-18478`).
 
 use super::super::defs::{UNIT_DEFS, index_of};
+use super::super::defs_table::keeps_body_on_raise;
 use super::super::world::{UnitKind, World, mk_unit};
 use super::{
     MAX_RISEN_RADIUS, RAISE_COOLDOWN, RAISE_RADIUS, RAISING, RESERVE, SHOCK_BASE, SHOCK_MAX,
@@ -89,6 +90,13 @@ pub fn nearest_corpse(w: &World, i: usize) -> Option<usize> {
 
 /// The raise itself (`c3:18373-18470`): every raiseable body within
 /// [`RAISE_RADIUS`] of the target rises, then morale takes the shock.
+///
+/// The bundle's `He(base, type, keep)` (`c3:5129-5173`) has two arms. Keeping kinds take
+/// `{...base, ...r}` (`:5148-5158`), so the risen body is the corpse's own def with `undead`,
+/// `risenFrom` and the Undead faction; template kinds take `...Ie.a` (`:5159-5172`), so only
+/// the corpse's physical fields and radius survive. Both carry the corpse's radius and the
+/// skeleton bit (`:18439`). `risenFrom` is a lookup key, not a stat source: `He` never reads a
+/// field through it (`:10538`, `:7446`, `:7805`, `:8578`, `:18307`).
 pub(super) fn raise(w: &mut World, i: usize, slot: usize) {
     let at = w.units[slot].pos;
     let n = w.units.len();
@@ -100,23 +108,40 @@ pub(super) fn raise(w: &mut World, i: usize, slot: usize) {
         if !raiseable(w, b) || dist(w.units[b].pos, at) > RAISE_RADIUS {
             continue;
         }
-        let (pos, facing, size) = {
+        let (pos, facing, size, base_def, base_hp) = {
             let src = &w.units[b];
-            (src.pos, src.facing, src.radius.min(MAX_RISEN_RADIUS))
+            (
+                src.pos,
+                src.facing,
+                src.radius.min(MAX_RISEN_RADIUS),
+                src.def,
+                src.max_hp,
+            )
         };
-        let mut z = mk_unit(0, team, z_def, pos);
+        let keeps_body = keeps_body_on_raise(&UNIT_DEFS[base_def].name);
+        let def = if keeps_body { base_def } else { z_def };
+        let mut z = mk_unit(0, team, def, pos);
         z.id = w.units.len() as u32;
         // Extracted `u.skeleton[f] = 1` (`c3e6031.pretty.js:18439`): a raised
         // body is a skeleton, whatever brush it was.
         z.skeleton = true;
+        // Both arms set `look.undead = true` (`:5134`), not only the template arm.
+        z.undead = true;
+        z.risen_from = Some(base_def);
         z.facing = if facing > 0.0 {
             0.0
         } else {
             std::f32::consts::PI
         };
-        let area = (size / UNIT_DEFS[z_def].radius).det_powi(2);
+        // The keeping arm is `{...base}` (`:5150`): the corpse's hp stays its own.
+        // The template arm scales the Zombie template's hp by the corpse's radius (`:5168`).
+        let area = (size / UNIT_DEFS[def].radius).det_powi(2);
         z.radius = size;
-        z.max_hp = UNIT_DEFS[z_def].hp * area;
+        z.max_hp = if keeps_body {
+            base_hp
+        } else {
+            UNIT_DEFS[def].hp * area
+        };
         z.hp = z.max_hp;
         z.cohort = cohort;
         w.units.push(z);
