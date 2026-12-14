@@ -42,6 +42,7 @@ fn app_spec() -> AppSpec<app::AppState> {
             ("palette-animals", demo::scene_palette_animals),
             ("palette-mythical", demo::scene_palette_mythical),
             ("palette-terrain", demo::scene_palette_terrain),
+            ("risen-beasts", demo::scene_risen_beasts),
         ],
         // Luckiest Guy for the wordmark, title and result banner; Roboto for body text
         // (`ui::theme::DISPLAY`).
@@ -192,6 +193,19 @@ mod cli_args_tests {
     fn snap_state_two_token_form_folds() {
         let out = normalize_args(&["--snap-state".into(), "kit-field".into()]).unwrap();
         assert_eq!(out, vec!["--snap-state=kit-field".to_string()]);
+    }
+
+    #[test]
+    fn every_snap_state_name_is_registered_as_a_rune_scene() {
+        // `--snap-state` is translated to Rune's `--scene`, which reads this second table. A new
+        // SNAP_STATE_TABLE entry without a line here parses but cannot be captured.
+        let scenes = super::app_spec().scenes;
+        for (name, _) in battle_draw::demo::SnapState::valid_names() {
+            assert!(
+                scenes.iter().any(|(scene, _)| *scene == *name),
+                "{name} is in SNAP_STATE_TABLE but not in AppSpec.scenes"
+            );
+        }
     }
 
     #[test]

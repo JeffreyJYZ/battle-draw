@@ -335,6 +335,7 @@ pub enum SnapState {
     PaletteAnimals,
     PaletteMythical,
     PaletteTerrain,
+    RisenBeasts,
 }
 
 /// The single source of truth for `--snap-state`: name and state in one table, so
@@ -366,6 +367,7 @@ pub const SNAP_STATE_TABLE: &[(&str, SnapState)] = &[
     ("palette-animals", SnapState::PaletteAnimals),
     ("palette-mythical", SnapState::PaletteMythical),
     ("palette-terrain", SnapState::PaletteTerrain),
+    ("risen-beasts", SnapState::RisenBeasts),
 ];
 
 impl SnapState {
@@ -559,6 +561,11 @@ pub fn snap_state(state: SnapState) -> AppState {
         SnapState::PaletteTerrain => {
             let mut s = AppState::headless();
             scene_palette_terrain(&mut s);
+            s
+        }
+        SnapState::RisenBeasts => {
+            let mut s = AppState::headless();
+            scene_risen_beasts(&mut s);
             s
         }
     }
@@ -920,6 +927,42 @@ pub fn scene_kit_field(s: &mut AppState) {
     // gap in three and is brawling at the midline by then, weapons buried in the pile.
     if let Some(b) = s.battle.as_mut() {
         for _ in 0..2 * 60 {
+            if b.done {
+                break;
+            }
+            b.tick(1.0 / 60.0);
+            s.ticks += 1;
+        }
+    }
+    s.paused = true;
+}
+
+/// Necromancers on both sides, a Rat and a Giant on the right, Giants on the left, and a live
+/// Boar lane along the bottom edge for comparison. A held team round is released with
+/// [`AppState::start_round`], then ticked for thirty seconds: the left Giants kill the right
+/// Rat and Giant, and a Necromancer raises both corpses as undead skeletal bodies, clustered
+/// round the middle. Nothing sets `undead` by hand; the raise comes from the sim's own brain.
+/// The raised bodies carry the Zombie brush at their corpse's radius, so the scene shows the
+/// sim's real raise, not a painted stand-in.
+pub fn scene_risen_beasts(s: &mut AppState) {
+    crate::battle::hud::set_expanded(false);
+    s.editor.team_battle = true;
+    for (brush, x0, x1, y) in [
+        (21u32, 280.0f32, 320.0f32, 300.0f32),
+        (19, 430.0, 470.0, 280.0),
+        (19, 430.0, 470.0, 300.0),
+        (19, 430.0, 470.0, 320.0),
+        (8, 100.0, 140.0, 660.0),
+        (9, 610.0, 630.0, 300.0),
+        (19, 640.0, 660.0, 300.0),
+        (21, 890.0, 910.0, 300.0),
+    ] {
+        s.editor.drawing.strokes.push(app::stroke(brush, x0, x1, y));
+    }
+    s.start_battle();
+    s.start_round();
+    if let Some(b) = s.battle.as_mut() {
+        for _ in 0..30 * 60 {
             if b.done {
                 break;
             }
