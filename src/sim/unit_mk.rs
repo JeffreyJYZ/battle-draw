@@ -53,6 +53,8 @@ pub fn mk_unit(id: u32, team: u8, def: usize, pos: Vec2) -> Unit {
         forage_timer: 0.0,
         cohort: -1,
         kind: kind_of(&d.name),
+        undead: d.name == "Zombie",
+        risen_from: None,
         death_dropped: false,
         plague: 0.0,
         plague_at: 0.0,

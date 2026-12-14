@@ -144,29 +144,20 @@ fn a_skeleton_keeps_its_socket_and_pinprick() {
 }
 
 #[test]
-fn every_undead_unit_uses_the_zombie_brush_so_no_beast_face_is_reachable() {
-    // The sim's raise builds a Zombie def for every corpse (`sim/necromancer_raise.rs:107`), so
-    // no scene publishes an undead unit drawn by a beast's own face. The bundle keeps animal
-    // bodies on the raise (`He(..., !0)`, `c3e6031.pretty.js:5741`), which is the real parity
-    // defect. This test states what our scenes actually prove, not the old false premise.
-    let zombie = crate::sim::defs::index_of("Zombie") as u32;
-    let mut undead = 0usize;
-    for (name, _) in crate::demo::SnapState::valid_names() {
-        let s = crate::demo::snap_state_from_str(name).unwrap_or_else(|| panic!("no scene {name}"));
-        let Some(b) = s.battle.as_ref() else { continue };
-        let mut snap = crate::sim::snapshot::Snapshot::default();
-        snap.rebuild(&b.world);
-        for (u, m) in snap.units.iter().zip(snap.motion.iter()) {
-            if !m.undead {
-                continue;
-            }
-            undead += 1;
-            assert_eq!(
-                u.brush.0, zombie,
-                "{name}: undead unit carries brush {}, not the Zombie brush",
-                u.brush.0
-            );
-        }
-    }
-    assert!(undead > 0, "no scene published an undead unit to check");
+fn a_scene_raised_beast_keeps_its_own_brush_and_undead_flag() {
+    // The risen-beasts scene ticks the sim's own brain. The Rat is a keeping kind, so its corpse
+    // must come back as a Rat brush with the undead and skeleton bits; the old test asserted the
+    // opposite, that every undead body carried the Zombie brush.
+    let s = crate::demo::snap_state(crate::demo::SnapState::RisenBeasts);
+    let b = s.battle.as_ref().expect("the risen scene has no battle");
+    let mut snap = crate::sim::snapshot::Snapshot::default();
+    snap.rebuild(&b.world);
+    let rat = crate::sim::defs::index_of("Rat") as u32;
+    assert!(
+        snap.units
+            .iter()
+            .zip(snap.motion.iter())
+            .any(|(u, m)| m.undead && m.skeleton && u.brush.0 == rat),
+        "the scene raised no beast that kept its body"
+    );
 }
