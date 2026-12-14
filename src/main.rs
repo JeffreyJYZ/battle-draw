@@ -56,8 +56,64 @@ fn app_spec() -> AppSpec<app::AppState> {
     }
 }
 
+/// Normalise the command line before Rune sees it. Two rules:
+///   * a flag where a value is expected is refused (never silently taken as a path);
+///   * the two-token `--snap-state NAME` form is folded into `--snap-state=NAME`,
+///     which is the only form the rest of this binary recognises.
+/// Returns `Err(message)` on a refusal; the caller prints it and exits non-zero.
+pub fn normalize_args(args: &[String]) -> Result<Vec<String>, String> {
+    let mut out = Vec::with_capacity(args.len());
+    let mut i = 0;
+    while i < args.len() {
+        let a = args[i].clone();
+        if a == "--snap" {
+            let tok = args
+                .get(i + 1)
+                .ok_or_else(|| "battle-draw: --snap requires an output path".to_string())?;
+            if tok.starts_with('-') {
+                return Err(format!(
+                    "battle-draw: --snap expected an output path, got flag `{}`",
+                    tok
+                ));
+            }
+            out.push(a);
+            out.push(tok.clone());
+            i += 2;
+        } else if a == "--snap-state" {
+            let tok = args
+                .get(i + 1)
+                .ok_or_else(|| "battle-draw: --snap-state requires a state name".to_string())?;
+            if tok.starts_with('-') {
+                return Err(format!(
+                    "battle-draw: --snap-state expected a state name, got flag `{}`",
+                    tok
+                ));
+            }
+            out.push(format!("--snap-state={}", tok));
+            i += 2;
+        } else if let Some(rest) = a.strip_prefix("--snap-state=") {
+            if rest.is_empty() {
+                return Err("battle-draw: --snap-state requires a state name".to_string());
+            }
+            out.push(a);
+            i += 1;
+        } else {
+            out.push(a);
+            i += 1;
+        }
+    }
+    Ok(out)
+}
+
 fn main() {
-    let args: Vec<String> = std::env::args().skip(1).collect();
+    let raw_args: Vec<String> = std::env::args().skip(1).collect();
+    let args = match normalize_args(&raw_args) {
+        Ok(a) => a,
+        Err(msg) => {
+            eprintln!("{}", msg);
+            std::process::exit(1);
+        }
+    };
     let launch = demo::Launch::parse(args.clone());
     match launch {
         demo::Launch::Demo => std::process::exit(demo::run()),
@@ -113,6 +169,68 @@ fn main() {
             app.init(move || state).run();
         }
         None => app.run(),
+    }
+}
+
+#[cfg(test)]
+mod cli_args_tests {
+    use super::normalize_args;
+
+    #[test]
+    fn snap_refuses_a_flag_valued_path() {
+        let err = normalize_args(&["--snap".into(), "--size".into()]).unwrap_err();
+        assert!(err.contains("--snap"), "{err}");
+        assert!(err.contains("--size"), "{err}");
+    }
+
+    #[test]
+    fn snap_refuses_a_missing_path() {
+        assert!(normalize_args(&["--snap".into()]).is_err());
+    }
+
+    #[test]
+    fn snap_state_two_token_form_folds() {
+        let out = normalize_args(&["--snap-state".into(), "kit-field".into()]).unwrap();
+        assert_eq!(out, vec!["--snap-state=kit-field".to_string()]);
+    }
+
+    #[test]
+    fn snap_state_refuses_a_missing_value() {
+        assert!(normalize_args(&["--snap-state".into()]).is_err());
+    }
+
+    #[test]
+    fn snap_state_refuses_a_flag_valued_name() {
+        let err = normalize_args(&["--snap-state".into(), "--size".into()]).unwrap_err();
+        assert!(err.contains("--snap-state"), "{err}");
+        assert!(err.contains("--size"), "{err}");
+    }
+
+    #[test]
+    fn snap_state_empty_value_refused() {
+        assert!(normalize_args(&["--snap-state=".into()]).is_err());
+    }
+
+    #[test]
+    fn valid_args_pass_through() {
+        let out = normalize_args(&[
+            "--snap".into(),
+            "out.png".into(),
+            "--size".into(),
+            "1024x640".into(),
+            "--snap-state=kit-field".into(),
+        ])
+        .unwrap();
+        assert_eq!(
+            out,
+            vec![
+                "--snap".to_string(),
+                "out.png".to_string(),
+                "--size".to_string(),
+                "1024x640".to_string(),
+                "--snap-state=kit-field".to_string(),
+            ]
+        );
     }
 }
 
