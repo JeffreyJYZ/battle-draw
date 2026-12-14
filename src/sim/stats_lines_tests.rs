@@ -20,14 +20,30 @@ fn battle() -> Battle {
 }
 
 #[test]
-fn the_counters_start_at_zero() {
-    let b = battle();
-    assert_eq!(b.world.stats.shots, 0);
-    assert_eq!(b.world.stats.hits, 0);
-    assert_eq!(b.world.stats.impacts, 0);
-    assert_eq!(b.world.stats.infections, 0);
-    assert_eq!(b.world.stats.turned, 0);
-    assert_eq!(b.world.stats.ignitions, 0);
+fn an_infection_increments_only_the_matching_counter() {
+    use super::plague;
+    use super::world::World;
+    let mut w = World::new(1280.0, 720.0, 11);
+    let i = {
+        let def = crate::sim::defs::index_of("Soldier");
+        let u = crate::sim::world::mk_unit(
+            w.units.len() as u32,
+            0,
+            def,
+            crate::types::Vec2 { x: 100.0, y: 100.0 },
+        );
+        w.units.push(u);
+        w.units.len() - 1
+    };
+    let before_infections = w.stats.infections;
+    let before_shots = w.stats.shots;
+    assert!(plague::infect(&mut w, i), "the soldier is infectable");
+    assert_eq!(
+        w.stats.infections,
+        before_infections + 1,
+        "infection counted"
+    );
+    assert_eq!(w.stats.shots, before_shots, "shots untouched");
 }
 
 #[test]
