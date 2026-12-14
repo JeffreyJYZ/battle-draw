@@ -21,8 +21,8 @@ pub(super) fn layer<'a>(row: &'a Row, tag: &str) -> &'a RowLayer {
 
 /// (brush, layer tag, a point only that part covers)
 const PROBES: &[(&str, &str, [f32; 2])] = &[
-    ("Grenadier", "bomb", [1.1, -0.795]),
-    ("Grenadier", "bomb.fuse", [1.07, -1.345]),
+    ("Grenadier", "bomb", [1.0, -0.3]),
+    ("Grenadier", "bomb.fuse", [0.95, -0.7]),
     ("Ninja", "katana.blade", [1.7, -1.87]),
     ("Mage", "staff", [0.97, -2.2]),
     ("Mage", "staff.orb", [1.029, -2.6812]),

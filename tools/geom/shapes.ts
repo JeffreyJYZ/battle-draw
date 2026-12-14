@@ -228,10 +228,12 @@ export const SHAPES: Shape[] = [
         add(HELMET, "helmet"),
         add(HELMET_BRIM, "helmet.brim"),
         add(BANDOLIER, "bandolier"),
-        arm([0.25, -1.0], [0.92, -0.55]), // hand under the bomb
-        // `beanWeapon` shape 8 at rest: `sdCircle(h-(0.25,0),0.38)` and its fuse segment, in `h = g-HAND`.
-        add(C([0.8, -0.795], 0.55), "bomb"),
-        add(T([0.93, -1.095], [1.07, -1.345], 0.06, 0.06), "bomb.fuse"),
+        arm([0.25, -1.0], [0.95, -0.3]), // hand under the bomb, now at hand height
+        // `beanWeapon` shape 8, moved to hand height: a circle at HAND+(0.45,0.5) r 0.5 with a lit
+        // fuse; the animated spark star moves with time and is not geometry. Size is not the lever
+        // (see docs/reports/2026-12-14-scale-at-1x.md); placement is.
+        add(C([1.0, -0.3], 0.5), "bomb"),
+        add(T([0.87, -0.6], [1.02, -0.85], 0.06, 0.06), "bomb.fuse"),
       ],
       "bean+grenadier",
     ),

@@ -11,11 +11,11 @@ Status: **match** behaviour agrees; **differs** present but divergent; **missing
 | Status | Count |
 |---|---|
 | match | 90 |
-| differs | 25 |
+| differs | 26 |
 | missing | 1 |
 | invented | 6 |
 
-122 rows. Of the 26 differs or missing rows, the buckets are: accepted divergence 11, accepted by the feature-complete rule 11, deliberate additions 4, open 0 (section 3).
+123 rows. Of the 27 differs or missing rows, the buckets are: accepted divergence 15, accepted by the rule 8, deliberate additions 4, open 0 (section 3).
 
 ## 2. Feature parity
 
@@ -143,6 +143,7 @@ Status: **match** behaviour agrees; **differs** present but divergent; **missing
 | 117 | Rifle forearm | differs | `tools/geom/layers.ts` | none (weapons pivot at a hand node inside the bean, no arm) | deliberate: at our unit scale a gun with no limb reads as a stick on a head, so a forearm folds into the body layer; the weapon's own bounds are unchanged |
 | 118 | Katana blade and guard weight | differs | `tools/geom/shapes.ts`, `ui/chip/terrain*` n/a | steel core 0.60 px, guard 3.37 px across | deliberate: the reference's blade is under a pixel at unit radius, so ours holds 0.075 half-width to the tip wedge (1.60 px painted) and the guard is 4.40 px, for a 3.1 px margin over the blade |
 | 119 | Joined standing boots | differs | `tools/geom/layers.ts` | boots kiss the body and float beside it at stride extremes | deliberate: floating boots read as debris at our unit scale, so a leg taper runs inside each standing bean's foot layer; the prone boots are separate |
+| 120 | Forearm is body-coloured | differs | `tools/geom/shapes.ts:94`, `tools/geom/layers.ts` | the reference rigs no arm at all | accepted: a shade of its own needs an accent entry, and an accent splits the arm into a layer of its own — the Roman already holds `MAX_LAYERS` 15 and 23 ops (`visuals/catalogue.rs:19`), so shading it broke eight budget tests. The arm therefore stays the body's colour, and at 1280 it reads as a nub rather than a limb |
 
 ## 3. Buckets for the differs and missing rows
 
@@ -168,9 +169,14 @@ Status: **match** behaviour agrees; **differs** present but divergent; **missing
 | 117 | differs | deliberate addition | a forearm under every held weapon, because a gun with no limb reads as a stick attached to a head at unit scale |
 | 118 | differs | deliberate addition | a katana blade and guard heavier than the reference's, whose steel core is under a pixel at the size the game is played |
 | 119 | differs | deliberate addition | standing boots joined to the body, because the reference's float at stride extremes and read as debris here |
+| 120 | differs | accepted divergence | the forearm keeps the body's colour, because a shade of its own would cost a layer the bean budget does not have |
 | 110 | differs | accepted divergence | Dragon horns exist only in the site's hand-drawn chip icon, which this repo may not ship |
 | 111 | differs | accepted divergence | the Snake's raised neck is strike-pose renderer behaviour this port does not model |
 | 112 | differs | accepted divergence | the Barrel's hazard diamond is chip art; the field barrel carries none in the reference either |
+| 80b | differs | accepted divergence | every preset is peak-normalised, so the timbre is ours from the transcribed branch rather than the site's unshippable mp3s |
+| 80c | differs | accepted divergence | the device layer picks the rate and format the hardware offers and resamples into it; the reference has no device negotiation to copy |
+| 91 | differs | accepted divergence | a native window needs its titlebar controls where a web page has none |
+| 101 | differs | accepted divergence | the editor's terrain preview follows the field's stroke-width rule rather than the chip art it cannot host |
 
 **Open: none** - the open list is empty.
 
