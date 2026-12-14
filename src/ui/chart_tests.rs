@@ -148,6 +148,18 @@ fn the_value_to_pixel_mapping_is_linear() {
 }
 
 #[test]
+fn a_thirteen_second_series_prints_the_bundle_rounded_ticks() {
+    // Bundle `Lt()` (`c3e6031.pretty.js:9984-9992`): time ticks every
+    // `Rt(13, 6)` = 2.5 s, and each label is `ct(t)` = `Math.round(t) + "s"`.
+    // So 2.5 -> "3s", 7.5 -> "8s", 12.5 -> "13s": the ragged spacing is the
+    // reference's own, not a rounding bug of ours.
+    let s = vec![(0.0, 1, 1), (13.0, 1, 1)];
+    let l = lay(&s, 560.0).unwrap();
+    let labels: Vec<&str> = l.ticks.iter().map(|t| t.label.as_str()).collect();
+    assert_eq!(labels, vec!["0s", "3s", "5s", "8s", "10s", "13s"]);
+}
+
+#[test]
 fn the_hover_shape_paints_a_cross_and_two_dots() {
     let l = lay(&series(), 560.0).unwrap();
     let h = hover_at(&series(), &l, l.x_at(0.5)).unwrap();
