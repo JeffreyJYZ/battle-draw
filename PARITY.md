@@ -10,12 +10,12 @@ Status: **match** behaviour agrees; **differs** present but divergent; **missing
 
 | Status | Count |
 |---|---|
-| match | 91 |
-| differs | 25 |
+| match | 92 |
+| differs | 24 |
 | missing | 1 |
 | invented | 6 |
 
-123 rows. Of the 26 differs or missing rows, the buckets are: accepted divergence 13, accepted by the rule 8, deliberate additions 5, open 0 (section 3).
+123 rows. Of the 25 differs or missing rows, the buckets are: accepted divergence 12, accepted by the rule 8, deliberate additions 5, open 0 (section 3).
 
 ## 2. Feature parity
 
@@ -133,7 +133,7 @@ Status: **match** behaviour agrees; **differs** present but divergent; **missing
 | 107 | Result team row counts pushed to the right edge | match | `ui/result_teams.rs:132-137` | `1b` module 2201 CSS `.report-unit-counts{margin-left:auto}` | the counts span carries `margin-left:auto` (CSS) and the row is a flex row with `gap:8`, so `from → to` sits at the panel's right edge; the same rule applies to the `.report-unit-counts b` tabular figures |
 | 108 | Result team row draws the unit's icon before the name | match | `ui/result_teams.rs:99-121` | `1b` module 2201 CSS `.report-unit .unit-icon{flex:none;height:22px;margin:-2px -4px;width:28px}` and render `Et.h(brush, Et.a)` in a `28x22` slot | a 28x22 slot with -4/-2 px margins holds a 20x20 canvas painted via `chip::sprite_shape`; the slot is empty for the Total row (brush == u32::MAX), matching the reference's empty span |
 | 109 | Editor Start pill | differs | `editor/chrome.rs:32-74` | none on the drawing screen (the reference reaches the fight by Enter) | deliberate: a drawing with units always shows a red START above the palette, because a player who was never told the key had no visible way to begin. The pill reuses the battle's `START_W/H/BOTTOM` and calls `start_battle`, so both screens share one control shape |
-| 110 | Dragon horns | differs | `visuals/geo_shapes.rs`, `tools/geom/shapes.ts:473` | none (the reference shader has no horn SDF either) | accepted: the horns exist only in the site's hand-drawn chip icon, which this repo may not ship, so the rest silhouette has none |
+| 110 | Dragon horns | match | `tools/geom/shapes.ts:552` | `c3e6031.pretty.js:22213` — `// The head: a long horned skull, its jaw hinged under it, gaping.` then `skull = smin(sdEllipse(h - vec2(0.12, -0.04), vec2(0.32, 0.24)), sdTaper(h, vec2(0.2, -0.02), vec2(0.82, 0.05), 0.2, 0.11), 0.1)` | the "horns" are the skull's own snout taper, not a separate part: the bundle composes exactly one skull from an ellipse and a taper with no horn op, and ours is the same single `smin` (`S(0.1, E([1.6,-2.4],[0.32,0.24]), T([1.6,-2.4],[2.1,-2.35],0.2,0.11))`). A chip icon with separate horns is the only difference, and this repo may not ship that art |
 | 111 | Snake neck posture | match | `tools/geom/shapes.ts:451-461`, `tools/geom/poses.ts:114-124`, `src/visuals/tests/snake_neck.rs` | snake head block (`SNAKE_HEAD_AT = vec2(-1.5, 0.0)`, `hq = (q - SNAKE_HEAD_AT) / SNAKE_HEAD_SCALE`) | the bundle draws the head at a fixed anchor with no `pose.y` term on its position, bend or scale, and its only strike change is the jaw agape (`if (v_pose.y > 0.02)` opens the skull at `SNAKE_HINGE`); the port does exactly that through the `agape` pose, and `snake_neck.rs` pins the painted extents — rest y `[-0.5571, 0.5592]`, strike `[-0.5085, 0.5666]`, the lower edge rising 0.0486 from the opened jaw with the upper edge unchanged. A raised S-neck exists only in the site's hand-drawn chip icon, which is row 110's icon divergence |
 | 112 | Barrel hazard diamond in the chip | differs | `ui/chip/terrain_props.rs:55-57` | the site's chip icon draws it; the field barrel has none | deliberate: a terrain chip is an icon of the object, so it draws the plate its icon draws, while the field barrel stays without it exactly as the reference's field does |
 | 113 | Brush-size stepper | invented | `ui/pills_stepper.rs`, `ui/pills.rs` | none (the reference resizes by scroll only) | deliberate: a player could not see the brush size or set it without a wheel, so the corner shows the painted diameter, a proportional dot and −/+ that call the wheel's own size path |
@@ -170,7 +170,6 @@ Status: **match** behaviour agrees; **differs** present but divergent; **missing
 | 118 | differs | deliberate addition | bundle beanWeapon shape 46 paints the blade at a constant 0.075-radii half-width (c3e6031.pretty.js:22213, `sdSegment(b, vec2(0.14, 0.0), vec2(1.85, 0.0)) - 0.075`, STEEL inked 0.05) = 0.647 px steel core at a Ninja's 8.63 px radius, and the guard as `sdEllipse(w - vec2(0.1, 0.0), vec2(0.06, 0.2))` = 0.4 radii (3.452 px) across the blade; neither term is pose- or scale-driven. Ours paints a 0.12-radii half-width blade (loop 2.00-2.04 px, painted 2.35-2.38 px) and a 0.52-radii guard (painted 5.32 px), deliberately heavier so the sword reads at 1280x720; the divergence stands, now with checkable numbers |
 | 119 | differs | deliberate addition | standing boots joined to the body, because the reference's float at stride extremes and read as debris here |
 | 120 | differs | deliberate addition | an arm the reference never rigs, shaded and rimmed so a rifle is carried rather than floating; Roman and Ninja keep the body-coloured arm at the layer cap |
-| 110 | differs | accepted divergence | Dragon horns exist only in the site's hand-drawn chip icon, which this repo may not ship |
 | 112 | differs | accepted divergence | the Barrel's hazard diamond is chip art; the field barrel carries none in the reference either |
 | 80b | differs | accepted divergence | every preset is peak-normalised, so the timbre is ours from the transcribed branch rather than the site's unshippable mp3s |
 | 80c | differs | accepted divergence | the device layer picks the rate and format the hardware offers and resamples into it; the reference has no device negotiation to copy |
