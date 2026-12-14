@@ -65,26 +65,33 @@ fn main() {
         _ => {}
     }
     // Translate `--snap-state=NAME` into Rune's `--scene NAME` so the headless
-    // capture renders the requested state.
+    // capture renders the requested state. An unrecognised name (empty, wrong case
+    // or wrong punctuation included) is refused here, before any window opens.
     let snap_state = args.iter().find_map(|a| {
         a.strip_prefix("--snap-state=")
             .or_else(|| a.strip_prefix("--snap-state "))
     });
-    if let Some(name) = snap_state
-        && demo::SnapState::from_str(name).is_some()
-    {
-        let mut new_args: Vec<String> = args
-            .iter()
-            .filter(|a| !a.starts_with("--snap-state"))
-            .cloned()
-            .collect();
-        new_args.push("--scene".to_string());
-        new_args.push(name.to_string());
-        let status = std::process::Command::new(std::env::current_exe().unwrap())
-            .args(&new_args)
-            .status()
-            .expect("failed to relaunch for snap state");
-        std::process::exit(status.code().unwrap_or(1));
+    if let Some(name) = snap_state {
+        match demo::SnapState::parse_result(name) {
+            Ok(_) => {
+                let mut new_args: Vec<String> = args
+                    .iter()
+                    .filter(|a| !a.starts_with("--snap-state"))
+                    .cloned()
+                    .collect();
+                new_args.push("--scene".to_string());
+                new_args.push(name.to_string());
+                let status = std::process::Command::new(std::env::current_exe().unwrap())
+                    .args(&new_args)
+                    .status()
+                    .expect("failed to relaunch for snap state");
+                std::process::exit(status.code().unwrap_or(1));
+            }
+            Err(msg) => {
+                eprintln!("{msg}");
+                std::process::exit(1);
+            }
+        }
     }
     let app = App::new(app_spec())
         // Record Rune's drawn-instance count for the `#stats` block's `draw` line
