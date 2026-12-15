@@ -56,6 +56,8 @@ mod parts;
 mod raise_body_tests;
 #[path = "rifle_arm.rs"]
 mod rifle_arm;
+#[path = "risen_arms.rs"]
+mod risen_arms;
 #[path = "risen_eyes.rs"]
 mod risen_eyes;
 #[path = "skeleton.rs"]
