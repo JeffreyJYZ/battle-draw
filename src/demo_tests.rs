@@ -35,6 +35,44 @@ fn the_risen_beasts_scene_publishes_an_undead_beast_and_giant() {
     );
 }
 
+/// The result card's risen row is photographed from a real, ticked round: the scene
+/// runs the risen-beasts field to a winner, so the report the card builds must carry a
+/// `Skeleton Boar` row, and the risen animal must still be standing at the finish.
+#[test]
+fn the_skeleton_boar_scene_reaches_a_result_with_a_risen_boar_row() {
+    assert_eq!(
+        SnapState::from_str("skeleton-boar"),
+        Some(SnapState::SkeletonBoar)
+    );
+    let s = snap_state(SnapState::SkeletonBoar);
+    assert_eq!(s.screen, Screen::Result, "the round never reached the card");
+    assert!(s.outcome.is_some(), "no outcome for the card to show");
+    let b = s.battle.as_ref().expect("no battle behind the result");
+    let boar = crate::sim::defs::index_of("Boar");
+    assert!(
+        b.world
+            .units
+            .iter()
+            .any(|u| { u.alive && u.undead && u.skeleton && u.risen_from == Some(boar) }),
+        "no risen Boar survived to the finished round"
+    );
+
+    let report = crate::ui::result::Report::from_battle(b);
+    let team = report
+        .teams
+        .iter()
+        .find(|t| t.units().iter().any(|u| u.name.as_ref() == "Skeleton Boar"))
+        .expect("no team has a Skeleton Boar row");
+    let names: Vec<&str> = team.units().iter().map(|u| u.name.as_ref()).collect();
+    if let Some(live) = names.iter().position(|n| *n == "Boar") {
+        let risen = names.iter().position(|n| *n == "Skeleton Boar").unwrap();
+        assert!(
+            live < risen,
+            "risen Boar sorted before the live one: {names:?}"
+        );
+    }
+}
+
 #[test]
 fn the_result_layout_gate_really_fails_an_unfinished_battle() {
     // An editor/empty state has no result screen, so the gate must refuse it.
