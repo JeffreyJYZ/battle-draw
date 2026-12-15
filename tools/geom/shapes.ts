@@ -312,22 +312,24 @@ export const SHAPES: Shape[] = [
         // Guard ellipse at w (0.1,0): the reference (0.06,0.2) is 0.4 radii across, in gunmetal.
         // At 1x chip and field its dark notch across the blade root still reads, so the old
         // (0.08,0.30) enlargement is dropped; see docs/reports/2026-12-15-katana-guard.md.
-        // Blade: constant half-width 0.075 from w 0.14 to the tip wedge at 1.85 (the reference SDF),
-        // curved by `0.07*x^2/3` in w.y and carried as two segments; the old taper to 0.055 at the
-        // joint was narrower than the reference and washed out past the body edge.
+        // Blade: constant half-width 0.09 from w 0.14 to the tip wedge at 1.85 (the reference SDF
+        // uses 0.075), curved by `0.07*x^2/3` in w.y and carried as two segments; the wedge base
+        // follows the blade to 0.09 so no shoulder appears at the joint. The old taper to 0.055
+        // washed out past the body edge; 0.09 was re-tested at chip and field 1x
+        // (`docs/reports/2026-12-15-katana-blade09.md`).
         add(T([0.1342, -0.5042], [0.5293, -0.8723], 0.095, 0.095), "katana.grip"),
         add(T([0.1561, -0.5247], [0.5147, -0.8586], 0.05, 0.05), "katana.guard"),
         add(
           { k: "rot", ang: -0.75, c: [0.5732, -0.9132], p: E([0.5732, -0.9132], [0.08, 0.20]) },
           "katana.guard",
         ),
-        add(T([0.6027, -0.9401], [1.7515, -1.9199], 0.10, 0.10), "katana.blade"),
-        add(T([1.7515, -1.9199], [1.9081, -2.0476], 0.12, 0.012), "katana.blade"),
+        add(T([0.6027, -0.9401], [1.7515, -1.9199], 0.09, 0.09), "katana.blade"),
+        add(T([1.7515, -1.9199], [1.9081, -2.0476], 0.09, 0.012), "katana.blade"),
       ],
       "bean+ninja",
     ),
     name: "Ninja",
-    note: "The verdict says no hat branch for shape 7; that is wrong. SHAPE_46 (ninja) has HAT_46: a headband `max(sdEllipse(g-BODY_C, BODY_R), abs(g.y+2.02+0.06*g.x)-0.12)` plus two tapered tails and a knot at (-0.86,-2.0) r 0.14. The mask is SHAPE_46's own `sdBox(face-(0.3,EYE_Y), (0.62,0.17))`, and the sash is beanBody shape 46 (`max(inner, abs(q.y-0.3)-0.11)`). The katana is beanWeapon shape 46 held low and forward at rest (-0.75 about the hand), its blade at 0.10 half-width (reference 0.075); the guard keeps the reference's 0.4 across radii (ellipse 0.08,0.20) and the grip darkened to the reference's *0.6 outer paint with its inner stripe riding the guard layer, all at MAX_LAYERS 15 (see docs/reports/2026-12-15-katana-guard.md).",
+    note: "The verdict says no hat branch for shape 7; that is wrong. SHAPE_46 (ninja) has HAT_46: a headband `max(sdEllipse(g-BODY_C, BODY_R), abs(g.y+2.02+0.06*g.x)-0.12)` plus two tapered tails and a knot at (-0.86,-2.0) r 0.14. The mask is SHAPE_46's own `sdBox(face-(0.3,EYE_Y), (0.62,0.17))`, and the sash is beanBody shape 46 (`max(inner, abs(q.y-0.3)-0.11)`). The katana is beanWeapon shape 46 held low and forward at rest (-0.75 about the hand), its blade at 0.09 half-width with the tip wedge base at 0.09 (reference 0.075); the guard keeps the reference's 0.4 across radii (ellipse 0.08,0.20) and the grip darkened to the reference's *0.6 outer paint with its inner stripe riding the guard layer, all at MAX_LAYERS 15 (see docs/reports/2026-12-15-katana-guard.md).",
   },
   {
     name: "Boar",

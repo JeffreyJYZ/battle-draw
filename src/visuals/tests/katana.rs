@@ -172,8 +172,8 @@ fn the_katana_painted_widths_are_pinned() {
     let painted_full = painted_px(blade, at_blade);
     let guard_px = painted_px(guard, GUARD_C);
     assert!(
-        (painted_full - 2.037).abs() < 0.05,
-        "painted full width {painted_full:.3} px, expected ~2.037"
+        (painted_full - 1.864).abs() < 0.05,
+        "painted full width {painted_full:.3} px, expected ~1.864"
     );
     assert!(
         (guard_px - 3.659).abs() < 0.05,
