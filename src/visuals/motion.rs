@@ -95,6 +95,13 @@ pub struct Motion {
     pub tree: u8,
     /// The Giant's pose progress, `more.z` (`:21856-21868`): hoist, throw, hurl, stomp.
     pub lift: f32,
+    /// The Giant's club wind-up, `v_pose.w` (`SnapMotion::giant_windup`): rest to overhead.
+    pub giant_windup: f32,
+    /// The Giant's attack pose, `v_pose.y` (`SnapMotion::giant_attack`): overhead to smash.
+    pub giant_attack: f32,
+    /// The body's own tint, the shader's `base` (`:22213`): the front arm that holds the
+    /// club is filled with it. The field publishes the unit's colour; a rest draw uses grey.
+    pub skin: (f32, f32, f32),
     /// The Dragon's leap pose, from `SnapMotion::dragon_*` (`:2035-2070`).
     pub dragon: super::dragon::DragonPose,
 }
@@ -121,6 +128,9 @@ impl Motion {
         squash: 1.0,
         tree: 0,
         lift: 0.0,
+        giant_windup: 0.0,
+        giant_attack: 0.0,
+        skin: (0.5, 0.5, 0.5),
         dragon: super::dragon::DragonPose::REST,
     };
     /// The raw meal fraction, clamped: the bundle's `eat = lift - 2.0` (`:22213`), which the

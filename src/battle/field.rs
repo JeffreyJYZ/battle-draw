@@ -178,6 +178,12 @@ pub fn shape(snap: &Snapshot, order: &[usize], w: f32, h: f32) -> Shape {
                 // The Giant's club bit and its hoist/throw progress (`v_more.w`, `v_more.z`).
                 tree: m.giant_tree,
                 lift: m.giant_lift,
+                // The Giant's two pose channels: `w` raises the club through the last 0.6 s
+                // of cooldown, `y` brings it down through the 0.6 s strike.
+                giant_windup: m.giant_windup,
+                giant_attack: m.giant_attack,
+                // The body tint the shader passes as `base`: the club's front arm fills with it.
+                skin: tint,
                 // The Dragon's leap pose, the five `at()` channels (`:2035-2070`): wings out and
                 // beating, jaws, tail sweep and head turn. Zero for every other brush.
                 dragon: visuals::DragonPose {

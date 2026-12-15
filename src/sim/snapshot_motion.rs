@@ -54,6 +54,13 @@ pub struct SnapMotion {
     /// hoisting, 1..2 the throw's follow-through, 2..3 eating, 3..4 stomping.
     /// 0 for every other brush and at rest.
     pub giant_lift: f32,
+    /// The Giant's club wind-up, `v_pose.w` (`c3e6031.pretty.js:24145-24153`): 0..1,
+    /// raised over the last 0.6 s of cooldown while engaging with no active attack.
+    /// 0 for every other brush and while attacking.
+    pub giant_windup: f32,
+    /// The Giant's attack pose, `v_pose.y` (`stance.attack`): 1 at the strike falling
+    /// to 0 over 0.6 s. The club's smash arc reads it; 0 for every other brush.
+    pub giant_attack: f32,
     /// The Dragon's leap pose, the extracted `at(t, i)` channels
     /// (`c3e6031.pretty.js:2035-2070`): wings out, flap, jaws, tail and head
     /// turn. All zero for every other brush and for a grounded Dragon.

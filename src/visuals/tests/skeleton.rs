@@ -71,8 +71,12 @@ fn a_living_unit_draws_no_cage() {
         Step::Left,
         Motion::REST,
     ));
+    // Re-recorded 2026-12-15: a living Giant's new plain wooden club is a four-loop
+    // brown fill, so the cage check is keyed to the grey body tint the cage itself uses.
     assert!(
-        live.iter().all(|(_, cs)| cs.len() < 4),
+        live.iter()
+            .filter(|(c, _)| same((c.r, c.g, c.b), (0.5, 0.5, 0.5)))
+            .all(|(_, cs)| cs.len() < 4),
         "a living Giant drew a multi-loop cage fill"
     );
     // The rim is only there for a skeleton: no ink fill has as many loops as the cage's ink.

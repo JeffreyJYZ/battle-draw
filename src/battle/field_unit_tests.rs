@@ -159,6 +159,38 @@ fn each_pose_changes_its_own_brush_but_not_another() {
 }
 
 #[test]
+fn both_giant_pose_channels_reach_the_paint_pass() {
+    // The field copies `SnapMotion` into `visuals::Motion`; a row the paint pass never read
+    // would draw the same ink for every wind-up and attack value.
+    let mut s = snap(vec![unit(19, 300.0, 19.0), unit(0, 700.0, 8.63)]);
+    s.motion = vec![
+        crate::sim::snapshot::SnapMotion {
+            giant_tree: 1,
+            ..crate::sim::snapshot::SnapMotion::default()
+        },
+        crate::sim::snapshot::SnapMotion::default(),
+    ];
+    let rest = all_points(&render(&s));
+    let mut raised = s.clone();
+    raised.motion[0].giant_windup = 1.0;
+    assert_ne!(
+        rest,
+        all_points(&render(&raised)),
+        "the wind-up row never reached the club"
+    );
+    let mut smashed = s.clone();
+    smashed.motion[0].giant_attack = 0.85;
+    assert_ne!(
+        rest,
+        all_points(&render(&smashed)),
+        "the attack row never reached the club"
+    );
+    // The neighbouring Soldier's row stays zero, so no channel leaks along the index.
+    assert_eq!(smashed.motion[1].giant_attack, 0.0);
+    assert_eq!(smashed.motion[1].giant_windup, 0.0);
+}
+
+#[test]
 fn depth_order_is_still_by_y() {
     let mut back = unit(0, 300.0, 8.63);
     back.pos.y = 200.0;
