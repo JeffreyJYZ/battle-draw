@@ -28,7 +28,7 @@ fn the_name_table_carries_every_reference_budget() {
 }
 
 /// `lightning-water` has its own row (`:7239-7243`): 0.2 / max 12 / priority 7 /
-/// jitter 0.15, over the Spell row its preset shares.
+/// jitter 0.15, over the Electric row its preset shares.
 #[test]
 fn lightning_water_carries_its_own_row() {
     let gate = &GATES[Id::LightningWater as usize];

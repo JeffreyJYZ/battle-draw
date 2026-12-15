@@ -6,6 +6,7 @@ use super::catalog::Event;
 use super::mixer::Mixer;
 use super::presets::Preset;
 use super::source::{Brush, Who};
+use super::voice::Voice;
 use super::*;
 
 /// Starts go in rank order, not arm order (`:8164-8177`, `:8214`): an Ape's
@@ -84,6 +85,36 @@ fn a_delayed_layer_starts_late_by_its_own_delay() {
     assert!(after[1].pos > 0.0, "the delayed layer never started");
 }
 
+/// `:7667-7669`: the peel splash at size 0.35 (`sim/terrain_peel.rs:28`) carries
+/// the bundle's `min(1, 0.4 + 0.6n)` gain and `R(n)` rate at construction, not
+/// the default 1/1 a direct arm used to leave. Every other single-voice arm
+/// with a size term is folded the same way (`:7485-7488`, `:7535`, `:7681-7690`).
+#[test]
+fn direct_arms_carry_their_gain_and_rate_at_construction() {
+    let peel = Event::Splash.route(Who::NONE, 0.35, 0.0, 0.0);
+    let layer = &peel.voices()[0];
+    assert_eq!(layer.voice, Some(Voice::Splash));
+    assert!((layer.gain - 0.61).abs() < 1e-6, "peel gain {}", layer.gain);
+    assert!((layer.rate - 1.25).abs() < 1e-6, "peel rate {}", layer.rate);
+
+    let cases = [
+        (Event::Split, 0.35, 1.0, 1.25),
+        (Event::Land, 0.35, 0.475, 1.25),
+        (Event::Flop, 0.35, 0.8, 1.0),
+        (Event::Explosion, 0.35, 0.675, 1.25),
+        (Event::Tongue, 0.35, 1.0, 1.25),
+        (Event::IceBreak, 0.35, 0.87, 1.25),
+        (Event::IceCrack, 0.35, 0.8, 1.1),
+        (Event::IceCrack, 2.0, 1.2, 0.9),
+    ];
+    for (event, size, gain, rate) in cases {
+        let route = event.route(Who::NONE, size, 0.0, 0.0);
+        let l = &route.voices()[0];
+        assert!((l.gain - gain).abs() < 1e-6, "{event:?} gain {}", l.gain);
+        assert!((l.rate - rate).abs() < 1e-6, "{event:?} rate {}", l.rate);
+    }
+}
+
 /// `burst` skips the full 8-per-frame cap (`:8221`) on `lightning-water` only
 /// (`:7242`): its Spell neighbours, `raise` and `teleport` included, do not.
 #[test]
@@ -94,11 +125,11 @@ fn only_the_burst_name_skips_a_full_frame_cap() {
     }
     assert_eq!(m.played(), FRAME_STARTS as u64);
     let before = m.played();
-    m.play_event(Event::Lightning, 1.0, 50.0, 100.0); // Spell: not burst
+    m.play_event(Event::Lightning, 1.0, 50.0, 100.0); // Electric: not burst
     assert_eq!(
         m.played(),
         before,
-        "a non-burst Spell leaked the preset's burst"
+        "a non-burst Electric leaked the preset's burst"
     );
     m.play_event(Event::Raise, 1.0, 50.0, 100.0); // Spell: not burst either
     assert_eq!(m.played(), before, "raise leaked the preset's burst");

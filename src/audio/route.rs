@@ -23,6 +23,7 @@ mod death;
 mod layer;
 mod shock;
 
+use self::layer::size_rate;
 pub(crate) use layer::Layer;
 
 /// The most voices one arm names in this port: a WaterShock names up to eight
@@ -139,7 +140,15 @@ impl Event {
     /// A case routed straight to a preset: no arm names a voice, so the event
     /// arm is the finest name identity the limiter can key it by.
     fn plays(self, preset: Preset) -> Route {
-        Route::list(&[Layer::of_event(self, preset)])
+        self.plays_with(preset, 1.0, 1.0)
+    }
+
+    /// The same direct arm with its `l(id, gain, rate, delay)` second and third
+    /// arguments folded in at construction (`c3e6031.pretty.js:7422-7438`). A
+    /// case routed straight to a preset has no named voice to carry them, so
+    /// leaving them at 1 loses the reference's size fold.
+    fn plays_with(self, preset: Preset, gain: f32, rate: f32) -> Route {
+        Route::list(&[Layer::of_event(self, preset).gain(gain).rate(rate)])
     }
 
     /// The voices this event plays for `who`, in the reference's order.
@@ -153,26 +162,45 @@ impl Event {
             BulletHit | Ricochet => self.plays(Preset::Hit),
             Bow | BowDraw | ArrowHit | Throw | HatOff | Bounce => self.plays(Preset::Arrow),
             WaterShock => shock::water_shock(random),
-            Lightning | Spell | Raise | Teleport => self.plays(Preset::Spell),
+            // `lightning` is its own source; the bundle aliases `lightning-water`
+            // to it (`:7238-7243`), so neither belongs to the spell chime.
+            Lightning => self.plays(Preset::Electric),
+            Spell | Raise | Teleport => self.plays(Preset::Spell),
             // `:7663-7670`: `splash-big` over `n = 1.2`, `splash` under it (`:7280-7281`).
             Splash => {
                 if size > 1.2 {
-                    self.plays(Preset::Splash)
+                    self.plays_with(Preset::Splash, (size / 2.0).min(1.3), 1.0)
                 } else {
-                    Named::new(Layer::new(Voice::Splash)).route(who)
+                    let layer = Layer::new(Voice::Splash)
+                        .gain((0.4 + 0.6 * size).min(1.0))
+                        .rate(size_rate(size));
+                    Named::new(layer).route(who)
                 }
             }
             // `steam` (`:7225`), `ice-crack` (`:7304`) and `ice-break` (`:7305`).
             Steam => Named::new(Layer::new(Voice::Steam)).route(who),
-            IceCrack | IceBreak => self.plays(Preset::Splash),
-            Explosion => self.plays(Preset::Blast),
+            IceCrack => self.plays_with(
+                Preset::Splash,
+                if size > 1.5 { 1.2 } else { 0.8 },
+                if size > 1.5 { 0.9 } else { 1.1 },
+            ),
+            IceBreak => {
+                self.plays_with(Preset::Splash, (0.8 + 0.2 * size).min(1.4), size_rate(size))
+            }
+            Explosion => self.plays_with(
+                Preset::Blast,
+                (0.5 + 0.5 * size).min(1.3),
+                size_rate(0.8 * size),
+            ),
             MineArm => self.plays(Preset::Mine),
-            Tongue => self.plays(Preset::Bite),
+            Tongue => self.plays_with(Preset::Bite, 1.0, size_rate(size)),
             ChestBeat | Roar | Descend => self.plays(Preset::Roar),
-            TreeUproot | Flop | Land => self.plays(Preset::Thud),
+            TreeUproot => self.plays(Preset::Thud),
+            Flop => self.plays_with(Preset::Thud, 0.8, 1.0),
+            Land => self.plays_with(Preset::Thud, (0.3 + 0.5 * size).min(1.0), size_rate(size)),
             Slip => self.plays(Preset::Voice),
-            // `slime-split` (`:7683-7684`).
-            Split => Named::new(Layer::new(Voice::SlimeSplit)).route(who),
+            // `slime-split` (`:7683-7684`): gain 1, rate `R(n)`.
+            Split => Named::new(Layer::new(Voice::SlimeSplit).rate(size_rate(size))).route(who),
             Place => self.plays(Preset::Place),
             Ui => self.plays(Preset::Ui),
             Win => self.plays(Preset::Win),

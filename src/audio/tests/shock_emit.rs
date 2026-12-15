@@ -1,6 +1,6 @@
 //! WaterShock through the real emitter: a Mage's plasma bolt bursting in water
 //! must start the `lightning-water` layers at the name's own row level, not the
-//! Spell preset's (`c3e6031.pretty.js:7239-7243`, `:19497-19531`).
+//! Electric preset's (`c3e6031.pretty.js:7239-7243`, `:19497-19531`).
 
 use super::catalog::Event;
 use super::emit::{arena, drain, gain, in_level};
@@ -72,7 +72,7 @@ fn a_plasma_bolt_bursting_in_water_starts_lightning_water_at_its_row() {
             .all(|v| v.voice == Some(Voice::LightningWater)),
         "a shock layer lost its name: {started:?}"
     );
-    assert!(started.iter().all(|v| v.preset == Preset::Spell));
+    assert!(started.iter().all(|v| v.preset == Preset::Electric));
 
     // `start_voice` attenuates later starts of the same name by
     // `1 / sqrt(1 + 0.35 * recent)` (`c3e6031.pretty.js:8242`), so the last

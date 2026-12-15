@@ -175,6 +175,53 @@ fn the_step_voice_follows_the_brush() {
     );
 }
 
+/// The four family choices recorded as inert in PARITY row 80 have no ring
+/// entry: no `Sfx` maps to ChestBeat, Descend, HatOff or BowDraw. Listing every
+/// variant pins the claim even when the mapping table is edited (`sfx.rs:10-66`).
+#[test]
+fn no_sfx_reaches_the_four_inert_family_choices() {
+    let inert = [
+        Event::ChestBeat,
+        Event::Descend,
+        Event::HatOff,
+        Event::BowDraw,
+    ];
+    let mapped = [
+        Sfx::MeleeHit,
+        Sfx::Death,
+        Sfx::Launch,
+        Sfx::Bow,
+        Sfx::Ricochet,
+        Sfx::ArrowHit,
+        Sfx::Impact,
+        Sfx::Spawn,
+        Sfx::UiClick,
+        Sfx::Victory,
+        Sfx::Step,
+        Sfx::Charge,
+        Sfx::Ignite,
+        Sfx::Trample,
+        Sfx::Hurt,
+        Sfx::Flame,
+        Sfx::Hop,
+        Sfx::Cough,
+        Sfx::Raise,
+        Sfx::Teleport,
+        Sfx::Land,
+        Sfx::Flop,
+        Sfx::Splash,
+        Sfx::Steam,
+        Sfx::Split,
+        Sfx::WaterShock,
+    ];
+    for sfx in mapped {
+        assert!(
+            !inert.contains(&sfx.event()),
+            "{sfx:?} reaches an inert family choice"
+        );
+    }
+}
+
 /// Grouping: the reference's perceptually similar voices share one preset.
 #[test]
 fn similar_reference_sounds_share_a_preset() {
@@ -190,7 +237,9 @@ fn similar_reference_sounds_share_a_preset() {
     // Roar kinds: a dragon, a chest beat and a landing roar are one call.
     assert_eq!(p(Event::Roar), p(Event::ChestBeat));
     assert_eq!(p(Event::Roar), p(Event::Descend));
-    // Spell kinds: a spell, a teleport and lightning are one shimmer.
+    // Spell kinds: a spell and a teleport share the rising shimmer; lightning
+    // is its own source and no longer rides the chime (`c3:7238-7243`).
     assert_eq!(p(Event::Spell), p(Event::Teleport));
-    assert_eq!(p(Event::Spell), p(Event::Lightning));
+    assert_ne!(p(Event::Spell), p(Event::Lightning));
+    assert_eq!(p(Event::Lightning), Preset::Electric);
 }

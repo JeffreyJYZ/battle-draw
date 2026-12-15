@@ -39,9 +39,14 @@ pub(crate) enum Preset {
     StepApe,
     StepRat,
     StepWade,
+    // Corrected families for three names the audit found on the wrong row.
+    // Appended so every existing discriminant, seed and extracted row stays put.
+    Hiss,
+    Scream,
+    Electric,
 }
 
-pub(super) const COUNT: usize = 24;
+pub(super) const COUNT: usize = 27;
 
 #[cfg(test)]
 impl Preset {
@@ -71,6 +76,9 @@ impl Preset {
         Preset::StepApe,
         Preset::StepRat,
         Preset::StepWade,
+        Preset::Hiss,
+        Preset::Scream,
+        Preset::Electric,
     ];
 }
 
@@ -140,15 +148,16 @@ pub(super) static PRESETS: [Spec; COUNT] = [
         (0.002, 0.0, 0.060),
         0.30,
     ),
-    // Roar: dragon-roar 0.5 / 1 / 10 / 0.05 (`:7297`); gorilla `:7285`, boar `:7287`, gator-hiss `:7277`.
+    // Roar: dragon-roar 0.5 / 1 / 10 / 0.05 (`:7297`); gorilla `:7285`, boar `:7287`.
+    // `chest-beat` `:7284` and `dragon-land` `:7299` also collapse here but no Sfx reaches them.
     spec(0.50, 10, 1, 0.05, (160.0, 70.0), (0.030, 0.25, 0.400), 0.50),
     // Fire: dragon-breath 0.45 / 1 / 9 / 0.05 (`:7298`); flame `:7235` and ignite `:7236` are empty.
     spec(0.45, 9, 1, 0.05, (500.0, 250.0), (0.010, 0.20, 0.300), 0.80),
-    // Spell: spell 0.3 / 1 / 5 / 0.08 (`:7245`); raise `:7217`, teleport `:7218`, lightning `:7238`.
+    // Spell: spell 0.3 / 1 / 5 / 0.08 (`:7245`); raise `:7217`, teleport `:7218`.
     spec(0.30, 5, 1, 0.08, (523.0, 1046.0), (0.008, 0.0, 0.380), 0.10),
     // Slime: slime-hit 0.14 / 2 / 3 / 0.12 (`:7229`); slime-hop `:7226`, slime-split `:7227`.
     spec(0.14, 3, 2, 0.12, (220.0, 110.0), (0.005, 0.0, 0.120), 0.60),
-    // Voice: grunt 0.055 / 1 / 3 / 0.08 (`:7252`); cough `:7253`, scream `:7237`.
+    // Voice: grunt 0.055 / 1 / 3 / 0.08 (`:7252`); cough `:7253`.
     spec(0.055, 3, 1, 0.08, (200.0, 150.0), (0.008, 0.0, 0.150), 0.25),
     // Charge: roman-charge 0.3 / 1 / 8 / 0.04 (`:7250`); roman-charge-crowd `:7251`.
     spec(0.30, 8, 1, 0.04, (80.0, 120.0), (0.010, 0.0, 0.300), 0.50),
@@ -202,6 +211,39 @@ pub(super) static PRESETS: [Spec; COUNT] = [
     ),
     // Wade: wade 0.11 / 99 / 0 / 0.12 (`:7255`).
     spec(0.11, 0, 99, 0.12, (90.0, 60.0), (0.004, 0.0, 0.140), 0.75),
+    // Hiss: gator-hiss 0.15 / 1 / 6 / 0.06 (`:7277`), called by Alligator Charge
+    // (`:7517`). Broadband and gently rising 2.4 -> 3.2 kHz, no tonal sweep.
+    spec(
+        0.15,
+        6,
+        1,
+        0.06,
+        (2400.0, 3200.0),
+        (0.020, 0.0, 0.300),
+        0.90,
+    ),
+    // Scream: 0.12 / 1 / 6 / 0.08 (`:7237`), a person's ignite cry (`:7545-7547`).
+    // 700 -> 420 Hz, a short hold then a 350 ms tail, unlike the 158 ms grunt.
+    spec(
+        0.12,
+        6,
+        1,
+        0.08,
+        (700.0, 420.0),
+        (0.010, 0.050, 0.350),
+        0.15,
+    ),
+    // Electric: lightning 0.3 / 1 / 8 (`:7238`), the bank `lightning-water`
+    // aliases with `from` (`:7239-7243`). High-frequency crack, near-instant attack.
+    spec(
+        0.30,
+        8,
+        1,
+        0.08,
+        (4200.0, 1800.0),
+        (0.001, 0.0, 0.150),
+        0.85,
+    ),
 ];
 
 /// The held `flame-loop` bed (`c3e6031.pretty.js:7223`). It is not a one-shot
