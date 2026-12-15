@@ -3,7 +3,7 @@
 //!
 //! The bundle keeps one scalar field per faction plus a noise layer
 //! (`c3e6031.pretty.js:13039-13125`, class `f` in module 494). Its cell size is
-//! the world constant 40 px (`new k.a(w.b)`, `w.b = 40` at `c3:10860`), it is
+//! the world constant 40 px (`new k.a(w.b)`, `w.b = 40` at `c3:10868`), it is
 //! sampled bilinearly at a unit's feet into `u.fear[i]` and `u.noise[i]`
 //! (`c3:6092-6093`), and the faction sample is read by the morale pass as
 //! `-fear * fearWeight` (`c3:6113-6114`). The noise sample is read by the Boar
@@ -26,7 +26,7 @@
 
 use crate::sim::fmath::Det;
 
-/// Extracted field cell size, `w.b` (`c3e6031.pretty.js:10860`).
+/// Extracted field cell size, `w.b` (`c3e6031.pretty.js:10868`).
 pub const CELL: f32 = 40.0;
 /// Extracted fear half-life, the `4` in module 494's per-layer decay table.
 pub const HALF_LIFE: f32 = 4.0;
@@ -37,10 +37,13 @@ pub const NOISE_HALF_LIFE: f32 = 1.5;
 /// and cutting it short keeps the field from creeping between fights. The
 /// half-life below is untouched, so the decay itself is still the extracted one.
 pub const MIN_VALUE: f32 = 1e-3;
-/// Balance scale on fear's strength, applied to every splat amplitude and
-/// every per-unit fear weight. The extracted numbers stay verbatim in the
-/// morale table; this is the port's tuning, chosen so a pile of bodies moves
-/// morale measurably without routing an army. `1.0` reproduces the extraction.
+/// Balance scale on fear's strength: applied only to the faction-fear path,
+/// `death_fear`, `panic_fear` and the per-unit `fear_weight`
+/// (`morale_table.rs:74,84,85`). The shot (0.4) and blast (1.2) noise
+/// amplitudes are unscaled and match the bundle exactly. The extracted numbers
+/// stay verbatim in the morale table; this is the port's tuning, chosen so a
+/// pile of bodies moves morale measurably without routing an army. `1.0`
+/// reproduces the extraction.
 pub const SCALE: f32 = 0.3;
 /// Faction layers: one per team.
 pub const TEAMS: usize = 2;
