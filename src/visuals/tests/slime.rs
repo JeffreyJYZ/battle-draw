@@ -11,6 +11,16 @@ use crate::visuals::*;
 const AT: Vec2 = Vec2 { x: 400.0, y: 400.0 };
 const QUAD: f32 = 26.0;
 const SLIME: u32 = 17;
+const HALF: f32 = std::f32::consts::FRAC_PI_2;
+
+/// A stride phase and weight over the resting motion.
+fn moving(phase: f32, stride: f32) -> Motion {
+    Motion {
+        walk_phase: phase,
+        stride,
+        ..Motion::REST
+    }
+}
 
 /// The drawn bounding box of a Slime in one motion state.
 fn box_of(m: Motion) -> (f32, f32, f32, f32) {
@@ -56,36 +66,18 @@ fn a_landing_wobble_squashes_the_slime_and_settles_back_to_rest() {
     assert_eq!(box_of(Motion::REST), rest);
 }
 
+// The bundle's Slime has `gait.bounce = 0` (`:18744`): a stride phase cannot paint it differently.
 #[test]
-fn a_moving_slime_bounces_between_two_phases() {
+fn a_walking_slime_keeps_its_shape_between_stride_phases() {
     let rest = box_of(Motion::REST);
-    let width = |b: (f32, f32, f32, f32)| b.2 - b.0;
-    // `lt = 0.5 - 0.5 cos(2*phase)` (`:23971`): no pulse at phase 0, full at pi/2. The coil
-    // (`0.07`, `:23984`) rides on both, so even the low phase is wider than the rest body.
-    let low = box_of(Motion {
-        walk_phase: 0.0,
-        stride: 1.0,
-        ..Motion::REST
-    });
-    let high = box_of(Motion {
-        walk_phase: std::f32::consts::FRAC_PI_2,
-        stride: 1.0,
-        ..Motion::REST
-    });
-    assert!(width(low) > width(rest), "a moving slime did not swell");
-    assert!(
-        width(high) > width(low),
-        "the stride did not pulse between its two phases"
-    );
-    // With no stride the pulse and the coil are both off: every phase is the plain draw.
-    for phase in [0.0, std::f32::consts::FRAC_PI_2, 3.0] {
-        assert_eq!(
-            box_of(Motion {
-                walk_phase: phase,
-                ..Motion::REST
-            }),
-            rest
-        );
+    let low = box_of(moving(0.0, 1.0));
+    // Two phases of a full stride paint the same shape: no pulse remains.
+    assert_eq!(low, box_of(moving(HALF, 1.0)));
+    // The coil still widens it over a resting body.
+    assert!(low.2 - low.0 > rest.2 - rest.0);
+    // With no stride the frame is untouched at every phase.
+    for phase in [0.0, HALF, 3.0] {
+        assert_eq!(box_of(moving(phase, 0.0)), rest);
     }
 }
 
@@ -139,7 +131,7 @@ fn drawing_5000_moving_slimes_stays_cheap() {
     for _ in 0..3 {
         ms = ms.min(build());
     }
-    println!("5000 moving slimes with gait bounce and coil: {ms:.1} ms");
+    println!("5000 moving slimes with gait coil: {ms:.1} ms");
     let budget = if std::env::var_os("CI").is_some() {
         100.0
     } else {
