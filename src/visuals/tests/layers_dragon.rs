@@ -88,8 +88,11 @@ fn an_open_jaw_differs_from_a_shut_one() {
     assert!(open.len() > shut.len(), "the open jaw added no part");
     let has =
         |f: &[(rune::Color, Vec<[f32; 2]>)], c| f.iter().any(|(x, _)| same((x.r, x.g, x.b), c));
-    assert!(has(&open, MOUTH), "an open jaw drew no mouth");
-    assert!(!has(&shut, MOUTH), "a shut jaw drew a mouth");
+    // The mouth is a see-through hole cut from the layers, so no opaque MOUTH fill exists;
+    // what is painted inside it is the tongue, the lower jaw and the two rows of teeth.
+    assert!(!has(&open, MOUTH), "the mouth is an opaque fill, not a cut");
+    assert!(has(&open, (0.82, 0.32, 0.38)), "an open jaw drew no tongue");
+    assert!(!has(&shut, (0.82, 0.32, 0.38)), "a shut jaw drew a tongue");
 }
 
 #[test]

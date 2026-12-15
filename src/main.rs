@@ -52,6 +52,12 @@ fn app_spec() -> AppSpec<app::AppState> {
             ("giant-swing-rest", |s: &mut app::AppState| {
                 demo::scene_giant_swing(s, demo::GiantSwingPose::Rest)
             }),
+            ("dragon-kick", |s: &mut app::AppState| {
+                demo::scene_dragon_pose(s, demo::DragonPoseKind::Kick)
+            }),
+            ("dragon-bite", |s: &mut app::AppState| {
+                demo::scene_dragon_pose(s, demo::DragonPoseKind::Bite)
+            }),
         ],
         // Luckiest Guy for the wordmark, title and result banner; Roboto for body text
         // (`ui::theme::DISPLAY`).
@@ -232,6 +238,24 @@ mod cli_args_tests {
     #[test]
     fn snap_state_empty_value_refused() {
         assert!(normalize_args(&["--snap-state=".into()]).is_err());
+    }
+
+    #[test]
+    fn dragon_scenes_publish_the_kick_and_bite_channels() {
+        // The stills are only evidence if the sim, not the draw pose, reaches these extremes.
+        let kick = battle_draw::demo::snap_state_from_str("dragon-kick").unwrap();
+        let p = battle_draw::sim::dragon::pose(&kick.battle.unwrap().world, 0);
+        assert!(
+            (p.tail - 0.5).abs() < 0.01,
+            "kick tail channel is {}",
+            p.tail
+        );
+        assert_eq!(p.jaws, 0.0, "a kick has no bite");
+
+        let bite = battle_draw::demo::snap_state_from_str("dragon-bite").unwrap();
+        let p = battle_draw::sim::dragon::pose(&bite.battle.unwrap().world, 0);
+        assert_eq!(p.jaws, 0.8, "bite jaws channel is {}", p.jaws);
+        assert!(p.head.abs() > 0.79, "bite head turn is {}", p.head);
     }
 
     #[test]

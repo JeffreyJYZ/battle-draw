@@ -1,63 +1,63 @@
-//! The leap's bend of the Dragon's own body: the tail's sweep and the head's turn.
+//! The leap's bend of the Dragon's own body: the tail's curl and the head's chain.
 //!
 //! `dragonBean` (`c3e6031.pretty.js:22213`) rebuilds its tail chain and its head frame from
-//! `tswing = sin(tail * PI)` and `pitch = head`. This port draws the body as one baked loop, so
-//! the same two motions are applied as a bend of every point: the tail weight grows behind the
-//! tail's base and the head weight ahead of the neck's, and the body's lift shifts the whole unit.
+//! `tswing = sin(tail * PI)`, `jaws` and `pitch = head`. This port draws the body as one baked
+//! loop, so the same transforms are applied to every point: the tail is shortened and lifted by
+//! the bundle's `(1 - 0.35*tswing)` and `-0.9*tswing*s²`, and the head is translated with `n2`
+//! and turned by the head frame's `-0.15*jaws + pitch`.
 
 use super::{BrushId, LayerDesc, Leap, WalkDesc};
 use crate::visuals::frame::{Frame, Part, bend};
 use crate::visuals::motion::Motion;
 use rune::shape::Path;
 
-/// The neck's base, which the head turns about (`n0`, `:22213`).
+/// The neck's base, which the head chain turns about (`n0`, `:22213`).
 pub const DRAGON_NECK_BASE: [f32; 2] = [0.65, -1.45];
 /// The tail's base, which the sweep bends about (`prev`, `:22213`).
 pub const DRAGON_TAIL_BASE: [f32; 2] = [-0.95, -1.2];
+/// `n2` at `jaws = 0`, the head frame's rest pivot (`:1395-1408`).
+pub const DRAGON_HEAD_REST: [f32; 2] = [1.45, -2.35];
 
-/// The leap's bend of one point, in body radii: the body's lift, the tail's sweep about its base
-/// (weighted back from it), then the neck bending `DRAGON_NECK` of the head's pitch one way and
-/// the head turning the whole of it back about the neck's top.
-fn warp(x: f32, y: f32, l: &Leap) -> (f32, f32) {
-    let p = [x, y + l.lift];
-    let t = l.tswing;
+/// One body point in the pose: the body's lift, the tail's curl, then the head chain.
+///
+/// The tail maps a rest point at chain parameter `s` to `x = -0.95 - 1.95*s*(1 - 0.35*tswing)`
+/// and `y = y_rest - 0.9*tswing*s²` (`shader:1363-1389`). The head maps a rest point `g` to
+/// `n2' + rot(g - n2_rest, 0.15*jaws - pitch)`, with `n2' = n0 + rot(n2(jaws) - n0, -0.55*pitch)`
+/// (`shader:1395-1408`), weighted out toward the body so the two bends join continuously.
+pub(crate) fn pose_point(p: [f32; 2], l: &Leap) -> [f32; 2] {
+    let (x, y) = (p[0], p[1] + l.lift);
+    let t = l.tswing * super::smoothstep(-1.0, -1.6, x);
     let p = if t != 0.0 {
-        let w = super::smoothstep(-1.0, -1.6, p[0]);
-        if w > 0.0 {
-            let (s, c) = sincos(-0.5 * t * w);
-            spin(p, DRAGON_TAIL_BASE, s, c)
-        } else {
-            p
-        }
+        let s = (DRAGON_TAIL_BASE[0] - p[0]) / 1.95;
+        [
+            DRAGON_TAIL_BASE[0] + (x - DRAGON_TAIL_BASE[0]) * (1.0 - 0.35 * t),
+            y - 0.9 * t * s * s,
+        ]
     } else {
-        p
+        [x, y]
     };
-    if l.pitch == 0.0 {
-        return (p[0], p[1]);
+    if l.jaws == 0.0 && l.pitch == 0.0 {
+        return p;
     }
-    // `n1 = n0 + rot(n1 - n0, -pitch * DRAGON_NECK * 0.6)`, `n2` by the whole of it, and the
-    // head `h = rot(g - n2, pitch) / DRAGON_HEAD` (`:22213`).
     let w = super::smoothstep(DRAGON_NECK_BASE[0], DRAGON_NECK_BASE[0] + 0.8, p[0])
         * super::smoothstep(-1.0, -1.5, p[1]);
     if w <= 0.0 {
-        return (p[0], p[1]);
+        return p;
     }
-    let (s, c) = sincos(-super::DRAGON_NECK * l.pitch * w);
-    let p = spin(p, DRAGON_NECK_BASE, s, c);
+    let (ns, nc) = sincos(-super::DRAGON_NECK * l.pitch);
     let n2 = spin(
-        [1.45 + 0.25 * l.jaws, -2.35 + 0.4 * l.jaws],
+        [
+            DRAGON_HEAD_REST[0] + 0.25 * l.jaws,
+            DRAGON_HEAD_REST[1] + 0.4 * l.jaws,
+        ],
         DRAGON_NECK_BASE,
-        s,
-        c,
+        ns,
+        nc,
     );
-    let hw = super::smoothstep(1.2, 1.9, p[0]) * super::smoothstep(-1.4, -1.9, p[1]);
-    let p = if hw > 0.0 {
-        let (s, c) = sincos(l.pitch * hw);
-        spin(p, n2, s, c)
-    } else {
-        p
-    };
-    (p[0], p[1])
+    let d = [n2[0] - DRAGON_HEAD_REST[0], n2[1] - DRAGON_HEAD_REST[1]];
+    let (s, c) = sincos((0.15 * l.jaws - l.pitch) * w);
+    let q = spin(p, DRAGON_HEAD_REST, s, c);
+    [q[0] + d[0] * w, q[1] + d[1] * w]
 }
 
 /// `rot(p - pivot, a) + pivot`, the shader's `rot` about a pivot, with `a`'s sine and cosine
@@ -80,12 +80,12 @@ fn sincos(a: f32) -> (f32, f32) {
 
 /// One point of the leap, warped and taken into the field.
 pub(super) fn field_at(f: &Frame, l: &Leap, p: [f32; 2]) -> [f32; 2] {
-    let (x, y) = warp(p[0], p[1], l);
+    let [x, y] = pose_point(p, l);
     f.at(x, y)
 }
 
 /// One layer's path for a Dragon in its leap: the baked loops with the pose's bend on every
-/// point; anything else, and a Dragon at rest, is the ordinary path.
+/// point, plus the mouth as an even-odd hole so the field shows through the open jaw.
 pub(crate) fn layer_path(
     brush: BrushId,
     layer: &LayerDesc,
@@ -100,6 +100,7 @@ pub(crate) fn layer_path(
     }
     let leap = Leap::new(m.dragon, m.time, m.dart_seed);
     let mut path = Path::new();
+    let mut any = false;
     for l in layer.loops {
         let mut pts = Vec::with_capacity(l.pts.len());
         for &(px, py) in l.pts {
@@ -108,6 +109,15 @@ pub(crate) fn layer_path(
         }
         if pts.len() >= 3 {
             path = std::mem::take(&mut path).polygon(pts);
+            any = true;
+        }
+    }
+    // The body is the layer under the mouth; other layers have no fill there to cut, and
+    // inking this contour on each of them would fill the hole with their rims.
+    if any && layer.body && leap.jaws > 0.05 {
+        let mouth = super::jaw::mouth_loop(f, &leap);
+        if mouth.len() >= 3 {
+            path = std::mem::take(&mut path).polygon(mouth);
         }
     }
     path
