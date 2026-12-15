@@ -43,6 +43,7 @@ fn app_spec() -> AppSpec<app::AppState> {
             ("palette-mythical", demo::scene_palette_mythical),
             ("palette-terrain", demo::scene_palette_terrain),
             ("risen-beasts", demo::scene_risen_beasts),
+            ("skeleton-boar", demo::scene_skeleton_boar),
             ("giant-swing-overhead", |s: &mut app::AppState| {
                 demo::scene_giant_swing(s, demo::GiantSwingPose::Overhead)
             }),

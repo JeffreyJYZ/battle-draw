@@ -357,6 +357,7 @@ pub enum SnapState {
     PaletteMythical,
     PaletteTerrain,
     RisenBeasts,
+    SkeletonBoar,
     GiantSwingOverhead,
     GiantSwingSmash,
     GiantSwingRest,
@@ -394,6 +395,7 @@ pub const SNAP_STATE_TABLE: &[(&str, SnapState)] = &[
     ("palette-mythical", SnapState::PaletteMythical),
     ("palette-terrain", SnapState::PaletteTerrain),
     ("risen-beasts", SnapState::RisenBeasts),
+    ("skeleton-boar", SnapState::SkeletonBoar),
     ("giant-swing-overhead", SnapState::GiantSwingOverhead),
     ("giant-swing-smash", SnapState::GiantSwingSmash),
     ("giant-swing-rest", SnapState::GiantSwingRest),
@@ -597,6 +599,11 @@ pub fn snap_state(state: SnapState) -> AppState {
         SnapState::RisenBeasts => {
             let mut s = AppState::headless();
             scene_risen_beasts(&mut s);
+            s
+        }
+        SnapState::SkeletonBoar => {
+            let mut s = AppState::headless();
+            scene_skeleton_boar(&mut s);
             s
         }
         SnapState::GiantSwingOverhead => {
@@ -1028,6 +1035,19 @@ pub fn scene_risen_beasts(s: &mut AppState) {
         }
     }
     s.paused = true;
+}
+
+/// The risen-beasts field played to its end instead of held mid-fight: the same real
+/// team round the sim raises a Boar on, run with [`run::run_to_result`] until a winner is
+/// declared, so the result card is the one a player sees and the report carries a live
+/// `Skeleton Boar` row beside any surviving `Boar`. Nothing is painted by hand; the raise
+/// comes from the sim's own Necromancer brain.
+pub fn scene_skeleton_boar(s: &mut AppState) {
+    scene_risen_beasts(s);
+    s.paused = false;
+    if !run::run_to_result(s, MAX_SIM_FRAMES, false) {
+        eprintln!("SCENE skeleton-boar: no outcome in {MAX_SIM_FRAMES} frames");
+    }
 }
 
 /// A Giant that has really uprooted a tree and swung at a heavy victim, held at one of
