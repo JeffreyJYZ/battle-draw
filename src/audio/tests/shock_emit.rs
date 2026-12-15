@@ -9,6 +9,8 @@ use super::source::Who;
 use super::voice::Voice;
 use crate::sim::projectile_step;
 use crate::sim::terrain::TerrainKind;
+use crate::sim::terrain_cells::TILE;
+use crate::sim::terrain_shape::Shape;
 use crate::sim::world::{self, Projectile};
 use crate::types::Vec2;
 
@@ -83,4 +85,52 @@ fn a_plasma_bolt_bursting_in_water_starts_lightning_water_at_its_row() {
         in_level(g, 0.2, last * near, size),
         "gain {g} is not the lightning-water row ({want} expected, size {size})"
     );
+}
+
+/// The WaterShock magnitude is `min(40, max(6, round(cells / 24)))` over the
+/// union water field (`c3e6031.pretty.js:19510`, constants `:19557-19561`).
+/// A rectangular footprint covers an exact number of 8 px cells, so each case
+/// pins one bound without copying the production formula: 72 -> 3 -> floor 6,
+/// 288 -> 12, 300 -> 12.5 -> 13, 1008 -> 42 -> cap 40. The value comes from
+/// the ring slot the real burst wrote, never from a local calculation.
+#[test]
+fn a_bursting_bolt_emits_the_cell_count_magnitude_at_every_bound() {
+    for (cols, rows, want) in [(12, 6, 6.0), (24, 12, 12.0), (25, 12, 13.0), (36, 28, 40.0)] {
+        let cells = cols * rows;
+        let mut w = arena(vec![]);
+        let at = Vec2 {
+            x: 84.0 + (cols as f32 - 1.0) * TILE * 0.5,
+            y: 84.0 + (rows as f32 - 1.0) * TILE * 0.5,
+        };
+        let half_w = cols as f32 * TILE * 0.5 - 1.0;
+        let half_h = rows as f32 * TILE * 0.5 - 1.0;
+        let mut t = world::mk_terrain(TerrainKind::Water, at, half_w);
+        t.shape = Shape::Box {
+            aspect: half_w / half_h,
+        };
+        w.terrains.push(t);
+        w.rebuild_water();
+        assert_eq!(
+            w.water.cells(),
+            cells,
+            "fixture covered {actual} cells, not {cells}",
+            actual = w.water.cells()
+        );
+
+        w.projectiles.push(plasma_bolt(at));
+        let before = w.sounds.written();
+        projectile_step::projectile_hits(&mut w, 0.016);
+        assert_eq!(
+            w.sounds.written(),
+            before + 1,
+            "the burst wrote more than one sound event"
+        );
+        assert_eq!(
+            w.sounds.kind_name(before).as_deref(),
+            Some("WaterShock"),
+            "the burst's one event was not the shock"
+        );
+        let size = w.sounds.size(before).expect("a stored magnitude");
+        assert_eq!(size, want, "{cells} cells emitted {size}, not {want}");
+    }
 }
