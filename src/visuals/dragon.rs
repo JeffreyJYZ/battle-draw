@@ -11,10 +11,11 @@
 //! - The beat: a `DRAGON_FLAP`-second cycle, the downstroke `DRAGON_DOWNSTROKE` of it, the wing
 //!   folding `DRAGON_FOLD` at the wrist on the upstroke and the body lifted `DRAGON_LIFT` by the
 //!   downstroke. Each Dragon starts its cycle at its own seed (`dragon_beat.rs`).
-//! - The jaws: `gape = 0.55 * jaws` about `DRAGON_HINGE`, the mouth painted between the jaws
-//!   with a tongue and teeth (`dragon_jaw.rs`).
-//! - The tail: `tswing = sin(tail * PI)` lifts and gathers it, and the head turns by `pitch`,
-//!   both as a bend of the body (`dragon_warp.rs`).
+//! - The jaws: `gape = 0.55 * jaws` about `DRAGON_HINGE`, the mouth cut see-through from the
+//!   layer fills with a tongue, jaw and teeth painted inside it (`dragon_jaw.rs`).
+//! - The tail: `tswing = sin(tail * PI)` shortens it by `(1 - 0.35*tswing)` and lifts it by
+//!   `-0.9*tswing*s²`; the head follows the `n2` chain and turns by `-0.15*jaws + pitch`
+//!   (`dragon_warp.rs`).
 //!
 //! The wing is drawn in every state (`dragonBean` calls `dragonWing` unconditionally): at
 //! rest `open` is 0, so it lies folded along the back. Every other channel at rest draws
@@ -30,6 +31,8 @@ mod warp;
 mod wing;
 
 pub use beat::Leap;
+#[cfg(test)]
+pub(crate) use jaw::{TIP_U, mouth_loop};
 pub use warp::*;
 
 use super::motion::Motion;

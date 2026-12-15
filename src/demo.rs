@@ -317,6 +317,16 @@ pub enum GiantSwingPose {
     Rest,
 }
 
+/// Which channel extreme of the Dragon's own pose a capture holds. The channels come from the
+/// sim's `dragon::pose`, not from setting the draw pose by hand.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum DragonPoseKind {
+    /// Halfway through the 0.9 s kick: `tail = 0.5`, the tail's `tswing` peak.
+    Kick,
+    /// Airborne and biting a target below: `jaws = 0.8` and a full `head` turn.
+    Bite,
+}
+
 /// The states a headless `--snap` run can render, selected by `--snap-state=...`.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum SnapState {
@@ -350,6 +360,8 @@ pub enum SnapState {
     GiantSwingOverhead,
     GiantSwingSmash,
     GiantSwingRest,
+    DragonKick,
+    DragonBite,
 }
 
 /// The single source of truth for `--snap-state`: name and state in one table, so
@@ -385,6 +397,8 @@ pub const SNAP_STATE_TABLE: &[(&str, SnapState)] = &[
     ("giant-swing-overhead", SnapState::GiantSwingOverhead),
     ("giant-swing-smash", SnapState::GiantSwingSmash),
     ("giant-swing-rest", SnapState::GiantSwingRest),
+    ("dragon-kick", SnapState::DragonKick),
+    ("dragon-bite", SnapState::DragonBite),
 ];
 
 impl SnapState {
@@ -598,6 +612,16 @@ pub fn snap_state(state: SnapState) -> AppState {
         SnapState::GiantSwingRest => {
             let mut s = AppState::headless();
             scene_giant_swing(&mut s, GiantSwingPose::Rest);
+            s
+        }
+        SnapState::DragonKick => {
+            let mut s = AppState::headless();
+            scene_dragon_pose(&mut s, DragonPoseKind::Kick);
+            s
+        }
+        SnapState::DragonBite => {
+            let mut s = AppState::headless();
+            scene_dragon_pose(&mut s, DragonPoseKind::Bite);
             s
         }
     }
@@ -1094,6 +1118,48 @@ pub fn scene_giant_swing(s: &mut AppState, pose: GiantSwingPose) {
             b.world.units[0].cooldown = 2.0;
             b.world.units[0].anim.windup = 0.0;
         }
+    }
+    s.battle = Some(b);
+    s.screen = Screen::Battle;
+    s.paused = true;
+    s.last_time = None;
+}
+
+/// A Dragon held at one of the two pose extremes the shader reaches: the kick's mid-swing tail
+/// or the leap bite's full head turn. Nothing sets the draw channels by hand: the sub-state,
+/// timer and strike ramp are set on a real unit, and `dragon::pose` publishes what it reads.
+pub fn scene_dragon_pose(s: &mut AppState, pose: DragonPoseKind) {
+    use crate::sim::defs;
+    use crate::sim::dragon;
+    use crate::sim::world::mk_unit;
+    use crate::types::{Drawing, Screen, Vec2};
+
+    crate::battle::hud::set_expanded(false);
+    let empty = Drawing { strokes: vec![] };
+    let mut b = crate::sim::battle::Battle::new_normal(&empty, &empty, s.seed);
+    b.started = true;
+    let mut unit = mk_unit(0, 0, defs::index_of("Dragon"), Vec2 { x: 420.0, y: 380.0 });
+    unit.next_think = u64::MAX;
+    unit.facing = 0.0;
+    unit.wander = 1.0;
+    match pose {
+        DragonPoseKind::Kick => {
+            unit.dragon.phase = dragon::PHASE_KICK;
+            // `tail = 1 - (timer - time) / KICK_TIME`: half the kick is the `tswing` peak.
+            unit.dragon.timer = b.world.time + 0.5 * dragon::KICK_TIME;
+        }
+        DragonPoseKind::Bite => {
+            unit.target = Some(1);
+            unit.stance.attack = 1.0;
+            unit.dragon.phase = dragon::PHASE_AIR;
+        }
+    }
+    b.world.units.push(unit);
+    if pose == DragonPoseKind::Bite {
+        let mut target = mk_unit(1, 1, defs::index_of("Soldier"), Vec2 { x: 420.0, y: 540.0 });
+        target.next_think = u64::MAX;
+        target.stun = 1e9;
+        b.world.units.push(target);
     }
     s.battle = Some(b);
     s.screen = Screen::Battle;

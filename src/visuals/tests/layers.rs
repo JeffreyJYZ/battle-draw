@@ -12,6 +12,8 @@ mod arm_layer;
 mod cavalry_coat;
 #[path = "cavalry_rider.rs"]
 mod cavalry_rider;
+#[path = "dragon_pose_gap.rs"]
+mod dragon_pose_gap;
 #[path = "face.rs"]
 mod face;
 #[path = "facing.rs"]
