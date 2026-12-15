@@ -30,20 +30,13 @@ pub const WATER_DEEP: (f32, f32, f32) = (0.34, 0.68, 0.87);
 pub const MIX_BANDS: u32 = 16;
 /// The thin darker line along the half-depth contour, `vec3(0.16, 0.42, 0.55)` at 0.8.
 const RIM: (f32, f32, f32) = (0.16, 0.42, 0.55);
-/// How fast the port slides the shader's still wobble along x so the shore moves. The
-/// bundle's wobble has no time term; this is the port's animation of it, not the shader's.
-const WOBBLE_DRIFT: f32 = 6.0;
 
-/// The shader's shoreline wobble, px (`water.frag`): three sines of the position.
+/// The shader's shoreline wobble, px (`water.frag`): three sines of the position. The bundle
+/// has no time term (`c3:22220`), so the shore is static in time.
 pub fn wobble(x: f32, y: f32) -> f32 {
     0.06 * (x * 0.071 + 1.3 * (y * 0.043).sin()).sin()
         + 0.05 * (y * 0.083 + 1.1 * (x * 0.052).sin()).sin()
         + 0.03 * ((x + y) * 0.17).sin()
-}
-
-/// The same wobble at battle time `time`: the noise slides along x, so the rim moves.
-pub fn wobble_at(x: f32, y: f32, time: f32) -> f32 {
-    wobble(x + time * WOBBLE_DRIFT, y)
 }
 
 /// The drifting wave field (`water.frag`): two sines, one slower and one faster, both taking
@@ -72,8 +65,9 @@ pub fn union(rows: &[SnapTerrain]) -> Option<WaterUnion> {
     WaterUnion::of(rows)
 }
 
-/// Draw the shared water field once: its real depth ramp, then the wobbled shore, the moving
-/// wave bands, the ripple's lit crests and the half-depth line.
+/// Draw the shared water field once: its real depth ramp, the moving wave bands, the ripple's
+/// lit crests, then the shore rim and the half-depth line. The bundle composites its rim over
+/// the ripples (`c3:22220`), so the rim is painted last but for the drop line.
 pub fn draw_union(sh: &mut Shape, u: &WaterUnion, time: f32) {
     draw_depth(sh, &u.cells, &u.lat);
     taint::draw(sh, &u.cells, &u.lat, time);
@@ -87,15 +81,21 @@ pub fn draw_union(sh: &mut Shape, u: &WaterUnion, time: f32) {
         if rim.len() < 3 {
             continue;
         }
-        shore(sh, rim, time);
         waves(sh, rim, time);
     }
     // Ripples are a height field lit by its slope, drawn in the shader's two bands.
     if let Some(v) = &u.cells.ripple {
         terrain_ripple::bands(sh, &u.lat, &u.cells, v);
     }
+    // The shore rim, composited after the ripples so a ripple is clipped beneath it.
+    for rim in &rims {
+        if rim.len() < 3 {
+            continue;
+        }
+        shore(sh, rim);
+    }
     // The half-depth line, `drop = 1 - smoothstep(0, 1.4*fw.y, |t.y - 0.5|)`: the 0.5 contour
-    // of the depth channel, in the shader's own `deep * 0.8`.
+    // of the depth channel, in the shader's own `deep * 0.8`. The bundle draws this last.
     for l in iso_lines(&u.cells.deep, &u.lat, 0.5) {
         line(sh, &l, 1.0, lit(WATER_DEEP, 0.8, 1.0));
     }
@@ -153,7 +153,7 @@ fn draw_depth(sh: &mut Shape, f: &WaterCells, lat: &Lattice) {
 
 /// The shore rim, inset by the shader's wobble: points resampled round the wet outline, each
 /// pulled towards the centre by `1 + wobble` px. Radial, exact for a round field.
-fn shore(sh: &mut Shape, outer: &[[f32; 2]], time: f32) {
+fn shore(sh: &mut Shape, outer: &[[f32; 2]]) {
     let (mut mx, mut my) = (0.0, 0.0);
     for p in outer {
         mx += p[0];
@@ -166,7 +166,7 @@ fn shore(sh: &mut Shape, outer: &[[f32; 2]], time: f32) {
         let src = outer[(i * outer.len() / 48).min(outer.len() - 1)];
         let (dx, dy) = (src[0] - c[0], src[1] - c[1]);
         let len = dx.hypot(dy).max(0.01);
-        let inset = 1.0 + wobble_at(src[0], src[1], time);
+        let inset = 1.0 + wobble(src[0], src[1]);
         let k = (len - inset).max(0.0) / len;
         rim.push([c[0] + dx * k, c[1] + dy * k]);
     }
