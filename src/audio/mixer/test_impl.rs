@@ -33,6 +33,23 @@ impl Mixer {
         self.voices.iter().filter(|v| v.live).count()
     }
 
+    /// Entries currently in the stolen-voice release pool.
+    pub(crate) fn release_len(&self) -> usize {
+        self.release_len
+    }
+
+    /// Drive the same release push a steal uses, to test the bound directly.
+    pub(super) fn push_release_for_test(&mut self, voice: Voice) {
+        self.release(voice);
+    }
+
+    /// Zero every playing voice so a render isolates the stolen voice's tail.
+    pub(crate) fn silence_pool(&mut self) {
+        for v in &mut self.voices {
+            v.gain = 0.0;
+        }
+    }
+
     pub(crate) fn started_voices(&self) -> &[StartedVoice] {
         &self.started_log
     }

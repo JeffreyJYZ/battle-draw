@@ -125,6 +125,8 @@ impl Mixer {
                 if self.voices[victim].priority > priority {
                     return;
                 }
+                // `stop()` fades the stolen source instead of cutting it (`:8558-8560`).
+                self.release(self.voices[victim]);
                 victim
             }
         };

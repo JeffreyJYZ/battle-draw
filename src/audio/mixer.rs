@@ -9,6 +9,7 @@ use super::presets::{COUNT, FLAME_LOOP, PRESETS as SPECS};
 use super::route::Layer;
 use super::synth::{VARIANTS, synth, synth_loop, variant};
 use bed::Bed;
+use fades::{RELEASE_CAP, Ramp, Release};
 use frame::{MAX_STAGED, Staged};
 
 /// One clip per take of every preset, flattened: `preset * VARIANTS + take`.
@@ -52,6 +53,11 @@ pub struct Mixer {
     /// Voices the drained frame requested, waiting for its gates in rank order.
     /// Allocated once at startup; a frame never grows it past its capacity.
     stage: Vec<Staged>,
+    /// Stolen voices still playing out their 0.08 s tail (`:8553-8561`). Fixed
+    /// size: `RELEASE_CAP` entries, one pool playing and one releasing.
+    releases: [Release; RELEASE_CAP],
+    /// Active prefix of `releases`; never exceeds `RELEASE_CAP`.
+    release_len: usize,
     /// The reference's `r` for this frame, read before demand was counted (`:8150`).
     frame_r: f32,
     /// Insertion counter: the stable tie-break for equal ranks, as JS's sort keeps
@@ -59,6 +65,10 @@ pub struct Mixer {
     seq: u32,
     muted: bool,
     master: f32,
+    /// Master gain after the mute/unmute ramp; the bus reads this, not `master`.
+    ramp: Ramp,
+    /// The bus was reset on reaching exact zero, so silence needs no processing.
+    silent_reset: bool,
     clock: f32,
     state: u32,
     bus: Bus,
@@ -89,10 +99,14 @@ impl Mixer {
             bed_starts: 0,
             gates: Gates::new(),
             stage: Vec::with_capacity(MAX_STAGED),
+            releases: std::array::from_fn(|_| Release::default()),
+            release_len: 0,
             frame_r: 0.0,
             seq: 0,
             muted: false,
             master: super::MASTER_GAIN,
+            ramp: Ramp::at(super::MASTER_GAIN),
+            silent_reset: false,
             clock: 0.0,
             state: 0x1234_5678,
             bus: Bus::new(),
@@ -101,21 +115,6 @@ impl Mixer {
             started_log: Vec::new(),
             #[cfg(test)]
             recording: false,
-        }
-    }
-
-    pub fn set_muted(&mut self, muted: bool) {
-        self.muted = muted;
-    }
-
-    pub fn muted(&self) -> bool {
-        self.muted
-    }
-
-    pub fn set_master(&mut self, gain: f32) {
-        // A NaN gain would poison the compressor's envelope for good; ignore it.
-        if gain.is_finite() {
-            self.master = gain.clamp(0.0, 1.0);
         }
     }
 
@@ -148,6 +147,7 @@ impl Mixer {
                 v.live = false;
             }
         }
+        self.drain_releases(dt.max(0.0));
         self.advance_beds();
     }
 }
@@ -166,11 +166,16 @@ pub(super) fn thins(recent: u8, demand: f32, random: f32, burst: bool) -> bool {
 }
 
 mod bed;
+mod fades;
 mod frame;
 mod mix;
 mod pan;
 mod play;
 pub(crate) use pan::pan_at;
+
+#[cfg(test)]
+#[path = "mixer/fades_tests.rs"]
+mod fades_tests;
 
 #[cfg(test)]
 #[path = "mixer/test_impl.rs"]

@@ -122,6 +122,8 @@ fn mute_silences_output() {
     for sfx in all_sfx() {
         m.play(sfx);
     }
+    // The master ramps over 0.05 s; render through it before demanding silence.
+    m.render(&mut vec![0.0f32; 4800]); // 2400 frames = 0.05 s
     m.render(&mut buf);
     assert!(buf.iter().all(|s| *s == 0.0), "muted output was not silent");
     assert!(m.muted());
@@ -173,6 +175,8 @@ mod events;
 mod fuzz;
 #[path = "tests/limits.rs"]
 mod limits;
+#[path = "tests/mute.rs"]
+mod mute;
 #[path = "tests/presets_envelope.rs"]
 mod presets_envelope;
 #[path = "tests/shock_emit.rs"]
