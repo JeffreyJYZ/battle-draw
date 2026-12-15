@@ -6,7 +6,7 @@ use super::super::events::{CAPACITY, Events};
 use super::super::mixer::Mixer;
 use super::super::source::Who;
 use super::super::*;
-use super::{check_block, energy};
+use super::{check_block, check_finite, energy};
 
 /// 5000 events through the ring, then renders: nothing panics, the pool stays
 /// capped, every block stays finite and inside full scale.
@@ -54,7 +54,7 @@ fn a_flood_of_events_stays_bounded() {
 }
 
 /// Every pool slot on the same clip at the same position: the sum is one
-/// waveform scaled up, the two channels stay identical, and the limiter holds.
+/// waveform scaled up, the two channels stay identical, and the master holds.
 #[test]
 fn every_voice_on_the_same_sample_sums_clean() {
     let mut m = Mixer::new();
@@ -66,10 +66,10 @@ fn every_voice_on_the_same_sample_sums_clean() {
         assert_eq!(frame[0], frame[1], "a centred voice split its channels");
     }
     assert!(buf.iter().any(|s| *s != 0.0), "20 voices rendered silence");
-    check_block(&buf, "same sample");
+    check_finite(&buf, "same sample");
     // A second block keeps every voice live and advancing together.
     m.mix_into(&mut buf);
-    check_block(&buf, "same sample, later block");
+    check_finite(&buf, "same sample, later block");
     assert_eq!(m.live_voices(), VOICES);
     // Worst case for the master stage: the full pool at unity master gain.
     m.set_master(1.0);

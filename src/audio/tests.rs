@@ -7,12 +7,23 @@ use super::synth::{VARIANTS, variant};
 use super::*;
 use crate::test_alloc;
 
-/// Every rendered sample finite and strictly inside full scale: the master
-/// stage's contract, shared by the render-heavy tests.
+/// Every rendered sample finite and within full scale: the master compressor's
+/// final clamp can land exactly on 1, so the bound is inclusive.
 pub(super) fn check_block(buf: &[f32], label: &str) {
     for (i, s) in buf.iter().enumerate() {
         assert!(s.is_finite(), "{label}: sample {i} is {s}");
-        assert!(s.abs() < 1.0, "{label}: sample {i} is {s}, past full scale");
+        assert!(
+            s.abs() <= 1.0,
+            "{label}: sample {i} is {s}, past full scale"
+        );
+    }
+}
+
+/// The pre-master sum is a plain addition with no shaper: finite, but not
+/// bounded to full scale until the master compressor runs.
+pub(super) fn check_finite(buf: &[f32], label: &str) {
+    for (i, s) in buf.iter().enumerate() {
+        assert!(s.is_finite(), "{label}: sample {i} is {s}");
     }
 }
 
@@ -64,7 +75,9 @@ fn synthesis_is_deterministic_and_takes_differ() {
     }
 }
 
-/// Every clip, and the full pre-master sum, stays inside `-1..1`.
+/// Every clip stays inside `-1..1`. The pre-master sum is a plain addition, as
+/// in the bundle, so it stays finite but need not be inside full scale; the
+/// master compressor and clamp bound the rendered output.
 #[test]
 fn envelope_inside_bounds() {
     let m = Mixer::new();
@@ -89,8 +102,8 @@ fn envelope_inside_bounds() {
         }
         m.mix_into(&mut buf);
         assert!(
-            buf.iter().all(|s| *s >= -1.0 && *s <= 1.0),
-            "pre-master mix left -1..1"
+            buf.iter().all(|s| s.is_finite()),
+            "pre-master mix went non-finite"
         );
         m.render(&mut buf);
         assert!(

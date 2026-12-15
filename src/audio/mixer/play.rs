@@ -54,9 +54,11 @@ impl Mixer {
         self.finish_frame();
     }
 
-    /// One settled voice through the gates and the cap. `r` is the frame's demand
-    /// factor, read before this frame counted its own demand (`:8150`).
-    pub(super) fn start_voice(&mut self, layer: Layer, size: f32, x: f32, width: f32, r: f32) {
+    /// One settled voice through the gates and the cap. `size` is already folded
+    /// into the arm's [`Layer::gain`] (`c3e6031.pretty.js:7422-7438`), so it is
+    /// not read again here. `r` is the frame's demand factor, read before this
+    /// frame counted its own demand (`:8150`).
+    pub(super) fn start_voice(&mut self, layer: Layer, _size: f32, x: f32, width: f32, r: f32) {
         let idx = layer.preset as usize;
         let spec = self.row(layer);
         let gate = layer.voice.and_then(Name::gate);
@@ -100,7 +102,10 @@ impl Mixer {
         let jitter = 0.85 + 0.3 * lcg(&mut self.state);
         // Extracted recent-start attenuation `n` (`:8242`): `1 / sqrt(1 + 0.35 l)`.
         let near = attenuation(recent);
-        let gain = (spec.volume * layer.gain * size.max(0.0) * jitter * near).min(VOICE_PEAK);
+        // The bundle's product is `volume * t.gain * n * jitter` (`:8533-8536`).
+        // `size` lives inside `t.gain` (`:7422-7438`); a second factor here would
+        // shift the level -9.1 dB at 0.35 and +9.5 dB at 3.
+        let gain = (spec.volume * layer.gain * jitter * near).min(VOICE_PEAK);
         let (left, right) = gains(pan_at(x, width));
         let priority = spec.priority;
         let clip = (idx * VARIANTS + take) as u16;
@@ -151,3 +156,7 @@ impl Mixer {
         self.played += 1;
     }
 }
+
+#[cfg(test)]
+#[path = "play_tests.rs"]
+mod play_tests;

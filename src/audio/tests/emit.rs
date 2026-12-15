@@ -45,9 +45,11 @@ pub(super) fn gain(m: &Mixer) -> f32 {
     m.last_voice().expect("no voice started").0
 }
 
-/// `row volume × layer gain × size × jitter(0.85..1.15)`, the mixer's gain.
-pub(super) fn in_level(g: f32, volume: f32, layer_gain: f32, size: f32) -> bool {
-    let centre = volume * layer_gain * size;
+/// `row volume × layer gain × jitter(0.85..1.15)`, the mixer's gain. The
+/// bundle folds event size into the arm's gain, so `play` adds no size factor
+/// (`c3e6031.pretty.js:7422-7438`, `:8533-8536`).
+pub(super) fn in_level(g: f32, volume: f32, layer_gain: f32) -> bool {
+    let centre = volume * layer_gain;
     (centre * 0.85..=centre * 1.15).contains(&g)
 }
 
@@ -130,10 +132,10 @@ fn a_scratch_and_a_killing_blow_do_not_share_a_level() {
     assert_eq!(kill.started_voices().last().unwrap().preset, Preset::Thud);
 
     let (s, k) = (gain(&scratch), gain(&kill));
-    assert!(in_level(s, 0.055, 1.0, 0.15), "scratch gain {s}");
+    assert!(in_level(s, 0.055, 1.0), "scratch gain {s}");
     // `death` layer gain is `min(1.1, 0.4 + 0.3n)` with `n = radius / 9`.
     let death_gain = (0.4 + 0.3 * (radius / 9.0)).min(1.1);
-    assert!(in_level(k, 0.20, death_gain, 1.0), "killing-blow gain {k}");
+    assert!(in_level(k, 0.20, death_gain), "killing-blow gain {k}");
     assert!(k > s * 2.0, "scratch {s} vs killing blow {k}");
 }
 
@@ -172,11 +174,12 @@ fn an_archer_fires_the_arrow_preset_not_the_shot() {
         started.iter().all(|v| v.preset != Preset::Shot),
         "the Archer launched the rifle preset"
     );
-    assert!(in_level(gain(&m), 0.20, 1.0, 1.0), "bow gain {}", gain(&m));
+    assert!(in_level(gain(&m), 0.20, 1.0), "bow gain {}", gain(&m));
 }
 
 /// A split emits `Split` at `radius / definition radius` (`c3:19023-19029`),
-/// so the first division is louder than a child's.
+/// but the bundle's arm carries that size in `R(n)` only, with gain 1
+/// (`c3:7683-7684`). Both generations therefore sound at the same row level.
 #[test]
 fn a_slime_split_sounds_and_scales_by_generation() {
     let mut fresh = unit("Slime", 1, 100.0);
@@ -199,7 +202,7 @@ fn a_slime_split_sounds_and_scales_by_generation() {
     let second = gain(&drain(&mut w));
 
     assert!(
-        first > second * 1.2,
-        "first split {first} is not louder than a child's {second}"
+        (first - second).abs() < 1e-4,
+        "first split {first} differs from a child's {second}: size belongs to R(n), not gain"
     );
 }

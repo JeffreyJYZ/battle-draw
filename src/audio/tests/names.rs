@@ -169,7 +169,9 @@ fn every_gate_row_fires_from_its_route_at_its_own_level() {
         let (started, gain, priorities) = fire(event, who, size);
         assert_eq!(started, vec![voice], "{event:?} did not start {voice:?}");
         assert_eq!(priorities, vec![priority], "{voice:?} priority");
-        let want = volume * layer_gain * size;
+        // The bundle folds `size` into the arm's `t.gain`; `layer_gain` already
+        // carries it where the arm uses it, and `play` adds no second factor.
+        let want: f32 = volume * layer_gain;
         let lo = (want * 0.85).min(crate::audio::VOICE_PEAK);
         let hi = (want * 1.15).min(crate::audio::VOICE_PEAK);
         assert!(
