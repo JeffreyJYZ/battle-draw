@@ -4,7 +4,7 @@
 //! reservation `H` (`:18635-18649`) and the raise loop (`:18413-18478`).
 
 use super::super::defs::{UNIT_DEFS, index_of};
-use super::super::defs_table::keeps_body_on_raise;
+use super::super::defs_table::{has_risen_type, keeps_body_on_raise};
 use super::super::world::{UnitKind, World, mk_unit};
 use super::{
     MAX_RISEN_RADIUS, RAISE_COOLDOWN, RAISE_RADIUS, RAISING, RESERVE, SHOCK_BASE, SHOCK_MAX,
@@ -18,7 +18,8 @@ pub fn dist(a: Vec2, b: Vec2) -> f32 {
 }
 
 /// The extracted corpse test `N` (`c3:18596-18610`): a dead body that is a
-/// real, unclaimed, unraised, non-undead corpse on the ground.
+/// real, unclaimed, unraised, non-undead corpse on the ground, and one whose
+/// brush has a risen type (`c3:18607`, `void 0 !== v.b[e.type[s]]`).
 pub fn raiseable(w: &World, s: usize) -> bool {
     let u = &w.units[s];
     !u.alive
@@ -29,6 +30,7 @@ pub fn raiseable(w: &World, s: usize) -> bool {
         && !u.corpse.gone
         && !u.corpse.raised
         && u.corpse.claimed_by == 0
+        && has_risen_type(&UNIT_DEFS[u.def].name)
 }
 
 /// The corpse a Necromancer is winding up over, if it still is: same slot,
@@ -172,3 +174,7 @@ pub(super) fn raise(w: &mut World, i: usize, slot: usize) {
     w.units[i].sub_state = 0;
     w.units[i].cooldown = RAISE_COOLDOWN;
 }
+
+#[cfg(test)]
+#[path = "necromancer_raise_tests.rs"]
+mod tests;

@@ -53,6 +53,7 @@ pub mod projectile_def;
 pub mod projectile_expire;
 pub mod projectile_hit;
 pub mod projectile_step;
+pub mod raise_defs;
 pub mod records;
 pub mod result;
 pub mod rng;
