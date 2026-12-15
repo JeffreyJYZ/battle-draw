@@ -43,7 +43,11 @@ fn result_state() -> AppState {
 }
 
 fn runtime(s: AppState) -> Runtime<AppState> {
-    let mut rt = Runtime::new(s, crate::app::view, SIZE, Env::default());
+    runtime_at(s, SIZE)
+}
+
+fn runtime_at(s: AppState, size: (f32, f32)) -> Runtime<AppState> {
+    let mut rt = Runtime::new(s, crate::app::view, size, Env::default());
     for _ in 0..3 {
         rt.frame(1.0 / 60.0);
     }
@@ -111,6 +115,45 @@ fn result_composes_field_scrim_and_card_without_battle_chrome() {
             "battle chrome {chrome} survived behind the card"
         );
     }
+}
+
+/// The 1440 left-edge mark is frozen field content, not a UI element. In the scene
+/// that produced the capture, no result element's box enters the strip just left of
+/// the card: only the full-viewport field canvas and scrim paint there. The card's
+/// own text starts 22 px inside its edge, so no heading glyph can reach the strip.
+#[test]
+fn the_1440_left_edge_mark_is_field_content_not_a_ui_element() {
+    let s = crate::demo::snap_state(crate::demo::SnapState::Result);
+    let rows = runtime_at(s, (1440.0, 900.0)).elements();
+    let card = keyed(&rows, "report-card").expect("no card").rect;
+    assert!((card[0] - 430.0).abs() < 0.5, "card left {}", card[0]);
+    let strip = [card[0] - 10.0, card[1] + 50.0, 10.0, 22.0];
+    let backdrop = ["result-overlay", "canvas", "result-scrim", "result"];
+    for e in &rows {
+        let key = e.key.as_deref().unwrap_or("");
+        if backdrop.contains(&key) {
+            continue;
+        }
+        let r = e.rect;
+        let overlaps = r[0] < strip[0] + strip[2]
+            && r[0] + r[2] > strip[0]
+            && r[1] < strip[1] + strip[3]
+            && r[1] + r[3] > strip[1];
+        assert!(!overlaps, "UI element {key} {:?} enters the strip", e.rect);
+    }
+    for key in ["report-title", "report-sub"] {
+        let r = keyed(&rows, key).expect(key).rect;
+        assert!(
+            r[0] >= card[0] + crate::ui::result_theme::CARD_PAD_X - 0.5,
+            "{key} starts at {}, left of the card's inner edge",
+            r[0]
+        );
+    }
+    assert_eq!(
+        keyed(&rows, "canvas").expect("no field canvas").rect,
+        [0.0, 0.0, 1440.0, 900.0],
+        "the frozen field must fill the viewport behind the scrim"
+    );
 }
 
 /// Same outcome and card, different last field frame: the composed view must follow
