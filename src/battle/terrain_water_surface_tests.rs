@@ -2,7 +2,8 @@
 
 use super::*;
 use crate::sim::snapshot::{SnapMotion, Snapshot};
-use crate::sim::terrain_mask::WaterCells;
+use crate::sim::terrain_mask::{RippleView, WaterCells};
+use crate::types::Vec2;
 use rune::shape::Op;
 
 /// A 9x9 field with a radial shore: level falls off from the middle outward, the wet coverage
@@ -116,5 +117,70 @@ fn the_shore_rim_wobbles() {
         hi - lo > 0.02,
         "the shore is a plain inset: wobble spread {:.3}",
         hi - lo
+    );
+}
+
+#[test]
+fn the_shore_shape_is_time_invariant() {
+    // c3:22220's wobble has no time term. The removed port drift slid x by 6 px/s and moved
+    // the rim; the same field drawn at two times must give the same shore.
+    let rim = |time| {
+        strokes(&rendered(pond(Some(cells())), time))
+            .into_iter()
+            .find(|(c, p)| near(*c, RIM) && p.len() >= 8)
+            .map(|(_, p)| p)
+            .expect("water drew no shore rim")
+    };
+    assert_eq!(rim(0.0), rim(2.5), "the shore rim moved with time");
+}
+
+/// A live ripple field covering the fixture's lattice: a linear height ramp gives every wet
+/// cell a nonzero slope, so the production ripple pass paints a crest band.
+fn live_ripple() -> RippleView {
+    let (cell, cols, rows) = (3.0f32, 64usize, 64usize);
+    let mut height = Vec::with_capacity(cols * rows);
+    for _ in 0..rows {
+        for c in 0..cols {
+            height.push(-(c as f32 * cell) * 0.1);
+        }
+    }
+    RippleView {
+        x0: 348.0,
+        y0: 348.0,
+        cols,
+        rows,
+        cell,
+        height,
+    }
+}
+
+#[test]
+fn the_rim_is_painted_after_the_ripple_bands() {
+    // c3:22220 composites its contour rim over the ripple lighting; a ripple must be clipped
+    // beneath the rim. Drive the production draw function with a field carrying a live ripple.
+    let mut f = cells();
+    f.ripple = Some(live_ripple());
+    let u = WaterUnion {
+        lat: Lattice::of(&f, Vec2 { x: 400.0, y: 400.0 }, 40.0),
+        cells: f,
+    };
+    let mut sh = Shape::new();
+    draw_union(&mut sh, &u, 0.0);
+
+    let last_ripple = sh
+        .ops
+        .iter()
+        .rposition(
+            |op| matches!(op, Op::FillCompound { color, .. } if color.r > 0.9 && color.g > 0.98),
+        )
+        .expect("the live ripple drew no crest band");
+    let first_rim = sh
+        .ops
+        .iter()
+        .position(|op| matches!(op, Op::Stroke { color, .. } if near(*color, RIM)))
+        .expect("water drew no shore rim");
+    assert!(
+        last_ripple < first_rim,
+        "the rim is painted before the ripples ({first_rim} < {last_ripple})"
     );
 }
