@@ -2,7 +2,7 @@
 //! reference width past the body edge, and a sword joined to the body it is held by.
 //! `beanWeapon` shape 46 in `tools/geom/shapes.ts` gives a 0.075-radii blade, a (0.06,0.2) guard
 //! ellipse and a twice-painted grip. The inner grip stripe rides the guard layer because the Ninja
-//! is at `MAX_LAYERS`; the guard keeps the reference across radii (`2026-12-15-katana-guard.md`).
+//! is at `MAX_LAYERS`; the guard is the bundle's exact ellipse (`2026-12-15-katana-guard06.md`).
 
 use crate::visuals::tests::data::{Row, RowLayer, in_drawn, rows};
 use crate::visuals::*;
@@ -176,8 +176,8 @@ fn the_katana_painted_widths_are_pinned() {
         "painted full width {painted_full:.3} px, expected ~1.588"
     );
     assert!(
-        (guard_px - 3.659).abs() < 0.05,
-        "guard painted width {guard_px:.3} px, expected ~3.659"
+        (guard_px - 3.625).abs() < 0.05,
+        "guard painted width {guard_px:.3} px, expected ~3.625"
     );
 }
 #[test]

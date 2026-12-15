@@ -58937,7 +58937,7 @@
     "katana.blade",
     "katana.blade"
    ],
-   "note": "The verdict says no hat branch for shape 7; that is wrong. SHAPE_46 (ninja) has HAT_46: a headband `max(sdEllipse(g-BODY_C, BODY_R), abs(g.y+2.02+0.06*g.x)-0.12)` plus two tapered tails and a knot at (-0.86,-2.0) r 0.14. The mask is SHAPE_46's own `sdBox(face-(0.3,EYE_Y), (0.62,0.17))`, and the sash is beanBody shape 46 (`max(inner, abs(q.y-0.3)-0.11)`). The katana is beanWeapon shape 46 held low and forward at rest (-0.75 about the hand), its blade at the reference's own 0.075 half-width with the tip wedge base at 0.075; the guard keeps the reference's 0.4 across radii (ellipse 0.08,0.20) and the grip darkened to the reference's *0.6 outer paint with its inner stripe riding the guard layer, all at MAX_LAYERS 15 (see docs/reports/2026-12-15-katana-guard.md).",
+   "note": "The verdict says no hat branch for shape 7; that is wrong. SHAPE_46 (ninja) has HAT_46: a headband `max(sdEllipse(g-BODY_C, BODY_R), abs(g.y+2.02+0.06*g.x)-0.12)` plus two tapered tails and a knot at (-0.86,-2.0) r 0.14. The mask is SHAPE_46's own `sdBox(face-(0.3,EYE_Y), (0.62,0.17))`, and the sash is beanBody shape 46 (`max(inner, abs(q.y-0.3)-0.11)`). The katana is beanWeapon shape 46 held low and forward at rest (-0.75 about the hand), its blade at the reference's own 0.075 half-width with the tip wedge base at 0.075; the guard is the bundle's exact `sdEllipse(w - vec2(0.1,0.0), vec2(0.06,0.2))` (0.4 across radii, 0.06 along) with its dark notch across the blade root still reading at 1x chip and kit-field, and the grip darkened to the reference's *0.6 outer paint with its inner stripe riding the guard layer, all at MAX_LAYERS 15 (see docs/reports/2026-12-15-katana-guard.md and 2026-12-15-katana-guard06.md).",
    "sdf": [
     {
      "op": "u",
@@ -59102,7 +59102,7 @@
         -0.9132
        ],
        "r": [
-        0.08,
+        0.06,
         0.2
        ]
       }
@@ -62891,7 +62891,7 @@
           -0.9132
          ],
          "r": [
-          0.08,
+          0.06,
           0.2
          ]
         }
@@ -62902,106 +62902,106 @@
       {
        "pts": [
         [
-         0.454,
-         -1.0681
+         0.448,
+         -1.0647
         ],
         [
-         0.4906,
-         -1.0657
+         0.4798,
+         -1.0594
         ],
         [
-         0.5363,
-         -1.0457
+         0.5229,
+         -1.0362
         ],
         [
-         0.5871,
-         -1.01
+         0.6223,
+         -0.9484
         ],
         [
-         0.6362,
-         -0.9629
+         0.6974,
+         -0.845
         ],
         [
-         0.6777,
-         -0.9103
+         0.7145,
+         -0.8018
         ],
         [
-         0.7071,
-         -0.8576
+         0.7139,
+         -0.7731
         ],
         [
-         0.7208,
-         -0.8119
+         0.6955,
+         -0.7614
         ],
         [
-         0.7171,
-         -0.7773
+         0.6602,
+         -0.7696
         ],
         [
-         0.6942,
-         -0.7587
+         0.6161,
+         -0.7953
         ],
         [
-         0.6554,
-         -0.7608
+         0.5608,
+         -0.8394
         ],
         [
-         0.6069,
-         -0.7825
+         0.5491,
+         -0.8223
         ],
         [
-         0.5502,
-         -0.8233
+         0.1901,
+         -0.488
         ],
         [
-         0.1899,
-         -0.4879
+         0.1646,
+         -0.4754
         ],
         [
-         0.168,
-         -0.4761
+         0.1358,
+         -0.479
         ],
         [
-         0.1378,
-         -0.4782
+         0.1136,
+         -0.4983
         ],
         [
-         0.1141,
-         -0.4976
+         0.1062,
+         -0.5272
         ],
         [
-         0.1061,
-         -0.5266
+         0.1162,
+         -0.5549
         ],
         [
-         0.1168,
-         -0.5556
+         0.4811,
+         -0.8956
         ],
         [
-         0.482,
-         -0.8964
+         0.4996,
+         -0.9065
         ],
         [
-         0.4446,
-         -0.9574
+         0.4588,
+         -0.964
         ],
         [
-         0.4265,
-         -1.0086
+         0.4349,
+         -1.0137
         ],
         [
-         0.4286,
-         -1.0474
+         0.431,
+         -1.049
         ],
         [
-         0.4518,
-         -1.0676
+         0.4471,
+         -1.0645
         ]
        ],
        "hole": false
       }
      ],
-     "area": 0.102
+     "area": 0.091
     },
     {
      "tag": "skeleton.rim",
