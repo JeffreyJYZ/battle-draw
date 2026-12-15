@@ -5,9 +5,10 @@ use super::super::SAMPLE_RATE;
 use super::Mixer;
 
 impl Mixer {
-    /// Sum live voices into interleaved stereo `out` and soft-limit: the pre-master
-    /// signal. Every sample lands inside `-1..1` even with all 20 voices at full gain,
-    /// so nothing downstream can be pushed into hard clipping.
+    /// Sum live voices into interleaved stereo `out`: the pre-master signal. The
+    /// bundle adds voices plainly (`c3e6031.pretty.js:8538`, `:7921`) and has no
+    /// pre-master shaper. Extreme sums are bounded only by the master compressor
+    /// and its final clamp in `master.rs`, never by a curve inserted here.
     pub fn mix_into(&mut self, out: &mut [f32]) {
         out.fill(0.0);
         let frames = out.len() / 2;
@@ -37,9 +38,6 @@ impl Mixer {
             }
         }
         self.mix_beds(out, frames);
-        for s in out.iter_mut() {
-            *s /= 1.0 + s.abs(); // monotone and smooth: never reaches 1
-        }
         self.clock += frames as f32 / SAMPLE_RATE as f32;
     }
 
@@ -59,3 +57,7 @@ impl Mixer {
         }
     }
 }
+
+#[cfg(test)]
+#[path = "mix_tests.rs"]
+mod mix_tests;

@@ -79,10 +79,12 @@ fn a_plasma_bolt_bursting_in_water_starts_lightning_water_at_its_row() {
     // layer is the third or later recent start.
     let near = 1.0 / (1.0 + 0.35 * (layers.len() as f32 - 1.0)).sqrt();
     let last = layers[layers.len() - 1].gain;
-    let want = 0.2 * last * size * near;
+    // The bundle's water-shock arm carries `size` in the take count and the
+    // per-layer gain, not as a second multiplier in `play`.
+    let want = 0.2 * last * near;
     let g = gain(&m);
     assert!(
-        in_level(g, 0.2, last * near, size),
+        in_level(g, 0.2, last * near),
         "gain {g} is not the lightning-water row ({want} expected, size {size})"
     );
 }
