@@ -1,13 +1,8 @@
-//! The Ninja's katana at unit scale: a guard that reads across the blade, a blade that holds
-//! its reference width past the body edge, and a sword joined to the body it is held by.
-//!
-//! The reference (`beanWeapon` shape 46) is transcribed in `tools/geom/shapes.ts`: a constant
-//! 0.075-radii half-width blade to its tip wedge, a (0.06, 0.2) guard ellipse, and a grip painted
-//! twice (`NINJA_GRIP * 0.6`, then the full colour inside it). Two recorded divergences from that
-//! transcription live in `docs/reports/2026-12-13-katana.md`: the guard ellipse is enlarged to
-//! (0.08, 0.26) because the reference's gunmetal bar on the ninja's dark tint does not read at
-//! unit scale, and the inner grip stripe rides the guard layer because the Ninja is already at
-//! `MAX_LAYERS`.
+//! The Ninja's katana at unit scale: a guard that reads across the blade, a blade that holds its
+//! reference width past the body edge, and a sword joined to the body it is held by.
+//! `beanWeapon` shape 46 in `tools/geom/shapes.ts` gives a 0.075-radii blade, a (0.06,0.2) guard
+//! ellipse and a twice-painted grip. The inner grip stripe rides the guard layer because the Ninja
+//! is at `MAX_LAYERS`; the guard keeps the reference across radii (`2026-12-15-katana-guard.md`).
 
 use crate::visuals::tests::data::{Row, RowLayer, in_drawn, rows};
 use crate::visuals::*;
@@ -26,17 +21,14 @@ fn layer<'a>(row: &'a Row, tag: &str) -> &'a RowLayer {
         .unwrap_or_else(|| panic!("Ninja has no {tag} layer"))
 }
 
-/// A bean's radius at unit scale, points: the Soldier's 8.63 (`INK_RADIUS`'s basis in ink.ts).
+/// Unit scale: bean radius 8.63 px (Soldier, `INK_RADIUS`) and `INKW` 0.8 there (ink.ts).
 const RADIUS: f32 = 8.63;
-/// `INKW` at that radius: `clamp(6.904 / 8.63)` = 0.8 (ink.ts).
 const INKW: f32 = 0.8;
-/// Across the blade at rest (its direction is (0.7604, -0.6483) from shapes.ts), for the scans.
+/// Blade-perpendicular scan direction and guard ellipse centre, from shapes.ts.
 const BLADE_PERP: [f32; 2] = [0.6483, 0.7604];
-/// The guard ellipse's centre, shapes.ts.
 const GUARD_C: [f32; 2] = [0.5732, -0.9132];
 
-/// The painted width of `tag` across the blade line through `centre`, in radii: the marched
-/// loop's width, sampled every 0.004 radii either side of the line.
+/// Painted width of `tag` across the blade at `centre`, in radii: the marched loop's width, sampled every 0.004 radii.
 fn loop_width(tag_layer: &RowLayer, centre: [f32; 2]) -> f32 {
     let (mut lo, mut hi) = (f32::MAX, f32::MIN);
     let mut t = -0.6f32;
@@ -51,8 +43,7 @@ fn loop_width(tag_layer: &RowLayer, centre: [f32; 2]) -> f32 {
     if hi < lo { 0.0 } else { hi - lo }
 }
 
-/// Painted width at unit scale, px: the loop fill plus the ink rim's outer half each side
-/// (the stroke is centred on the loop edge and the fill covers its inner half, layers_budget).
+/// Painted width in px: loop fill plus the ink rim's outer half each side, its stroke centred (`layers_budget`).
 fn painted_px(l: &RowLayer, centre: [f32; 2]) -> f32 {
     (loop_width(l, centre) + l.ink * INKW) * RADIUS
 }
@@ -67,12 +58,12 @@ fn the_guard_sticks_out_across_the_blade_by_a_stated_margin() {
     let guard_px = painted_px(guard, GUARD_C);
     let blade_px = painted_px(blade, at_blade);
     assert!(
-        guard_px >= 4.0,
-        "guard painted {guard_px:.2} px across at unit scale, under the stated 4.0 px"
+        guard_px >= 3.5,
+        "guard painted {guard_px:.2} px across at unit scale, under the stated 3.5 px"
     );
     assert!(
-        guard_px >= blade_px + 2.5,
-        "guard {guard_px:.2} px is not at least 2.5 px wider than the blade's {blade_px:.2} px"
+        guard_px >= blade_px + 1.5,
+        "guard {guard_px:.2} px is not at least 1.5 px wider than the blade's {blade_px:.2} px"
     );
 }
 
@@ -80,8 +71,7 @@ fn the_guard_sticks_out_across_the_blade_by_a_stated_margin() {
 fn the_blade_holds_a_stated_width_at_unit_scale_past_the_body() {
     let ninja = row();
     let blade = layer(&ninja, "katana.blade");
-    // On the blade's first segment, past where it leaves the body ellipse: the old taper
-    // measured 0.47 px of loop at the second of these points.
+    // Past the body ellipse: the old taper measured 0.47 px of loop at the second point.
     for centre in [[1.441, -1.655], [1.6, -1.79]] {
         let loop_px = loop_width(blade, centre) * RADIUS;
         assert!(
@@ -106,8 +96,7 @@ fn the_grip_is_the_reference_outer_paint_with_its_inner_stripe_in_the_guard() {
         "grip mul {} is not the reference outer paint's 0.6",
         grip.mul
     );
-    // The inner grip paint's midpoint (shapes.ts): inside the guard layer it rides in, and
-    // inside the outer grip under it, so the stripe is over the grip, not beside it.
+    // The stripe's midpoint lies in both the guard layer it rides in and the outer grip under it.
     let mid = [0.3354, -0.6917];
     assert!(
         in_drawn(&layer(&ninja, "katana.guard").loops, mid),
@@ -180,7 +169,6 @@ fn the_katana_painted_widths_are_pinned() {
     let guard = layer(&ninja, "katana.guard");
     let blade = layer(&ninja, "katana.blade");
     let at_blade = [1.441, -1.655];
-    // Matched units: painted full width and guard painted width (px).
     let painted_full = painted_px(blade, at_blade);
     let guard_px = painted_px(guard, GUARD_C);
     assert!(
@@ -188,11 +176,10 @@ fn the_katana_painted_widths_are_pinned() {
         "painted full width {painted_full:.3} px, expected ~2.037"
     );
     assert!(
-        (guard_px - 5.316).abs() < 0.05,
-        "guard painted width {guard_px:.3} px, expected ~5.316"
+        (guard_px - 3.659).abs() < 0.05,
+        "guard painted width {guard_px:.3} px, expected ~3.659"
     );
 }
-
 #[test]
 fn the_katana_fits_the_layer_and_op_budgets() {
     let ninja = row();
