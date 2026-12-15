@@ -5,9 +5,11 @@
 //! [`Outcome`] because the outcome is built in `app::AppState::finish_if_done` and that file
 //! belongs to another lane: one line there, `report: Report::from_battle(b)`, wires the rows.
 
+use std::borrow::Cow;
+
 use crate::ui::result_copy as copy;
 
-pub use crate::ui::result_report::Report;
+pub use crate::ui::result_report::{Report, RowKey};
 pub use crate::ui::result_text::{band_text, banner_text, sub_text, title_text};
 
 /// Which side won.
@@ -63,8 +65,10 @@ impl TeamId {
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct UnitRow {
     /// The brush id, which is also the unit's definition index (`sim/spawn.rs:106`).
+    /// A risen row keeps its corpse brush, so its icon and base name still resolve.
     pub brush: u32,
-    pub name: &'static str,
+    /// Borrowed for live and total rows; owned only for a risen row's `Skeleton <base>`.
+    pub name: Cow<'static, str>,
     /// `from`: the units fielded.
     pub fielded: u32,
     /// `to`: the units still alive.
@@ -129,23 +133,32 @@ pub struct Outcome {
 }
 
 #[cfg(test)]
+#[path = "result_state_risen_tests.rs"]
+mod risen_tests;
+#[cfg(test)]
 #[path = "result_state_tests.rs"]
 mod tests;
 
-/// One team's rows from a brush tally of `(brush, fielded, alive)`.
+/// One team's rows from a tally of `(key, fielded, alive)`.
 ///
 /// The reference sorts each team's strength map by fielded count, descending, and appends a
 /// `Total` row only when the team fielded more than one brush (`c3e6031.pretty.js:10044-10068`).
-pub fn report_for(team: TeamId, mut counts: Vec<(u32, u32, u32)>) -> TeamReport {
+/// Ties keep live rows before risen ones, then brush id ascending, matching the map's type-id
+/// order where every risen id is above every base id.
+pub fn report_for(team: TeamId, mut counts: Vec<(RowKey, u32, u32)>) -> TeamReport {
     counts.retain(|(_, fielded, _)| *fielded > 0);
-    counts.sort_by(|a, b| b.1.cmp(&a.1).then(a.0.cmp(&b.0)));
+    counts.sort_by(|a, b| {
+        b.1.cmp(&a.1)
+            .then(a.0.risen().cmp(&b.0.risen()))
+            .then(a.0.brush().cmp(&b.0.brush()))
+    });
     let fielded: u32 = counts.iter().map(|(_, f, _)| *f).sum();
     let survived: u32 = counts.iter().map(|(_, _, a)| *a).sum();
     let mut rows: Vec<UnitRow> = counts
         .iter()
-        .map(|(brush, f, a)| UnitRow {
-            brush: *brush,
-            name: brush_name(*brush),
+        .map(|(key, f, a)| UnitRow {
+            brush: key.brush(),
+            name: key.name(),
             fielded: *f,
             survived: *a,
             total: false,
@@ -154,7 +167,7 @@ pub fn report_for(team: TeamId, mut counts: Vec<(u32, u32, u32)>) -> TeamReport 
     if rows.len() > 1 {
         rows.push(UnitRow {
             brush: u32::MAX,
-            name: copy::TOTAL,
+            name: Cow::Borrowed(copy::TOTAL),
             fielded,
             survived,
             total: true,

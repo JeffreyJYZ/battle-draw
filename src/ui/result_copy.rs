@@ -33,6 +33,10 @@ pub const CHART_ARIA: &str = "Units standing on each team over the battle";
 /// The summary row `Pt()` appends: `name: "Total"` (`c3e6031.pretty.js:10062`), and the
 /// `→` its counts are joined by (`1ba73cf.js`, `<span class="report-unit-counts">`).
 pub const TOTAL: &str = "Total";
+
+/// `E(t) = "Skeleton ".concat(v.c[t.risenFrom ?? t].name)` (`c3e6031.pretty.js:18306-18309`):
+/// a risen unit's row name is this prefix on its corpse brush's name.
+pub const SKELETON: &str = "Skeleton ";
 pub const ARROW: &str = "\u{2192}";
 
 /// `.report-close`'s `aria-label="Close"` and `title="Close (Esc)"` (`1ba73cf.js`).
