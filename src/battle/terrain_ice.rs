@@ -40,8 +40,6 @@ const CRACK_INK: (f32, f32, f32) = (0.42, 0.6, 0.72);
 /// How far a cell's hash roll reaches against the sheet's crack level: `step(hash, crack*1.3)`
 /// (`ice.frag`), so a more cracked sheet shows more of the net.
 pub const ICE_SHOW: f32 = 1.3;
-/// The thin bluer line along the sheet's edge, `vec3(0.5, 0.7, 0.84)` at 0.75.
-const RIM: (f32, f32, f32) = (0.5, 0.7, 0.84);
 
 /// The frost ink at a sheet's crack level: `mix(c, c*(0.82, 0.9, 0.95), 0.6*smoothstep(0.5, 1, crack))`
 /// (`ice.frag`). Shared with the layer pass, which paints the same ink along a bridged run.
@@ -118,9 +116,7 @@ pub fn draw(
         }
     }
     if rim && let Some(outer) = loops.first() {
-        // The bundle's rim at 0.75 over its near-white land vanished with the land; at this
-        // tint a heavier line keeps the edge at 720p.
-        line(sh, outer, 1.75, alpha(RIM, 0.85));
+        rim::draw(sh, outer);
     }
 }
 
@@ -192,6 +188,9 @@ mod tests;
 #[cfg(test)]
 #[path = "terrain_ice_mix_tests.rs"]
 mod mix_tests;
+
+#[path = "terrain_ice_rim.rs"]
+mod rim;
 
 #[path = "terrain_ice_cells.rs"]
 pub(super) mod cells;
