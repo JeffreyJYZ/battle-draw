@@ -92,12 +92,12 @@ pub fn draw_union(sh: &mut Shape, u: &WaterUnion, time: f32) {
         if rim.len() < 3 {
             continue;
         }
-        shore(sh, rim);
+        self::rim::shore(sh, rim);
     }
-    // The half-depth line, `drop = 1 - smoothstep(0, 1.4*fw.y, |t.y - 0.5|)`: the 0.5 contour
+    // The half-depth line, `drop = 1 - smoothstep(0, 1.4*fw.g, |t.g - 0.5|)`: the 0.5 contour
     // of the depth channel, in the shader's own `deep * 0.8`. The bundle draws this last.
     for l in iso_lines(&u.cells.deep, &u.lat, 0.5) {
-        line(sh, &l, 1.0, lit(WATER_DEEP, 0.8, 1.0));
+        self::rim::drop(sh, &l);
     }
 }
 
@@ -151,28 +151,6 @@ fn draw_depth(sh: &mut Shape, f: &WaterCells, lat: &Lattice) {
     }
 }
 
-/// The shore rim, inset by the shader's wobble: points resampled round the wet outline, each
-/// pulled towards the centre by `1 + wobble` px. Radial, exact for a round field.
-fn shore(sh: &mut Shape, outer: &[[f32; 2]]) {
-    let (mut mx, mut my) = (0.0, 0.0);
-    for p in outer {
-        mx += p[0];
-        my += p[1];
-    }
-    let n = outer.len() as f32;
-    let c = [mx / n, my / n];
-    let mut rim = Vec::with_capacity(49);
-    for i in 0..=48 {
-        let src = outer[(i * outer.len() / 48).min(outer.len() - 1)];
-        let (dx, dy) = (src[0] - c[0], src[1] - c[1]);
-        let len = dx.hypot(dy).max(0.01);
-        let inset = 1.0 + wobble(src[0], src[1]);
-        let k = (len - inset).max(0.0) / len;
-        rim.push([c[0] + dx * k, c[1] + dy * k]);
-    }
-    line(sh, &rim, 1.0, lit(RIM, 1.0, 0.8));
-}
-
 /// Two wave bands across the surface, the shader's `wave` field as its bright and dark halves,
 /// drifting with battle time.
 fn waves(sh: &mut Shape, l: &Poly, time: f32) {
@@ -212,6 +190,9 @@ mod tests;
 #[cfg(test)]
 #[path = "terrain_water_surface_tests.rs"]
 mod surface_tests;
+
+#[path = "terrain_water_rim.rs"]
+mod rim;
 
 #[path = "terrain_water_taint.rs"]
 mod taint;
