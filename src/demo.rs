@@ -306,6 +306,17 @@ fn layout_rows(state: AppState) -> Option<Vec<rune::ElementInfo>> {
     Some(rt.elements())
 }
 
+/// Which frame of the Giant's real, ticked swing a capture holds.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum GiantSwingPose {
+    /// The strike's first tick: `stance.attack == 1`, club overhead.
+    Overhead,
+    /// Five ticks into the 0.6 s pose: the club is on its way down.
+    Smash,
+    /// The pose finished and cooldown long: the club is back at rest.
+    Rest,
+}
+
 /// The states a headless `--snap` run can render, selected by `--snap-state=...`.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum SnapState {
@@ -336,6 +347,9 @@ pub enum SnapState {
     PaletteMythical,
     PaletteTerrain,
     RisenBeasts,
+    GiantSwingOverhead,
+    GiantSwingSmash,
+    GiantSwingRest,
 }
 
 /// The single source of truth for `--snap-state`: name and state in one table, so
@@ -368,6 +382,9 @@ pub const SNAP_STATE_TABLE: &[(&str, SnapState)] = &[
     ("palette-mythical", SnapState::PaletteMythical),
     ("palette-terrain", SnapState::PaletteTerrain),
     ("risen-beasts", SnapState::RisenBeasts),
+    ("giant-swing-overhead", SnapState::GiantSwingOverhead),
+    ("giant-swing-smash", SnapState::GiantSwingSmash),
+    ("giant-swing-rest", SnapState::GiantSwingRest),
 ];
 
 impl SnapState {
@@ -566,6 +583,21 @@ pub fn snap_state(state: SnapState) -> AppState {
         SnapState::RisenBeasts => {
             let mut s = AppState::headless();
             scene_risen_beasts(&mut s);
+            s
+        }
+        SnapState::GiantSwingOverhead => {
+            let mut s = AppState::headless();
+            scene_giant_swing(&mut s, GiantSwingPose::Overhead);
+            s
+        }
+        SnapState::GiantSwingSmash => {
+            let mut s = AppState::headless();
+            scene_giant_swing(&mut s, GiantSwingPose::Smash);
+            s
+        }
+        SnapState::GiantSwingRest => {
+            let mut s = AppState::headless();
+            scene_giant_swing(&mut s, GiantSwingPose::Rest);
             s
         }
     }
@@ -972,6 +1004,101 @@ pub fn scene_risen_beasts(s: &mut AppState) {
         }
     }
     s.paused = true;
+}
+
+/// A Giant that has really uprooted a tree and swung at a heavy victim, held at one of
+/// three ticks of that swing. Nothing sets the pose channels by hand for the strike: the
+/// brain picks the tree, starts the blow and the sim's own `stance.attack` ramp moves the
+/// club. Only the rest frame clears the pose after the blow, so the comparison is stable.
+pub fn scene_giant_swing(s: &mut AppState, pose: GiantSwingPose) {
+    use crate::sim::defs;
+    use crate::sim::state;
+    use crate::types::{Drawing, Screen, Vec2};
+    const DT: f32 = 1.0 / 60.0;
+
+    crate::battle::hud::set_expanded(false);
+    let empty = Drawing { strokes: vec![] };
+    let mut b = crate::sim::battle::Battle::new_normal(&empty, &empty, s.seed);
+    b.started = true;
+    let mut giant =
+        crate::sim::world::mk_unit(0, 0, defs::index_of("Giant"), Vec2 { x: 420.0, y: 380.0 });
+    // Freeze the brain's perception: the scene wants the tree scan and the strike, not
+    // a later re-aim. Same fixture the behaviour tests use for the uproot.
+    giant.next_think = u64::MAX;
+    b.world.units.push(giant);
+    // The tree scan fires on a 30-tick cadence under a fixed per-unit hash. Start the
+    // clock on the tick whose hash is under the 0.175 gate, so the still is repeatable.
+    b.world.tick = 449;
+    // Spawn the tree through the production path, from its brush stamp.
+    let trees = Drawing {
+        strokes: vec![app::stroke(28, 460.0, 520.0, 380.0)],
+    };
+    b.world.terrains = crate::sim::spawn::spawn_terrain(&trees);
+    for _ in 0..1200 {
+        b.tick(DT);
+        if b.world.units[0].giant.role == 1 {
+            break;
+        }
+    }
+    debug_assert_eq!(
+        b.world.units[0].giant.role, 1,
+        "the Giant never took the tree"
+    );
+
+    // A heavy victim just inside the club's reach, engaged as the sim's own test does.
+    let reach = b.world.units[0].radius
+        + defs::UNIT_DEFS[defs::index_of("Giant")].radius
+        + crate::sim::giant_swing::SWING_REACH
+        + 3.0;
+    let at = Vec2 {
+        x: b.world.units[0].pos.x + reach,
+        y: b.world.units[0].pos.y,
+    };
+    let mut victim = crate::sim::world::mk_unit(1, 1, defs::index_of("Giant"), at);
+    victim.hp = 1e6;
+    victim.max_hp = 1e6;
+    victim.stun = 1e9;
+    victim.next_think = u64::MAX;
+    b.world.units.push(victim);
+    {
+        let g = &mut b.world.units[0];
+        g.state = state::ENGAGE;
+        g.state_time = 1.0;
+        g.target = Some(1);
+        g.react_target = Some(1);
+        g.react = 0.0;
+        g.facing = 0.0;
+        g.cooldown = 0.0;
+    }
+    for _ in 0..120 {
+        b.tick(DT);
+        if b.world.units[0].stance.attack > 0.0 {
+            break;
+        }
+    }
+    debug_assert!(
+        b.world.units[0].stance.attack > 0.0,
+        "the Giant never struck"
+    );
+    match pose {
+        GiantSwingPose::Overhead => {}
+        GiantSwingPose::Smash => {
+            for _ in 0..5 {
+                b.tick(DT);
+            }
+        }
+        GiantSwingPose::Rest => {
+            for _ in 0..40 {
+                b.tick(DT);
+            }
+            b.world.units[0].cooldown = 2.0;
+            b.world.units[0].anim.windup = 0.0;
+        }
+    }
+    s.battle = Some(b);
+    s.screen = Screen::Battle;
+    s.paused = true;
+    s.last_time = None;
 }
 
 /// A cursor over the empty canvas, so the brush ring renders at the current size

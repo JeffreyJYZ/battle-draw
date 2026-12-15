@@ -158,7 +158,9 @@ fn the_wing_leaves_one_brush_per_category_unchanged() {
     let pinned = [
         (0u32, (395.17007, 389.0072, 406.97537, 400.08362)),
         (8, (393.41333, 389.82013, 407.62405, 400.07593)),
-        (19, (395.23636, 387.95377, 404.94, 400.5409)),
+        // Re-recorded 2026-12-15: the bare Giant now draws the plain wooden club and its
+        // front arm, which extend the painted extent right and down. The other three are intact.
+        (19, (395.23636, 387.95377, 410.18555, 401.7811)),
         (22, (394.58377, 395.66666, 405.41623, 400.0)),
     ];
     for (brush, want) in pinned {

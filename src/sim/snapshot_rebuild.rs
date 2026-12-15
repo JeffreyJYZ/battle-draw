@@ -83,6 +83,19 @@ impl Snapshot {
                 hop_lift: u.slime.lift,
                 giant_tree: u.giant.role,
                 giant_lift: u.giant.lift(w.time),
+                // The Giant's two pose components: `w` is the 10/s cooldown wind-up and
+                // `y` the 0.6 s strike ramp. Both are integrated by the sim; other brushes
+                // publish zero even when their own `stance.attack` is armed.
+                giant_windup: if u.kind == super::super::unit_kind::UnitKind::Giant {
+                    u.anim.windup
+                } else {
+                    0.0
+                },
+                giant_attack: if u.kind == super::super::unit_kind::UnitKind::Giant {
+                    u.stance.attack
+                } else {
+                    0.0
+                },
                 dragon_wings: dragon.wings,
                 dragon_flap: dragon.flap,
                 dragon_jaws: dragon.jaws,

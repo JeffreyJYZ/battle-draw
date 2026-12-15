@@ -18,6 +18,7 @@
 
 use super::defs::UNIT_DEFS;
 use super::state;
+use super::unit_kind::UnitKind;
 use super::world::Unit;
 use std::f32::consts::TAU;
 
@@ -31,6 +32,10 @@ pub const EAT_TIME: f32 = 1.0;
 /// The victim mass a Giant can eat: the bundle's grab test is `mass < 2.5`
 /// (`docs/research/data/unit_giant.js`, `u.mass[e] < 2.5`).
 pub const EAT_MASS: f32 = 2.5;
+/// The bundle's Giant wind-up window: `cooldown / 0.6` (`c3:24145-24153`).
+pub const GIANT_WINDUP_WINDOW: f32 = 0.6;
+/// Its smoothing rate, `min(1, 10 * frameDt)` (`:24145-24153`).
+pub const GIANT_WINDUP_RATE: f32 = 10.0;
 
 /// The walk and face state a unit integrates every tick.
 ///
@@ -52,6 +57,10 @@ pub struct Anim {
     pub footfall: bool,
     /// Seconds of Giant meal left; 0 for every other body.
     pub eat: f32,
+    /// The Giant's club wind-up, `v_pose.w` (`c3:24145-24153`): 0..1, smoothed at 10/s
+    /// towards `1 - cooldown / 0.6` only while engaging with no active attack. 0 for
+    /// every other brush and the moment a blow lands.
+    pub windup: f32,
 }
 
 impl Anim {
@@ -69,8 +78,29 @@ impl Anim {
 /// Step one unit's animation channels by `dt`.
 pub fn step(u: &mut Unit, dt: f32) {
     mood_step(u, dt);
+    windup_step(u, dt);
     u.anim.eat = (u.anim.eat - dt).max(0.0);
     super::sway::step(u, dt);
+}
+
+/// The Giant wind-up target, the bundle's `t` (`c3:24145-24153`): only while
+/// engaging with no active attack pose does the last [`GIANT_WINDUP_WINDOW`] of
+/// cooldown raise the club. Every other brush and state keeps a zero target.
+pub fn windup_target(u: &Unit) -> f32 {
+    if u.kind == UnitKind::Giant && u.state == state::ENGAGE && u.stance.attack <= 0.0 {
+        (1.0 - u.cooldown / GIANT_WINDUP_WINDOW).clamp(0.0, 1.0)
+    } else {
+        0.0
+    }
+}
+
+fn windup_step(u: &mut Unit, dt: f32) {
+    let target = windup_target(u);
+    u.anim.windup = if u.stance.attack > 0.0 {
+        0.0
+    } else {
+        u.anim.windup + (target - u.anim.windup) * (GIANT_WINDUP_RATE * dt).min(1.0)
+    };
 }
 
 /// The mood target, the bundle's `Mt` (`c3e6031.pretty.js:24189-24197`):

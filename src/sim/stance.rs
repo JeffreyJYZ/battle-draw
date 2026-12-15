@@ -55,13 +55,17 @@ pub(super) const STILL_EPS: f32 = 1.0;
 /// Extracted `look.attack.time`, the seconds the attack pose takes to fall from 1 to 0
 /// (`c3e6031.pretty.js:6159-6163` reads it, each def declares it).
 ///
-/// Only the Zombie 0.3 (`:15284`) and Snake 0.3 (`:20843`) are pinned here: they are the two whose
+/// The Zombie 0.3 (`:15284`), Snake 0.3 (`:20843`) and Giant 0.6
+/// (`docs/research/data/unit_giant.js:67`) are pinned here: they are the ones whose
 /// silhouette moves through the pose, so their timing is what the mapping reads. Every other unit
-/// declares its own value, and the default below is what the two branches would see anyway.
+/// declares its own value, and the default below is what the other branches see anyway.
 pub fn attack_time(def: usize) -> f32 {
     match UNIT_DEFS.get(def).map(|d| d.name.as_str()) {
         Some("Zombie") => 0.3,
         Some("Snake") => 0.3,
+        // `look.attack.time = 0.6` (`docs/research/data/unit_giant.js:67`): the Giant's
+        // smash pose lasts twice the default, and its shader reads all of it.
+        Some("Giant") => 0.6,
         _ => 0.3,
     }
 }

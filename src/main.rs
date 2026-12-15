@@ -43,6 +43,15 @@ fn app_spec() -> AppSpec<app::AppState> {
             ("palette-mythical", demo::scene_palette_mythical),
             ("palette-terrain", demo::scene_palette_terrain),
             ("risen-beasts", demo::scene_risen_beasts),
+            ("giant-swing-overhead", |s: &mut app::AppState| {
+                demo::scene_giant_swing(s, demo::GiantSwingPose::Overhead)
+            }),
+            ("giant-swing-smash", |s: &mut app::AppState| {
+                demo::scene_giant_swing(s, demo::GiantSwingPose::Smash)
+            }),
+            ("giant-swing-rest", |s: &mut app::AppState| {
+                demo::scene_giant_swing(s, demo::GiantSwingPose::Rest)
+            }),
         ],
         // Luckiest Guy for the wordmark, title and result banner; Roboto for body text
         // (`ui::theme::DISPLAY`).

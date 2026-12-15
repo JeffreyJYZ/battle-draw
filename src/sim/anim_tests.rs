@@ -76,6 +76,63 @@ fn a_giant_does_not_eat_a_peer() {
 }
 
 #[test]
+fn a_giant_winds_up_only_in_the_last_six_tenths_of_cooldown() {
+    let mut u = unit("Giant");
+    u.state = state::ENGAGE;
+    u.cooldown = 2.0;
+    assert_eq!(windup_target(&u), 0.0, "a long cooldown raised the club");
+    for _ in 0..60 {
+        step(&mut u, 1.0 / 60.0);
+    }
+    assert_eq!(u.anim.windup, 0.0, "windup left zero with a long cooldown");
+
+    u.cooldown = 0.3;
+    assert_eq!(windup_target(&u), 0.5, "the 0.6 s window is half spent");
+    // One 1/60 tick lags the 0.5 target by the extracted 10/s smoothing: 0.5 / 6.
+    step(&mut u, 1.0 / 60.0);
+    assert!(
+        (u.anim.windup - 0.5 / 6.0).abs() < 1e-5,
+        "the 10/s lag is wrong: {}",
+        u.anim.windup
+    );
+    for _ in 0..60 {
+        step(&mut u, 1.0 / 60.0);
+    }
+    assert!(
+        (u.anim.windup - 0.5).abs() < 1e-3,
+        "windup never settled at its target: {}",
+        u.anim.windup
+    );
+
+    // The blow zeroes `w` outright; the club's fall comes from `pose.y` instead.
+    u.stance.attack = 1.0;
+    step(&mut u, 1.0 / 60.0);
+    assert_eq!(u.anim.windup, 0.0, "an active attack kept the wind-up");
+    assert_eq!(
+        windup_target(&u),
+        0.0,
+        "an attack still has a wind-up target"
+    );
+}
+
+#[test]
+fn windup_stays_zero_outside_a_giants_engage() {
+    let mut u = unit("Giant");
+    u.state = state::CHARGE;
+    u.cooldown = 0.2;
+    assert_eq!(windup_target(&u), 0.0, "a charging Giant raised its club");
+    u.state = state::ENGAGE;
+    assert!(windup_target(&u) > 0.0);
+    let mut soldier = unit("Soldier");
+    soldier.state = state::ENGAGE;
+    soldier.cooldown = 0.2;
+    for _ in 0..60 {
+        step(&mut soldier, 1.0 / 60.0);
+    }
+    assert_eq!(soldier.anim.windup, 0.0, "another brush wound up a club");
+}
+
+#[test]
 fn the_animation_channels_are_deterministic() {
     let d = Drawing {
         strokes: vec![Stroke {
@@ -99,6 +156,7 @@ fn the_animation_channels_are_deterministic() {
         assert_eq!(x.anim.sway_v.to_bits(), y.anim.sway_v.to_bits());
         assert_eq!(x.anim.walk_phase.to_bits(), y.anim.walk_phase.to_bits());
         assert_eq!(x.anim.eat.to_bits(), y.anim.eat.to_bits());
+        assert_eq!(x.anim.windup.to_bits(), y.anim.windup.to_bits());
         assert_eq!(x.generation, y.generation);
     }
 }

@@ -151,6 +151,32 @@ fn the_attack_pose_falls_over_the_units_own_time() {
     assert_eq!(w.units[0].stance.attack, 0.0, "it must land on zero");
 }
 #[test]
+fn a_giants_attack_pose_falls_over_six_tenths_not_three() {
+    let mut w = World::new(400.0, 400.0, 1);
+    let mut u = crate::sim::world::mk_unit(0, 0, index("Giant"), AT);
+    u.stance.attack = 1.0;
+    w.units.push(u);
+    // Extracted `look.attack.time = 0.6` (`unit_giant.js:67`): half the pose is still
+    // standing at 0.3 s, where the default 0.3 s ramp would already be zero.
+    tick(&mut w, 0, None, 0.3);
+    assert!(
+        (w.units[0].stance.attack - 0.5).abs() < 1e-4,
+        "half of the Giant's 0.6 s pose is not half: {}",
+        w.units[0].stance.attack
+    );
+    tick(&mut w, 0, None, 0.15);
+    assert!(
+        w.units[0].stance.attack > 0.0,
+        "0.45 s into a 0.6 s pose went to zero"
+    );
+    tick(&mut w, 0, None, 0.15);
+    assert_eq!(
+        w.units[0].stance.attack, 0.0,
+        "the pose never landed on zero"
+    );
+}
+
+#[test]
 fn a_strike_arms_the_attack_pose() {
     // Extracted `u.attack[i] = 1` at the strike (`:356`, `11494`): the pose must start from a real
     // blow, then fall on its own.

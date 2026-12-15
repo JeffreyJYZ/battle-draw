@@ -47,18 +47,61 @@ fn a_risen_cheetah_draws_ribs_only_when_risen() {
 fn a_risen_giant_draws_rot_and_its_risen_arm_only_when_risen() {
     // `base * 0.65` for the rot, and the arm is `inked()` in the body's own colour.
     let rot = (0.325, 0.325, 0.325);
+    // The front arm gets its own tint, because the body's grey would otherwise hide it
+    // among the body's own fills. Build both tinted draws before `risen` is bound below.
+    const ARM_TINT: (f32, f32, f32) = (0.9, 0.1, 0.1);
+    let live_arm = drawn(
+        giant::BRUSH_GIANT,
+        Motion {
+            skin: ARM_TINT,
+            ..Motion::REST
+        },
+    );
+    let risen_arm = drawn(
+        giant::BRUSH_GIANT,
+        risen(Motion {
+            skin: ARM_TINT,
+            ..Motion::REST
+        }),
+    );
     let live = drawn(giant::BRUSH_GIANT, Motion::REST);
     let risen = drawn(giant::BRUSH_GIANT, risen(Motion::REST));
     assert!(!has_exact(&live, rot), "a living giant drew rot");
     assert!(has_exact(&risen, rot), "a risen giant drew no rot");
+    // The count equality below holds only because two changes cancel, so pin the two
+    // halves separately: the plain wooden club and the front arm belong to the living
+    // branch only (`:2501`), not to a risen Giant.
+    assert!(
+        has_exact(&live, PLAIN_WOOD),
+        "a living Giant drew no plain wooden club"
+    );
+    assert!(
+        !has_exact(&risen, PLAIN_WOOD),
+        "a risen Giant drew the plain wooden club"
+    );
+    assert!(
+        has_exact(&live_arm, ARM_TINT),
+        "a living Giant drew no front arm"
+    );
+    assert!(
+        !has_exact(&risen_arm, ARM_TINT),
+        "a risen Giant drew the front arm"
+    );
+    // Re-recorded 2026-12-15: the living branch gained the plain wooden club and front
+    // arm, which the risen branch suppresses (`:2501`), so the fill-count delta is now zero.
+    // The rot colour and the risen arm below still pin what the undead branch adds.
     assert_eq!(
         risen.len(),
-        live.len() + 2,
-        "the undead changed more than rot and arm"
+        live.len(),
+        "the risen branch changed the Giant's fill count"
     );
-    // The risen arm reaches out to x 1.3 body radii; nothing else does.
+    // The risen arm reaches out to x 1.3 body radii; among body-tinted fills nothing else does.
+    // The club is brown, so it is excluded from this reach comparison.
     let reach = |f: &[(rune::Color, Vec<[f32; 2]>)]| {
         f.iter()
+            .filter(|(c, _)| {
+                (c.r - 0.5).abs() < 1e-3 && (c.g - 0.5).abs() < 1e-3 && (c.b - 0.5).abs() < 1e-3
+            })
             .flat_map(|(_, p)| p.iter())
             .map(|q| q[0])
             .fold(f32::MIN, f32::max)
