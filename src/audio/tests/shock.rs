@@ -46,7 +46,7 @@ fn the_water_shock_count_is_three_to_eight_and_follows_the_seed() {
     assert_eq!(seen.last(), Some(&8), "the high end never came up");
 }
 
-/// Every layer is `lightning-water` (the Spell group) with the reference's
+/// Every layer is `lightning-water` (the Electric group) with the reference's
 /// gain `0.6 + 0.4r`, rate `0.85 + 0.35r` and, after the first, delay
 /// `0.35r` (`:7473-7479`).
 #[test]
@@ -56,7 +56,7 @@ fn the_water_shock_layers_stagger_with_the_reference_ranges() {
     assert!((3..=8).contains(&layers.len()), "count {}", layers.len());
     assert_eq!(layers[0].delay, 0.0, "the first layer must not be delayed");
     for (i, l) in layers.iter().enumerate() {
-        assert_eq!(l.preset, Preset::Spell);
+        assert_eq!(l.preset, Preset::Electric);
         assert!((0.6..1.0).contains(&l.gain), "gain {}", l.gain);
         assert!((0.85..1.2).contains(&l.rate), "rate {}", l.rate);
         if i > 0 {

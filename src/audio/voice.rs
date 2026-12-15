@@ -75,14 +75,18 @@ impl Voice {
             ApeSmash | Smash | Trample | DragonTail => Preset::Heavy,
             Spear | Club | Blade | Punch => Preset::Hit,
             Boar | Horse | Gorilla | Gator | Zombie | Rat | Giant | BoarHit | CheetahHit
-            | GiantHit | GatorHiss => Preset::Roar,
+            | GiantHit => Preset::Roar,
             Slime | SlimeHit | SlimeHop | SlimeSplit => Preset::Slime,
-            Grunt | Cough | Scream => Preset::Voice,
+            Grunt | Cough => Preset::Voice,
             DragonBreath | Flame | Ignite => Preset::Fire,
             RomanCharge | RomanChargeCrowd => Preset::Charge,
             Death => Preset::Thud,
             Steam | Splash => Preset::Splash,
-            LightningWater => Preset::Spell,
+            // The audit's three audible family contradictions (`c3:7277`, `:7237`,
+            // `:7238-7243`): each keeps its own gated row or bank budget.
+            GatorHiss => Preset::Hiss,
+            Scream => Preset::Scream,
+            LightningWater => Preset::Electric,
         }
     }
 

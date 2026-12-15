@@ -92,7 +92,7 @@ fn the_ignite_scream_waits_for_the_one_third_gate() {
     let low = Event::Ignite.route(soldier, 1.0, 0.0, 0.0);
     let high = Event::Ignite.route(soldier, 1.0, 0.9, 0.0);
     assert!(low.audible);
-    assert_eq!(low.voices()[0].preset, Preset::Voice);
+    assert_eq!(low.voices()[0].preset, Preset::Scream);
     assert!(!high.audible, "ignite played without its scream layer");
 }
 
