@@ -17,9 +17,16 @@ pub const SOUND_RADIUS: f32 = 9.0;
 
 /// The source identity of `u`: brush by definition name, the `prop` and
 /// `undead` branches, and no water (a step sets it from the terrain).
+///
+/// The bundle's sound switch resolves `b = c.c[e].risenFrom ?? e` before every
+/// brush-conditional arm (`c3e6031.pretty.js:7446`), so a risen unit is voiced
+/// as its corpse brush while `y = j(e)` (`:7451`) still carries the undead flag.
+/// A template risen unit's `def` is the Zombie type, so resolve back through
+/// `risen_from` to the base; a keep-kind risen already stores the base as `def`.
 pub fn who(u: &Unit) -> Who {
+    let base = u.risen_from.unwrap_or(u.def);
     Who {
-        brush: Brush::from_name(&UNIT_DEFS[u.def].name),
+        brush: Brush::from_name(&UNIT_DEFS[base].name),
         prop: u.is_prop(),
         undead: u.extracted_undead(),
         wet: false,

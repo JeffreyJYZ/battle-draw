@@ -454,3 +454,7 @@ mod shock;
 #[cfg(test)]
 #[path = "audio/tests/device.rs"]
 mod device_tests;
+
+#[cfg(test)]
+#[path = "audio/tests/risen_voice.rs"]
+mod risen_voice_tests;
