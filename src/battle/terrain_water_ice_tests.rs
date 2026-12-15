@@ -113,12 +113,16 @@ fn a_water_stroke_is_one_surface_without_seams() {
             }
         }
     }
-    // One body: a single rim loop's worth of ink, not three octagons.
+    // One body: a single rim loop's worth of ink, not three octagons. The rim is now four
+    // smoothstep bands, so one loop draws four strokes where the old flat stroke drew one.
     let rims = strokes(&sh)
         .iter()
         .filter(|(c, _, p)| near(*c, RIM_WATER) && p.len() >= 8)
         .count();
-    assert_eq!(rims, 1, "the run drew {rims} rims, not one outline");
+    assert_eq!(
+        rims, 4,
+        "the run drew {rims} rim strokes, not the four of one outline"
+    );
 }
 
 #[test]
