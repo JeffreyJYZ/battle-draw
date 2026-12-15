@@ -1,5 +1,7 @@
 //! The report's numbers: the bands' copy, the rows, and the tallies a battle gives.
 
+use std::borrow::Cow;
+
 use super::*;
 use crate::sim::battle::Band;
 
@@ -41,7 +43,10 @@ fn the_sub_line_joins_the_band_and_the_clock() {
 
 #[test]
 fn rows_are_heaviest_first_and_end_in_a_total() {
-    let r = report_for(TeamId::Red, vec![(0, 12, 4), (7, 30, 9)]);
+    let r = report_for(
+        TeamId::Red,
+        vec![(RowKey::Live(0), 12, 4), (RowKey::Live(7), 30, 9)],
+    );
     assert_eq!(r.rows.len(), 3);
     assert_eq!(r.rows[0].name, "Ninja", "30 fielded first");
     assert_eq!(r.rows[1].name, "Soldier");
@@ -54,7 +59,7 @@ fn rows_are_heaviest_first_and_end_in_a_total() {
 
 #[test]
 fn a_single_brush_team_gets_no_total_row() {
-    let r = report_for(TeamId::Blue, vec![(0, 5, 2)]);
+    let r = report_for(TeamId::Blue, vec![(RowKey::Live(0), 5, 2)]);
     assert_eq!(r.rows.len(), 1);
     assert!(!r.rows[0].total);
     assert_eq!(r.units().len(), 1);
@@ -64,7 +69,7 @@ fn a_single_brush_team_gets_no_total_row() {
 fn lost_is_fielded_minus_survived_and_never_negative() {
     let row = UnitRow {
         brush: 0,
-        name: "Soldier",
+        name: Cow::Borrowed("Soldier"),
         fielded: 3,
         survived: 1,
         total: false,

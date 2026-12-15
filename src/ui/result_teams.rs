@@ -120,7 +120,7 @@ fn unit_row(side: usize, index: usize, unit: &UnitRow, won: bool) -> El {
         .center_y()
         .child(icon_slot)
         .child(
-            text(unit.name)
+            text(unit.name.as_ref())
                 .key(format!("report-unit-name-{side}-{index}"))
                 .grow(1.0)
                 .font(rt::display(
