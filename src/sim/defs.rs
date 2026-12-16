@@ -46,6 +46,10 @@ pub struct UnitDef {
     pub accel: Option<f32>,
     pub decel: Option<f32>,
     pub turn_rate: Option<f32>,
+    /// Extracted `turnSpeedFalloff` (`c3e6031.pretty.js:17154`): absent means
+    /// the bundle's `Infinity`, so the unit steers holonomically.
+    #[serde(default)]
+    pub turn_speed_falloff: Option<f32>,
     pub mass: Option<f32>,
     pub radius: f32,
     #[serde(default)]

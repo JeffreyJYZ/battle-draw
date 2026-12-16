@@ -174,7 +174,9 @@ fn battles_terminate() {
         let mut r = Rush(0x7e12 + seed);
         let left = drawing(&mut r, 12, 120.0, 0);
         let right = drawing(&mut r, 12, 120.0, 0);
-        let mut b = Battle::new_normal(&left, &right, seed);
+        // 2026-12-16: `watchRound` is team-only (`c3e6031.pretty.js:10446`),
+        // so a normal round can no longer be used as a termination fixture.
+        let mut b = Battle::new_team(&left, &right, seed);
         b.started = true;
         let units = b.world.units.len();
         let mut t = 0;

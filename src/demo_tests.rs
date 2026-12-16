@@ -85,8 +85,11 @@ fn the_result_layout_gate_really_fails_an_unfinished_battle() {
 }
 
 #[test]
-fn a_finished_normal_battle_passes_the_gate() {
+fn a_finished_team_battle_passes_the_gate() {
+    // 2026-12-16: renamed from "normal"; the bundle's watch is team-only
+    // (`c3e6031.pretty.js:10446`), so a normal round never reaches the card.
     let mut state = AppState::headless();
+    state.editor.team_battle = true;
     state
         .editor
         .drawing
@@ -231,7 +234,9 @@ fn the_demo_snapshot_publishes_wall_and_tree() {
 /// never built would leave `rows=0` while every layout gate still passed.
 #[test]
 fn a_finished_battle_lays_out_rows_and_both_actions() {
+    // 2026-12-16: teams, because a normal round no longer reaches a result.
     let mut state = AppState::headless();
+    state.editor.team_battle = true;
     state
         .editor
         .drawing

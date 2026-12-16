@@ -7,6 +7,8 @@ use rune::Tx;
 
 fn both_sides() -> AppState {
     let mut s = AppState::headless();
+    // 2026-12-16: teams, because a normal round no longer reaches a result.
+    s.editor.team_battle = true;
     s.editor
         .drawing
         .strokes

@@ -46,6 +46,10 @@ pub const EVADE_TRIGGER: f32 = 150.0;
 /// Clearance a landing spot needs beyond the body radius, the extracted
 /// `u.radius[i] + 30` (`c3:18388`).
 pub const EVADE_PAD: f32 = 30.0;
+/// The `r.h = 46` pad `D()` adds to every query range (`c3:18658`), the same
+/// module's 46 px risen-radius cap (`c3:18442`). The evade scan reaches
+/// 300 + 46 = 346 px and the landing clearance 120 + 46 = 166 px.
+pub const EVADE_QUERY_PAD: f32 = 46.0;
 /// The ten directions tried around the away vector, the extracted `M`
 /// (`c3:18305`).
 pub const EVADE_ANGLES: [f32; 10] = [

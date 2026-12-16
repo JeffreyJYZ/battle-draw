@@ -218,6 +218,16 @@ fn one_battle(teams: bool) -> bool {
         _ => "normal",
     };
     let seed = state.seed.wrapping_sub(1);
+    // 2026-12-16: the bundle's `watchRound` is team-only (`c3e6031.pretty.js:10446`),
+    // so a normal demo battle proves it keeps running instead of reaching a result.
+    if !teams {
+        let reached = run::run_to_result(&mut state, 60 * 10, true);
+        let stays = !reached && state.screen == Screen::Battle;
+        eprintln!(
+            "DEMO mode=normal seed={seed} stays in battle (no result in 10 s, as in the bundle)"
+        );
+        return stays;
+    }
     if !run::run_to_result(&mut state, MAX_SIM_FRAMES, true) {
         eprintln!("DEMO FAILED mode={mode} seed={seed} no result in {MAX_SIM_FRAMES} frames");
         return false;
@@ -277,7 +287,9 @@ fn demo_state(teams: bool) -> AppState {
 /// left on the battle screen for the window's own poll to run, or run to its result
 /// first and held there.
 pub fn window_state(screen: DemoScreen) -> AppState {
-    let mut state = demo_state(false);
+    // 2026-12-16: the result screen needs a team round; a normal round no
+    // longer declares a winner (`c3e6031.pretty.js:10446`).
+    let mut state = demo_state(screen == DemoScreen::Result);
     if screen == DemoScreen::Result && !run::run_to_result(&mut state, MAX_SIM_FRAMES, true) {
         eprintln!("DEMO-WINDOW no result in {MAX_SIM_FRAMES} frames; holding the last frame");
     }
@@ -818,6 +830,9 @@ fn push_demo_drawing(s: &mut AppState) {
 /// headless, so the capture is the card a player sees after that fight.
 pub fn scene_result(s: &mut AppState) {
     push_demo_drawing(s);
+    // 2026-12-16: a normal round can no longer produce a result
+    // (`c3e6031.pretty.js:10446`), so the scene selects teams before Start.
+    s.editor.team_battle = true;
     s.start_battle();
     if !run::run_to_result(s, MAX_SIM_FRAMES, true) {
         eprintln!("SCENE result: no outcome in {MAX_SIM_FRAMES} frames");

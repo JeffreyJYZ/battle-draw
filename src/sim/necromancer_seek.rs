@@ -5,23 +5,25 @@
 //! and the goal is then bent away from the nearest enemy (`:18560-18585`).
 
 use super::super::defs::UNIT_DEFS;
-use super::super::necromancer_consts::{EVADE_ANGLES, EVADE_CLEAR, EVADE_DISTANCE, EVADE_PAD};
+use super::super::necromancer_consts::{
+    EVADE_ANGLES, EVADE_CLEAR, EVADE_DISTANCE, EVADE_PAD, EVADE_QUERY_PAD,
+};
 use super::super::terrain::{Shape, blocks};
 use super::super::world::World;
 use super::{ENEMY_SIGHT, HOP_GAP};
 use crate::sim::fmath::Det;
 use crate::types::Vec2;
 
-/// The radius of the blast a hop raises at each end (`:19241`, `:19245`).
-const HOP_BLAST: f32 = 18.0;
-
 /// The extracted `D(t, i, x, y, r)` (`c3:18655-18668`): the nearest live,
-/// non-prop enemy body within `range` of a point. Unlike
-/// [`super::super::combat::nearest_enemy`] the point is not the unit's own.
+/// non-prop enemy body within `range + r.h` of a point, where `r.h = 46`.
+/// Unlike [`super::super::combat::nearest_enemy`] the point is not the unit's
+/// own. The 46 px pad widens the evade scan to 346 and the landing clearance
+/// to 166 px; 2026-12-16 audit finding 23.1.
 pub(super) fn nearest_enemy(w: &World, i: usize, at: Vec2, range: f32) -> Option<usize> {
     let team = w.units[i].team;
+    let reach = range + EVADE_QUERY_PAD;
     let mut best = None;
-    let mut best_d2 = range * range;
+    let mut best_d2 = reach * reach;
     for (j, v) in w.units.iter().enumerate() {
         if j == i || !v.alive || v.hp <= 0.0 || v.team == team || v.is_prop() {
             continue;
@@ -64,12 +66,10 @@ pub(super) fn evade_hop(w: &mut World, i: usize, enemy: usize) -> bool {
         if nearest_enemy(w, i, at, EVADE_CLEAR).is_some() {
             continue;
         }
-        let from = p;
+        // Bundle `P` (`c3:18611-18630`) raises no blast: the two `water_fx`
+        // calls removed 2026-12-16 belonged to the Mage's flee blink, not to
+        // this hop. Puffs and the Teleport voice stay in `teleport`.
         if teleport(w, i, at.x, at.y, clr) {
-            // Extracted blasts (`:19241`, `:19245`): kind 2 at both ends of
-            // the hop, the origin first, then the landing.
-            super::super::water_fx::blast(w, from, HOP_BLAST, 2);
-            super::super::water_fx::blast(w, at, HOP_BLAST, 2);
             return true;
         }
     }

@@ -40,6 +40,11 @@ mod scroll;
 #[path = "run_keys_tests_gate.rs"]
 mod gate;
 
+#[path = "run_keys_tests_result.rs"]
+mod result_round;
+
+pub(super) use result_round::{held_battle, result};
+
 /// Every field an input can move, so one gesture can be diffed against all of them.
 #[derive(Debug)]
 struct Snap {
@@ -172,29 +177,5 @@ fn paused_battle() -> Runtime<AppState> {
     rt
 }
 
-/// Team mode through its own key, the drawing redone, then Enter: a held round.
-fn held_battle() -> Runtime<AppState> {
-    let mut rt = editor();
-    draw_two_squads(&mut rt);
-    text(&mut rt, "t");
-    rt.frame(DT);
-    // Team mode keeps the drawing (`c3e6031.pretty.js:10410-10414` clears the sim, not the
-    // strokes), so empty the field with its own key before drawing the team squads.
-    text(&mut rt, "c");
-    rt.frame(DT);
-    draw_two_squads(&mut rt);
-    press(&mut rt, Key::Enter);
-    assert_eq!(rt.state.screen, Screen::Battle);
-    assert!(
-        !rt.state.battle.as_ref().unwrap().started,
-        "a team round is held"
-    );
-    rt
-}
-
-/// Through every screen to the result card, with the outcome and the tally built.
-fn result() -> Runtime<AppState> {
-    let mut rt = running_battle();
-    finish(&mut rt);
-    rt
-}
+// The held-round and result-card fixtures live in `run_keys_tests_result.rs`
+// and are re-exported above. Only the shared Snap/diff helpers stay here.

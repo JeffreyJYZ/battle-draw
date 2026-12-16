@@ -124,3 +124,32 @@ fn landing_applies_the_extracted_fall_damage() {
     let lost = hp0 - w.units[0].hp;
     assert!((lost - 9.0).abs() < 0.2, "fall damage {lost}");
 }
+
+/// Landing damps both horizontal components to `bt = 0.35`
+/// (`c3e6031.pretty.js:11358-11359`). Fail-on-old: the old landing zeroed only
+/// z/vz and kept the full 200 px/s.
+#[test]
+fn landing_damps_horizontal_velocity() {
+    let mut w = World::new(600.0, 600.0, 1);
+    w.units.push(mk_unit(
+        0,
+        1,
+        index_of("Soldier"),
+        Vec2 { x: 300.0, y: 300.0 },
+    ));
+    toss(&mut w, 0, 1.0, 0.0, 10.0, 180.0);
+    w.units[0].vel.x = 200.0;
+    w.units[0].vel.y = 40.0;
+    let dt = 1.0 / 600.0;
+    let mut landed = false;
+    for _ in 0..2000 {
+        if integrate(&mut w, 0, dt) > 0.0 {
+            landed = true;
+            break;
+        }
+    }
+    assert!(landed, "the body never landed");
+    assert!(w.units[0].vel.x <= 70.0, "vx {}", w.units[0].vel.x);
+    assert!((w.units[0].vel.x - 200.0 * LAND_DAMP).abs() < 1.0);
+    assert!((w.units[0].vel.y - 40.0 * LAND_DAMP).abs() < 1.0);
+}

@@ -32,7 +32,8 @@ fn a_side_that_fielded_nothing_has_no_rows_and_cannot_lose() {
             .map(|(b, x0, x1, y)| stroke(*b, *x0, *x1, *y))
             .collect(),
     };
-    let mut b = Battle::new_normal(&empty, &one, 19);
+    // 2026-12-16: team mode, so the fielded guard is actually exercised by the watch.
+    let mut b = Battle::new_team(&empty, &one, 19);
     b.started = true;
     for _ in 0..600 {
         b.tick(1.0 / 60.0);
@@ -117,7 +118,8 @@ fn a_mutual_wipe_draws_the_draw_copy() {
             stroke(soldier(), 940.0, 980.0, 360.0),
         ],
     };
-    let mut b = Battle::new_normal(&side, &side, 5);
+    // 2026-12-16: team mode, the only mode whose watch resolves a result.
+    let mut b = Battle::new_team(&side, &side, 5);
     b.started = true;
     for _ in 0..90 {
         b.tick(1.0 / 60.0);

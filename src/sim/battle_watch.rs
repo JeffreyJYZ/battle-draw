@@ -3,7 +3,7 @@
 //! Split from `battle.rs` so the tick loop and the round's outcome stay separate
 //! responsibilities.
 
-use super::battle::Battle;
+use super::battle::{Battle, Mode};
 use super::result::{Band, WIN_GRACE};
 
 impl Battle {
@@ -30,7 +30,10 @@ impl Battle {
     /// simulation defect to fix in the mechanism that traps it, never a
     /// result to declare early.
     pub(super) fn check_win(&mut self) {
-        if !self.started {
+        // Bundle `watchRound` resolves a winner only inside
+        // `if (t.teams && !t.holding)` (`c3e6031.pretty.js:10446`). A normal
+        // round has no holding state and never ends with a result.
+        if !matches!(self.mode, Mode::Team) || !self.started {
             return;
         }
         let left = self.world.alive_of(0) as usize;
@@ -55,6 +58,33 @@ impl Battle {
             }
         } else {
             self.over_since = None;
+        }
+    }
+
+    /// While held, the bundle clamps each live body to its team half
+    /// (`c3e6031.pretty.js:17044-17049`): left `x <= width/2 - radius`,
+    /// right `x >= width/2 + radius`, and the clamped velocity component is
+    /// zeroed. Only team mode can hold, so a normal round is untouched.
+    pub(super) fn clamp_held_to_team_half(&mut self) {
+        if !matches!(self.mode, Mode::Team) {
+            return;
+        }
+        let half = self.world.w * 0.5;
+        for u in &mut self.world.units {
+            if !u.alive {
+                continue;
+            }
+            if u.team == 0 && u.pos.x > half - u.radius {
+                u.pos.x = half - u.radius;
+                if u.vel.x > 0.0 {
+                    u.vel.x = 0.0;
+                }
+            } else if u.team != 0 && u.pos.x < half + u.radius {
+                u.pos.x = half + u.radius;
+                if u.vel.x < 0.0 {
+                    u.vel.x = 0.0;
+                }
+            }
         }
     }
 

@@ -3,7 +3,10 @@
 use crate::app::MIDLINE_X;
 use crate::types::{Drawing, Stroke, Vec2};
 
-/// Splits strokes by their centroid against the midline: left is Red, right is Blue.
+/// Splits strokes by their **start x** against the midline: left is Red, right
+/// is Blue. The bundle calls `teamAt(n)` with the stroke's first pointer
+/// position at paint time (`c3e6031.pretty.js:9579-9582`, `:6884-6886`), not
+/// with a centroid. The exact boundary x belongs to the right team.
 pub fn split_at_midline(d: &Drawing) -> (Drawing, Drawing) {
     let mut left = Drawing {
         strokes: Vec::new(),
@@ -12,8 +15,8 @@ pub fn split_at_midline(d: &Drawing) -> (Drawing, Drawing) {
         strokes: Vec::new(),
     };
     for st in &d.strokes {
-        let cx = st.points.iter().map(|p| p.x).sum::<f32>() / st.points.len().max(1) as f32;
-        let side = if cx < MIDLINE_X {
+        let start_x = st.points.first().map_or(MIDLINE_X, |p| p.x);
+        let side = if start_x < MIDLINE_X {
             &mut left
         } else {
             &mut right

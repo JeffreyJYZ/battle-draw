@@ -184,6 +184,9 @@ pub fn brain(w: &mut World, i: usize, target: Option<usize>, goal: Option<Vec2>,
 #[path = "necromancer_fx_tests.rs"]
 mod fx_tests;
 #[cfg(test)]
+#[path = "necromancer_pad_tests.rs"]
+mod pad_tests;
+#[cfg(test)]
 #[path = "necromancer_seek_tests.rs"]
 mod seek_tests;
 #[cfg(test)]

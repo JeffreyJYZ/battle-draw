@@ -52,12 +52,13 @@ pub fn apply_mines(w: &mut World) {
         if tr.kind != TerrainKind::Mines {
             continue;
         }
-        // An airborne body triggers nothing (`c3e6031.pretty.js:17063-17068`,
-        // `lt[i] <= 0` guarded).
+        // Bundle mine guard is `hp <= 0 || reach < dist || z[n] > 0`
+        // (`c3e6031.pretty.js:1679`): only height excludes a body, so a unit
+        // at z = 0 with vz > 0 (the first tick of a hop) still triggers.
         if !w
             .units
             .iter()
-            .any(|u| u.alive && !u.airborne() && tr.contains_inflated(u.pos, MINE_RADIUS))
+            .any(|u| u.alive && u.z <= 0.0 && tr.contains_inflated(u.pos, MINE_RADIUS))
         {
             continue;
         }

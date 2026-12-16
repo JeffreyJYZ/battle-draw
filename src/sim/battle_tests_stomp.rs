@@ -29,6 +29,10 @@ fn giant_fight(victim: &str, dx: f32) -> battle::Battle {
     );
     v.hp = 1e6;
     v.max_hp = 1e6;
+    // 2026-12-16: hold the victim still. With the mass divisor gone it walks
+    // out of the stomp's small reach during the 0.7 s wind-up, which hid the
+    // very wind-up these tests measure.
+    v.stun = 1e9;
     v.next_think = u64::MAX;
     v.target = Some(0);
     v.react_target = Some(0);

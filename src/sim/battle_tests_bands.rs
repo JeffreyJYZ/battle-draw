@@ -33,8 +33,7 @@ fn a_new_battle_is_held() {
 
 #[test]
 fn a_held_battle_does_not_tick() {
-    // `holding` freezes the sim (`:6169`, `6690`): the clock, the units and the
-    // sample series must all stay at zero while the round is held.
+    // `holding` freezes clock, units and samples (`:6169`, `:6690`).
     let d = army(super::defs::index_of("Soldier") as u32);
     let mut b = battle::Battle::new_normal(&d, &d, 7);
     let snapshot: Vec<(f32, f32, f32)> = b
@@ -80,7 +79,8 @@ fn a_win_needs_the_one_point_two_second_grace() {
     // `t.time - this.overSince >= 1.2` (`c3e6031.pretty.js:10455`).
     assert_eq!(WIN_GRACE, 1.2);
     let d = army(super::defs::index_of("Soldier") as u32);
-    let mut b = battle::Battle::new_normal(&d, &d, 9);
+    // 2026-12-16: team mode; `watchRound` is team-only (`:10446`).
+    let mut b = battle::Battle::new_team(&d, &d, 9);
     b.started = true;
     // Both sides fielded, then one side is wiped.
     b.fielded = [true, true];
@@ -109,7 +109,8 @@ fn a_side_that_never_fielded_cannot_win_by_the_other_being_empty() {
     // `this.fielded[0] && this.fielded[1]` guard (`:10449-10451`).
     let d = army(super::defs::index_of("Soldier") as u32);
     let empty = Drawing { strokes: vec![] };
-    let mut b = battle::Battle::new_normal(&d, &empty, 4);
+    // 2026-12-16: team mode, the only mode whose watch resolves a result.
+    let mut b = battle::Battle::new_team(&d, &empty, 4);
     b.started = true;
     b.world.time = 100.0;
     b.check_win();
@@ -118,10 +119,10 @@ fn a_side_that_never_fielded_cannot_win_by_the_other_being_empty() {
 
 #[test]
 fn a_side_returning_before_the_grace_cancels_the_win() {
-    // The win clock resets when the wiped side is no longer empty
-    // (`:10454`, the `else overSince = -1` branch).
+    // The win clock resets when the wiped side returns (`:10454`).
     let d = army(super::defs::index_of("Soldier") as u32);
-    let mut b = battle::Battle::new_normal(&d, &d, 6);
+    // 2026-12-16: team mode, the only mode whose watch resolves a result.
+    let mut b = battle::Battle::new_team(&d, &d, 6);
     b.started = true;
     b.fielded = [true, true];
     for u in b.world.units.iter_mut() {
@@ -141,4 +142,59 @@ fn a_side_returning_before_the_grace_cancels_the_win() {
     b.check_win();
     assert!(b.over_since.is_none());
     assert!(!b.done);
+}
+
+/// Bundle `watchRound` needs `teams && !holding` (`c3e6031.pretty.js:10446`).
+/// Fail-on-old: the old watch gated only on `started`, so a normal round ended.
+#[test]
+fn a_normal_round_never_declares_a_winner() {
+    let d = army(super::defs::index_of("Soldier") as u32);
+    let mut b = battle::Battle::new_normal(&d, &d, 9);
+    b.started = true;
+    b.fielded = [true, true];
+    for u in b.world.units.iter_mut() {
+        if u.team == 1 {
+            u.alive = false;
+            u.hp = 0.0;
+        }
+    }
+    // The watch never runs in normal mode, so the grace clock cannot be
+    // armed by a tick. Seed it and genuinely let the grace elapse; the old
+    // ungated watch would declare a winner here.
+    b.over_since = Some(b.world.time);
+    b.world.time += WIN_GRACE;
+    b.tick(1.0 / 60.0);
+    assert!(!b.done, "a normal round declared a winner");
+    assert!(b.winner.is_none(), "a normal round has a winner");
+    b.check_win();
+    assert!(!b.done, "a direct check also declared a winner");
+}
+
+/// While held the bundle clamps each body to its team half (`:17044-17049`).
+/// Fail-on-old: the held tick left x = 700 on the right half.
+#[test]
+fn a_held_team_unit_is_clamped_to_its_team_half() {
+    let empty = Drawing { strokes: vec![] };
+    let mut b = battle::Battle::new_team(&empty, &empty, 5);
+    let soldier = super::defs::index_of("Soldier");
+    b.world
+        .units
+        .push(world::mk_unit(0, 0, soldier, Vec2 { x: 700.0, y: 360.0 }));
+    b.world
+        .units
+        .push(world::mk_unit(1, 1, soldier, Vec2 { x: 500.0, y: 360.0 }));
+    b.tick(1.0 / 60.0);
+    let left = &b.world.units[0];
+    assert!(
+        left.pos.x <= 640.0 - left.radius + 1e-4,
+        "left unit held at {}",
+        left.pos.x
+    );
+    let right = &b.world.units[1];
+    assert!(
+        right.pos.x >= 640.0 + right.radius - 1e-4,
+        "right unit held at {}",
+        right.pos.x
+    );
+    assert_eq!(b.world.time, 0.0, "a held round must not advance the clock");
 }

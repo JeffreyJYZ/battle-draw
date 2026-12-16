@@ -39,13 +39,33 @@ fn the_player_journey_through_every_screen() {
         rt.state.battle.as_ref().unwrap().started,
         "a normal round starts on the drawing"
     );
-    run_to_result(&mut rt);
+    assert!(
+        !rt.state
+            .battle
+            .as_ref()
+            .unwrap()
+            .world
+            .records
+            .kills
+            .enabled,
+        "only a team round records kills"
+    );
+    // 2026-12-16: the bundle's `watchRound` resolves a winner only when
+    // `teams && !holding` (`c3e6031.pretty.js:10446`), so a normal round keeps
+    // running and never shows the result card. Five seconds is a bounded probe,
+    // not a tolerance for a slow round.
+    for _ in 0..60 * 5 {
+        rt.frame(DT);
+    }
+    assert_eq!(rt.state.screen, Screen::Battle, "a normal round ended");
+    assert!(
+        !rt.state.battle.as_ref().unwrap().done,
+        "a normal round declared a winner"
+    );
+    assert!(!has(&rt, "result"), "a normal round showed the result card");
 
-    // New battle is a real press on the result banner, and Enter is its shortcut.
-    rt.click("result-action-New battle");
-    step(&rt, Screen::Battle, "battle");
-
-    // Escape goes back to the editor.
+    // Escape goes back to the editor; the result screen is reached by the
+    // team round later in this journey.
     press(&mut rt, Key::Escape);
     step(&rt, Screen::Editor, "canvas");
 
