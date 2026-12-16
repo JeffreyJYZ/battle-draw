@@ -14,6 +14,9 @@ pub struct Palette {
     pub ink_muted: Color,
     pub tab_active: Color,
     pub hairline: Color,
+    /// The tool-tip's 1 px border, kept separate from the general hairline so the
+    /// tooltip can follow the reference's `--line` without repainting every panel.
+    pub tooltip_border: Color,
     pub panel: Color,
     pub panel_shadow: Color,
     pub chip: Color,
@@ -35,6 +38,11 @@ pub mod hex {
     pub const TAB_ACTIVE: &str = "#2f2f2f";
     pub const INK_MUTED: &str = "#8c8c8c";
     pub const HAIRLINE: &str = "#dddddd";
+    /// `.tool-tip{border:1px solid var(--line)}` and its arrow, `--line:#e7e7e7` (`1ba73cf.js`).
+    pub const TOOLTIP_BORDER: &str = "#e7e7e7";
+    /// Dark counterpart: the reference declares only the light line, so this is a
+    /// lighter-than-hairline grey chosen to stay visible on the `#292c33` dark panel.
+    pub const TOOLTIP_BORDER_DARK: &str = "#4a4f57";
     pub const PANEL: &str = "#ffffff";
     /// The chip tile: white, as the reference's own chip interiors sample.
     pub const CHIP: &str = "#ffffff";
@@ -70,6 +78,7 @@ pub static LIGHT: LazyLock<Palette> = LazyLock::new(|| Palette {
     ink_muted: lin(hex::INK_MUTED),
     tab_active: lin(hex::TAB_ACTIVE),
     hairline: lin(hex::HAIRLINE),
+    tooltip_border: lin(hex::TOOLTIP_BORDER),
     panel: lin(hex::PANEL),
     panel_shadow: shadow(0.14),
     chip: lin(hex::CHIP),
@@ -88,6 +97,7 @@ pub static DARK: LazyLock<Palette> = LazyLock::new(|| Palette {
     ink_muted: lin("#9e9fa6"),
     tab_active: lin("#d6d7dc"),
     hairline: lin("#2f3238"),
+    tooltip_border: lin(hex::TOOLTIP_BORDER_DARK),
     panel: lin("#292c33"),
     panel_shadow: shadow(0.45),
     chip: lin("#3d414a"),
@@ -144,6 +154,7 @@ mod tests {
             (p.ink_muted, hex::INK_MUTED),
             (p.tab_active, hex::TAB_ACTIVE),
             (p.hairline, hex::HAIRLINE),
+            (p.tooltip_border, hex::TOOLTIP_BORDER),
             (p.panel, hex::PANEL),
             (p.chip, hex::CHIP),
             (p.chip_selected, hex::CHIP_SELECTED),
@@ -155,6 +166,15 @@ mod tests {
         ] {
             assert_paints(token, want);
         }
+    }
+
+    #[test]
+    fn tooltip_border_paints_the_references_line_in_both_themes() {
+        assert_eq!(hex::TOOLTIP_BORDER, "#e7e7e7");
+        assert_paints(palette().tooltip_border, hex::TOOLTIP_BORDER);
+        assert_paints(DARK.tooltip_border, hex::TOOLTIP_BORDER_DARK);
+        let luma = |c: Color| 0.2126 * c.r + 0.7152 * c.g + 0.0722 * c.b;
+        assert!(luma(DARK.tooltip_border) > luma(DARK.hairline));
     }
 
     #[test]

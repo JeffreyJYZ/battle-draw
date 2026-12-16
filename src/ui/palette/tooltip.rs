@@ -4,6 +4,7 @@ use crate::types::Brush;
 use crate::ui::layout;
 use crate::ui::theme as t;
 use rune::{Color, El, el, row, text};
+use std::f32::consts::FRAC_PI_4;
 
 /// The tooltip for the hovered brush, lifted above its chip, or nothing when no chip is hovered.
 pub(super) fn tooltip(
@@ -27,7 +28,8 @@ pub(super) fn tooltip(
     let p = t::palette();
     let muted = p.ink_muted;
     let ink = p.ink;
-    let line = p.hairline;
+    // The reference's tool-tip border is `--line:#e7e7e7`, not the panel hairline.
+    let line = p.tooltip_border;
     let shadow = Color {
         r: 0.0,
         g: 0.0,
@@ -46,6 +48,7 @@ pub(super) fn tooltip(
         .items_center()
         .justify_center();
     let mut inner = el()
+        .key("tool-tip-body")
         .h(tooltip_h)
         .radius(8.0)
         .fill(Color::WHITE)
@@ -67,92 +70,20 @@ pub(super) fn tooltip(
     }
     inner = inner.child(row_el);
     tooltip = tooltip.child(inner);
+    // `.tool-tip:after`: an 8x8 white square, bottom:-5px, centred on the tip,
+    // turned 45 degrees with a 1 px line on its two lower-right sides. Rotating a
+    // square about its centre gives the diamond; the two borders become its lower edges.
+    let arrow = el()
+        .key("tool-tip-arrow")
+        .size(8.0, 8.0)
+        .absolute(t::PANEL_W * 0.5 - 4.0, tooltip_h - 3.0)
+        .fill(Color::WHITE)
+        .border_sides([0.0, 1.0, 1.0, 0.0], line)
+        .rotate(FRAC_PI_4);
+    tooltip = tooltip.child(arrow);
     Some(tooltip)
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-    use crate::ui::palette::brushes_for_tab;
-
-    #[test]
-    fn hovering_a_chip_shows_its_name_and_digit() {
-        use crate::app::AppState;
-        use crate::ui::layout;
-        use crate::ui::theme as t;
-        use rune::{Env, Pick, Runtime};
-        let size = (t::CANVAS_W, t::CANVAS_H);
-        let mut rt = Runtime::new(AppState::headless(), crate::app::view, size, Env::default());
-        rt.frame(0.0);
-        let panel = layout::panel_rect(size);
-        let chips = layout::chip_rects(panel, brushes_for_tab(0).len());
-        let (x, y) = (
-            chips[0][0] + chips[0][2] * 0.5,
-            chips[0][1] + chips[0][3] * 0.5,
-        );
-        rt.pointer_move(x, y);
-        for _ in 0..5 {
-            rt.frame(1.0 / 60.0);
-        }
-        let els = rt.elements();
-        assert!(
-            els.iter().any(|e| e.key.as_deref() == Some("tool-tip")),
-            "no tooltip"
-        );
-        assert!(
-            els.iter().any(|e| e.text.as_deref() == Some("Soldier")),
-            "name missing"
-        );
-        assert!(
-            els.iter()
-                .any(|e| e.text.as_deref().map(|s| s.contains('1')).unwrap_or(false)),
-            "digit missing"
-        );
-        // tooltip takes no pointer
-        let tip = els
-            .iter()
-            .find(|e| e.key.as_deref() == Some("tool-tip"))
-            .unwrap();
-        let (cx, cy) = (
-            tip.rect[0] + tip.rect[2] * 0.5,
-            tip.rect[1] + tip.rect[3] * 0.5,
-        );
-        let hit = rt.element_at_with(cx, cy, Pick::new().interactive(true));
-        assert!(
-            hit.is_none() || hit.unwrap().key().map(|k| k != "tool-tip").unwrap_or(true),
-            "tooltip takes pointer"
-        );
-    }
-
-    #[test]
-    fn leaving_a_chip_hides_its_tooltip() {
-        use crate::app::AppState;
-        use crate::ui::layout;
-        use crate::ui::theme as t;
-        use rune::{Env, Runtime};
-        let size = (t::CANVAS_W, t::CANVAS_H);
-        let mut rt = Runtime::new(AppState::headless(), crate::app::view, size, Env::default());
-        rt.frame(0.0);
-        let panel = layout::panel_rect(size);
-        let chips = layout::chip_rects(panel, brushes_for_tab(0).len());
-        let (x, y) = (
-            chips[0][0] + chips[0][2] * 0.5,
-            chips[0][1] + chips[0][3] * 0.5,
-        );
-        rt.pointer_move(x, y);
-        for _ in 0..5 {
-            rt.frame(1.0 / 60.0);
-        }
-        // move away
-        rt.pointer_move(1000.0, 10.0);
-        for _ in 0..30 {
-            rt.frame(1.0 / 60.0);
-        }
-        let els = rt.elements();
-        assert!(
-            !els.iter()
-                .any(|e| e.key.as_deref() == Some("tool-tip") && !e.exiting),
-            "tooltip stayed"
-        );
-    }
-}
+#[path = "tooltip_tests.rs"]
+mod tests;

@@ -129,6 +129,26 @@ mod tests {
     }
 
     #[test]
+    fn rows_keep_first_appearance_order_when_counts_cross() {
+        // Brush 8 is drawn first with a short stroke, brush 0 second with a long one.
+        // The bundle sorts heaviest-first and would render 0 then 8; ours keeps the
+        // drawing order so a row cannot swap mid-battle when the two counts cross.
+        let d = Drawing {
+            strokes: vec![stroke(8, 20.0, 60.0), stroke(0, 12.0, 400.0)],
+        };
+        let rows = drawing_unit_counts(&d);
+        assert_eq!(
+            rows.iter().map(|(b, _)| *b).collect::<Vec<_>>(),
+            vec![8, 0],
+            "first-appearance order must survive a count crossing"
+        );
+        assert!(
+            rows[1].1 > rows[0].1,
+            "fixture must have a heavier later brush: {rows:?}"
+        );
+    }
+
+    #[test]
     fn spacing_matches_the_sim_for_a_known_brush() {
         // Soldier's spacing is 21.12 in the sim's table.
         let s = spacing_for(0).unwrap();
