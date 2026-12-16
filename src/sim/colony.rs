@@ -106,6 +106,21 @@ pub fn tick(w: &mut World, colony: &mut Colony) {
         return;
     }
     let indoors = colony.workers + colony.soldiers;
+    // Every ant's `onDamaged` hook (`module527.txt:356-371`) runs as the blow
+    // lands; the applier stamps the attacker and this tick consumes it once,
+    // the same hand-off the hill uses (`hill.rs:98-105`). A hit on an ant near
+    // the hill arms the alarm and records the foe even when the hill survives.
+    for i in 0..w.units.len() {
+        if !w.units[i].alive || !ant::owns(&w.units[i], colony) {
+            continue;
+        }
+        let attacker = w.units[i].last_attacker;
+        if attacker < 0 {
+            continue;
+        }
+        w.units[i].last_attacker = -1;
+        super::colony_defend::on_ant_damaged(w, colony, i, attacker);
+    }
     // The extracted foe read (`module527.txt:177-198`): a remembered foe is
     // dropped once it is gone or too far, and while it is current every
     // defender charges it even when its own sight would not reach.

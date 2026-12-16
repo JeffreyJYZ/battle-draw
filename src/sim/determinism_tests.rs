@@ -32,7 +32,14 @@ const SEED: u64 = 0x5eed;
 /// `1.1*range+6` disengage, and `F()` stops ranged bodies inside `range` while
 /// only the Sniper backs off inside `minDistance`. The digest is the whole
 /// trajectory, so every earlier assertion still holds; nothing was relaxed.
-const GOLDEN: u64 = 0xcb92_9a78_ed93_6d82;
+///
+/// Re-recorded 2026-12-16 for the colony/flock/wetAt/alarm-foe fix: separation
+/// now reaches `personalSpace*(own+neighbour radius)` and feels other cohorts,
+/// alignment subtracts the post-separation goal, water armour follows `wetAt`,
+/// the alarm pours past `LIVE_CAP`, and an ant hit near its hill records the foe.
+/// Same drawing, seed and 1200 ticks; the 44-unit drawing contains no colony,
+/// so the colony terms move only through the shared flock and wet paths.
+const GOLDEN: u64 = 0xdc3a_382c_f068_ee97;
 
 fn brush(name: &str) -> u32 {
     let i = index_of(name);

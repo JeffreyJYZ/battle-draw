@@ -23,7 +23,6 @@
 
 use super::defs::UNIT_DEFS;
 use super::kill_log::{CAUSE_BLOW, CAUSE_OTHER};
-use super::terrain::TerrainKind;
 use super::world::{Unit, World};
 use crate::sim::fmath::Det;
 
@@ -65,13 +64,9 @@ pub fn shield_block(u: &Unit, px: f32, py: f32) -> f32 {
     }
 }
 
-/// Extracted water test: `t.water.wetAt(units, e)`.
-pub fn wet(w: &World, i: usize) -> bool {
-    let p = w.units[i].pos;
-    w.terrains
-        .iter()
-        .any(|tr| tr.kind == TerrainKind::Water && tr.contains(p))
-}
+#[path = "damage_wet.rs"]
+mod wet_mod;
+pub use wet_mod::wet;
 
 /// Generic damage applier `T`. Returns the shield multiplier `m` (1 = unblocked).
 pub fn apply(w: &mut World, target: usize, base: f32, attacker: i32) -> f32 {
