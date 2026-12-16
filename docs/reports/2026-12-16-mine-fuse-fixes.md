@@ -185,16 +185,15 @@ GATE_EXIT=0
 
 Clippy printed only seven pre-existing unused-import/variable warnings in `chrome_controls_tests.rs`, `e2e_hover_tests.rs`, `visuals/tests/arm_layer.rs` and `terrain_ice_stroke_tests.rs`; the release build took 25.20 s.
 
-Final source-tree checksum at gate time, over `git diff --binary` plus untracked files except this report, SHA-256:
+Final source checksum, SHA-256 over the contents of the 17 source/PARITY files in this change,
+excluding this report (which records the number):
 
 ```text
-dadb525a354a879effb748ad815155a28309f803dd737a09ed07d6dfdfa15ccc
+7989f21b13af12d4d2b44e1ead8ad179de98095f10502593d01a766e6d5a7136
 ```
+
+This lane made no commit or push; during the final gate another session committed these source files as `86bd19b`, so the gate and checksum above cover the committed source.
 
 ## 10. Notes on method
 
-The first fail-on-old shell attempt used an unquoted zsh variable where the file list was expected;
-`cp` reported `No such file or directory`, nothing was modified, and the command was re-issued with
-an explicit list. One targeted coverage test run was piped through `rg` while checking test names,
-contrary to the house rule against piping test output; it did not alter files, and the full gate
-below ran unpiped.
+The first fail-on-old shell attempt used an unquoted zsh variable as a file list; `cp` reported `No such file or directory`, nothing was modified, and the command was re-issued with an explicit list. One targeted coverage test run was piped through `rg` while checking names, contrary to the house rule against piping test output; it altered no files, and both full gates ran unpiped.
