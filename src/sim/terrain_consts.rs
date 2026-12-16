@@ -31,6 +31,9 @@ pub const MINE_PLATE: f32 = 5.46;
 pub const MINE_DAMAGE: f32 = super::specials::MINE_BLAST_DAMAGE;
 /// Barrel blast radius and damage (`c3e6031.pretty.js:18086-18095`).
 pub const BARREL_RADIUS: f32 = 70.0;
+/// The Barrel's extracted `density: 2` (`c3e6031.pretty.js:18109`), the
+/// threshold a shot's penetration must exceed for the 4.5 s fuse (`c3:6362`).
+pub const BARREL_DENSITY: f32 = 2.0;
 pub const BARREL_DAMAGE: f32 = 110.0;
 /// Barrel blast falloff floor (`minFalloff: 0.2`, `:18090`).
 pub const BARREL_MIN_FALLOFF: f32 = 0.2;

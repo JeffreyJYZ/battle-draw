@@ -14,8 +14,14 @@ use crate::audio::Sfx;
 #[cfg(test)]
 #[path = "barrel_fuse_tests.rs"]
 mod barrel_fuse_tests;
+#[path = "barrel_shot.rs"]
+mod barrel_shot;
+#[cfg(test)]
+#[path = "barrel_shot_fuse_tests.rs"]
+mod barrel_shot_fuse_tests;
 #[path = "barrel_state.rs"]
 mod barrel_state;
+pub use barrel_shot::apply_barrel_shot;
 #[cfg(test)]
 #[path = "mine_chain_tests.rs"]
 mod mine_chain_tests;
@@ -58,7 +64,7 @@ pub fn apply_barrels(w: &mut World) {
             .iter()
             .any(|u| u.alive && !u.airborne() && w.terrains[ti].contains_inflated(u.pos, 8.0));
         if trigger {
-            barrel_state::arm(w, c);
+            barrel_state::arm(w, c, barrel_state::BARREL_FUSE);
         }
     }
 }
@@ -173,16 +179,4 @@ pub fn apply_mines(w: &mut World) {
             w.sounds.emit_at(Sfx::MineArm, 1.0, mp.x, w.w);
         }
     }
-}
-
-/// A shot or arrow that punctures a Barrel (`onPunctured`, `c3:18235-18244`)
-/// arms the same fixed 3.5 s fuse as touch instead of detonating on impact.
-/// The bundle's exact shot arm (`time + (penetrating ? 4.5 : 9)` gated at 60 %
-/// for shots, `:18239-18241`) needs projectile penetration and armour-at-impact
-/// state this port has no counterpart for, so it stays deferred (row 58).
-pub fn apply_barrel_shot(w: &mut World, seed: usize) {
-    if seed >= w.terrains.len() || w.terrains[seed].kind != TerrainKind::Barrel {
-        return;
-    }
-    barrel_state::arm(w, w.terrains[seed].pos);
 }

@@ -2,7 +2,9 @@
 //! `mine_state.rs`. The table is keyed by the barrel terrain's centre, not by a
 //! `terrains` index, so removing one barrel never shifts another's timer.
 //! Snapshots stay unchanged: an authored barrel is unarmed until the sim arms
-//! it. Touch, shot and the 70 px chain all arm through this one table.
+//! it. Touch, shot and the 70 px chain all arm through this one table. The shot
+//! arm (`c3:18235-18244`) picks its own fuse length instead of the fixed `S()`
+//! value; already-armed barrels keep the shorter timer.
 
 use crate::sim::terrain::TerrainKind;
 use crate::sim::terrain::mine_state;
@@ -14,13 +16,23 @@ use crate::types::Vec2;
 /// landing, never to `S()`; `3.5 * range(0.6,1.4) = 2.1-4.9` is not computed.
 pub const BARREL_FUSE: f32 = 3.5;
 
-/// Arm (or shorten) the fuse at `pos`, the min rule of `A()`
+/// Shot-puncture arm from `onPunctured` (`c3:18235-18244`): a shot that passes
+/// the 60 % gate waits `4.5 s` when `n = pen > tt` (`c3:6362`, barrel `density
+/// 2` at `c3:18109`), otherwise `9 s`; arrows take the `9 s` branch because
+/// their call has no `n` argument (`c3:3866-3868`).
+pub const BARREL_SHOT_FUSE_FAST: f32 = 4.5;
+pub const BARREL_SHOT_FUSE_SLOW: f32 = 9.0;
+/// The bundle's `rng.next() >= 0.6` skip gate (`c3:18239`) applies to shots
+/// only; an arrow's `e = false` short-circuits it without a draw.
+pub const BARREL_SHOT_GATE: f32 = 0.6;
+
+/// Arm (or shorten) the fuse at `pos` to `seconds`, the min rule of `A()`
 /// (`c3:18252-18253`): a barrel already counting down keeps the shorter timer.
-pub(super) fn arm(w: &mut World, pos: Vec2) {
+pub(super) fn arm(w: &mut World, pos: Vec2, seconds: f32) {
     if let Some((_, f)) = w.barrel_fuses.iter_mut().find(|(p, _)| *p == pos) {
-        *f = f.min(BARREL_FUSE);
+        *f = f.min(seconds);
     } else {
-        w.barrel_fuses.push((pos, BARREL_FUSE));
+        w.barrel_fuses.push((pos, seconds));
     }
 }
 
@@ -82,12 +94,13 @@ pub(super) fn chain_arm(w: &mut World, center: Vec2, radius: f32) {
         }
     }
     for pos in to_arm {
-        arm(w, pos);
+        arm(w, pos, BARREL_FUSE);
     }
 }
 
 /// `BARREL_FUSE` is 3.5 ever since the fixed 3.5 s `S()` of `c3:18255-18263`;
 /// the 2.1-4.9 s reading belongs to `A()` and is never computed by the bundle.
+/// The longer shot fuses are `onPunctured`'s 4.5/9 s (`c3:18241`).
 #[cfg(test)]
 mod tests {
     use super::*;
