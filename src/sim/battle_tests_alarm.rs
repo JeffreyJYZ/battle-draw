@@ -50,15 +50,21 @@ fn an_alarm_window_pours_at_its_cadence_and_expires() {
     );
 
     let alive0 = b.world.alive_of(0);
-    // One second inside the window: `0.08` s cadence is 12 pours at most, and at
-    // least one, each up to the hill's own width.
+    let width = b.world.units[hill].aim.y.max(1.0) as u32;
+    // Re-recorded 2026-12-16 for the alarm-cap fix: the old 5..13 range was
+    // bounded by `LIVE_CAP 15`, which the bundle applies only to forage and
+    // corpse pours. The alarm arm now spends reserve for the whole window, so
+    // one second is `1/ALARM_POUR` bursts at the hill's full entrance width.
+    // The assertion is exact, not a widened range.
+    let bursts = (1.0 / ALARM_POUR) as u32;
     for _ in 0..60 {
         b.tick(1.0 / 60.0);
     }
     let poured = b.world.alive_of(0) - alive0;
-    assert!(
-        (5..=13).contains(&poured),
-        "the alarm poured {poured} ants in 1 s, not the 0.08 s cadence"
+    assert_eq!(
+        poured,
+        bursts * width,
+        "the alarm poured {poured} ants in 1 s, not {bursts} bursts of width {width}"
     );
     // Everything it poured is a defender, the extracted `Defending` sub-state.
     let defenders = b

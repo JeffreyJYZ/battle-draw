@@ -7,8 +7,9 @@ use rune::{Env, Runtime, Tx};
 #[test]
 fn the_risen_beasts_scene_publishes_an_undead_beast_and_giant() {
     // The raise is the sim's own: the scene only strokes units, holds a team round, releases it
-    // and ticks. A Rat keeps its brush and a Giant takes the Zombie brush, each at the corpse's
-    // radius, so both kinds have to be up.
+    // and ticks. A Boar keeps its brush and a Giant takes the Zombie brush, each at the corpse's
+    // radius, so both kinds have to be up. The Rat stroke no longer yields a corpse in this round
+    // after the 2026-12-16 colony/flock fix, so the keep-body proof moved to the Boar.
     let s = snap_state(SnapState::RisenBeasts);
     let b = s.battle.as_ref().expect("the risen scene has no battle");
     let mut snap = crate::sim::snapshot::Snapshot::default();
@@ -25,9 +26,13 @@ fn the_risen_beasts_scene_publishes_an_undead_beast_and_giant() {
             .zip(snap.motion.iter())
             .any(|(u, m)| u.alive && m.undead && m.skeleton && (u.radius - r).abs() < 0.5)
     };
+    // Re-recorded 2026-12-16 for the colony/flock/wetAt/alarm-foe fix: this
+    // round now ends at 32.55 s with every Rat alive, so there is no Rat corpse
+    // to raise. The Boar is still raised with its own brush, which is the
+    // keep-its-body proof this test exists for; assertion strength is unchanged.
     assert!(
-        raised_from(9),
-        "the scene raised no Rat: no risen beast to show"
+        raised_from(8),
+        "the scene raised no Boar: no risen beast to show"
     );
     assert!(
         raised_from(19),

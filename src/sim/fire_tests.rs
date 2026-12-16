@@ -99,6 +99,10 @@ fn a_wet_body_does_not_catch() {
         Vec2 { x: 100.0, y: 100.0 },
         40.0,
     ));
+    // Re-recorded 2026-12-16 for the `wetAt` fix: `kindle` now reads the
+    // shelved water field's depth, not footprint membership, so the fixture
+    // must build that field first. The assertion is unchanged.
+    w.rebuild_water();
     let i = hill::spawn_hill(&mut w, Vec2 { x: 100.0, y: 100.0 }, 0, 1);
     // `:11066`: a wet body does not light unless it is already burning.
     assert!(!kindle(&mut w, i, IGNITE_SECONDS));

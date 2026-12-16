@@ -21,48 +21,9 @@ pub struct Shield {
     pub brace: f32,
 }
 
-/// Extracted per-unit flock block (`c3e6031.pretty.js:12376-12390`, and the same
-/// shape in every unit's definition). The two six-element arrays are indexed by
-/// the state enum (`Idle, Advance, Engage, Alert, Charge, Flee`), exactly as
-/// `flockByState`/`formationByState` are in the bundle.
-#[derive(Clone, Debug, Deserialize)]
-#[serde(rename_all = "camelCase")]
-pub struct Flock {
-    pub personal_space: f32,
-    pub separation: f32,
-    pub alignment: f32,
-    pub cohesion: f32,
-    pub formation: f32,
-    pub herd: f32,
-    pub herd_spacing: f32,
-    pub flock_by_state: [f32; 6],
-    pub formation_by_state: [f32; 6],
-}
-
-impl Flock {
-    /// Steer weight for a state, the extracted `flockByState[state]`.
-    pub fn weight(&self, state: u8) -> f32 {
-        self.flock_by_state[(state as usize).min(5)]
-    }
-
-    /// Formation weight for a state, the extracted `formationByState[state]`.
-    pub fn formation_weight(&self, state: u8) -> f32 {
-        self.formation_by_state[(state as usize).min(5)]
-    }
-}
-
-/// A unit with no flock block steers alone.
-pub const NO_FLOCK: Flock = Flock {
-    personal_space: 1.25,
-    separation: 0.0,
-    alignment: 0.0,
-    cohesion: 0.0,
-    formation: 0.0,
-    herd: 0.0,
-    herd_spacing: 0.0,
-    flock_by_state: [0.0; 6],
-    formation_by_state: [0.0; 6],
-};
+#[path = "flock_def.rs"]
+mod flock_def;
+pub use flock_def::{Flock, NO_FLOCK};
 
 #[derive(Clone, Debug, Deserialize)]
 #[serde(rename_all = "camelCase")]

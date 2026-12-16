@@ -1,23 +1,41 @@
 //! Flocking: separation, alignment, cohesion and the neighbour query.
 //!
-//! The extracted steer (`c3e6031.pretty.js:16880-16941`), split from `ai.rs` so
+//! The extracted steer (`c3e6031.pretty.js:16713-16945`), split from `ai.rs` so
 //! the sight/standoff/reaction helpers stay readable.
 
+use std::sync::LazyLock;
+
 use super::defs::UNIT_DEFS;
-use super::world::World;
+use super::world::{UnitKind, World};
+use crate::sim::state;
 use crate::types::Vec2;
 
-/// Extracted separation clamp (`c3e6031.pretty.js:16948-16950`): the summed
+/// Extracted separation clamp (`c3e6031.pretty.js:16929-16931`): the summed
 /// separation vector is capped at `1.5` before it is weighted.
 pub const SEPARATION_CAP: f32 = 1.5;
 
-/// Extracted alignment and cohesion are divided by `idleSpread²`
-/// (`:16904-16909`). An idle unit uses its own `idleSpread`, others 1.
+/// Bundle divisor for alignment and cohesion when `idleSpread` is absent
+/// (`:16935`, `:16938`, `:16940`).
 pub const DEFAULT_SPREAD: f32 = 1.0;
 
+/// The bundle's grid query radius `r.k = 44` (`:16767`, module 380's `k` at
+/// `:10870-10873`). Same-cohort neighbours inside it feed alignment and
+/// cohesion even when they are too far to push apart.
+pub const FLOCK_QUERY_RADIUS: f32 = 44.0;
+
+/// The neighbour's `z > X` cut (`c3:16710`, applied at `:16834`).
+const NEIGHBOUR_Z_MAX: f32 = 6.0;
+
+/// Widest brush radius, so the grid query covers every legal separation reach
+/// `personalSpace * (ownRadius + neighbourRadius)` (`:16863-16865`).
+static MAX_RADIUS: LazyLock<f32> =
+    LazyLock::new(|| UNIT_DEFS.iter().map(|d| d.radius).fold(0.0, f32::max));
+
 /// The extracted flock steer, added on top of the goal velocity a state
-/// produced. Only neighbours of the same **type** and cohort feed it, and the
-/// weights come from the unit's own block indexed by its state.
+/// produced. Separation feels every neighbour the shared filters admit; only
+/// alignment and cohesion are gated on the same type/cohort
+/// (`c3e6031.pretty.js:16836-16842`). Weights come from the unit's own block
+/// indexed by its state.
 ///
 /// The bundle resolves neighbours through the spatial grid
 /// (`t.grid.queryRadius(u, x, y, r, ...)`, `c3e6031.pretty.js:16795`), which is
@@ -25,56 +43,79 @@ pub const DEFAULT_SPREAD: f32 = 1.0;
 pub fn steer(w: &mut World, i: usize, goal: Vec2) -> Vec2 {
     let def = &UNIT_DEFS[w.units[i].def];
     let f = def.flock();
-    let weight = f.weight(w.units[i].state);
+    let state = w.units[i].state;
+    let weight = f.weight(state);
     if weight <= 0.0 && f.separation <= 0.0 {
         return goal;
     }
-    let own_type = w.units[i].def;
-    let cohort = w.units[i].cohort;
     let me = w.units[i].pos;
     let my_radius = w.units[i].radius;
-    // The widest reach that can matter: the separation distance, or a body
-    // diameter for personal space, whichever is larger.
-    let reach = f
-        .separation
-        .max(f.personal_space * my_radius * 2.0)
-        .max(my_radius * 2.0);
+    let my_colony = w.units[i].colony;
+    // Bundle early-out (`:16780-16784`): a rising, leaping or climbing body
+    // contributes no push at all.
+    if w.units[i].z > 0.0
+        || w.units[i].vz > 0.0
+        || w.units[i].slime.leaping
+        || w.units[i].stance.climb > 0.0
+    {
+        return goal;
+    }
+    let cohort = w.units[i].cohort;
+    let reach = (f.personal_space * (my_radius + *MAX_RADIUS)).max(FLOCK_QUERY_RADIUS);
 
     let mut sep = Vec2 { x: 0.0, y: 0.0 };
     let mut align = Vec2 { x: 0.0, y: 0.0 };
     let mut coal = Vec2 { x: 0.0, y: 0.0 };
     let mut n = 0.0f32;
+    let q2 = FLOCK_QUERY_RADIUS * FLOCK_QUERY_RADIUS;
 
     for k in neighbours(w, i, reach) {
         if k == i || !w.units[k].alive {
             continue;
         }
-        // The bundle filters on `u.type[r] !== u.type[i]` and, when grouped,
-        // `u.group[r] !== g` (`c3e6031.pretty.js:16800-16804`).
-        if w.units[k].def != own_type {
+        let nb = &w.units[k];
+        if nb.z > NEIGHBOUR_Z_MAX || nb.slime.leaping || nb.stance.climb > 0.0 {
             continue;
         }
-        if cohort >= 0 && w.units[k].cohort != cohort {
+        let dx = me.x - nb.pos.x;
+        let dy = me.y - nb.pos.y;
+        let d2 = dx * dx + dy * dy;
+        // Same-cohort neighbours feed alignment and cohesion *before* the
+        // personal-space reach is tested (`:16836-16842` before `:16863`).
+        if d2 <= q2 && cohort >= 0 && nb.cohort == cohort {
+            align.x += nb.vel.x;
+            align.y += nb.vel.y;
+            coal.x += nb.pos.x;
+            coal.y += nb.pos.y;
+            n += 1.0;
+        }
+        // The bundle also skips a different-faction neighbour when one body is
+        // underfoot and the radius ratio exceeds `T = 6` (`:16843-16847`), and
+        // a low-lying body against an ordinary one except props (`:16849-16854`).
+        // Neither flag is carried on this port's definitions; only the colony
+        // and hill test (`:16855-16862`) has a counterpart here. The bundle's
+        // indoors test `nt(mt,u,i)` has no state in this port either.
+        if my_colony != 0
+            && nb.colony == my_colony
+            && (w.units[i].kind == UnitKind::AntHill || nb.kind == UnitKind::AntHill)
+        {
             continue;
         }
-        let dx = me.x - w.units[k].pos.x;
-        let dy = me.y - w.units[k].pos.y;
-        let d = (dx * dx + dy * dy).sqrt().max(0.001);
-        if d > reach {
+        // Separation reach is personal space times *both* radii (`:16863`),
+        // not the weight and not a multiple of the own radius alone.
+        let pair = my_radius + nb.radius;
+        let sep_reach = pair * f.personal_space;
+        if d2 >= sep_reach * sep_reach {
             continue;
         }
-        // Separation is `dir * (1 - d / reach)` (`:16828-16831`).
-        let s = 1.0 - d / reach;
+        let d = d2.sqrt().max(0.001);
+        let s = 1.0 - d / sep_reach;
         sep.x += dx / d * s;
         sep.y += dy / d * s;
-        align.x += w.units[k].vel.x;
-        align.y += w.units[k].vel.y;
-        coal.x += w.units[k].pos.x;
-        coal.y += w.units[k].pos.y;
-        n += 1.0;
     }
 
-    // Separation is clamped, then added weighted by `separation` (`:16945-16951`).
+    // `qt += Nt*c.separation` runs before the alignment read (`:16929-16932`),
+    // so the alignment baseline is the post-separation goal, not the entry.
     let sl = (sep.x * sep.x + sep.y * sep.y).sqrt();
     if sl > SEPARATION_CAP {
         sep.x *= SEPARATION_CAP / sl;
@@ -85,11 +126,16 @@ pub fn steer(w: &mut World, i: usize, goal: Vec2) -> Vec2 {
         y: goal.y + sep.y * f.separation,
     };
     if weight > 0.0 && n > 0.0 {
-        let spread = DEFAULT_SPREAD;
-        let a = f.alignment * weight / (spread * spread);
-        out.x += (align.x / n - goal.x) * a;
-        out.y += (align.y / n - goal.y) * a;
-        let c = f.cohesion * weight / (spread * spread);
+        let spread = if state == state::IDLE {
+            f.idle_spread.unwrap_or(DEFAULT_SPREAD)
+        } else {
+            DEFAULT_SPREAD
+        };
+        let div = spread * spread;
+        let a = f.alignment * weight / div;
+        out.x += (align.x / n - out.x) * a;
+        out.y += (align.y / n - out.y) * a;
+        let c = f.cohesion * weight / div;
         out.x += (coal.x / n - me.x) * c;
         out.y += (coal.y / n - me.y) * c;
     }

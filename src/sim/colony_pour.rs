@@ -68,11 +68,9 @@ pub(super) fn pour_alarm(w: &mut World, colony: &mut Colony) {
         if colony.workers + colony.soldiers == 0 {
             break;
         }
-        // `le(t, e, Defending, o)` spends the reserve and stamps the sub-state;
-        // the live cap `Qt[e] < 15` still refuses past fifteen (`:4664`).
-        if ant::live_ants(w, colony) >= LIVE_CAP {
-            break;
-        }
+        // `le(t, e, Defending, o)` spends the reserve and stamps the sub-state.
+        // The alarm arm has no `Qt[e] < 15` test (`c3:4651-4657`); that cap
+        // belongs to the forage and corpse arms (`:4665`, `:4670`).
         let Some(soldier) = colony.pick(true) else {
             break;
         };
@@ -131,6 +129,10 @@ pub(crate) fn pour_corpse_claim(w: &mut World, colony: &mut Colony) -> bool {
 
 #[path = "colony_haul.rs"]
 mod haul;
+
+#[cfg(test)]
+#[path = "colony_pour_tests.rs"]
+mod tests;
 
 /// The corpse this colony may claim right now: a dead, uneaten body within
 /// [`CORPSE_RADIUS`] that no colony already holds, the extracted claim scan

@@ -74,6 +74,9 @@ fn water_armour_softens_damage_only_where_declared() {
 
             afloat: false,
         });
+        // `wetAt` reads the water field's depth, not footprint membership
+        // (`c3:12250-12256`), so the terrain must be shelved into it first.
+        w2.rebuild_water();
         let wet_hp = w2.units[0].hp;
         damage::apply(&mut w2, 0, 10.0, -1);
         let wet = wet_hp - w2.units[0].hp;
@@ -95,6 +98,63 @@ fn water_armour_softens_damage_only_where_declared() {
     assert!(
         (wet - dry).abs() < 0.01,
         "a unit that declares no waterArmor is not softened: {wet} vs {dry}"
+    );
+}
+
+/// The blast applier reaches every body in its ring, airborne ones included
+/// (`explosion.rs:119-132`), so `wetAt` must decide the armour there.
+fn alligator_blast_loss(airborne: bool, climbing: bool) -> f32 {
+    let mut w = world::World::new(400.0, 400.0, 1);
+    let at = Vec2 { x: 120.0, y: 100.0 };
+    w.terrains
+        .push(world::mk_terrain(terrain::TerrainKind::Water, at, 60.0));
+    w.rebuild_water();
+    let mut a = world::mk_unit(0, 1, defs::index_of("Alligator"), at);
+    if airborne {
+        a.z = 10.0;
+    }
+    if climbing {
+        a.stance.climb = 1.0;
+    }
+    w.units.push(a);
+    let hp0 = w.units[0].hp;
+    let blast = crate::sim::explosion::Blast {
+        radius: 50.0,
+        min_falloff: 0.0,
+        damage: 125.0,
+        push: 0.0,
+        stun: 0.0,
+        noise_radius: 0.0,
+        plasma: false,
+        owner: -1,
+    };
+    crate::sim::explosion::explode(&mut w, at, &blast);
+    hp0 - w.units[0].hp
+}
+
+#[test]
+fn an_airborne_alligator_takes_full_blast_damage_over_water() {
+    // `wetAt` skips a body with `z > 0` (`c3:12252`), where the old footprint
+    // test still halved it through the Alligator's 0.5 waterArmor.
+    let grounded = alligator_blast_loss(false, false);
+    let airborne = alligator_blast_loss(true, false);
+    assert!(
+        (grounded - 25.0).abs() < 0.01,
+        "a grounded Alligator must keep its 0.5 armour, lost {grounded}"
+    );
+    assert!(
+        (airborne - 50.0).abs() < 0.01,
+        "an airborne Alligator must take the full blast, lost {airborne}"
+    );
+}
+
+#[test]
+fn a_water_armour_body_up_a_tree_takes_full_blast_damage() {
+    // `wetAt` also skips `climb !== 0` (`c3:12252`); a perched body is not wet.
+    let climbing = alligator_blast_loss(false, true);
+    assert!(
+        (climbing - 50.0).abs() < 0.01,
+        "a climbing Alligator must take the full blast, lost {climbing}"
     );
 }
 

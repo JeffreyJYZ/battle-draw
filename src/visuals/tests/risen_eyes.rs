@@ -145,19 +145,21 @@ fn a_skeleton_keeps_its_socket_and_pinprick() {
 
 #[test]
 fn a_scene_raised_beast_keeps_its_own_brush_and_undead_flag() {
-    // The risen-beasts scene ticks the sim's own brain. The Rat is a keeping kind, so its corpse
-    // must come back as a Rat brush with the undead and skeleton bits; the old test asserted the
+    // The risen-beasts scene ticks the sim's own brain. The Boar is a keeping kind, so its corpse
+    // must come back as a Boar brush with the undead and skeleton bits; the old test asserted the
     // opposite, that every undead body carried the Zombie brush.
+    // Re-recorded 2026-12-16 for the colony/flock/wetAt/alarm-foe fix: the round now leaves every
+    // Rat alive, so this keep-body proof uses the raised Boar instead. Same assertion strength.
     let s = crate::demo::snap_state(crate::demo::SnapState::RisenBeasts);
     let b = s.battle.as_ref().expect("the risen scene has no battle");
     let mut snap = crate::sim::snapshot::Snapshot::default();
     snap.rebuild(&b.world);
-    let rat = crate::sim::defs::index_of("Rat") as u32;
+    let boar = crate::sim::defs::index_of("Boar") as u32;
     assert!(
         snap.units
             .iter()
             .zip(snap.motion.iter())
-            .any(|(u, m)| m.undead && m.skeleton && u.brush.0 == rat),
+            .any(|(u, m)| m.undead && m.skeleton && u.brush.0 == boar),
         "the scene raised no beast that kept its body"
     );
 }

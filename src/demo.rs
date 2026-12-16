@@ -1002,11 +1002,13 @@ pub fn scene_kit_field(s: &mut AppState) {
 
 /// Necromancers on both sides, a Rat, a Boar and a Giant on the right, Giants on the left, and a
 /// live Boar lane along the bottom edge for comparison. A held team round is released with
-/// [`AppState::start_round`], then ticked for thirty seconds: the left Giants kill the right
+/// [`AppState::start_round`], then ticked up to sixty seconds: the left Giants kill the right
 /// bodies, and a Necromancer raises those corpses as undead skeletal bodies, clustered round the
-/// middle. Nothing sets `undead` by hand; the raise comes from the sim's own brain. The Rat and
-/// Boar keep their own brushes on the raise (`He(..., !0)`), the Giant takes the Zombie brush, and
-/// both carry the corpse's radius, so the scene shows the sim's real mapping, not a painted stand-in.
+/// middle. Nothing sets `undead` by hand; the raise comes from the sim's own brain. Boars keep
+/// their own brushes on the raise (`He(..., !0)`) and the Giant takes the Zombie brush, both at
+/// the corpse's radius, so the scene shows the sim's real mapping, not a painted stand-in. Since
+/// the 2026-12-16 colony/flock/wetAt/alarm-foe fix this round ends at 32.55 s with the Rat alive,
+/// so no Rat corpse is raised here; the keep-body proof is the Boar.
 pub fn scene_risen_beasts(s: &mut AppState) {
     crate::battle::hud::set_expanded(false);
     s.editor.team_battle = true;
@@ -1029,7 +1031,9 @@ pub fn scene_risen_beasts(s: &mut AppState) {
         // Re-timed 2026-12-16 for the AI sight/reach fix: the shorter weapon
         // reach and the `F()` stop gate changed the exchange, so no Boar corpse
         // was raised by the old 30 s cut. 60 s keeps the same real team round
-        // and the documented keep-its-body raise on screen.
+        // and the documented keep-its-body raise on screen. The later
+        // colony/flock/wetAt/alarm-foe fix ends this round at 32.55 s, so the
+        // cut is not what decides the raise now; no number was fudged.
         for _ in 0..60 * 60 {
             if b.done {
                 break;
