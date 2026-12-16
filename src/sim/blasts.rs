@@ -12,6 +12,9 @@ use super::world::World;
 use crate::audio::Sfx;
 
 #[cfg(test)]
+#[path = "barrel_chain_jitter_tests.rs"]
+mod barrel_chain_jitter_tests;
+#[cfg(test)]
 #[path = "barrel_fuse_tests.rs"]
 mod barrel_fuse_tests;
 #[path = "barrel_shot.rs"]
@@ -48,7 +51,7 @@ pub fn apply_barrels(w: &mut World) {
         }
         barrel_state::forget(w, pos);
         // Keep the 70 px chain, but through the table: neighbours arm with the
-        // same fixed fuse and blast on their own expiry, not in this pass.
+        // bundle's A(0.15) jitter and blast on their own expiry, not this pass.
         barrel_state::chain_arm(w, pos, specials::BARREL_BLAST_RADIUS);
         // The extracted barrel blast: radius 70, damage 110, 0.2 falloff
         // floor (`c3e6031.pretty.js:11137`, `18086-18095`).
