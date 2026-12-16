@@ -49,11 +49,13 @@ pub(super) fn step(w: &mut World, i: usize, dt: f32) {
         let behind =
             (w.units[j].facing.det_cos() * dir.x + w.units[j].facing.det_sin() * dir.y) < -0.8;
         let eye = super::defs_table::eye_shot_for(&def.name);
-        // The bundle also sets `blind[i] = 1` and clears the target
-        // (`:3887-3894`); this Unit has no blind state, so only the extra
-        // damage and target clear are represented (the Giant is the only
-        // brush declaring eyeShot, 0.015 at `c3:21384`).
-        if eye > 0.0 && w.units[j].target.is_none() && behind && w.rng.next_f32() < eye {
+        // Re-recorded 2026-12-16: the bundle's `blind[l] === 0` gate is now the
+        // unit's own permanent flag (`:3887-3894`), not the stand-in "no target".
+        // A Giant already tracking a target can be blinded, and stays blind for
+        // life; sight drops to 55 px through `ai::sight_for`. The +60 damage,
+        // target clear, hit count and removal stay in the bundle's order.
+        if eye > 0.0 && !w.units[j].blind && behind && w.rng.next_f32() < eye {
+            w.units[j].blind = true;
             w.units[j].target = None;
             damage::apply_cause(w, j, p.damage + EYE_SHOT_BONUS, owner, CAUSE_BLOW);
             w.stats.hits += 1;

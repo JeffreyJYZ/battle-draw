@@ -31,6 +31,25 @@ pub fn engage_range(u: &Unit) -> f32 {
     }
 }
 
+/// Bundle `onDamaged` for the blind brain (`c3e6031.pretty.js:21847-21853`): a
+/// blind body with no active sub-state re-aims `wander` at the attacker and arms
+/// the 2.5 s charge timer. `damage::apply_cause` stamps `hit_at`/`last_attacker`;
+/// the combat brain runs before projectile hits, so this fires the next tick.
+pub fn blind_reaim(w: &mut World, i: usize) {
+    let u = &w.units[i];
+    if !u.blind || u.sub_state != 0 || u.last_attacker < 0 {
+        return;
+    }
+    let a = u.last_attacker as usize;
+    if a >= w.units.len() || w.time - u.hit_at > 1.5 / 60.0 {
+        return;
+    }
+    let dx = w.units[a].pos.x - u.pos.x;
+    let dy = w.units[a].pos.y - u.pos.y;
+    w.units[i].wander = dy.det_atan2(dx) + 0.35 * w.rng.signed();
+    w.units[i].timer = w.time + 2.5;
+}
+
 pub fn step(w: &mut World, i: usize, target: Option<usize>, goal: Option<Vec2>, dt: f32) {
     // A prop is scenery: the extracted hill's brain only zeroes its goal and
     // holds it `Idle` (`module527.txt:439-444`), so it is never steered and never
@@ -39,6 +58,7 @@ pub fn step(w: &mut World, i: usize, target: Option<usize>, goal: Option<Vec2>, 
         w.units[i].state = state::IDLE;
         return;
     }
+    blind_reaim(w, i);
     attack::tick_reload(w, i, dt);
     w.units[i].state_time += dt;
     // The render-facing channels (mood, sway, walk phase, meal) step with the
@@ -188,6 +208,12 @@ pub fn step(w: &mut World, i: usize, target: Option<usize>, goal: Option<Vec2>, 
             Some(t) => w.time + t,
             None => state::entry_timer(next, w.time),
         };
+    }
+    // Re-recorded 2026-12-16 with the blind arm: with no target the brain
+    // charges or advances along `wander` and returns (`c3:21611-21623`).
+    if w.units[i].blind && target.is_none() {
+        super::step_move::blind_wander(w, i, dt);
+        return;
     }
     super::ai::face_enemy(w, i, target);
     // Extracted ant brain (`module527.txt:183-198`): a colony-owned ant that

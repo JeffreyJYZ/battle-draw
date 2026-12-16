@@ -138,6 +138,7 @@ fn every_sfx_the_sim_can_emit_plays() {
         Sfx::Hurt,
         Sfx::Flame,
         Sfx::Hop,
+        Sfx::HatOff,
         Sfx::Cough,
         Sfx::Land,
         Sfx::Flop,
@@ -175,17 +176,13 @@ fn the_step_voice_follows_the_brush() {
     );
 }
 
-/// The four family choices recorded as inert in PARITY row 80 have no ring
-/// entry: no `Sfx` maps to ChestBeat, Descend, HatOff or BowDraw. Listing every
-/// variant pins the claim even when the mapping table is edited (`sfx.rs:10-66`).
+/// Three family choices recorded as inert in PARITY row 80 have no ring entry.
+/// Re-recorded 2026-12-16 with the hat knock-off arm: `Sfx::HatOff` now bridges
+/// the existing `Event::HatOff`, which already routes to the Arrow preset, so
+/// the sound is no longer unreachable. Listing every variant pins the claim.
 #[test]
-fn no_sfx_reaches_the_four_inert_family_choices() {
-    let inert = [
-        Event::ChestBeat,
-        Event::Descend,
-        Event::HatOff,
-        Event::BowDraw,
-    ];
+fn no_sfx_reaches_the_three_inert_family_choices() {
+    let inert = [Event::ChestBeat, Event::Descend, Event::BowDraw];
     let mapped = [
         Sfx::MeleeHit,
         Sfx::Death,
@@ -204,6 +201,7 @@ fn no_sfx_reaches_the_four_inert_family_choices() {
         Sfx::Hurt,
         Sfx::Flame,
         Sfx::Hop,
+        Sfx::HatOff,
         Sfx::Cough,
         Sfx::Raise,
         Sfx::Teleport,

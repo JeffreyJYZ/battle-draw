@@ -105,22 +105,25 @@ impl Hat {
 /// Whether a death in this sim should be hatless.
 ///
 /// The reference sets `hatless` when a hat is knocked off (`:11289-11290`) and when a furry unit
-/// is set alight (`:11070`, `look.fur`). This sim has neither a hat pool nor a `singed` flag. Its
-/// nearest field is **`burning`** (`Unit::burning`, `src/sim/unit.rs:82`), so a body that died
-/// alight is drawn hatless: the reference burns a boar's fur off, and burning is the one piece of
-/// corpse state the sim keeps.
+/// is set alight (`:11070`, `look.fur`). The sim now carries the first as `Unit::hatless`
+/// (`:11290`) and publishes it on the death effect; `burning` remains the second, so either makes
+/// the corpse bare. The physical flying-hat pool is still absent. Re-recorded 2026-12-16.
 ///
 /// The brushes that can lose a hat in the reference are the ones with both a hat branch and
 /// `hat: true`: Soldier, Grenadier, Roman, Sniper, Archer, Mage, Knight and Ninja. Necromancer
 /// declares `hat: false` (`:18352`) and is hooded either way, so the bit changes nothing there.
-pub fn hatless(burning: f32) -> bool {
-    burning > 0.0
+pub fn hatless(burning: f32, knocked_off: bool) -> bool {
+    knocked_off || burning > 0.0
 }
 
 /// The reference's `kind` for a corpse: the shape id, `| 64` when it is hatless (`:27239`).
-pub fn kind_of(shape: u32, burning: f32) -> u32 {
+pub fn kind_of(shape: u32, burning: f32, knocked_off: bool) -> u32 {
     let base = shape & 63;
-    if hatless(burning) { base | 64 } else { base }
+    if hatless(burning, knocked_off) {
+        base | 64
+    } else {
+        base
+    }
 }
 
 /// Paint one corpse's headgear, in the hat's own frame.

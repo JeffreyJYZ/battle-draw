@@ -45,7 +45,14 @@ pub fn sight_for(w: &World, i: usize) -> f32 {
             && w.cohorts
                 .get(cohort as usize)
                 .is_some_and(|c| c.alert > 0.0));
-    let base = d.sight(alert);
+    // Re-recorded 2026-12-16 with the blind arm (`c3e6031.pretty.js:6056-6059`):
+    // `R = (blind ? 55 : alert ? alertSightRange : sightRange) * (climb ? B.d : 1)`.
+    // A blind unit keeps the 55 px even while alert, before the climb factor.
+    let base = if w.units[i].blind {
+        55.0
+    } else {
+        d.sight(alert)
+    };
     if w.units[i].stance.climb >= 1.0 {
         base * CLIMB_SIGHT
     } else {

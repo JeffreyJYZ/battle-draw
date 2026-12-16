@@ -28,6 +28,9 @@ pub const WATER_DAMAGE: f32 = 0.4;
 pub const WATER_PUSH: f32 = 0.4;
 /// Extracted blast noise splat (`c3:11183`): amount 1.2 over the noise radius.
 pub const BLAST_NOISE: f32 = 1.2;
+/// Extracted Mage plasma `hatChance` (`c3:19134`), rolled only on a corpse
+/// because a plasma blast declares no `tossUp` (`c3:19127-19136`).
+pub const PLASMA_HAT_CHANCE: f32 = 0.2;
 
 /// Everything one blast needs, read off the projectile block or the constants
 /// of a barrel/grenade.
@@ -44,8 +47,9 @@ pub struct Blast {
     pub toss_up: f32,
     pub toss_speed: f32,
     pub toss_from: f32,
-    /// Extracted `hatChance` (`c3:4891`, rolled at `:11160-11163`). Kept in the
-    /// descriptor but unread: this port has no hat state to knock off.
+    /// Extracted `hatChance` (`c3:4891`, rolled at `:11160-11163`): 0.6 for a
+    /// grenade, 0.2 for a plasma bolt (`c3:19134`). Re-recorded 2026-12-16 with
+    /// the hat knock-off arm.
     pub hat_chance: f32,
     pub plasma: bool,
     pub owner: i32,
@@ -151,9 +155,9 @@ pub fn explode(w: &mut World, center: Vec2, b: &Blast) {
             }
         };
         // Extracted toss gate (`c3:11147-11159`): a living victim at
-        // `falloff * shieldMult >= tossFrom` is thrown, not merely shoved. The
-        // hat roll (`:11160-11163`) is deferred: no hat state exists here.
-        if b.toss_up > 0.0 && fall * m >= b.toss_from {
+        // `falloff * shieldMult >= tossFrom` is thrown, not merely shoved.
+        let tossed = b.toss_up > 0.0 && fall * m >= b.toss_from;
+        if tossed {
             super::toss::toss(
                 w,
                 k,
@@ -164,6 +168,22 @@ pub fn explode(w: &mut World, center: Vec2, b: &Blast) {
             );
         } else {
             knockback(w, k, dir, push * fall * m, b.stun * fall * m);
+        }
+        // Extracted hat roll (`c3:11160-11163`): one `rng.next()` for a tossed
+        // or killed body, after the harm and movement draws. `At` (`:11289-11291`)
+        // sets the unit bit and emits `HatOff`; only its state half is kept, the
+        // physical flying-hat pool (`t.hats`, `:11299-11311`) has no counterpart.
+        if (tossed || !w.units[k].alive) && w.rng.next_f32() < b.hat_chance {
+            if !w.units[k].hatless {
+                w.units[k].hatless = true;
+                w.sounds.emit_source(
+                    crate::audio::Sfx::HatOff,
+                    0.6 + fall,
+                    pos.x,
+                    w.w,
+                    crate::audio::Who::NONE,
+                );
+            }
         }
     }
 }

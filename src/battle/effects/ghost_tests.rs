@@ -144,11 +144,12 @@ fn the_hem_waves_with_time_and_across_the_sheet() {
     );
 }
 
-/// The hat is handed off with the ghost and carries the hatless bit (`:27239`).
+/// The hat is handed off with the ghost and carries the hatless bit (`:27239`). The knock-off
+/// case is used here; re-recorded 2026-12-16 with the hat arm.
 #[test]
 fn the_ghost_wears_the_hat_it_died_in() {
-    let hatted = pose(1.0, 0.0, 0.0, 8.0, 0.0, headgear::kind_of(0, 0.0)).expect("no ghost");
-    let bare = pose(1.0, 0.0, 0.0, 8.0, 0.0, headgear::kind_of(0, 1.0)).expect("no ghost");
+    let hatted = pose(1.0, 0.0, 0.0, 8.0, 0.0, headgear::kind_of(0, 0.0, false)).expect("no ghost");
+    let bare = pose(1.0, 0.0, 0.0, 8.0, 0.0, headgear::kind_of(0, 0.0, true)).expect("no ghost");
     assert!(headgear::Hat::of_kind(hatted.kind).gear.is_some());
     assert!(headgear::Hat::of_kind(bare.kind).gear.is_none());
 }

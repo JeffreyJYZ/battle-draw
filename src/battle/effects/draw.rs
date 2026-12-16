@@ -151,7 +151,8 @@ fn paint_death(sh: &mut Shape, pop: &crate::battle::effects::Pop, now: f32) {
     if !ghost::is_ghostable(pop.brush) {
         return;
     }
-    let kind = headgear::kind_of(pop.brush, if pop.burning { 1.0 } else { 0.0 });
+    // Either death alight or a blast knock-off strips a hat (`:11070`, `:11290`).
+    let kind = headgear::kind_of(pop.brush, if pop.burning { 1.0 } else { 0.0 }, pop.hatless);
     if let Some(p) = ghost::pose(pop.age, pop.x, pop.y, radius, pop.phase, kind) {
         ghost::draw(sh, &p, tint, facing, now, 1.0);
     }

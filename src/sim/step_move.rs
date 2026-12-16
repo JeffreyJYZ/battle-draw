@@ -156,6 +156,51 @@ pub(super) fn move_by_state(
     integrate(w, i, dt);
 }
 
+/// Extracted blind, targetless brain (`c3e6031.pretty.js:21611-21623`), added
+/// 2026-12-16 with the eye-shot blind arm. The timer picks Charge over Advance;
+/// outside it the body re-rolls `wander += 0.9 * rng.signed() * 2` on a
+/// `rng.next() < 0.02` tick, then walks along that angle at `runSpeed` or
+/// `0.6 * walkSpeed`, both capped by the def's `maxSpeed`.
+pub(super) fn blind_wander(w: &mut World, i: usize, dt: f32) {
+    let charging = w.time < w.units[i].timer;
+    let want = if charging {
+        state::CHARGE
+    } else {
+        state::ADVANCE
+    };
+    if w.units[i].state != want {
+        w.units[i].state = want;
+        w.units[i].state_time = 0.0;
+    }
+    if !charging && w.rng.next_f32() < 0.02 {
+        w.units[i].wander += 0.9 * w.rng.signed() * 2.0;
+    }
+    let speed = blind_wander_speed(&w.units[i], charging);
+    let a = w.units[i].wander;
+    let goal = Vec2 {
+        x: a.det_cos() * speed,
+        y: a.det_sin() * speed,
+    };
+    motion::apply(w, i, goal, dt);
+    integrate(w, i, dt);
+}
+
+/// The two cap laws in the blind no-target branch (`c3:21620`): `runSpeed`
+/// while the charge timer is live, else `0.6 * walkSpeed`. Both carry the def's
+/// `maxSpeed` cap, as [`super::step_move::step_speed`] does for a normal step.
+pub(super) fn blind_wander_speed(u: &Unit, charging: bool) -> f32 {
+    let def = &UNIT_DEFS[u.def];
+    let cap = def.max_speed.unwrap_or(120.0);
+    if charging {
+        def.run_speed.unwrap_or(100.0).min(cap)
+    } else {
+        def.walk_speed
+            .unwrap_or(def.run_speed.unwrap_or(100.0))
+            .min(cap)
+            * 0.6
+    }
+}
+
 /// Extracted flee goal, the whole of `It` (`c3e6031.pretty.js:11500-11536`).
 ///
 /// The start direction is the negated threat vector `-threatX/-threatY`, the
@@ -414,3 +459,7 @@ pub(super) fn integrate(w: &mut World, i: usize, dt: f32) {
 #[cfg(test)]
 #[path = "flee_threat_tests.rs"]
 mod flee_threat_tests;
+
+#[cfg(test)]
+#[path = "blind_wander_tests.rs"]
+mod blind_wander_tests;

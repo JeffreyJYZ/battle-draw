@@ -111,8 +111,11 @@ impl Pops {
         phase: f32,
         brush: u32,
         burning: bool,
+        hatless: bool,
     ) {
-        self.spawn_death(x, y, facing, scale, color, phase, brush, burning, 1.0, None);
+        self.spawn_death(
+            x, y, facing, scale, color, phase, brush, burning, hatless, 1.0, None,
+        );
     }
 
     /// Add one death, with the meat fraction and sim slot it must track (`c3:27633`).
@@ -127,6 +130,7 @@ impl Pops {
         phase: f32,
         brush: u32,
         burning: bool,
+        hatless: bool,
         meat: f32,
         corpse: Option<usize>,
     ) {
@@ -143,6 +147,7 @@ impl Pops {
             ttl: super::GHOST_DELAY + super::GHOST_SPAN,
             brush,
             burning,
+            hatless,
             meat,
             corpse,
         });

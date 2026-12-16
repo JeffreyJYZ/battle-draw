@@ -75,6 +75,10 @@ pub struct Motion {
     /// cheetah) is then drawn towards `NAKED_SKIN` (`:22213`). The snapshot does not publish it
     /// yet, so the field draws false; see `shade::naked_tone` for the mix it would drive.
     pub naked: bool,
+    /// Whether a blast has knocked the unit's headgear off, the shader's
+    /// `v_shape & 64` hatless bit (`:22209`): the renderer skips the Hat and
+    /// HatCone layers. Published as `SnapMotion::hatless` (`:11290`).
+    pub hatless: bool,
     /// Whether the unit is risen and its bones show, the shader's `skeletal`
     /// (`(v_shape & 262144) != 0`, `:22213`): the cage replaces the body's fill and its ink
     /// band is drawn beside the ribs. Published as `SnapMotion::skeleton`
@@ -121,6 +125,7 @@ impl Motion {
         eat: 0.0,
         undead: false,
         naked: false,
+        hatless: false,
         skeletal: false,
         time: 0.0,
         dart_seed: 0.0,

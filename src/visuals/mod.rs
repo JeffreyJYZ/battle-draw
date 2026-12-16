@@ -47,6 +47,7 @@ pub use giant_hoist::*;
 
 mod draw;
 pub use draw::*;
+mod layer_rules;
 
 mod dragon;
 pub use dragon::*;

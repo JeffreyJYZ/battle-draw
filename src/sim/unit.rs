@@ -130,6 +130,16 @@ pub struct Unit {
     /// Extracted `burn[i] > 0` gate: a burning body's plague is suppressed
     /// (`c3e6031.pretty.js:12495`).
     pub burning: f32,
+    /// Extracted `hatless[i]` (`c3e6031.pretty.js:11290`): a hat knocked off by a
+    /// blast (`:11160-11163`) stays off for this body's life. The renderer reads
+    /// it as `v_shape & 64` (`:22209`, `:27239`). Re-recorded 2026-12-16 with the
+    /// hat knock-off arm.
+    pub hatless: bool,
+    /// Extracted `blind[i]` (`c3e6031.pretty.js:3889`): an eye-shot arrow from
+    /// behind blinds permanently; the slot is cleared only on reuse
+    /// (`:13556-13573`). Sight then drops to 55 px (`:6058`). Re-recorded
+    /// 2026-12-16 with the eye-shot blind arm.
+    pub blind: bool,
     /// The target the current reaction pause was armed for, so a *changed*
     /// target re-arms it (`c3e6031.pretty.js:6155-6174`).
     pub react_target: Option<usize>,
