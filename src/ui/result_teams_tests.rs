@@ -61,3 +61,29 @@ fn sprite_shape_is_non_empty_for_a_real_brush() {
     let b = crate::data::brush_by_id(crate::types::BrushId(0)).expect("brush 0");
     assert!(!chip::sprite_shape(b, 20.0).is_empty());
 }
+
+#[test]
+fn icon_slot_uses_the_reference_minus_two_vertical_margin() {
+    let rows = frame(outcome(), report());
+    let row = rows
+        .iter()
+        .find(|e| e.key.as_deref() == Some("report-unit-0-0"))
+        .expect("unit row");
+    let icon = rows
+        .iter()
+        .find(|e| e.key.as_deref() == Some("report-unit-icon-0-0"))
+        .expect("icon slot");
+    // The -2 top margin puts the slot's top exactly 2 px above its flex row's top.
+    // At the old -3 margin this read -2.875, so the assertion fails on the old code.
+    assert!(
+        (icon.rect[1] - row.rect[1] + 2.0).abs() < 0.01,
+        "icon top {} row top {}",
+        icon.rect[1],
+        row.rect[1]
+    );
+    assert!(
+        (row.rect[3] - 18.0).abs() < 0.01,
+        "row height {}",
+        row.rect[3]
+    );
+}

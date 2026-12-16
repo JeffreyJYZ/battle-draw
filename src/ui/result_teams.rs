@@ -101,8 +101,8 @@ fn unit_row(side: usize, index: usize, unit: &UnitRow, won: bool) -> El {
     let mut icon_slot = el()
         .key(format!("report-unit-icon-{side}-{index}"))
         .size(28.0, 22.0)
-        .mt(-3.0)
-        .mb(-3.0)
+        .mt(-2.0)
+        .mb(-2.0)
         .ml(-4.0)
         .mr(-4.0);
     if let Some(brush) = crate::data::brush_by_id(crate::types::BrushId(unit.brush)) {
