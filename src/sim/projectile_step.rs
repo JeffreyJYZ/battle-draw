@@ -118,7 +118,7 @@ fn step_one(w: &mut World, i: usize, dt: f32) {
     };
     if barrel_first {
         if let Some((ti, _)) = barrel_hit {
-            super::blasts::apply_barrel_shot(w, ti);
+            super::blasts::apply_barrel_shot(w, ti, true, p.penetration);
         }
         w.projectiles[i].alive = false;
         return;

@@ -1,8 +1,10 @@
 //! Fail-on-old tests for the 2026-12-16 fixed-3.5 s Barrel fuse slice (`S()`,
 //! `c3:18255-18263`). Every assertion uses public entry points that exist before
 //! the change, so the module compiles against the old tree and fails there.
-//! Bundle literals (3.5 s = 210 tick steps, 8 px touch, 70 px chain) keep it
-//! honest; no new fuse state is read directly.
+//! Bundle literals (3.5 s = 211 decrements, 8 px touch, 70 px chain) keep it
+//! honest; no new fuse state is read directly. The shot case now takes 9 s
+//! (`c3:18241`) with the body placed outside the touch pad so only the shot
+//! arms it.
 
 use super::mine_test_util::{CENTRE, body, sound_count};
 use super::{apply_barrel_shot, apply_barrels};
@@ -14,6 +16,10 @@ use crate::types::Vec2;
 /// f32, 210 subtractions leave a small positive residue, so the fuse reaches
 /// zero on the 211th decrement (the mine's 0.4 s reaches zero on the 24th).
 const FUSE_TICKS: usize = 211;
+/// A non-penetrating shot takes `onPunctured`'s 9 s (`c3:18241`): 540 f32
+/// decrements of `SIM_DT`, with 539 leaving a positive residue.
+const SHOT_SLOW_FUSE: f32 = 9.0;
+const SHOT_SLOW_TICKS: usize = 540;
 
 fn barrel(w: &mut World, at: Vec2) {
     w.terrains.push(mk_terrain(TerrainKind::Barrel, at, 9.0));
@@ -70,10 +76,24 @@ fn the_fixed_3_5_fuse_detonates_after_211_steps_not_on_touch() {
 
 #[test]
 fn a_shot_arms_the_fuse_and_detonates_only_after_it_expires() {
-    let mut w = World::new(400.0, 400.0, 1);
+    let mut w = World::new(400.0, 400.0, 0); // seed 0 rolls 0.124, below the 60 % gate
     barrel(&mut w, CENTRE);
-    let i = body(&mut w, "Soldier", CENTRE);
-    apply_barrel_shot(&mut w, 0);
+    // The body stands inside the 70 px blast but outside the 8 px touch pad,
+    // so only the shot arms the barrel.
+    let i = body(
+        &mut w,
+        "Soldier",
+        Vec2 {
+            x: CENTRE.x + 40.0,
+            y: CENTRE.y,
+        },
+    );
+    apply_barrel_shot(&mut w, 0, true, 1.0);
+    assert_eq!(
+        w.barrel_fuses.first().map(|(_, f)| *f),
+        Some(SHOT_SLOW_FUSE),
+        "the shot did not arm the bundle's 9 s fuse"
+    );
     assert!(
         barrel_at(&w, CENTRE),
         "the shot detonated the barrel on its impact tick"
@@ -84,7 +104,7 @@ fn a_shot_arms_the_fuse_and_detonates_only_after_it_expires() {
         "shot impact fired the blast"
     );
     assert_eq!(w.units[i].hp, 1e6, "shot impact damaged a body");
-    for _ in 0..FUSE_TICKS {
+    for _ in 0..SHOT_SLOW_TICKS {
         apply_barrels(&mut w);
     }
     assert!(

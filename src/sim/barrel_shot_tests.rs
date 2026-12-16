@@ -3,10 +3,12 @@
 //! `onDeath` blast. The port keeps barrels as terrain, so `projectile_step`
 //! arms the barrel it crosses, with the same radius, damage and 0.2 falloff.
 //!
-//! Re-recorded 2026-12-16 for the fixed-3.5 s Barrel fuse slice
-//! (`docs/reports/2026-12-16-row58-residuals-feasibility.md` §1): the shot arms
-//! the fuse on impact and the blast lands 210 tick steps later, not on impact.
-//! Nothing was relaxed: radius, damage and falloff assertions are unchanged.
+//! Re-recorded 2026-12-16 for the fixed-3.5 s Barrel fuse slice and its
+//! shot-puncture arm (`docs/reports/2026-12-16-barrel-shot-puncture-fuse.md`):
+//! the shot arms the 9 s fuse on impact, a body on the barrel shortens it to
+//! the fixed 3.5 s on the first pass, and the blast lands 212 passes later,
+//! never on impact. Nothing was relaxed: radius, damage and falloff assertions
+//! are unchanged.
 //!
 //! A mine is a painted terrain prop in the bundle (no `onDeath` unit), so a
 //! projectile does not set one off; mines stay contact-only.
@@ -84,9 +86,10 @@ fn a_shot_that_reaches_a_barrel_detonates_it() {
     w.projectiles
         .push(shot(Vec2 { x: 200.0, y: 300.0 }, Vec2 { x: 600.0, y: 0.0 }));
     projectile_hits(&mut w, 0.3); // reaches x ~380, crosses the barrel at 300
-    // 2026-12-16 fuse re-record: the shot arms a fixed 3.5 s fuse; 211 barrel
-    // passes run it out before the blast. Radius/damage/falloff are unchanged.
-    for _ in 0..211 {
+    // 2026-12-16 fuse re-record: the shot arms the 9 s fuse (`c3:18241`); the
+    // first pass decrements it and touch shortens it to the fixed 3.5 s, so
+    // 212 passes run it out. Radius/damage/falloff are unchanged.
+    for _ in 0..212 {
         apply_barrels(&mut w);
     }
 
@@ -118,11 +121,12 @@ fn a_second_shot_finds_the_barrel_gone() {
     w.units[body].hp = 1e6;
     w.units[body].max_hp = 1e6;
 
-    // First shot arms the barrel; the fixed 3.5 s fuse runs out after 211 passes.
+    // First shot arms the 9 s fuse; the first pass shortens it to fixed 3.5 s,
+    // so 212 passes run it out.
     w.projectiles
         .push(shot(Vec2 { x: 200.0, y: 300.0 }, Vec2 { x: 600.0, y: 0.0 }));
     projectile_hits(&mut w, 0.3);
-    for _ in 0..211 {
+    for _ in 0..212 {
         apply_barrels(&mut w);
     }
     assert!(!w.terrains.iter().any(|t| t.kind == TerrainKind::Barrel));

@@ -82,7 +82,7 @@ pub(super) fn step(w: &mut World, i: usize, dt: f32) {
         // A prop takes the punctured arm (`c3:3864-3877`); a Tree here has no
         // `onPunctured` state, so only the Barrel gets its blast.
         if w.terrains[ti].kind == TerrainKind::Barrel {
-            blasts::apply_barrel_shot(w, ti);
+            blasts::apply_barrel_shot(w, ti, false, 0.0);
         }
         w.sounds.emit_source(
             crate::audio::Sfx::ArrowHit,
