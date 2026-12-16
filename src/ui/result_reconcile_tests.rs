@@ -68,6 +68,9 @@ pub fn app(strokes: &[(u32, f32, f32, f32)], seed: u64) -> AppState {
             .map(|(b, x0, x1, y)| stroke(*b, *x0, *x1, *y))
             .collect(),
     };
+    // 2026-12-16: only a team round reaches a result now (`c3e6031.pretty.js:10446`),
+    // so the shared fixture selects teams before Start.
+    s.editor.team_battle = true;
     s.start_battle();
     s
 }

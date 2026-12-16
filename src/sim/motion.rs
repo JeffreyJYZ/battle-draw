@@ -1,37 +1,39 @@
 //! Locomotion: steering a unit's velocity toward its goal under acceleration,
-//! deceleration, turn rate and mass.
+//! deceleration and turn rate.
 //!
-//! Extracted (`c3e6031.pretty.js:17099-17140`, the holonomic steer `tt`):
+//! Extracted (`c3e6031.pretty.js:17097-17141`, the holonomic steer `tt`):
 //!
 //! ```text
-//! dv = want - vel                          // vector to the desired velocity
-//! a  = min(def.accel, K) * dt              // K = small floor while stunned
-//! if want < maxSpeed: clamp dv along vel .. and across it to a*maxSpeed
-//! else if |dv| > a*maxSpeed: dv *= a*maxSpeed/|dv|
-//! vel += dv
-//! heading += turnRate * dt toward face
+//! goal clamped to maxSpeed; dv = goal - vel
+//! v = (stun > 0 ? min(accel, K) : accel) * dt       // K = 300
+//! if decelGrip < accelGrip && speed > 1:
+//!    along dv clamped to [-v*decelGrip, v*accelGrip]
+//!    across dv clamped to v*decelGrip
+//! else: whole dv clamped to v*accelGrip
 //! ```
 //!
-//! The vehicle steer (`et`, `17141-17175`) instead accelerates along the
-//! heading: `accel` forward, `decel` faster than acceleration, and `turnRate`
-//! scaled by `turnSpeedFalloff`. Both are ported; which one a unit takes comes
-//! from `locomotion`, reconstructed from the per-unit `turnSpeedFalloff`
-//! (`INFINITY` = holonomic, a number = vehicle).
+//! The vehicle steer (`et`, `:17142-17173`) turns at
+//! `turnRate/(1 + speed/turnSpeedFalloff)`, approaches
+//! `min(goal,maxSpeed)*cos²(angle error)`, scales accel/decel by the oil/ice
+//! grip factors and decays the lateral component by `1 - 8*dt*(de/he or 1)`.
 //!
-//! Mass enters the extraction's trample (`17106`, `11327`) and the extract's
-//! own effect on speed is `1/sqrt(mass)` for a thrown body; for locomotion the
-//! extracted per-unit `accel`/`decel` tables already carry mass's effect (a
-//! Giant's 220 against a Ninja's 1200), so mass is applied here as an extra
-//! divisor so a same-accel, heavier unit still accelerates slower.
+//! Neither `tt` nor `et` reads mass; it belongs to toss and hurled impact only
+//! (`:11327`, `:11399`). The bundle's separate `face`/`heading` pair has no
+//! counterpart here: brains write the drawn angle `facing` directly.
 
 use super::defs::UNIT_DEFS;
 use super::world::{Unit, World};
 use crate::sim::fmath::Det;
 use crate::types::Vec2;
 
-/// Extracted: the least acceleration a stunned unit gets while it coasts
-/// (`c3e6031.pretty.js:17106`, `Math.min(t.accel, K)`; `K` is a small constant).
-pub const STUN_ACCEL_FLOOR: f32 = 120.0;
+/// Extracted `K` (`c3e6031.pretty.js:16709`): the stunned-acceleration floor.
+pub const STUN_ACCEL_FLOOR: f32 = 300.0;
+/// Extracted `S` (`:16688`): the default ice grip used by `he`/`de` at `:17009`.
+pub const ICE_GRIP_DEFAULT: f32 = 0.2;
+/// Extracted `M` (`:16689`): the floor on the iced acceleration factor.
+pub const ICE_GRIP_FLOOR: f32 = 0.35;
+/// Extracted lateral decay rate in `et` (`:17169`).
+pub const LATERAL_DECAY: f32 = 8.0;
 
 /// Per-unit motion constants read from the definition, with the extraction's
 /// defaults when a row leaves one null.
@@ -43,6 +45,13 @@ pub struct Motion {
     pub mass: f32,
     pub max_speed: f32,
     pub vehicle: bool,
+    /// Extracted `turnSpeedFalloff` (`:17154`): infinite for holonomic defs,
+    /// 70 Cavalry (`:15627`), 56.25 Boar (`:22487`), 110 Cheetah (`:23133`).
+    pub turn_speed_falloff: f32,
+    /// `he` in `tt`/`et`: the oil/ice factor scaling the forward dv budget.
+    pub accel_grip: f32,
+    /// `de` in `tt`/`et`: the oil/ice factor scaling braking and lateral decay.
+    pub decel_grip: f32,
 }
 
 pub fn motion_for(def: usize) -> Motion {
@@ -53,18 +62,15 @@ pub fn motion_for(def: usize) -> Motion {
         turn_rate: d.turn_rate.unwrap_or(6.0),
         mass: d.mass.unwrap_or(1.0),
         max_speed: d.max_speed.unwrap_or(120.0),
-        // Reconstructed from the extraction's `locomotion`: a boar, a cavalry
-        // mount and a barrel are the `Vehicle` rows (`REPORT.md` / unit-stats);
-        // everything else steers holonomically.
         vehicle: matches!(d.name.as_str(), "Boar" | "Cavalry"),
+        turn_speed_falloff: d.turn_speed_falloff.unwrap_or(f32::INFINITY),
+        accel_grip: 1.0,
+        decel_grip: 1.0,
     }
 }
 
-/// Steer `u` toward `want` (a goal velocity). `dt` is the fixed sim step.
-/// Speed is capped at `motion.max_speed`, and acceleration is divided by the
-/// unit's mass so a heavier unit reaches the same goal no faster than a light
-/// one with the same `accel` (`1/sqrt(mass)`, the extraction's own mass
-/// scaling at `c3e6031.pretty.js:11327`).
+/// Steer `u` toward `want` with `tt`'s dv clamp shape. There is no mass
+/// divisor: the bundle's steer never reads mass.
 pub fn steer(u: &mut Unit, want: Vec2, m: &Motion, dt: f32) {
     let speed = (want.x * want.x + want.y * want.y).sqrt();
     let (wx, wy) = if speed > m.max_speed {
@@ -80,43 +86,75 @@ pub fn steer(u: &mut Unit, want: Vec2, m: &Motion, dt: f32) {
     } else {
         m.accel
     };
-    // Mass damps how fast the velocity can change; a heavy body turns its speed
-    // into a new direction slowly.
-    let scale = 1.0 / m.mass.max(0.1).sqrt();
-    let max_dv = if dv > 1e-6 { base * scale * dt } else { 0.0 };
-    if dv > max_dv {
-        u.vel.x += dx * max_dv / dv;
-        u.vel.y += dy * max_dv / dv;
+    let v = base * dt;
+    let cur = (u.vel.x * u.vel.x + u.vel.y * u.vel.y).sqrt();
+    if m.decel_grip < m.accel_grip && cur > 1.0 {
+        // `c3:17108-17119`: split dv along and across the current velocity.
+        let (ux, uy) = (u.vel.x / cur, u.vel.y / cur);
+        let along = dx * ux + dy * uy;
+        let (ax, ay) = (dx - along * ux, dy - along * uy);
+        let along = if along > 0.0 {
+            along.min(v * m.accel_grip)
+        } else {
+            along.max(-v * m.decel_grip)
+        };
+        let across = (ax * ax + ay * ay).sqrt();
+        let limit = v * m.decel_grip;
+        if across > limit {
+            u.vel.x += along * ux + ax * limit / across;
+            u.vel.y += along * uy + ay * limit / across;
+        } else {
+            u.vel.x += along * ux + ax;
+            u.vel.y += along * uy + ay;
+        }
     } else {
-        u.vel.x = wx;
-        u.vel.y = wy;
+        let limit = v * m.accel_grip;
+        if dv > limit {
+            u.vel.x += dx * limit / dv;
+            u.vel.y += dy * limit / dv;
+        } else {
+            u.vel.x = wx;
+            u.vel.y = wy;
+        }
     }
 }
 
-/// Vehicle steer (`c3e6031.pretty.js:17141-17175`): speed along the heading,
-/// `decel` on braking, heading turned at `turn_rate`.
-pub fn steer_vehicle(u: &mut Unit, want: Vec2, m: &Motion, dt: f32) {
-    let target = (want.x * want.x + want.y * want.y).sqrt().min(m.max_speed);
-    let heading = (u.vel.y).det_atan2(u.vel.x);
-    let want_heading = if target > 1e-3 {
-        want.y.det_atan2(want.x)
+/// Vehicle steer `et` (`c3e6031.pretty.js:17142-17173`). Returns the heading
+/// the bundle writes to `u.heading[i]` so a test can read the turn law without
+/// a second angle field on this port's one-angle `Unit`.
+pub fn steer_vehicle(u: &mut Unit, want: Vec2, m: &Motion, dt: f32) -> f32 {
+    let (hx, hy) = (u.vel.x, u.vel.y);
+    let speed = (hx * hx + hy * hy).sqrt();
+    let mut heading = hy.det_atan2(hx);
+    let goal = (want.x * want.x + want.y * want.y).sqrt();
+    let mut target = 0.0;
+    if goal > 1.0 {
+        let want_heading = want.y.det_atan2(want.x);
+        let turn = m.turn_rate / (1.0 + speed / m.turn_speed_falloff);
+        heading += shortest_angle(want_heading - heading).clamp(-turn * dt, turn * dt);
+        let cos = shortest_angle(heading - want_heading).det_cos();
+        if cos > 0.0 {
+            target = goal.min(m.max_speed) * cos * cos;
+        }
+    }
+    let (w, x) = (heading.det_cos(), heading.det_sin());
+    let mut along = hx * w + hy * x;
+    let mut across = hy * w - hx * x;
+    let delta = target - along;
+    along += if delta > 0.0 {
+        delta.min(m.accel * m.accel_grip * dt)
     } else {
-        heading
+        delta.max(-m.decel * m.decel_grip * dt)
     };
-    let diff = shortest_angle(want_heading - heading);
-    let turn = m.turn_rate * dt;
-    let turned = heading + diff.clamp(-turn, turn);
-    let along = u.vel.x * turned.det_cos() + u.vel.y * turned.det_sin();
-    let across = u.vel.y * turned.det_cos() - u.vel.x * turned.det_sin();
-    let desired = target * (diff.det_cos()).max(0.0);
-    let along = if desired > along {
-        (along + m.accel * dt).min(desired)
+    let lateral = if m.decel_grip < m.accel_grip {
+        m.decel_grip / m.accel_grip
     } else {
-        (along - m.decel * dt).max(desired)
+        1.0
     };
-    let across = across * (1.0 - 8.0 * dt).max(0.0);
-    u.vel.x = turned.det_cos() * along - turned.det_sin() * across;
-    u.vel.y = turned.det_sin() * along + turned.det_cos() * across;
+    across *= (1.0 - LATERAL_DECAY * dt * lateral).max(0.0);
+    u.vel.x = w * along - x * across;
+    u.vel.y = x * along + w * across;
+    heading
 }
 
 /// Clamp an angle into [-PI, PI].
@@ -131,10 +169,25 @@ pub fn shortest_angle(a: f32) -> f32 {
     x
 }
 
+/// Map the bundle's oil/ice grip factors from the state this sim has. It has a
+/// live ice field (`World::ice`) but no oil field, and `UnitDef` carries no
+/// `iceGrip`, so the oil factor stays 1 and ice uses `S = 0.2` / `M = 0.35`.
+fn grip_for(w: &World, i: usize) -> (f32, f32) {
+    let u = &w.units[i];
+    let def = &UNIT_DEFS[u.def];
+    let aquatic = def.name == "Piranha";
+    if w.ice.cells() > 0 && !u.is_prop() && !aquatic && w.ice.hp_at(u.pos) > 0.0 {
+        (ICE_GRIP_FLOOR, ICE_GRIP_DEFAULT)
+    } else {
+        (1.0, 1.0)
+    }
+}
+
 /// Move a unit one step under its motion constants, using the `goal` velocity
 /// its state produced.
 pub fn apply(w: &mut World, i: usize, goal: Vec2, dt: f32) {
-    let m = motion_for(w.units[i].def);
+    let mut m = motion_for(w.units[i].def);
+    (m.accel_grip, m.decel_grip) = grip_for(w, i);
     if m.vehicle {
         steer_vehicle(&mut w.units[i], goal, &m, dt);
     } else {

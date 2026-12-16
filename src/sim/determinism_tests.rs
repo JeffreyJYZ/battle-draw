@@ -37,9 +37,16 @@ const SEED: u64 = 0x5eed;
 /// now reaches `personalSpace*(own+neighbour radius)` and feels other cohorts,
 /// alignment subtracts the post-separation goal, water armour follows `wetAt`,
 /// the alarm pours past `LIVE_CAP`, and an ant hit near its hill records the foe.
-/// Same drawing, seed and 1200 ticks; the 44-unit drawing contains no colony,
+/// Same drawing, seed and 1200 ticks; the 40-unit drawing contains no colony,
 /// so the colony terms move only through the shared flock and wet paths.
-const GOLDEN: u64 = 0xdc3a_382c_f068_ee97;
+///
+/// Re-recorded 2026-12-16 for the motion / split / mode-gate / toss / clock /
+/// mine / evade-pad fix: holonomic accel no longer divides by `sqrt(mass)`,
+/// vehicles turn with speed falloff, strokes split by start x, normal rounds
+/// never declare a winner (`done=false` here), toss landing damps to 0.35,
+/// the clock clamps before the loop, mines arm a rising body and `D()` pads
+/// queries by 46 px. Same drawing, seed, 1200 ticks; nothing relaxed.
+const GOLDEN: u64 = 0xae8d_83c3_d656_e4e8;
 
 fn brush(name: &str) -> u32 {
     let i = index_of(name);

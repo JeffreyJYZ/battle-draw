@@ -63,6 +63,34 @@ fn a_unit_walks_onto_mines_and_takes_damage() {
     );
 }
 
+/// Bundle mine guard checks only `z[n] > 0` (`c3e6031.pretty.js:1679`), so a
+/// body at z = 0 with vz > 0 still arms it. Fail-on-old: `!airborne()` also
+/// excluded the rising body and the mine stayed.
+#[test]
+fn a_body_starting_a_hop_on_a_mine_still_triggers_it() {
+    let mut w = world::World::new(600.0, 600.0, 1);
+    w.units.push(world::mk_unit(
+        0,
+        0,
+        defs::index_of("Soldier"),
+        Vec2 { x: 100.0, y: 100.0 },
+    ));
+    w.units[0].z = 0.0;
+    w.units[0].vz = 100.0;
+    w.terrains.push(world::mk_terrain(
+        TerrainKind::Mines,
+        Vec2 { x: 101.0, y: 100.0 },
+        terrain::MINE_RADIUS,
+    ));
+    let hp0 = w.units[0].hp;
+    crate::sim::blasts::apply_mines(&mut w);
+    assert!(w.units[0].hp < hp0, "the rising body did not arm the mine");
+    assert!(
+        !w.terrains.iter().any(|t| t.kind == TerrainKind::Mines),
+        "the mine was not consumed"
+    );
+}
+
 #[test]
 fn water_slows_a_unit_over_a_tick() {
     let mut w = world::World::new(600.0, 600.0, 1);

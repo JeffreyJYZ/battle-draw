@@ -148,7 +148,10 @@ fn the_kill_log_stays_off_until_enabled() {
 fn a_real_battle_enables_the_log_and_a_bare_one_does_not() {
     let bare = SimBattle::new_normal(&Drawing::default(), &Drawing::default(), 1);
     assert!(!bare.world.records.kills.enabled);
+    // 2026-12-16: teams, because `setTeams(t)` is what enables the log
+    // (`c3e6031.pretty.js:10413`); a normal round now leaves it off.
     let mut app = crate::app::AppState::new();
+    app.editor.team_battle = true;
     app.start_battle();
     let started = app.battle.as_ref().expect("a battle");
     assert!(started.world.records.kills.enabled);

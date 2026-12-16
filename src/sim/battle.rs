@@ -1,8 +1,5 @@
 //! Per-tick update, the win watch and the result. Setup is in
 //! [`super::battle_setup`]; the bands are in [`super::result`].
-//!
-//! Movement is state-driven (SIM-EXTRACTION.md §2): `Advance` closes on the
-//! enemy so two separated teams meet without the renderer repositioning them.
 
 use super::colony::{self, Colony};
 use super::defs::UNIT_DEFS;
@@ -23,21 +20,14 @@ pub struct Battle {
     pub winner: Option<u8>,
     pub duration: f32,
     pub colonies: Vec<Colony>,
-    /// Extracted `sim.holding` (`c3e6031.pretty.js:6169`, `6690`, `10446`): the
-    /// reference freezes the whole sim until Start. While `started` is false the
-    /// units are spawned and drawn but never stepped, and the win watch does not
-    /// run (`watchRound` is gated on `!t.holding`, `:10446`).
+    /// Extracted `sim.holding` (`:6169`, `:6690`): while false the sim is frozen
+    /// and the watch does not run (`:10446`).
     pub started: bool,
-    /// Extracted `overSince` (`c3e6031.pretty.js:10452`): the time a side first
-    /// reached zero. A win is only declared once it has held for
-    /// [`WIN_GRACE`].
+    /// Extracted `overSince` (`:10452`): when a side first reached zero.
     pub over_since: Option<f32>,
-    /// Set once both sides have fielded at least one live unit, the extracted
-    /// `fielded[0] && fielded[1]` guard (`:10449-10451`). A side that was drawn
-    /// empty never wins by the other side being empty.
+    /// The `fielded[0] && fielded[1]` guard (`:10449-10451`).
     pub fielded: [bool; 2],
-    /// The count each side started with, so the result band can compute the
-    /// surviving-strength ratio (`c3e6031.pretty.js:9938`).
+    /// Starting counts for the result's surviving-strength ratio (`:9938`).
     pub start_counts: [u32; 2],
 }
 
@@ -46,12 +36,14 @@ pub use super::result::{
 };
 
 impl Battle {
-    /// Extracted `holding` gate (`c3e6031.pretty.js:6169`, `6690`): while the
-    /// battle is held the world does not advance. Units stay where they were
-    /// spawned, the clock does not move and nothing is sampled, so the drawn
-    /// army is exactly what the player sees when Start is pressed.
+    /// Extracted `holding` gate (`:6169`, `:6690`): a held world does not advance.
     pub fn tick(&mut self, dt: f32) {
-        if self.done || !self.started {
+        if self.done {
+            return;
+        }
+        if !self.started {
+            // Held team units still clamp to their half (`:17044-17049`).
+            self.clamp_held_to_team_half();
             return;
         }
         self.duration += dt;
@@ -59,19 +51,15 @@ impl Battle {
         w.tick += 1;
         w.time += dt;
         w.rebuild_grid();
-        // Extracted cohort passes before perception: the Boar alarm decays
-        // (`c3e6031.pretty.js:2918-2919`) and the Hunt scan refreshes each
-        // cohort's enemy-centroid intel (`:5844-5868`).
+        // Cohort passes before perception: Boar alarm decay (`:2918-2919`)
+        // and the Hunt scan's enemy-centroid intel (`:5844-5868`).
         w.decay_cohort_alerts(dt);
         super::cohort_intel::pass(w);
-        // Extracted field decay (`c3e6031.pretty.js:6844`, `this.fields.decay(w.a)`):
-        // every fear layer halves per 4 s of simulated time.
+        // Field decay (`:6844`): fear halves every 4 s.
         w.records.fear.decay(dt);
 
-        // Extracted perception cadence (`c3e6031.pretty.js:6040-6043`): a unit
-        // re-scans for a target only when its `nextThink` tick arrives, then
-        // waits `4 + rng.int(5)` ticks. `w.m - w.n` is 6 - 2 and `2*w.n + 1` is
-        // 5, both from module 380's constants (`:10859-10860`).
+        // Perception cadence (`:6040-6043`): re-scan only on `nextThink`, then
+        // wait `4 + rng.int(5)` ticks (`:10859-10860`).
         let tick = w.tick;
         let n = w.units.len();
         let mut targets: Vec<Option<usize>> = vec![None; n];
@@ -86,8 +74,7 @@ impl Battle {
                 *slot = step::acquire(w, i);
                 w.units[i].target = *slot;
             } else {
-                // Keep the target it already has; a fresh sighting is what the
-                // scan is for, not a per-tick chase.
+                // Keep the last sighting; do not re-chase every tick.
                 if let Some(t) = w.units[i].target {
                     if t < n && w.units[t].alive {
                         *slot = Some(t);
@@ -97,16 +84,14 @@ impl Battle {
                 }
             }
         }
-        // Enemy centroids, computed once: the fallback goal for a unit with
-        // nothing in local range.
+        // Enemy centroids, the fallback goal when nothing is in local range.
         let goal = [w.team_centroid(1), w.team_centroid(0)];
         for i in 0..n {
             if !w.units[i].alive {
                 continue;
             }
-            // A cohort with Hunt intel uses the found enemy centroid instead of
-            // the team centroid: the bundle's `intelX/Y` feed the brain's
-            // navigation when no local target is visible (`:5864-5866`).
+            // Hunt intel replaces the team centroid when no local target is
+            // visible (`:5864-5866`).
             let cohort = w.units[i].cohort;
             let g = if cohort >= 0
                 && UNIT_DEFS[w.units[i].def].hunt_range > 0.0
@@ -123,9 +108,8 @@ impl Battle {
             super::slime::tick(w, i, targets[i]);
             step::step(w, i, targets[i], g, dt);
         }
-        // Stance after the brain: `prone`/`climb` are written by the unit's own brain in the
-        // bundle (`c3e6031.pretty.js:20515`, `17806`), so they are resolved from the state this
-        // tick produced rather than from last tick's.
+        // Stance after the brain: `prone`/`climb` come from this tick's state
+        // (`:20515`, `:17806`), not last tick's.
         for (i, &target) in targets.iter().enumerate().take(n) {
             if w.units[i].alive {
                 super::stance::tick(w, i, target, dt);
@@ -156,7 +140,11 @@ impl Battle {
         super::projectile_step::projectile_hits(w, dt);
         self.lifecycle(dt);
         self.sample(dt);
-        self.check_win();
+        // `watchRound` is team-only (`c3e6031.pretty.js:10446`); `check_win`
+        // carries the same gate for direct callers.
+        if matches!(self.mode, Mode::Team) {
+            self.check_win();
+        }
     }
 
     /// Extracted lifecycle (`c3e6031.pretty.js:6600-6660`): infection ticks,

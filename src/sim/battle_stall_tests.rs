@@ -3,6 +3,8 @@
 //! Every case here is a state the port could enter and leave only by ending
 //! the round early. The fix is in the simulation, not in a clock: the win
 //! watch still ends a round only on a side at zero (`c3e6031.pretty.js:10443-10457`).
+//! 2026-12-16: these fixtures use `new_team`, because `watchRound` resolves a
+//! winner only in team mode (`:10446`); a normal round can never finish.
 
 use super::*;
 use crate::sim::ai;
@@ -26,7 +28,7 @@ fn run_to_done(b: &mut Battle, bound: u64) -> u64 {
 #[test]
 fn wounded_remnants_at_opposite_edges_end_the_round() {
     let empty = Drawing::default();
-    let mut b = Battle::new_normal(&empty, &empty, 11);
+    let mut b = Battle::new_team(&empty, &empty, 11);
     let soldier = defs::index_of("Soldier");
     let mut a = world::mk_unit(0, 0, soldier, Vec2 { x: 4.0, y: 360.0 });
     let mut c = world::mk_unit(
@@ -64,7 +66,7 @@ fn wounded_remnants_at_opposite_edges_end_the_round() {
 #[test]
 fn interleaved_blobs_clear_themselves() {
     let empty = Drawing::default();
-    let mut b = Battle::new_normal(&empty, &empty, 5);
+    let mut b = Battle::new_team(&empty, &empty, 5);
     let soldier = defs::index_of("Soldier");
     for k in 0..40u32 {
         let x = 620.0 + (k % 8) as f32 * 6.0;
@@ -103,7 +105,7 @@ fn interleaved_blobs_clear_themselves() {
 #[test]
 fn a_holds_ground_stand_off_expires_and_the_round_ends() {
     let empty = Drawing::default();
-    let mut b = Battle::new_normal(&empty, &empty, 13);
+    let mut b = Battle::new_team(&empty, &empty, 13);
     let sniper = defs::index_of("Sniper");
     let mut a = world::mk_unit(0, 0, sniper, Vec2 { x: 400.0, y: 360.0 });
     let mut c = world::mk_unit(1, 1, sniper, Vec2 { x: 885.0, y: 360.0 });
@@ -135,7 +137,7 @@ fn a_holds_ground_stand_off_expires_and_the_round_ends() {
 #[test]
 fn a_holds_ground_unit_that_keeps_shooting_never_advances() {
     let empty = Drawing::default();
-    let mut b = Battle::new_normal(&empty, &empty, 15);
+    let mut b = Battle::new_team(&empty, &empty, 15);
     let sniper = defs::index_of("Sniper");
     let giant = defs::index_of("Giant");
     let mut s = world::mk_unit(0, 0, sniper, Vec2 { x: 400.0, y: 360.0 });

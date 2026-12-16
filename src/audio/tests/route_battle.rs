@@ -17,6 +17,8 @@ use crate::types::Screen;
 
 fn demo_state() -> AppState {
     let mut state = AppState::headless();
+    // 2026-12-16: teams, because a normal round no longer reaches a result.
+    state.editor.team_battle = true;
     for (brush, x0, x1, y) in [
         (0u32, 200.0f32, 420.0f32, 320.0f32),
         (0, 860.0, 1080.0, 320.0),

@@ -55,9 +55,13 @@ fn a_tree_club_hits_harder_and_reaches_farther() {
         (near_club / near_bare - 1.6).abs() < 0.05,
         "club {near_club} vs bare {near_bare}"
     );
-    // At 55 px the bare swing (22 + both radii) misses, the club (32 + both) lands.
-    assert_eq!(loss(0, 55.0), 0.0);
-    assert!(loss(1, 55.0) > 0.0, "the club did not reach 55 px");
+    // Re-recorded 2026-12-16 for the motion fix: the Giant now accelerates at
+    // its full 220 px/s² and closes about 10 px before the 0.09 s swing, so the
+    // old 55 px fixture let the bare swing land too. Measured: bare lands up to
+    // 70 px and club up to 80 px. At 78 px the bare reach (22 + both radii)
+    // misses and the club (32 + both) still lands.
+    assert_eq!(loss(0, 78.0), 0.0);
+    assert!(loss(1, 78.0) > 0.0, "the club did not reach 78 px");
 }
 
 #[test]

@@ -28,8 +28,12 @@ fn c_during_a_battle_leaves_a_round_that_can_end() {
 
     press(&mut rt, Key::Escape);
     assert_eq!(rt.state.screen, Screen::Editor);
+    // 2026-12-16: teams, and release the hold, because only a team round can end.
+    text(&mut rt, "t");
+    rt.frame(DT);
     press(&mut rt, Key::Enter);
     assert_eq!(rt.state.screen, Screen::Battle);
+    press(&mut rt, Key::Enter);
     finish(&mut rt);
     assert_eq!(
         rt.state.screen,
@@ -58,6 +62,8 @@ fn c_on_the_result_card_leaves_a_round_that_can_end() {
     text(&mut rt, "r");
     assert_eq!(rt.state.screen, Screen::Battle);
     assert_eq!(rt.state.seed, seed + 1, "one rematch, one battle");
+    // 2026-12-16: the rematch is team mode and comes up held; release it.
+    press(&mut rt, Key::Enter);
     finish(&mut rt);
     assert_eq!(
         rt.state.screen,

@@ -16,18 +16,10 @@
 //!   if z <= 0 on the way down: land (Et false again), take fall damage
 //! ```
 //!
-//! Extracted constants (`c3e6031.pretty.js:11267-11279`):
-//! - `lt` gravity `900` px/s², the same value the leftover hat physics uses
-//!   (`27138`, `g = 900`, "x = z + h*e - 450*e*e" = `-0.5*900*e²`);
-//! - `ot` heavy-body toss threshold `8` mass, `ct` heavy shove `0.5`;
-//! - `mt` landing stun `0.3`;
-//! - `gt` fall damage `8`, `vt` fall reference speed `400`:
-//!   `T(self, gt * e / vt)` — damage is `8 * impactSpeed / 400`.
-//!
-//! Airborne bodies are skipped by ground melee and contact: `Et(units, i)`
-//! (`11322`) returns "above ground or rising", and every melee, splash, mine,
-//! slip and melee-loss pass guards on it (`76-77`, `1679`, `1894`, `5269`,
-//! `6217`, `8412`, `22873`).
+//! Extracted constants (`c3e6031.pretty.js:11267-11279`): gravity 900, heavy
+//! threshold 8 and shove 0.5, landing stun 0.3, fall damage `8*impact/400`,
+//! landing damping `bt = 0.35`. Airborne bodies are skipped by ground hits
+//! (`Et`, `:11322`).
 
 use super::damage;
 use super::defs::UNIT_DEFS;
@@ -46,6 +38,9 @@ pub const LAND_STUN: f32 = 0.3;
 pub const FALL_DAMAGE: f32 = 8.0;
 /// Extracted fall reference speed `vt` = 400 (`11278`).
 pub const FALL_REF_SPEED: f32 = 400.0;
+/// Extracted landing damping `bt` = 0.35 (`c3e6031.pretty.js:11283`, applied
+/// to both horizontal components at `:11358-11359`).
+pub const LAND_DAMP: f32 = 0.35;
 
 /// A body thrown with `toss_speed` horizontal and `toss_up` vertical px/s.
 /// Returns when it will land (airtime seconds), per `Ot` (`11325-11351`).
@@ -96,6 +91,11 @@ pub fn integrate(w: &mut World, i: usize, dt: f32) -> f32 {
         let impact = (-u.vz).max(0.0);
         u.z = 0.0;
         u.vz = 0.0;
+        // Bundle `_t` damps horizontal speed to `bt = 0.35` at landing
+        // (`c3e6031.pretty.js:11358-11359`); without it a 200 px/s toss slid
+        // about 60 px during the 0.3 s stun instead of the bundle's 21 px.
+        u.vel.x *= LAND_DAMP;
+        u.vel.y *= LAND_DAMP;
         // A Giant that died mid-hurl never released its victim; the landing is
         // where the grabbed radius comes back (`k.c[type].radius`, `:21887`).
         if let Some(r) = u.held.take() {

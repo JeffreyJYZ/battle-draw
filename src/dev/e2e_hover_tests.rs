@@ -33,8 +33,12 @@ fn the_hover_readout_tracks_a_real_pointer() {
     rt.frame(0.0);
     step(&rt, Screen::Editor, "canvas");
     draw_two_squads(&mut rt);
+    // 2026-12-16: teams, because a normal round no longer reaches a result.
+    rt.state.editor.team_battle = true;
     press(&mut rt, Key::Enter);
     step(&mut rt, Screen::Battle, "battle");
+    // The team round comes up held; release it as the Start button would.
+    press(&mut rt, Key::Enter);
     run_to_result(&mut rt);
 
     let series = rt.state.outcome.as_ref().unwrap().series.clone();
@@ -95,6 +99,8 @@ fn the_hover_readout_tracks_a_real_pointer() {
     assert!(shown(&rt, "report-tip"), "hover did not re-arm");
     rt.click("result-action-New battle");
     step(&mut rt, Screen::Battle, "battle");
+    // 2026-12-16: the rematch is a team round and comes up held; release it.
+    press(&mut rt, Key::Enter);
     run_to_result(&mut rt);
     assert!(
         !shown(&rt, "report-tip"),

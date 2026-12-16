@@ -11,8 +11,10 @@ use rune::{Env, Runtime};
 const SIZE: (f32, f32) = (1280.0, 720.0);
 
 /// Two squads a side, the shape a player would draw.
+/// 2026-12-16: teams, because a normal round no longer reaches a result.
 fn both_sides() -> AppState {
     let mut s = AppState::headless();
+    s.editor.team_battle = true;
     s.editor
         .drawing
         .strokes
