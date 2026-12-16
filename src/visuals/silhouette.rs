@@ -13,7 +13,7 @@ use super::walk::Step;
 use super::{BrushId, Pose, draw_unit_pose};
 use crate::types::Vec2;
 use rune::Color;
-use rune::shape::{FillRule, Path};
+use rune::shape::{FillRule, Gradient, Path};
 
 /// Draw a silhouette as one even-odd fill: the fallback for a brush the layer table has nothing
 /// for, and what `draw_silhouette` has always meant.
@@ -159,4 +159,30 @@ pub fn draw_terrain_cut(
         }
     }
     *shape = std::mem::take(shape).fill_path_with(&path, FillRule::EvenOdd, color);
+}
+
+/// The same cut mask, filled with a gradient in the mask's own screen coordinates. Used where the
+/// shader ramps a colour down a face (a wall's `FOOT_DARK`) instead of filling it flat: `gradient`
+/// carries its own start and end points, so the stops can be pinned to the visible strip.
+pub fn draw_terrain_cut_gradient(
+    shape: &mut rune::Shape,
+    brush: BrushId,
+    pos: Vec2,
+    scale: f32,
+    gradient: Gradient,
+    holes: &[Vec<[f32; 2]>],
+) {
+    let d = super::desc(brush);
+    if d.loops.is_empty() || gradient.is_empty() {
+        return;
+    }
+    let f = terrain_frame(brush, pos, scale);
+    let mut path = Path::new();
+    layer_path(&mut path, d.loops, &f, (0.0, 0.0), Part::STILL);
+    for hole in holes {
+        if hole.len() >= 3 {
+            path = std::mem::take(&mut path).polygon(hole.clone());
+        }
+    }
+    *shape = std::mem::take(shape).fill_path_gradient_with(&path, FillRule::EvenOdd, gradient);
 }

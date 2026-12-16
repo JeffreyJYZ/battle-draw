@@ -117,6 +117,9 @@ mod body_tests;
 #[path = "colour_tests.rs"]
 mod colour_tests;
 #[cfg(test)]
+#[path = "corpse_tests.rs"]
+mod corpse_tests;
+#[cfg(test)]
 #[path = "dust_tests.rs"]
 mod dust_tests;
 #[cfg(test)]

@@ -45,7 +45,8 @@ pub fn flashed_tint(tint: (f32, f32, f32), flash: f32) -> (f32, f32, f32) {
 /// corpse at its own size and only its alpha falls, so the scale is constant.
 #[cfg_attr(not(test), allow(dead_code))]
 pub fn pop_shape(age: f32, _ttl: f32) -> (f32, f32) {
-    (1.0, body::fade(age))
+    // The timing helper tests a fresh, uneaten body, so its meat fraction is 1.
+    (1.0, body::fade(age, 1.0))
 }
 
 /// Paint puffs, death bodies and death ghosts onto the field, over the terrain and under the
@@ -143,7 +144,7 @@ fn paint_death(sh: &mut Shape, pop: &crate::battle::effects::Pop, now: f32) {
     // The body: the brush's own silhouette for its `1.1 s` window (`:27206`).
     if let Some(b) = body::pose(pop.age, pop.x, pop.y, radius, pop.facing, pop.brush) {
         let loops = visuals::silhouette(BrushId(pop.brush));
-        body::draw(sh, &b, loops, facing, tint, body::fade(pop.age));
+        body::draw(sh, &b, loops, facing, tint, body::fade(pop.age, pop.meat));
     }
     // The ghost from `0.35 s`, carrying the hat and the hatless bit (`:27220-27226`). A snake is
     // skipped upstream: `d.shape[s] !== j.c.Snake` (`:27212`).

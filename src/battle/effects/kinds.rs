@@ -95,4 +95,10 @@ pub struct Pop {
     pub brush: u32,
     /// Whether it died alight, which is the sim's only corpse state that can strip a hat.
     pub burning: bool,
+    /// The remaining meat fraction `H` of `c3e6031.pretty.js:27633-27636`, refreshed from the
+    /// corpse each frame; it scales the falling body's alpha by `(0.3 + 0.7*H)`.
+    pub meat: f32,
+    /// The sim slot whose corpse this is, so the meat can be refreshed as haulers feed. `None`
+    /// for an effect pushed by a test with no corpse behind it.
+    pub corpse: Option<usize>,
 }

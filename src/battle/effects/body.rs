@@ -9,8 +9,10 @@
 //! The body's animation is the reference's own: it topples over `0.24 s` (`:27615-27618`,
 //! `R = min(1, e/fallTime)`, `L = R^2`), tips by `1.45 * fall * L`, squashes, and settles with
 //! `sin(PI*N/Vt)*(1 - N/Vt)` over `Vt = 0.16 s` (`:25036`, `:27620-27622`); it then fades over
-//! `0.75`+`0.35 s` (`:27634-27636`). Its quad is `3*r` across and `2*r` up, centred `1.345*r`
-//! above the feet (`:27693-27694` with `zt` at `:25019`) — the same quad the living unit used.
+//! `0.75`+`0.35 s` and by the remaining-meat factor `(0.3 + 0.7*H)` (`:27634-27636`). Its quad is
+//! `3*r` across and `2*r` up, centred `1.345*r` above the feet (`:27693-27694` with `zt` at
+//! `:25019`) — the same quad the living unit used. A slot the bundle marks `raised` skips
+//! `writeBody` altogether (`:27206`).
 
 use super::POP_FADE;
 use super::place::Frame;
@@ -158,7 +160,14 @@ pub fn draw(
     );
 }
 
-/// The corpse's fade at `age`: full to `0.75 s`, gone over the last `0.35 s` (`:27634-27636`).
-pub fn fade(age: f32) -> f32 {
-    (1.0 - ((age - super::POP_FADE_FROM) / POP_FADE).max(0.0)).clamp(0.0, 1.0)
+/// The corpse's fade at `age`: full to `0.75 s`, gone over the last `0.35 s`, times the meat
+/// factor `(0.3 + 0.7 * H)` (`c3e6031.pretty.js:27634-27636`). `H` is the remaining meat fraction
+/// the sim publishes on the corpse; an untouched body stays at full alpha, a banked one keeps
+/// only 30%.
+const MEAT_FLOOR: f32 = 0.3;
+const MEAT_SCALE: f32 = 0.7;
+
+pub fn fade(age: f32, meat: f32) -> f32 {
+    let hold = (1.0 - ((age - super::POP_FADE_FROM) / POP_FADE).max(0.0)).clamp(0.0, 1.0);
+    hold * (MEAT_FLOOR + MEAT_SCALE * meat.clamp(0.0, 1.0))
 }

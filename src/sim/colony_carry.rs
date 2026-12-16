@@ -97,7 +97,12 @@ fn bank(w: &mut World, colony: &mut Colony, corpse: usize, ant: usize) {
         .unwrap_or(CORPSE_MASS_FALLBACK);
     let burning = u.burning > 0.0;
     let sick = u.plague > 0.0;
+    let worth = worth(mass, burning);
     colony.bank_corpse(mass, burning);
+    // The bundle's fade reads `H = min(1, meat/(c*y^2))` (`c3:27633`), with `meat` falling as
+    // haulers feed (`:13959`). Here the whole worth is banked in this one step, so the remaining
+    // fraction is `1 - banked/worth`; the helper pins that law and its clamp.
+    w.units[corpse].corpse.meat = remaining_meat(worth, worth);
     w.units[corpse].corpse.eaten = true;
     w.units[corpse].corpse.claimed_by = 0;
     // Every other ant hauling this body is done too: it no longer exists, so
@@ -150,6 +155,18 @@ pub fn wanted(w: &World, corpse: usize) -> u32 {
 pub fn worth(mass: f32, burning: bool) -> f32 {
     let scale = if burning { CORPSE_BURNED } else { 1.0 };
     CORPSE_FOOD * mass * scale
+}
+
+/// Remaining meat fraction after `banked` food out of a corpse worth `worth`
+/// (`c3e6031.pretty.js:27633-27636`). The bundle counts meat units down from `c*y^2`; this port
+/// banks food instead, so the fraction is `1 - banked/worth`, clamped to `0..1`. A full bank
+/// gives `0`, a half bank `0.5`, and a zero worth (nothing to eat) leaves a fresh body at `1`.
+pub fn remaining_meat(banked: f32, worth: f32) -> f32 {
+    if worth <= 0.0 {
+        1.0
+    } else {
+        (1.0 - banked / worth).clamp(0.0, 1.0)
+    }
 }
 
 /// How many `Carrying` ants one corpse wants, the extracted `ae`

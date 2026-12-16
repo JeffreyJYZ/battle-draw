@@ -4,7 +4,7 @@
 //! from the moment of death and only adds a ghost at `0.35 s` (`:27212-27221`).
 
 use super::POP_TTL;
-use super::body::{BEAN_LIFT, BEAST_BRUSHES, Body, FALL_TIME, SETTLE, TIP, TIP_BEAST, pose};
+use super::body::{BEAN_LIFT, BEAST_BRUSHES, Body, FALL_TIME, SETTLE, TIP, TIP_BEAST, fade, pose};
 use super::ghost;
 
 const SOLDIER: u32 = 0;
@@ -107,6 +107,44 @@ fn beasts_and_slimes_fall_their_own_way() {
         slime.frame.sx > slime.frame.sy * 2.0,
         "a slime did not squash flat"
     );
+}
+
+/// The fade is the bundle's product `(1 - max(0,(e-0.75)/0.35)) * (0.3 + 0.7*H)`
+/// (`c3:27634-27636`). At `e = 0.9` the timing factor is `0.5714`: a fresh body keeps that, H=0.5
+/// drops it to `0.3714` and H=0 to `0.1714`, a 0.4 alpha gap at the end of the fade.
+#[test]
+fn the_fade_is_scaled_by_the_remaining_meat_fraction() {
+    let age = 0.9;
+    let timing = 1.0 - (age - super::POP_FADE_FROM) / super::POP_FADE;
+    let want = |h: f32| timing * (0.3 + 0.7 * h);
+    assert!(
+        (fade(age, 1.0) - want(1.0)).abs() < 1e-5,
+        "a fresh body faded"
+    );
+    assert!((fade(age, 0.5) - want(0.5)).abs() < 1e-5, "H=0.5 is wrong");
+    assert!((fade(age, 0.0) - want(0.0)).abs() < 1e-5, "H=0 is wrong");
+    assert!(
+        (want(1.0) - want(0.0) - 0.4).abs() < 1e-5,
+        "the measured end-of-fade gap is not 0.4"
+    );
+}
+
+/// The meat factor only scales; it never extends or shortens the body's own window. An eaten body
+/// is still gone at `1.1 s`, and a fresh one still holds full alpha through `0.75 s`.
+#[test]
+fn the_meat_factor_keeps_the_timing_window() {
+    assert_eq!(
+        fade(0.4, 0.0),
+        0.3,
+        "an eaten body should still hold at 0.3"
+    );
+    assert_eq!(fade(0.75, 1.0), 1.0, "a fresh body lost alpha early");
+    assert_eq!(
+        fade(super::POP_TTL, 1.0),
+        0.0,
+        "a fresh body outlived 1.1 s"
+    );
+    assert_eq!(fade(-0.1, 0.5), 0.65, "a body drew before death");
 }
 
 /// A giant takes `1.6` times as long to fall (`:27615`), so at any instant it has tipped less and

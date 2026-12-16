@@ -4,7 +4,8 @@
 //!
 //! - `eyeDart(seed)` holds, then flicks, `EYE_DART_RATE` (0.9) times a second over the first
 //!   `EYE_DART_SNAP` (0.07) of each beat, ranging `EYE_DART_X`/`EYE_DART_Y` (0.22/0.16) across and
-//!   up (`:2299-2306`); the beat wanders and each Giant is seeded by `more.y`.
+//!   up (`c3:22213`, shader lines 2714-2721); the beat wanders and each Giant is seeded by `more.y`.
+//!   The X and Y hash multipliers differ: `43758.5` across, `24634.6` up (the same two lines).
 //! - Eating, the look slides to `(0.12, 0.15)` and the pupil shrinks to half (`:2427-2428`), and
 //!   the eye disc grows `0.31 + 0.04 * eating` (`:2432`), driven by the raw meal fraction in the
 //!   port so it keeps growing after the 0.2 ramp. A risen unit's eye is milky,
@@ -44,9 +45,19 @@ fn fract(x: f32) -> f32 {
     x - x.floor()
 }
 
-/// The shader's hash, `fract(sin(v) * 43758.5)` (`:2303-2304`).
-fn hash(v: f32) -> f32 {
-    fract(v.sin() * 43758.5)
+/// The X hash multiplier in `eyeDart`, `fract(sin(v) * 43758.5)` (shader lines 2714-2721).
+pub const HASH_X: f32 = 43758.5;
+/// The Y hash multiplier in `eyeDart`, `fract(sin(v) * 24634.6)` (shader lines 2714-2721).
+pub const HASH_Y: f32 = 24634.6;
+
+/// The shader's X hash, `fract(sin(v) * 43758.5)` (shader lines 2714-2721).
+fn hash_x(v: f32) -> f32 {
+    fract(v.sin() * HASH_X)
+}
+
+/// The shader's Y hash, `fract(sin(v) * 24634.6)` (shader lines 2714-2721).
+fn hash_y(v: f32) -> f32 {
+    fract(v.sin() * HASH_Y)
 }
 
 fn smoothstep(a: f32, b: f32, x: f32) -> f32 {
@@ -60,12 +71,12 @@ pub fn eye_dart(seed: f32, time: f32) -> (f32, f32) {
     let k = t.floor();
     let mv = smoothstep(0.0, EYE_DART_SNAP, fract(t));
     let from = (
-        hash((k - 1.0) * 12.9898 + seed * 78.2),
-        hash((k - 1.0) * 39.346 + seed * 11.1),
+        hash_x((k - 1.0) * 12.9898 + seed * 78.2),
+        hash_y((k - 1.0) * 39.346 + seed * 11.1),
     );
     let to = (
-        hash(k * 12.9898 + seed * 78.2),
-        hash(k * 39.346 + seed * 11.1),
+        hash_x(k * 12.9898 + seed * 78.2),
+        hash_y(k * 39.346 + seed * 11.1),
     );
     let mix = |a: f32, b: f32| a + (b - a) * mv - 0.5;
     (

@@ -118,8 +118,14 @@ pub(super) fn deaths(e: &mut Effects, w: &crate::sim::world::World, emit: bool) 
         if !emit {
             continue;
         }
+        // The bundle's `writeBody` gate is `v = 0 === d.raised[s] && ...` (`c3:27206`), and the
+        // ghost is emitted behind the same gate (`:27208`), so a risen unit that dies leaves no
+        // death effect at all. Our sim carries `corpse.raised` on the unit; read it here.
+        if u.corpse.raised {
+            continue;
+        }
         let phase = i as f32;
-        e.pops.spawn(
+        e.pops.spawn_death(
             u.pos.x,
             u.pos.y,
             u.facing,
@@ -128,6 +134,8 @@ pub(super) fn deaths(e: &mut Effects, w: &crate::sim::world::World, emit: bool) 
             phase,
             u.def as u32,
             u.burning > 0.0,
+            u.corpse.meat_fraction(),
+            Some(i),
         );
     }
 }

@@ -20,6 +20,8 @@ mod terrain_stamps;
 mod terrain_wall;
 mod terrain_wall_courses;
 mod terrain_wall_edges;
+mod terrain_wall_stone;
+mod terrain_wall_taper;
 mod terrain_water;
 mod terrain_water_union;
 

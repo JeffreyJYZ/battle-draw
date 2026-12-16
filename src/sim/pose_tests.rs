@@ -72,6 +72,15 @@ fn prone_and_hang_need_real_state_not_a_caller() {
     assert_eq!(pose_for(&perched).0, POSE_REST, "perch alone is not a hang");
     perched.stance.climb = 0.01;
     assert_eq!(pose_for(&perched).0, POSE_HANG);
+    // The Ape's hang is pose 5 and the Sniper's prone is pose 4 (`sim/pose.rs:91-92`). Pin the
+    // ids, not just the symbolic names, so a swap cannot pass the behaviour assertions above.
+    assert_eq!(POSE_HANG, 5, "the Ape's hang is not pose 5");
+    assert_eq!(POSE_PRONE, 4, "the Sniper's prone is not pose 4");
+    assert_eq!(
+        pose_for(&perched).0,
+        POSE_HANG,
+        "the perched ape lost its hang"
+    );
     // The sniper switches at the halfway ramp, where the shader's `smoothstep` is unambiguously
     // past its own curve's midpoint (`:2781`).
     let mut down = sniper;
@@ -79,6 +88,11 @@ fn prone_and_hang_need_real_state_not_a_caller() {
     assert_eq!(pose_for(&down).0, POSE_REST);
     down.stance.prone = PRONE_AT;
     assert_eq!(pose_for(&down).0, POSE_PRONE);
+    assert_eq!(
+        pose_for(&down).0,
+        4,
+        "the perched sniper did not draw pose 4"
+    );
 }
 
 #[test]

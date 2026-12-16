@@ -27,6 +27,14 @@ fn fills(sh: &Shape) -> Vec<(Color, usize)> {
             Op::FillCompound {
                 contours, color, ..
             } => Some((*color, contours.len())),
+            // A wall's face is a vertical `FOOT_DARK` ramp now. Its head stop is its brightest
+            // tone, so the same luminance ordering still holds against the shadow and the top.
+            Op::FillCompoundGradient {
+                contours, gradient, ..
+            } => Some((
+                gradient.stops().first().map_or(Color::TRANSPARENT, |s| s.1),
+                contours.len(),
+            )),
             _ => None,
         })
         .collect()
