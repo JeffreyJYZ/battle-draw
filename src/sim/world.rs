@@ -18,6 +18,10 @@ mod lattices;
 pub struct World {
     pub units: Vec<Unit>,
     pub terrains: Vec<Terrain>,
+    /// Per-mine arming fuses (`t.mines.fuse`, `c3:20061-20065`), keyed by the
+    /// mine terrain's centre so removing one terrain never shifts another mine's
+    /// state. An absent entry is the bundle's unarmed `fuse < 0`.
+    pub mine_fuses: Vec<(Vec2, f32)>,
     /// The union water field over every water footprint, and the ice sheet's
     /// per-cell hp over the same lattice. Both are rebuilt from `terrains` by
     /// [`World::rebuild_water`], never edited in place.
@@ -88,6 +92,7 @@ impl World {
         Self {
             units: Vec::new(),
             terrains: Vec::new(),
+            mine_fuses: Vec::new(),
             water: WaterField::default(),
             ice: IceField::default(),
             projectiles: Vec::new(),

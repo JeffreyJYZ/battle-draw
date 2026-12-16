@@ -120,6 +120,7 @@ impl Sfx {
             Sfx::Split => Event::Split,
             Sfx::WaterShock => Event::WaterShock,
             Sfx::Explosion => Event::Explosion,
+            Sfx::MineArm => Event::MineArm,
         }
     }
 }

@@ -145,6 +145,7 @@ fn every_sfx_the_sim_can_emit_plays() {
         Sfx::Splash,
         Sfx::Split,
         Sfx::Explosion,
+        Sfx::MineArm,
     ] {
         assert!(
             sfx.event().route(Who::NONE, 1.0, 0.0, 0.0).audible,
@@ -213,6 +214,7 @@ fn no_sfx_reaches_the_three_inert_family_choices() {
         Sfx::Split,
         Sfx::WaterShock,
         Sfx::Explosion,
+        Sfx::MineArm,
     ];
     for sfx in mapped {
         assert!(

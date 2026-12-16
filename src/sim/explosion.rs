@@ -1,12 +1,8 @@
 //! One explosion, the extracted `Q` (`c3e6031.pretty.js:11103-11205`).
 //!
-//! ```text
-//! wet, not plasma: damage/push *= 0.4, tossUp *= 1.4, tossSpeed *= 0.3,
-//!   tossFrom = 0; Explosion at radius / 60; noise 1.2 over noiseRadius
-//! within radius + body radius: falloff, shield at centre, toss/knockback, hat
-//! ```
-//!
-//! One applier for a grenade, a barrel, a mine and a plasma bolt.
+//! Wet non-plasma: damage/push *= 0.4, tossUp *= 1.4, tossSpeed *= 0.3,
+//! tossFrom = 0; Explosion at radius / 60; noise 1.2 over noiseRadius. Inside
+//! radius + body radius: falloff, shield at centre, toss/knockback, hat, mine arm.
 
 use super::damage;
 use super::kill_log::CAUSE_BLAST;
@@ -197,4 +193,7 @@ pub fn explode(w: &mut World, center: Vec2, b: &Blast) {
             }
         }
     }
+    // The applier's mine chain (`c3:11181`, module 615 `T` at `:20104-20108`)
+    // runs after the unit loop: one RNG draw per unarmed mine within 1.25 radii.
+    super::terrain::mine_state::chain_arm(w, center, b.radius);
 }

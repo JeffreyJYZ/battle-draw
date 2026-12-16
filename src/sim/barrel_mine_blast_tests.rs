@@ -95,7 +95,19 @@ fn mine_blast_reaches_46_not_9_45() {
     );
     let reach = 46.0 + w.units[victim].radius;
     let expected = 130.0 * (1.0 - 40.0 / reach).max(0.2);
+    // Re-recorded 2026-12-16 for the Mine arm fuse
+    // (`docs/reports/2026-12-16-mine-fuse-fixes.md`): the first pass arms with
+    // `m = 0.4` (`c3:20037`) and emits MineArm; the 24 fuse ticks finish on
+    // pass 25. The damage, push, stun and consumption assertions are unchanged.
     apply_mines(&mut w);
+    assert!(
+        w.terrains.iter().any(|t| t.kind == TerrainKind::Mines),
+        "contact detonated the mine before its fuse"
+    );
+    assert_eq!(w.units[victim].hp, 1e6, "contact blasted before the fuse");
+    for _ in 0..24 {
+        apply_mines(&mut w);
+    }
     let lost = 1e6 - w.units[victim].hp;
     assert!(
         (lost - expected).abs() < 1.0,

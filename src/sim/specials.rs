@@ -87,6 +87,15 @@ pub const MINE_TOSS_UP: f32 = 520.0;
 pub const MINE_TOSS_SPEED: f32 = 150.0;
 pub const MINE_TOSS_FROM: f32 = 0.35;
 pub const MINE_HAT_CHANCE: f32 = 0.6;
+/// Mine arming numbers (`c3:20036-20054`): `m = 0.4` fuse, the `+4` pad on the
+/// 9.45 mine radius (`:14370-14371`), the mass gate (`:20075`), and the chain
+/// radius multiplier and jittered delay (`:20104-20108`).
+pub const MINE_ARM_FUSE: f32 = 0.4;
+pub const MINE_ARM_PAD: f32 = 13.45;
+pub const MINE_MASS_GATE: f32 = 0.7;
+pub const MINE_CHAIN_RADIUS_MUL: f32 = 1.25;
+pub const MINE_CHAIN_DELAY: f32 = 0.15;
+pub const MINE_CHAIN_JITTER: f32 = 0.08;
 /// Extracted Grenadier blast `Ee` (`c3e6031.pretty.js:4881-4892`).
 pub const GRENADE_BLAST_RADIUS: f32 = 50.0;
 pub const GRENADE_BLAST_DAMAGE: f32 = 125.0;
@@ -179,6 +188,12 @@ mod tests {
         assert_eq!(GRENADE_TOSS_SPEED, 190.0);
         assert_eq!(GRENADE_TOSS_FROM, 0.35);
         assert_eq!(GRENADE_HAT_CHANCE, 0.6);
+        assert_eq!(MINE_ARM_FUSE, 0.4);
+        assert_eq!(MINE_ARM_PAD, 13.45);
+        assert_eq!(MINE_MASS_GATE, 0.7);
+        assert_eq!(MINE_CHAIN_RADIUS_MUL, 1.25);
+        assert_eq!(MINE_CHAIN_DELAY, 0.15);
+        assert_eq!(MINE_CHAIN_JITTER, 0.08);
         assert_eq!(DODGE_WARNING_EXTRA, 0.25);
         assert_eq!(SLIME_SPLIT_IMPULSE, 130.0);
     }
