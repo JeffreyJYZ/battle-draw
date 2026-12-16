@@ -26,8 +26,9 @@ pub const MINE_RADIUS: f32 = 9.45;
 /// Extracted mine plate radius (`MINE_PLATE_R`, `c3e6031:14368`).
 #[allow(dead_code)]
 pub const MINE_PLATE: f32 = 5.46;
-/// Extracted mine blast damage, the barrel-class explosion (`:18086-18095`).
-pub const MINE_DAMAGE: f32 = 110.0;
+/// Mine blast damage (`c3:20043`), now the descriptor's 130 rather than the
+/// old flat barrel-class 110. Kept as an alias so hazard tests name one value.
+pub const MINE_DAMAGE: f32 = super::specials::MINE_BLAST_DAMAGE;
 /// Barrel blast radius and damage (`c3e6031.pretty.js:18086-18095`).
 pub const BARREL_RADIUS: f32 = 70.0;
 pub const BARREL_DAMAGE: f32 = 110.0;

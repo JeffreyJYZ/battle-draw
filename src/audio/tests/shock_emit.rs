@@ -58,21 +58,42 @@ fn a_plasma_bolt_bursting_in_water_starts_lightning_water_at_its_row() {
 
     // The magnitude the emitter stored, and the draw the ring gave the event:
     // the route rebuilds the same layers the mixer started.
-    let size = w.sounds.size(before).expect("a stored size");
-    let random = w.sounds.random(before).expect("a stored draw");
+    // Re-recorded 2026-12-16 with the `Sfx::Explosion` bridge: every `explode`
+    // writes one Explosion first (`c3:11120`), so this plasma burst writes two
+    // events, with the WaterShock second. The shock's own magnitude and its
+    // layer level are unchanged; only its ring slot moved.
+    assert_eq!(
+        w.sounds.written(),
+        before + 2,
+        "the burst did not write Explosion plus WaterShock"
+    );
+    assert_eq!(w.sounds.kind_name(before).as_deref(), Some("Explosion"));
+    assert_eq!(
+        w.sounds.kind_name(before + 1).as_deref(),
+        Some("WaterShock"),
+        "the burst's second event was not the shock"
+    );
+    let size = w.sounds.size(before + 1).expect("a stored size");
+    let random = w.sounds.random(before + 1).expect("a stored draw");
     let route = Event::WaterShock.route(Who::NONE, size, random, 0.0);
     let layers = route.voices();
     assert!(!layers.is_empty(), "the shock named no layers");
 
     let m = drain(&mut w);
     let started = m.started_voices();
+    let shock: Vec<_> = started
+        .iter()
+        .filter(|v| v.voice == Some(Voice::LightningWater))
+        .collect();
     assert!(
-        started
-            .iter()
-            .all(|v| v.voice == Some(Voice::LightningWater)),
+        !shock.is_empty(),
         "a shock layer lost its name: {started:?}"
     );
-    assert!(started.iter().all(|v| v.preset == Preset::Electric));
+    assert!(shock.iter().all(|v| v.preset == Preset::Electric));
+    assert!(
+        started.iter().any(|v| v.preset == Preset::Blast),
+        "the Explosion event started no Blast voice"
+    );
 
     // `start_voice` attenuates later starts of the same name by
     // `1 / sqrt(1 + 0.35 * recent)` (`c3e6031.pretty.js:8242`), so the last
@@ -122,17 +143,20 @@ fn a_bursting_bolt_emits_the_cell_count_magnitude_at_every_bound() {
         w.projectiles.push(plasma_bolt(at));
         let before = w.sounds.written();
         projectile_step::projectile_hits(&mut w, 0.016);
+        // Re-recorded 2026-12-16 for the Explosion bridge: the burst now writes
+        // Explosion first and WaterShock second, both from the one `explode`.
         assert_eq!(
             w.sounds.written(),
-            before + 1,
-            "the burst wrote more than one sound event"
+            before + 2,
+            "the burst did not write Explosion plus WaterShock"
         );
+        assert_eq!(w.sounds.kind_name(before).as_deref(), Some("Explosion"));
         assert_eq!(
-            w.sounds.kind_name(before).as_deref(),
+            w.sounds.kind_name(before + 1).as_deref(),
             Some("WaterShock"),
-            "the burst's one event was not the shock"
+            "the burst's second event was not the shock"
         );
-        let size = w.sounds.size(before).expect("a stored magnitude");
+        let size = w.sounds.size(before + 1).expect("a stored magnitude");
         assert_eq!(size, want, "{cells} cells emitted {size}, not {want}");
     }
 }

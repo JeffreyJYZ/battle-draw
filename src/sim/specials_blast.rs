@@ -1,10 +1,10 @@
-//! The explosive specials: a Grenadier's dropped grenade and the shared blast
-//! applier the Barrel's death runs. Split from [`super::specials_apply`] so both
-//! files stay under the repo's per-file cap.
+//! The explosive specials: a Grenadier's dropped grenade and the Barrel's death
+//! descriptor. Both resolve through the one applier, [`super::explosion`].
+//! Split from [`super::specials_apply`] so both files stay under the file cap.
 
-use super::damage;
-use super::kill_log::CAUSE_BLAST;
+use super::explosion::{self, Blast};
 use super::specials;
+use super::terrain_consts::BARREL_MIN_FALLOFF;
 use super::world::{Projectile, World};
 use crate::sim::fmath::Det;
 use crate::types::Vec2;
@@ -99,35 +99,22 @@ pub fn warn_dodge(w: &mut World, at: Vec2, radius: f32, fuse: f32) {
     }
 }
 
-/// Extracted blast falloff: `max(minFalloff, 1 - d/r)` with the 0.2 floor
-/// (`c3e6031.pretty.js:11137-11139`). `owner` is the unit credited with the
-/// explosion, `-1` for a prop.
-pub fn blast(w: &mut World, center: Vec2, radius: f32, base: f32, owner: i32) {
-    // The same explosion the projectile path runs, so its ripple is the same:
-    // a barrel or a mine is a kind-0 blast off the water and a water explosion
-    // over it (`c3e6031.pretty.js:11180-11204`, `:28015-28035`).
-    super::water_fx::explosion(w, center, radius, false);
-    for k in 0..w.units.len() {
-        if !w.units[k].alive {
-            continue;
-        }
-        let dx = w.units[k].pos.x - center.x;
-        let dy = w.units[k].pos.y - center.y;
-        let d = (dx * dx + dy * dy).sqrt();
-        if d <= radius {
-            let fall = (1.0 - d / radius).max(0.2);
-            damage::apply_cause(w, k, base * fall, owner, CAUSE_BLAST);
-        }
-    }
-}
-
-/// A destructible prop's death: the Barrel's extracted blast (`18086-18095`).
+/// A destructible prop's death: the Barrel's full `Q` descriptor
+/// (`c3:18086-18097`) with owner `-1`, resolved by the one blast applier.
 pub fn barrel_death(w: &mut World, pos: Vec2) {
-    blast(
-        w,
-        pos,
-        specials::BARREL_BLAST_RADIUS,
-        specials::BARREL_BLAST_DAMAGE,
-        -1,
-    );
+    let b = Blast {
+        radius: specials::BARREL_BLAST_RADIUS,
+        min_falloff: BARREL_MIN_FALLOFF,
+        damage: specials::BARREL_BLAST_DAMAGE,
+        push: specials::BARREL_PUSH,
+        stun: specials::BARREL_STUN,
+        noise_radius: specials::BARREL_NOISE_RADIUS,
+        toss_up: specials::BARREL_TOSS_UP,
+        toss_speed: specials::BARREL_TOSS_SPEED,
+        toss_from: specials::BARREL_TOSS_FROM,
+        hat_chance: specials::BARREL_HAT_CHANCE,
+        plasma: false,
+        owner: -1,
+    };
+    explosion::explode(w, pos, &b);
 }

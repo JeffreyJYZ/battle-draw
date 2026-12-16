@@ -3,7 +3,7 @@
 //! Split from `terrain_hazards.rs` so the continuous passes (solids, fluids) and
 //! the discrete explosions stay separate.
 
-use super::damage;
+use super::explosion::{self, Blast};
 use super::specials;
 use super::specials_apply;
 use super::terrain::{MINE_RADIUS, TerrainKind};
@@ -65,17 +65,24 @@ pub fn apply_mines(w: &mut World) {
         to_remove.push(ti);
     }
     for &ti in &to_remove {
-        for k in 0..w.units.len() {
-            if w.units[k].alive && w.terrains[ti].contains_inflated(w.units[k].pos, MINE_RADIUS) {
-                damage::apply_cause(
-                    w,
-                    k,
-                    super::terrain::MINE_DAMAGE,
-                    -1,
-                    super::kill_log::CAUSE_BLAST,
-                );
-            }
-        }
+        // The mine's own `Q` descriptor (`c3:20041-20052`), owner `-1`. The
+        // contact trigger above and the terrain removal below stay as they are;
+        // the 0.4 s arm fuse and blast chain-arm remain deferred.
+        let b = Blast {
+            radius: specials::MINE_BLAST_RADIUS,
+            min_falloff: specials::MINE_MIN_FALLOFF,
+            damage: specials::MINE_BLAST_DAMAGE,
+            push: specials::MINE_PUSH,
+            stun: specials::MINE_STUN,
+            noise_radius: specials::MINE_NOISE_RADIUS,
+            toss_up: specials::MINE_TOSS_UP,
+            toss_speed: specials::MINE_TOSS_SPEED,
+            toss_from: specials::MINE_TOSS_FROM,
+            hat_chance: specials::MINE_HAT_CHANCE,
+            plasma: false,
+            owner: -1,
+        };
+        explosion::explode(w, w.terrains[ti].pos, &b);
     }
     for &ti in to_remove.iter().rev() {
         w.terrains.remove(ti);

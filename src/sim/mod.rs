@@ -112,8 +112,14 @@ pub mod world;
 pub use defs::UNIT_DEFS;
 
 #[cfg(test)]
+#[path = "barrel_mine_blast_tests.rs"]
+mod barrel_mine_blast_tests;
+#[cfg(test)]
 #[path = "barrel_shot_tests.rs"]
 mod barrel_shot_tests;
+#[cfg(test)]
+#[path = "blast_shared_arms_tests.rs"]
+mod blast_shared_arms_tests;
 #[cfg(test)]
 #[path = "determinism_tests.rs"]
 mod determinism_tests;
