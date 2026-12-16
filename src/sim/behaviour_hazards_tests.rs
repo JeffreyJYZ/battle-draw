@@ -1,14 +1,16 @@
 //! Mines and barrels under a real `Battle::tick`: a body that steps on a mine
-//! takes the extracted 110 once and the mine is spent; a barrel touched by a
-//! body blasts its 70 px radius, hurting what lies inside it and nothing
-//! outside.
+//! takes the mine blast once with the extracted falloff and the mine is spent;
+//! a barrel touched by a body blasts its 70 px radius, hurting what lies inside
+//! it and nothing outside.
 //!
-//! Extracted at `c3e6031.pretty.js:18086-18095` (barrel radius 70, damage 110,
-//! 0.2 floor) and the mine plate radius 9.45 / damage 110.
+//! Extracted at `c3:18086-18097` (barrel 70/110/0.2 plus the shared arms) and
+//! `c3:20041-20052` (mine blast 46/130/0.2, trigger radius 9.45). The mine's
+//! damage assertion was re-recorded 2026-12-16 for the Barrel/Mine blast fix,
+//! from flat 110 to `130 * max(0.2, 1 - d/(46 + bodyRadius))`.
 
 use crate::sim::battle::Battle;
 use crate::sim::defs;
-use crate::sim::specials::BARREL_BLAST_DAMAGE;
+use crate::sim::specials::{BARREL_BLAST_DAMAGE, MINE_BLAST_RADIUS};
 use crate::sim::terrain::{MINE_RADIUS, TerrainKind};
 use crate::sim::terrain_consts::{BARREL_RADIUS, MINE_DAMAGE};
 use crate::sim::world::{mk_terrain, mk_unit};
@@ -46,11 +48,15 @@ fn a_body_that_steps_on_a_mine_takes_the_damage_once() {
         MINE_RADIUS,
     ));
     let hp0 = b.world.units[i].hp;
+    // The body stands 1 px from the plate; `Q` reaches `46 + bodyRadius` and
+    // scales 130 by `max(0.2, 1 - d/reach)` (`c3:11133-11139`).
+    let reach = MINE_BLAST_RADIUS + b.world.units[i].radius;
+    let expected = MINE_DAMAGE * (1.0 - 1.0 / reach).max(0.2);
     b.tick(DT);
     let lost = hp0 - b.world.units[i].hp;
     assert!(
-        (lost - MINE_DAMAGE).abs() < 1.0,
-        "the mine did {lost}, not the extracted {MINE_DAMAGE}"
+        (lost - expected).abs() < 1.0,
+        "the mine did {lost}, not the extracted falloff {expected}"
     );
     assert!(
         !b.world

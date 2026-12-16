@@ -119,6 +119,7 @@ impl Sfx {
             Sfx::Steam => Event::Steam,
             Sfx::Split => Event::Split,
             Sfx::WaterShock => Event::WaterShock,
+            Sfx::Explosion => Event::Explosion,
         }
     }
 }

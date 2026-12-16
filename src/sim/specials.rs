@@ -66,6 +66,27 @@ pub const BOAR_HEAL_PUFF_TICKS: u64 = 30;
 pub const BOAR_HEAL_PUFF_SIZE: f32 = 0.6;
 pub const BARREL_BLAST_DAMAGE: f32 = 110.0;
 pub const BARREL_BLAST_RADIUS: f32 = 70.0;
+/// Barrel blast descriptor fields (`c3:18086-18097`). They join radius 70,
+/// damage 110 and the 0.2 floor in the one `Q` applier (`c3:11103-11205`).
+pub const BARREL_PUSH: f32 = 260.0;
+pub const BARREL_STUN: f32 = 0.6;
+pub const BARREL_NOISE_RADIUS: f32 = 480.0;
+pub const BARREL_TOSS_UP: f32 = 540.0;
+pub const BARREL_TOSS_SPEED: f32 = 230.0;
+pub const BARREL_TOSS_FROM: f32 = 0.3;
+pub const BARREL_HAT_CHANCE: f32 = 0.7;
+/// Mine blast descriptor (`c3:20041-20052`), distinct from the 9.45 trigger
+/// radius in `terrain_consts.rs`; both props call the same `Q` as the grenade.
+pub const MINE_BLAST_RADIUS: f32 = 46.0;
+pub const MINE_BLAST_DAMAGE: f32 = 130.0;
+pub const MINE_MIN_FALLOFF: f32 = 0.2;
+pub const MINE_PUSH: f32 = 220.0;
+pub const MINE_STUN: f32 = 0.5;
+pub const MINE_NOISE_RADIUS: f32 = 380.0;
+pub const MINE_TOSS_UP: f32 = 520.0;
+pub const MINE_TOSS_SPEED: f32 = 150.0;
+pub const MINE_TOSS_FROM: f32 = 0.35;
+pub const MINE_HAT_CHANCE: f32 = 0.6;
 /// Extracted Grenadier blast `Ee` (`c3e6031.pretty.js:4881-4892`).
 pub const GRENADE_BLAST_RADIUS: f32 = 50.0;
 pub const GRENADE_BLAST_DAMAGE: f32 = 125.0;

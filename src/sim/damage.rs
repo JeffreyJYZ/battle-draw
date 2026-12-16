@@ -1,30 +1,17 @@
 //! Force-based combat, ported from the extracted `T` applier and ant strike.
+//! Formula (SIM-EXTRACTION.md §1): skip a corpse, read the shield multiplier at
+//! an explicit blast origin or a known attacker's position, apply the plague
+//! and water-armor factors, then subtract HP, flash, morale and hit shake.
+//! Returns the shield multiplier `m`.
 //!
-//! Formula (SIM-EXTRACTION.md §1), as implemented in [`apply`]:
-//!
-//! ```text
-//! T(target, base, attacker, px?, py?):
-//!   if hp[target] <= 0: return 1
-//!   m = 1
-//!   if px,py:   m = 1 - shield_block(target, px, py)
-//!   elif attacker>=0: m = 1 - shield_block(target, pos[attacker])
-//!   if attacker>=0 and buffed(time): base *= BUFF          // d.c, reconstructed
-//!   if water_armor and wet(target): base *= water_armor
-//!   hp[target] -= base * m
-//!   flash = m < 1 ? 0.4 : 1
-//!   morale -= hit_shock * m
-//!   return m
-//! ```
-//!
-//! Melee is *not* HP subtraction. The ant strike pushes with force 60/120 and
-//! only the push applies; HP loss comes from `T` when a push/impact is routed
-//! through it. Push constants are extracted (`SIM-EXTRACTION.md` §1 line 118,
-//! 127): 60 for the carried/grab path and 120 for the direct strike.
+//! Melee is *not* HP subtraction: the ant strike pushes with force 60/120, and
+//! HP loss comes from `T` when a push is routed through it.
 
 use super::defs::UNIT_DEFS;
 use super::kill_log::{CAUSE_BLOW, CAUSE_OTHER};
 use super::world::{Unit, World};
 use crate::sim::fmath::Det;
+use crate::types::Vec2;
 
 /// Extracted: `O = 2.5`, hitPow scale.
 pub const HIT_POW_SCALE: f32 = 2.5;
@@ -83,23 +70,43 @@ pub fn apply(w: &mut World, target: usize, base: f32, attacker: i32) -> f32 {
 /// better overwrites it - `Blast` after an explosion (`c3:11139`), `Thrown`
 /// after a tossed body lands (`c3:11435`).
 pub fn apply_cause(w: &mut World, target: usize, base: f32, attacker: i32, cause: u8) -> f32 {
+    apply_cause_with(w, target, base, attacker, cause, None)
+}
+
+/// `T` for a blast: `Q` passes the explosion's centre `e,n` as the shield probe
+/// even when the owner is `-1` (`c3:10996-10998`, `:11138`).
+pub fn apply_blast(
+    w: &mut World,
+    target: usize,
+    base: f32,
+    attacker: i32,
+    cause: u8,
+    origin: Vec2,
+) -> f32 {
+    apply_cause_with(w, target, base, attacker, cause, Some(origin))
+}
+
+fn apply_cause_with(
+    w: &mut World,
+    target: usize,
+    base: f32,
+    attacker: i32,
+    cause: u8,
+    origin: Option<Vec2>,
+) -> f32 {
     if w.units[target].hp <= 0.0 {
         return 1.0;
     }
     let mut m = 1.0f32;
-    if attacker >= 0 {
+    if let Some(o) = origin {
+        m = 1.0 - shield_block(&w.units[target], o.x, o.y);
+    } else if attacker >= 0 {
         let a = &w.units[attacker as usize];
         m = 1.0 - shield_block(&w.units[target], a.pos.x, a.pos.y);
     }
-    // Extracted `void 0 !== h.waterArmor && t.water.wetAt(u, e) && (n *= h.waterArmor)`
-    // (`c3e6031:11000`): the term exists only for a unit that declares it, which
-    // in the bundle is the Alligator alone (`:2101`, 0.5).
+    // Water armor exists only where declared (the Alligator, `c3:2101`, 0.5).
     let mut dmg = base;
-    // Extracted plague branch (`c3e6031:10990`): `o >= 0 && d.e(u, o, time) &&
-    // (n *= d.c)`. `d.e` is the carrier's 4 s-onset predicate and `d.c` is 0.7,
-    // so a unit attacking while plagued past onset lands 30% less. Note the
-    // predicate is read on the **attacker** (`u`, index `o`), which is why the
-    // branch sits in the attacker block and not near the water armour.
+    // Plague's 0.7 scales damage on the **attacker** past its 4 s onset (`c3:10990`).
     if attacker >= 0 && super::plague::past_onset(w, attacker as usize) {
         dmg *= super::plague::DAMAGE_MULT;
     }
@@ -112,12 +119,9 @@ pub fn apply_cause(w: &mut World, target: usize, base: f32, attacker: i32, cause
     dmg *= m;
     let hit_shock = UNIT_DEFS[w.units[target].def].hit_shock.unwrap_or(0.0);
 
-    // The sim's sound queue gets one reaction per hit: Death when it killed, Hurt
-    // otherwise, both from the victim's brush (`c3e6031.pretty.js:11019-11021`).
-    // The magnitude is the reference's own: `M / maxHp` for a hurt (`:11021`), a
-    // level light enough for the arm's quiet-hit drop to reach; `radius / X.b` for
-    // a death (`:6634`), so body size sets the pitch. A hurt under `j = 8` (the
-    // extracted `HURT_SOUND_THRESHOLD`) is not queued at all (`M >= j`).
+    // One sound reaction per hit: Death or Hurt from the victim's brush, at
+    // `M / maxHp` or `radius / X.b` (`c3:11019-11021`, `:6634`). A hurt under
+    // `j = 8` (`HURT_SOUND_THRESHOLD`) queues nothing.
     let lethal = w.units[target].hp <= dmg;
     let max_hp = w.units[target].max_hp.max(1.0);
     if lethal || dmg >= HURT_SOUND_THRESHOLD {
@@ -135,9 +139,7 @@ pub fn apply_cause(w: &mut World, target: usize, base: f32, attacker: i32, cause
         w.records
             .fear
             .splat(team, pos.x, pos.y, death_fear, super::fear::DEATH_RADIUS);
-        // A Giant that brings down something small enough to hold starts its
-        // meal, the bundle's grab-and-eat carry (`docs/research/data/unit_giant.js`,
-        // `u.mass[e] < 2.5`). The port keeps the visible hold, not the heal.
+        // A Giant that downs a body under `EAT_MASS` starts its visible hold.
         if attacker >= 0 {
             let a = attacker as usize;
             if w.units[a].kind == super::world::UnitKind::Giant
@@ -155,9 +157,8 @@ pub fn apply_cause(w: &mut World, target: usize, base: f32, attacker: i32, cause
     if attacker >= 0 && dmg > 0.0 {
         w.records.last_blow = w.time;
     }
-    // Extracted sway hit kick (`c3e6031.pretty.js:26178-26183`): the spring is
-    // shoved the way the blow pushed the body, scaled by the share of its life
-    // the blow took. A hazard with no attacker kicks nothing.
+    // Sway kick along the blow, scaled by its share of the victim's life
+    // (`c3:26178-26183`); a hazard with no attacker kicks nothing.
     let dir_x = if attacker >= 0 {
         let a = &w.units[attacker as usize];
         let dx = w.units[target].pos.x - a.pos.x;

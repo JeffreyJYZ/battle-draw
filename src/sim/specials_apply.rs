@@ -10,7 +10,7 @@ use super::dust::DustKind;
 use super::specials::{BOAR_HEAL_BELOW, BOAR_HEAL_PUFF_SIZE, BOAR_HEAL_PUFF_TICKS, BOAR_HEAL_RATE};
 use super::world::{World, mk_unit};
 
-pub use super::specials_blast::{barrel_death, blast, grenadier_death_drop};
+pub use super::specials_blast::{barrel_death, grenadier_death_drop};
 pub use super::specials_split::{peel_slip, split_slime};
 
 fn unit_name(w: &World, i: usize) -> String {

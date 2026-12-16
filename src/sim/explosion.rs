@@ -1,17 +1,12 @@
 //! One explosion, the extracted `Q` (`c3e6031.pretty.js:11103-11205`).
 //!
 //! ```text
-//! if deep water and not plasma: damage *= 0.4, push *= 0.4
-//! noise splat 1.2 over noiseRadius
-//! for each body inside radius + its own radius:
-//!   falloff = max(minFalloff, 1 - dist / (radius + bodyRadius))
-//!   m = T(body, damage*falloff)                 // shield multiplier
-//!   push  body by dir * push*falloff*m / max(0.25, mass)
-//!   stun  body to max(stun, stun*falloff*m)
+//! wet, not plasma: damage/push *= 0.4, tossUp *= 1.4, tossSpeed *= 0.3,
+//!   tossFrom = 0; Explosion at radius / 60; noise 1.2 over noiseRadius
+//! within radius + body radius: falloff, shield at centre, toss/knockback, hat
 //! ```
 //!
-//! Split from [`super::specials_apply`] so the blast stays one applier for a
-//! grenade, a barrel and a plasma bolt, and under the repo's per-file cap.
+//! One applier for a grenade, a barrel, a mine and a plasma bolt.
 
 use super::damage;
 use super::kill_log::CAUSE_BLAST;
@@ -22,10 +17,15 @@ use super::world::World;
 use crate::sim::fmath::Det;
 use crate::types::Vec2;
 
-/// Extracted water damping for a non-plasma blast (`c3:11112`, `:11116`):
-/// damage and push are cut to 0.4 in deep water.
+/// Non-plasma deep-water damage and push factor (`c3:11112`, `:11116`).
 pub const WATER_DAMAGE: f32 = 0.4;
 pub const WATER_PUSH: f32 = 0.4;
+/// Wet toss rewrites (`c3:11116-11118`): `tossUp * 1.4`, `tossSpeed * 0.3`,
+/// and `tossFrom` set to 0 so even a low-falloff body can be thrown.
+pub const WATER_TOSS_UP: f32 = 1.4;
+pub const WATER_TOSS_SPEED: f32 = 0.3;
+/// Sound scale `v.a = 60` (`c3:11646`): Explosion magnitude is `radius / 60`.
+pub const EXPLOSION_SOUND_SCALE: f32 = 60.0;
 /// Extracted blast noise splat (`c3:11183`): amount 1.2 over the noise radius.
 pub const BLAST_NOISE: f32 = 1.2;
 /// Extracted Mage plasma `hatChance` (`c3:19134`), rolled only on a corpse
@@ -76,28 +76,27 @@ pub fn knockback(w: &mut World, i: usize, dir: Vec2, push: f32, stun: f32) {
     }
 }
 
-/// Extracted WaterShock magnitude (`c3e6031.pretty.js:19497-19531`): the
-/// reference's lightning chain raises it at every wet body the chain reaches,
-/// sized by the pond's 8 px cells as `min(40, max(6, round(cells / 24)))`
-/// (`:19503-19518`, constants `:19557-19561`). This port has one union water
-/// field instead of labelled ponds, so its own cell count (`recount`,
-/// `:12091-12100`; tile `:11952`) stands in for the pond's.
+/// WaterShock magnitude (`c3:19497-19531`): `min(40, max(6, round(cells/24)))`
+/// over this port's one union water field, standing in for the bundle's ponds.
 fn water_shock_size(w: &World) -> f32 {
     (w.water.cells() as f32 / 24.0).round().clamp(6.0, 40.0)
 }
 
 /// Apply one blast at `center`.
 pub fn explode(w: &mut World, center: Vec2, b: &Blast) {
-    // The water's surface takes the blast's ripple (`makeRipples`,
-    // `c3e6031.pretty.js:28015-28035`): a plasma bolt is a kind-1 blast and a
-    // grenade a kind-0, the soft `-3`; over deep water a non-plasma blast is
-    // the bundle's eight Splash puffs plus a kind-3 blast at 0.8 radius, `-5`
-    // (`:11180-11204`).
+    // The surface ripple (`c3:28015-28035`): kind 1 for plasma, 0 otherwise;
+    // wet non-plasma takes eight Splash puffs and a kind-3 0.8-radius blast.
     super::water_fx::explosion(w, center, b.radius, b.plasma);
-    // The port has no chain lightning: the Mage's plasma bolt is its only
-    // electrical attack, so a bolt bursting in water is where the reference's
-    // WaterShock happens here (`c3e6031.pretty.js:19497-19531`). This is a
-    // sound request only; no simulation arithmetic moves.
+    // One Explosion per blast (`c3:11120`), before noise, ice and bodies.
+    w.sounds.emit_source(
+        crate::audio::Sfx::Explosion,
+        b.radius / EXPLOSION_SOUND_SCALE,
+        center.x,
+        w.w,
+        crate::audio::Who::NONE,
+    );
+    // A plasma bolt bursting in water is where the reference's WaterShock
+    // happens here (`c3:19497-19531`); sound only, no simulation arithmetic.
     if b.plasma && w.depth_at(center) >= super::terrain_mask::WET_LEVEL {
         let size = water_shock_size(w);
         w.sounds.emit_source(
@@ -115,6 +114,18 @@ pub fn explode(w: &mut World, center: Vec2, b: &Blast) {
         b.damage
     };
     let push = if wet { b.push * WATER_PUSH } else { b.push };
+    // `Q` rewrites the whole toss descriptor in deep water (`c3:11113-11119`).
+    let toss_up = if wet {
+        b.toss_up * WATER_TOSS_UP
+    } else {
+        b.toss_up
+    };
+    let toss_speed = if wet {
+        b.toss_speed * WATER_TOSS_SPEED
+    } else {
+        b.toss_speed
+    };
+    let toss_from = if wet { 0.0 } else { b.toss_from };
     if b.noise_radius > 0.0 {
         w.records
             .fear
@@ -141,7 +152,7 @@ pub fn explode(w: &mut World, center: Vec2, b: &Blast) {
             continue;
         }
         let fall = (1.0 - d / reach).max(b.min_falloff);
-        let m = damage::apply_cause(w, k, damage * fall, b.owner, CAUSE_BLAST);
+        let m = damage::apply_blast(w, k, damage * fall, b.owner, CAUSE_BLAST, center);
         let dir = if d > 0.001 {
             Vec2 {
                 x: dx / d,
@@ -156,15 +167,15 @@ pub fn explode(w: &mut World, center: Vec2, b: &Blast) {
         };
         // Extracted toss gate (`c3:11147-11159`): a living victim at
         // `falloff * shieldMult >= tossFrom` is thrown, not merely shoved.
-        let tossed = b.toss_up > 0.0 && fall * m >= b.toss_from;
+        let tossed = toss_up > 0.0 && fall * m >= toss_from;
         if tossed {
             super::toss::toss(
                 w,
                 k,
                 dir.x,
                 dir.y,
-                b.toss_speed * fall * m,
-                b.toss_up * fall * m,
+                toss_speed * fall * m,
+                toss_up * fall * m,
             );
         } else {
             knockback(w, k, dir, push * fall * m, b.stun * fall * m);

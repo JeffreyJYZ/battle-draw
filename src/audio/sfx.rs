@@ -66,4 +66,8 @@ pub enum Sfx {
     /// `WaterShock` (`:7467-7482`): a bolt discharging through a pond, the
     /// reference's `lightning-water` burst (`:19497-19531`).
     WaterShock,
+    /// `Explosion` (`:7534`): one blast applier event for every explosive
+    /// (`c3:11120`). Bridged 2026-12-16 so barrel, mine and grenade blasts
+    /// reach the existing `Event::Explosion` preset.
+    Explosion,
 }
