@@ -207,7 +207,9 @@ impl EditorFields {
         crate::editor::drawing_unit_count(&self.drawing)
     }
 
-    /// Per-brush unit counts this drawing would spawn, heaviest first.
+    /// Per-brush unit counts this drawing would spawn, in first-appearance order — not heaviest
+    /// first. Corrected 2026-12-16 to match [`crate::editor::count::drawing_unit_counts`] and
+    /// PARITY row 97.
     pub fn unit_counts(&self) -> Vec<(u32, u32)> {
         crate::editor::drawing_unit_counts(&self.drawing)
     }
