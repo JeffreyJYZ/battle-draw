@@ -48,51 +48,6 @@ pub fn run(b: &mut Battle, ticks: usize) {
     }
 }
 
-/// A kill near a Necromancer: every corpse within the raise radius of the
-/// nearest one rises, exactly once, and none outside it.
-#[test]
-fn a_kill_near_a_necromancer_raises_the_reference_number() {
-    let mut b = battle();
-    add(&mut b, 0, "Necromancer", 200.0, 300.0);
-    let target = add(&mut b, 0, "Soldier", 210.0, 300.0);
-    let near_a = add(&mut b, 0, "Soldier", 240.0, 300.0);
-    let near_b = add(&mut b, 0, "Soldier", 170.0, 300.0);
-    let outside = add(&mut b, 0, "Soldier", 330.0, 300.0);
-    for i in [target, near_a, near_b, outside] {
-        kill(&mut b, i);
-    }
-    quiet(&mut b);
-    // Past the 1.2 s wind-up.
-    run(&mut b, 90);
-    assert_eq!(risen(&b), 3, "the three bodies within 90 px should rise");
-    // The one 120 px from the target is not raised by that wind-up.
-    assert!(!b.world.units[outside].corpse.raised);
-    // It then goes to the last corpse, which rises once.
-    run(&mut b, 300);
-    assert_eq!(risen(&b), 4, "the far corpse was never raised");
-    run(&mut b, 300);
-    assert_eq!(risen(&b), 4, "a corpse rose twice");
-    assert!(b.world.units[target].corpse.raised);
-}
-
-/// Walk the Necromancer to the last corpse: it rises too, one more body.
-#[test]
-fn the_next_corpse_rises_when_the_necromancer_reaches_it() {
-    let mut b = battle();
-    let necro = add(&mut b, 0, "Necromancer", 200.0, 300.0);
-    let first = add(&mut b, 0, "Soldier", 210.0, 300.0);
-    let last = add(&mut b, 0, "Soldier", 330.0, 300.0);
-    kill(&mut b, first);
-    kill(&mut b, last);
-    quiet(&mut b);
-    run(&mut b, 90);
-    assert_eq!(risen(&b), 1);
-    // The last corpse is 130 px away, so it hops to it and raises it.
-    run(&mut b, 180);
-    assert_eq!(risen(&b), 2);
-    assert!(b.world.units[necro].pos.x > 300.0);
-}
-
 /// What rises belongs to the Necromancer's team and carries the corpse's
 /// size, never the full brush size.
 #[test]

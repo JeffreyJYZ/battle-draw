@@ -9,13 +9,16 @@
 use super::damage;
 use super::kill_log::CAUSE_BLOW;
 use super::projectile::WALL_RESTITUTION;
+use super::projectile_arrow as arrow_path;
+use super::projectile_flame as flame_path;
 use super::projectile_hit::{PLASMA_HIT_RADIUS, first_hit, shield_density};
+use super::projectile_owner::{arrow, flame, owner_of};
 use super::terrain::TerrainKind;
-use super::world::{Projectile, World};
+use super::world::World;
 use crate::types::Vec2;
 
-/// A body's extracted default density (`density ?? 1`, `c3:6358`). The port
-/// does not carry per-unit density, so every body is 1.
+/// The bundle's `density ?? 1` fallback (`c3:6358`). A declared body uses its
+/// own value from `UnitDef::density` instead; shields still add 2 (`:6360`).
 pub const DEFAULT_DENSITY: f32 = 1.0;
 
 /// Move every live projectile one tick and resolve what it meets.
@@ -32,6 +35,18 @@ pub fn projectile_hits(w: &mut World, dt: f32) {
 
 fn step_one(w: &mut World, i: usize, dt: f32) {
     let p = w.projectiles[i];
+    // The bundle dispatches by projectile kind (`c3:6280-6291`): Flame -> ct,
+    // Arrow -> ft, Grenade -> lt; the rest take the shared sweep below. This
+    // port has no `kind` field, so the owner's brush is the identity, as the
+    // existing `arrow` helper already does.
+    if flame(w, &p) {
+        flame_path::step(w, i, dt);
+        return;
+    }
+    if arrow(w, &p) {
+        arrow_path::step(w, i, dt);
+        return;
+    }
     let from = p.pos;
     let to = Vec2 {
         x: from.x + p.vel.x * dt,
@@ -133,7 +148,10 @@ fn step_one(w: &mut World, i: usize, dt: f32) {
         };
         w.sounds
             .emit_source(impact, size, at.x, w.w, crate::audio::Who::NONE);
-        let density = DEFAULT_DENSITY + shield_density(w, j, p.pos);
+        let body_density = super::defs::UNIT_DEFS[w.units[j].def]
+            .density
+            .unwrap_or(DEFAULT_DENSITY);
+        let density = body_density + shield_density(w, j, p.pos);
         if p.penetration > density {
             let pen = p.penetration;
             w.projectiles[i].damage *= (pen - density) / pen;
@@ -151,37 +169,16 @@ fn step_one(w: &mut World, i: usize, dt: f32) {
     }
 }
 
-fn wall_at(w: &World, p: Vec2) -> bool {
+pub(super) fn wall_at(w: &World, p: Vec2) -> bool {
     w.terrains
         .iter()
         .any(|t| t.kind == TerrainKind::Wall && t.contains(p))
 }
 
-/// Does this shot come from the Archer? The reference separates an arrow from a
-/// bullet by the projectile's kind (`p.kind[e] === P.a.Shuriken`, `:6399`); this
-/// port's projectile carries no kind, so the owner's brush is the identity and
-/// the Archer is the only bow (`:22392`, `:22398`).
-pub(super) fn arrow(w: &World, p: &Projectile) -> bool {
-    let owner = owner_of(w, p);
-    owner >= 0 && super::defs::UNIT_DEFS[w.units[owner as usize].def].name == "Archer"
-}
-
-pub(super) fn at_kind(w: &World, p: Vec2, kind: TerrainKind) -> bool {
-    w.terrains.iter().any(|t| t.kind == kind && t.contains(p))
-}
-
-/// The owner a projectile's hit or blast credits: the extracted
-/// `isCurrent(owner, ownerGen)` check (`c3e6031.pretty.js:3615-3616`,
-/// `3696-3697`). A unit slot is never reused here, so being alive is the whole
-/// test; a grenade dropped by a dying body therefore credits nobody.
-pub fn owner_of(w: &World, p: &Projectile) -> i32 {
-    if p.owner >= 0 && (p.owner as usize) < w.units.len() && w.units[p.owner as usize].alive {
-        p.owner
-    } else {
-        -1
-    }
-}
-
 #[cfg(test)]
 #[path = "projectile_step_tests.rs"]
 mod tests;
+
+#[cfg(test)]
+#[path = "projectile_penetration_tests.rs"]
+mod penetration_tests;

@@ -44,6 +44,27 @@ pub const MORALE_DRAIN: f32 = 0.05;
 pub const SPREAD_PAST_ONSET: f32 = 0.25;
 pub const SPREAD_BEFORE: f32 = 0.125;
 
+/// Extracted `S = 0.15` (`c3:12457`): declared carriers spread at this rate
+/// from the first tick; they never pay the onset or the `k * A` reduction.
+pub const CARRIER_SPREAD: f32 = 0.15;
+
+/// The rate a declared carrier uses, exposed for the production gate test.
+pub fn carrier_spread_rate() -> f32 {
+    CARRIER_SPREAD
+}
+
+/// The rate the extracted `N()` passes to `I()` (`c3:12493`, `:12504`): a
+/// carrier's `S`, otherwise `k` past onset and `k*A` before it.
+pub(super) fn spread_rate(carrier: bool, onset: bool) -> f32 {
+    if carrier {
+        CARRIER_SPREAD
+    } else if onset {
+        SPREAD_PAST_ONSET
+    } else {
+        SPREAD_BEFORE
+    }
+}
+
 /// Extracted `M = 3`: the contact radius a carrier spreads within (`:12454`).
 pub const SPREAD_RADIUS: f32 = 3.0;
 
@@ -112,7 +133,11 @@ pub fn tick(w: &mut World, dt: f32) {
         let onset = past_onset(w, i);
         if onset && !carrier {
             w.units[i].hp = (w.units[i].hp - HP_DRAIN * dt).max(0.0);
-            w.units[i].morale = (w.units[i].morale - MORALE_DRAIN * dt).max(0.0);
+            // Extracted `n.morale.canBreak` guard (`c3:12508-12509`): a victim
+            // whose own block cannot break keeps its morale through the plague.
+            if super::morale::for_unit(&UNIT_DEFS[w.units[i].def].name).can_break {
+                w.units[i].morale = (w.units[i].morale - MORALE_DRAIN * dt).max(0.0);
+            }
             // `e - coughAt > O && rng < E*dt && P(t, i)` (`:12510`).
             super::plague_cough::maybe(w, i, dt);
             if w.units[i].hp <= 0.0 {
@@ -123,18 +148,14 @@ pub fn tick(w: &mut World, dt: f32) {
                 super::records::record_death(w, i, super::kill_log::CAUSE_PLAGUE, -1);
             }
         }
-        let rate = if onset {
-            SPREAD_PAST_ONSET
-        } else {
-            SPREAD_BEFORE
-        };
-        spread(w, i, rate * dt);
+        spread(w, i, SPREAD_RADIUS, spread_rate(carrier, onset) * dt);
     }
 }
 
 /// Extracted `I(t, i, radius, chance)`: every infectable neighbour inside
-/// `radius + both body radii` catches it on a roll (`c3e6031.pretty.js:12519-12534`).
-fn spread(w: &mut World, i: usize, chance: f32) {
+/// `radius + both body radii` catches it on a roll (`c3e6031.pretty.js:12522-12536`).
+/// The cough's `I(t, i, 16, 0.25)` uses the same helper at a bigger radius.
+pub(super) fn spread(w: &mut World, i: usize, radius: f32, chance: f32) {
     let x = w.units[i].pos.x;
     let y = w.units[i].pos.y;
     let r = w.units[i].radius;
@@ -143,7 +164,7 @@ fn spread(w: &mut World, i: usize, chance: f32) {
         if k == i || w.units[k].hp <= 0.0 {
             continue;
         }
-        let reach = r + w.units[k].radius + SPREAD_RADIUS;
+        let reach = r + w.units[k].radius + radius;
         let dx = w.units[k].pos.x - x;
         let dy = w.units[k].pos.y - y;
         if dx * dx + dy * dy > reach * reach {

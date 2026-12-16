@@ -36,8 +36,17 @@ fn ranged_impacts_sound_as_the_hit_and_an_arrow_as_the_arrow() {
     assert_eq!(m.started_voices().last().unwrap().preset, Preset::Hit);
     assert!(in_level(gain(&m), 0.25, 1.0), "impact {}", gain(&m));
 
+    // 2026-12-16 stats/projectile/density/plague/morale fix: an arrow now
+    // follows `ft` and resolves only when its life expires, at the endpoint
+    // (`c3:3822-3854`), not on the segment it crosses. Aim this shot at the
+    // rat's own x with a life that ends on this tick; the voice assertion is
+    // unchanged.
     let mut w = arena(vec![unit("Archer", 0, 30.0), fat_rat()]);
-    w.projectiles.push(shot(0, 30.0));
+    let mut arrow = shot(0, 30.0);
+    arrow.vel.x = 3_600.0;
+    arrow.life = 1.0 / 60.0;
+    arrow.max_life = 1.0 / 60.0;
+    w.projectiles.push(arrow);
     projectile_step::projectile_hits(&mut w, 1.0 / 60.0);
     let m = drain(&mut w);
     assert_eq!(m.started_voices().last().unwrap().preset, Preset::Arrow);

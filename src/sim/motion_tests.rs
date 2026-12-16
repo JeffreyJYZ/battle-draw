@@ -36,6 +36,25 @@ fn equal_accel_ignores_mass_like_the_bundle() {
     assert!((a - b).abs() < 1e-6, "mass changed the ramp: {a} vs {b}");
 }
 
+/// 2026-12-16 stats fix: the Cheetah's `maxSpeed` was extracted as the module
+/// local `x = 380` (`c3:23108`, `:23129`) but left null, so `motion_for` fell
+/// back to 120 and the Cheetah was slower than the Rat.
+#[test]
+fn the_cheetah_uses_its_extracted_max_speed() {
+    let m = motion_for(index_of("Cheetah"));
+    assert_eq!(m.max_speed, 380.0);
+}
+
+/// 2026-12-16 stats fix: the Slime's `runSpeed` is `62/0.32 = 193.75`
+/// (`c3:18698-18699`, `:18718`); a null fell back to 100 in `step_speed`.
+#[test]
+fn the_slime_uses_its_extracted_run_speed() {
+    assert_eq!(
+        crate::sim::defs::UNIT_DEFS[index_of("Slime")].run_speed,
+        Some(193.75)
+    );
+}
+
 #[test]
 fn a_giant_gets_its_full_accel_on_the_first_tick() {
     // Fail-on-old: the mass divisor gave 63.5/60 = 1.06 px/s here.

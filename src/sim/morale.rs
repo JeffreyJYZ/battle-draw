@@ -64,9 +64,12 @@ pub fn step(current: f32, target: f32, m: &Morale, dt: f32) -> f32 {
     next.clamp(0.0, 1.0)
 }
 
-/// Extracted break guard (`c3e6031.pretty.js:6123-6132`).
+/// Extracted break guard (`c3e6031.pretty.js:6123-6132`): the `state != Flee`
+/// term is handled by `state::decide_full`, which keeps a fleeing unit in Flee
+/// until it rallies. `holdsNerve` is declared by the Giant at
+/// `c3:23349-23352` while it winds up or carries.
 pub fn breaks(m: &Morale, morale: f32) -> bool {
-    m.can_break && morale < m.break_at
+    m.can_break && !m.holds_nerve && morale < m.break_at
 }
 
 /// Extracted rally guard (`c3e6031.pretty.js:6141-6142`).

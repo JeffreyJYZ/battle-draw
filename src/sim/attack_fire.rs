@@ -1,6 +1,8 @@
 //! The ranged shot itself, split from [`super::attack`] so both stay under the
 //! repo's per-file cap.
 
+use super::attack_fire_flame as flame_roll;
+use super::attack_fire_geometry::{angle_diff, muzzle_offset};
 use super::defs::UNIT_DEFS;
 use super::projectile_def::ProjectileDef;
 use super::world::{Projectile, World};
@@ -63,8 +65,25 @@ pub fn fire(w: &mut World, i: usize, t: usize, p: &ProjectileDef, cd: f32) {
         "Dragon" => Some(3.0),
         _ => None,
     };
-    let scale = p.spread_scale(morale, moving, walk);
+    let is_flame = def.name == "Flamethrower";
+    // The bundle's flame weapon uses its own raw 0.22 scatter, not the `N`
+    // morale/movement scale a bullet pays (`c3:4849` against `:12954`).
+    let scale = if is_flame {
+        1.0
+    } else {
+        p.spread_scale(morale, moving, walk)
+    };
     let angle = aim + w.rng.tri() * p.spread() * scale;
+    let dist = (to.x - from.x).det_hypot(to.y - from.y);
+    // Roll order matters: angle, speed, life (`c3:4849`, `:4850`, `:4859`).
+    let (speed, life) = if is_flame {
+        flame_roll::roll(w, p)
+    } else {
+        (
+            p.speed_at(dist),
+            p.life_for(def.attack_range.unwrap_or(200.0), dist),
+        )
+    };
     let dir = Vec2 {
         x: angle.det_cos(),
         y: angle.det_sin(),
@@ -75,12 +94,14 @@ pub fn fire(w: &mut World, i: usize, t: usize, p: &ProjectileDef, cd: f32) {
         x: from.x + dir.x * forward * r,
         y: from.y + dir.y * forward * r + height * r,
     };
-    let dist = (to.x - from.x).det_hypot(to.y - from.y);
-    let speed = p.speed_at(dist);
     let (shot, jitter) =
         super::projectile_def::shot_damage(&def.name, p, def.damage_per_hit, def.damage_jitter);
-    let damage = shot + w.rng.signed() * jitter;
-    let life = p.life_for(def.attack_range.unwrap_or(200.0), dist);
+    // The flame's damage is the fixed 2 of `c3:4860`; it rolls no jitter.
+    let damage = if is_flame {
+        shot
+    } else {
+        shot + w.rng.signed() * jitter
+    };
     let blast = p.blast();
     let plasma = p.plasma();
     let bounces = if blast > 0.0 && !plasma {
@@ -137,39 +158,6 @@ pub fn fire(w: &mut World, i: usize, t: usize, p: &ProjectileDef, cd: f32) {
     // Extracted `u.firedAt[i] = t.time` (`c3e6031.pretty.js:11492`).
     w.units[i].fired_at = w.time;
     w.units[i].cooldown = cd + w.rng.next_f32() * def.attack_cooldown_jitter.unwrap_or(0.0);
-}
-
-/// The drawn muzzle of a ranged brush, in body radii: forward distance along
-/// the aim, and height above the feet (negative is up, the painter's frame).
-///
-/// The sim owns this offset because the sim owns the projectile position: the
-/// same `pos` is drawn and collides, and the snapshot carries no owner for the
-/// painter to find a muzzle from. Forward is the foremost point of the
-/// brush's weapon layer in `assets/data/unit-geometry.json` (the rifle tip,
-/// the bow front, the bomb, the staff orb), and height is the hand the weapon
-/// pivots on (`HAND.y` -0.795 in the painter's frame): every held weapon sits
-/// at that height, so a flat shot's path stays inside the target's hit circle
-/// (centred on its feet, one radius across) instead of passing a full weapon
-/// height over it. Two exceptions are measured, not guessed: a prone Sniper's
-/// rifle lies at its drawn tip height, and a Mage's orb rides 2.7 radii up,
-/// which would put a plasma bolt's whole path outside every hit circle, so
-/// its forward distance is the orb's and its height is the hand's. A brush
-/// with no drawn weapon layer (the Flamethrower) keeps the extracted 1.6.
-fn muzzle_offset(name: &str, prone: bool) -> (f32, f32) {
-    match name {
-        "Soldier" => (1.61, -0.80),
-        "Sniper" if prone => (2.39, -0.44),
-        "Sniper" => (1.89, -0.75),
-        "Archer" => (1.95, -0.80),
-        "Grenadier" => (1.18, -0.81),
-        "Mage" => (1.35, -0.80),
-        _ => (1.6, -0.80),
-    }
-}
-
-/// The extracted shortest angular difference `r.b` (`c3e6031.pretty.js:380`).
-fn angle_diff(a: f32, b: f32) -> f32 {
-    (a - b + std::f32::consts::PI).det_rem_euclid(std::f32::consts::TAU) - std::f32::consts::PI
 }
 
 #[cfg(test)]

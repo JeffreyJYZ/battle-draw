@@ -13,6 +13,10 @@ use super::world::World;
 pub const INTERVAL: f32 = 0.8;
 /// Extracted `E = 0.22`: cough chance per second (`:12459`).
 pub const CHANCE: f32 = 0.22;
+/// Extracted `_ = 16` and `j = 0.25` (`:12461-12462`): the cough's extra
+/// infection burst, `I(t, i, 16, 0.25)` at `:12520`.
+pub const SPREAD_RADIUS: f32 = 16.0;
+pub const SPREAD_CHANCE: f32 = 0.25;
 
 /// One infected body's cough roll for this tick, called past onset only.
 pub(super) fn maybe(w: &mut World, i: usize, dt: f32) {
@@ -22,13 +26,16 @@ pub(super) fn maybe(w: &mut World, i: usize, dt: f32) {
     if super::stance::hash01(i, w.tick) >= CHANCE * dt {
         return;
     }
-    let u = &mut w.units[i];
-    u.cough_at = w.time;
-    u.react = u.react.max(INTERVAL);
+    w.units[i].cough_at = w.time;
+    w.units[i].react = w.units[i].react.max(INTERVAL);
     let who = super::voices::who(&w.units[i]);
     let (x, width) = (w.units[i].pos.x, w.w);
     w.sounds
         .emit_source(crate::audio::Sfx::Cough, 1.0, x, width, who);
+    // The cough gate stays a cosmetic hash roll (`:8-11` above), so it does
+    // not perturb the battle RNG; the burst's per-neighbour rolls use the
+    // battle stream in the bundle's `I()` order (`c3:12520`, `:12535`).
+    super::plague::spread(w, i, SPREAD_RADIUS, SPREAD_CHANCE);
 }
 
 #[cfg(test)]

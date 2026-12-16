@@ -7,7 +7,7 @@ use super::projectile::{
     BOUNCE_LIFE_FRACTION, BOUNCE_MIN_LIFE, BOUNCE_SCALE, BOUNCE_SCATTER, ICE_BOUNCE_SCALE,
     ICE_BOUNCE_SCATTER,
 };
-use super::projectile_step::{arrow, at_kind, owner_of};
+use super::projectile_owner::{arrow, at_kind, owner_of};
 use super::terrain::TerrainKind;
 use super::world::World;
 use crate::types::Vec2;

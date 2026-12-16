@@ -26,6 +26,9 @@ pub struct Morale {
     /// Extracted `panicFear` (`e.g. 12405`): the fear splatted when this unit's
     /// morale breaks and it flees (`c3e6031.pretty.js:6133-6138`), times [`SCALE`].
     pub panic_fear: f32,
+    /// Extracted `holdsNerve(t, i)` (`c3:23349-23352`): declared by the Giant
+    /// while it winds up or carries, so a morale break waits for that state.
+    pub holds_nerve: bool,
 }
 
 /// Never breaks and never rallies: the extracted default for a unit with no
@@ -47,6 +50,7 @@ pub const STEADY: Morale = Morale {
     // unlisted body splats nothing.
     death_fear: 0.0,
     panic_fear: 0.0,
+    holds_nerve: false,
 };
 
 /// Per-unit morale block. A table row, not a twelve-argument call site.
@@ -83,19 +87,40 @@ const fn m(
         recover_rate: recover,
         death_fear: death_fear * SCALE,
         panic_fear: panic_fear * SCALE,
+        holds_nerve: false,
     }
 }
 
-/// Only the units whose extraction sets `canBreak: !0` are listed; every other
-/// unit carries an explicit `canBreak: !1` and keeps [`STEADY`].
-/// Lines: Soldier `12391`, Roman `5564`, Ape `17284`, Cheetah `23160`,
-/// Cavalry `15588`, Rat `13877`, Ninja `22826` (breakAt only).
+/// The Soldier block shared through `n(466)` with the ranged backline and
+/// the base the Giant spreads (`m466:68-84`).
+const SOLDIER: Morale = m(
+    0.82, 0.55, 0.0, 0.0, 0.0, 0.0, 0.22, 0.55, 2.5, 3.2, 0.2, 1.0, 0.5,
+);
+
+/// Units whose extraction declares a morale block. A `canBreak: !1` block
+/// still carries the display target and fear splat; an unlisted unit keeps
+/// [`STEADY`]. Lines: Soldier `12391`, Roman `5564`, Ape `17284`, Cheetah
+/// `23160`, Cavalry `15588`, Rat `13877`, Ninja `22826` (breakAt only), plus
+/// the shared backline and non-breaking blocks cited on their arms.
 pub fn for_unit(name: &str) -> Morale {
     match name {
-        // module466.txt:68-84
-        "Soldier" => m(
-            0.82, 0.55, 0.0, 0.0, 0.0, 0.0, 0.22, 0.55, 2.5, 3.2, 0.2, 1.0, 0.5,
-        ),
+        // module466.txt:68-84, shared by the backline through `n(466)`:
+        // Flamethrower `:4799`, Grenadier `:4930`, Sniper `:20501`,
+        // Archer `:22295`, Mage `:19174`, Necromancer `:18349`.
+        "Soldier" | "Flamethrower" | "Grenadier" | "Sniper" | "Archer" | "Mage" | "Necromancer" => {
+            SOLDIER
+        }
+        // The Giant spreads that block with its own baseline, odds, hitShock
+        // and breakAt, and holds its nerve through wind-up/carry (`:21396-21402`,
+        // `:23349-23352`).
+        "Giant" => Morale {
+            baseline: 1.0,
+            odds_weight: 0.1,
+            hit_shock: 0.0,
+            break_at: 0.08,
+            holds_nerve: true,
+            ..SOLDIER
+        },
         // c3e6031.pretty.js:5564
         "Roman" => m(
             0.92, 0.4, 0.0, 0.0, 0.0, 0.0, 0.2, 0.5, 2.0, 2.5, 0.35, 0.5, 0.3,
@@ -121,7 +146,9 @@ pub fn for_unit(name: &str) -> Morale {
         "Ninja" => m(
             0.9, 0.3, 0.02, 0.02, 0.2, 0.02, 0.12, 0.5, 2.0, 3.0, 0.3, 0.2, 0.0,
         ),
-        _ => STEADY,
+        // Non-breaking blocks live in `morale_table_nonbreak.rs`; an unlisted
+        // unit keeps `STEADY`.
+        _ => super::morale_table_nonbreak::for_unit(name).unwrap_or(STEADY),
     }
 }
 
@@ -135,12 +162,5 @@ pub fn fear_weights(name: &str) -> (f32, f32) {
     if m.can_break {
         return (m.death_fear, m.panic_fear);
     }
-    match name {
-        "Alligator" => (0.2 * SCALE, 0.2 * SCALE), // c3:2145-2157
-        "Boar" => (0.4 * SCALE, 0.2 * SCALE),
-        "Snake" => (0.2 * SCALE, 0.2 * SCALE), // c3:20833-20835
-        // Read as zero: the Piranha and the Zombie declare 0 for both.
-        "Piranha" | "Zombie" => (0.0, 0.0),
-        _ => (0.0, 0.0),
-    }
+    super::morale_table_nonbreak::fear(name)
 }

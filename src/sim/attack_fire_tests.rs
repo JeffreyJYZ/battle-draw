@@ -33,6 +33,20 @@ fn a_flame_shot_queues_shot_and_flame() {
     assert!(names.iter().any(|n| n == "Flame"), "{names:?}");
 }
 
+/// The Sniper's extracted `aimTolerance 0.08` (`c3:20455`) holds fire until
+/// the body points within about 4.6 degrees of the aim. The old block had no
+/// key, so `aim_tolerance()` was infinity and this shot fired immediately.
+#[test]
+fn a_sniper_outside_its_aim_tolerance_holds_fire() {
+    let (mut w, i, t) = world_with("Sniper");
+    w.units[t].pos.y = 130.0; // aim is pi/2, the body still faces 0
+    let p = UNIT_DEFS[w.units[i].def].projectile.clone().expect("block");
+    let before = w.stats.shots;
+    fire(&mut w, i, t, &p, 3.0);
+    assert_eq!(w.stats.shots, before, "a Sniper fired while facing away");
+    assert!(w.projectiles.is_empty(), "a held shot still spawned");
+}
+
 #[test]
 fn an_ordinary_shot_never_queues_flame() {
     let (mut w, i, t) = world_with("Sniper");

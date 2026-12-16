@@ -24,6 +24,9 @@ use serde::Deserialize;
 #[serde(rename_all = "camelCase")]
 pub struct ProjectileDef {
     pub speed: Option<f32>,
+    /// The Flamethrower's own life base, `0.5` (`c3:4859`): its flame lives
+    /// `0.5 * rng.range(0.85, 1.1)` per shot, not `1.3 * range / speed`.
+    pub flame_life: Option<f32>,
     pub damage: Option<f32>,
     pub radius: Option<f32>,
     pub magazine: Option<f32>,
@@ -40,6 +43,9 @@ pub struct ProjectileDef {
     /// Extracted `tracer` trail length in px (`c3:20446`, Sniper 140).
     pub tracer: Option<f32>,
     pub noise_radius: Option<f32>,
+    /// Declared on the Grenadier (0.6) and Mage (0.2) blast blocks but inert
+    /// here: the bundle reads `hatChance` at `c3:11162`, and this port has no
+    /// hat-knock branch on a blast. Kept as an extracted key, not a stat.
     pub hat_chance: Option<f32>,
     pub plasma: Option<bool>,
     /// Extracted `movingPenalty` (`c3:12345` Soldier 0.8, `:20456` Sniper 3):

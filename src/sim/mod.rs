@@ -3,6 +3,8 @@ pub mod anim;
 pub mod ant;
 pub mod attack;
 pub mod attack_fire;
+mod attack_fire_flame;
+mod attack_fire_geometry;
 pub mod battle;
 pub mod battle_setup;
 pub mod battle_watch;
@@ -26,6 +28,7 @@ pub mod corpse;
 pub mod damage;
 pub mod defs;
 pub mod defs_table;
+mod density_table;
 pub mod dragon;
 pub mod dust;
 pub mod explosion;
@@ -42,6 +45,7 @@ pub mod kill_log;
 pub mod melee;
 pub mod morale;
 pub mod morale_table;
+mod morale_table_nonbreak;
 pub mod motion;
 pub mod necromancer;
 pub mod necromancer_consts;
@@ -50,9 +54,12 @@ pub mod plague;
 mod plague_cough;
 pub mod pose;
 pub mod projectile;
+pub mod projectile_arrow;
 pub mod projectile_def;
 pub mod projectile_expire;
+mod projectile_flame;
 pub mod projectile_hit;
+mod projectile_owner;
 pub mod projectile_step;
 pub mod raise_defs;
 pub mod records;
@@ -69,6 +76,15 @@ pub mod specials_blast;
 pub mod specials_split;
 pub mod stance;
 pub mod state;
+
+#[cfg(test)]
+mod attack_fire_flame_tests;
+#[cfg(test)]
+mod morale_table_tests;
+#[cfg(test)]
+mod plague_fix_tests;
+#[cfg(test)]
+mod projectile_path_tests;
 pub mod stats_counters;
 pub mod step;
 pub mod step_move;
