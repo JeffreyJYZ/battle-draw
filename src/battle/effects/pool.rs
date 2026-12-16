@@ -88,12 +88,18 @@ impl Pops {
         self.0.iter()
     }
 
+    /// Refresh live entries, so a corpse's remaining meat follows its sim state within a frame.
+    pub fn iter_mut(&mut self) -> impl Iterator<Item = &mut Pop> {
+        self.0.items[..self.0.len].iter_mut()
+    }
+
     /// Advance every entry and drop whichever reached its `ttl`.
     pub fn step(&mut self, dt: f32) {
         self.0.step(dt, |i, dt| i.age += dt, |i| i.age >= i.ttl);
     }
 
-    /// Add one entry; refused at the cap.
+    /// Add one entry; refused at the cap. A test push with no sim corpse behind it is a fresh,
+    /// uneaten body (`H = 1`).
     #[allow(clippy::too_many_arguments)]
     pub fn spawn(
         &mut self,
@@ -105,6 +111,24 @@ impl Pops {
         phase: f32,
         brush: u32,
         burning: bool,
+    ) {
+        self.spawn_death(x, y, facing, scale, color, phase, brush, burning, 1.0, None);
+    }
+
+    /// Add one death, with the meat fraction and sim slot it must track (`c3:27633`).
+    #[allow(clippy::too_many_arguments)]
+    pub fn spawn_death(
+        &mut self,
+        x: f32,
+        y: f32,
+        facing: f32,
+        scale: f32,
+        color: (f32, f32, f32),
+        phase: f32,
+        brush: u32,
+        burning: bool,
+        meat: f32,
+        corpse: Option<usize>,
     ) {
         let _ = self.0.push(Pop {
             x,
@@ -119,6 +143,8 @@ impl Pops {
             ttl: super::GHOST_DELAY + super::GHOST_SPAN,
             brush,
             burning,
+            meat,
+            corpse,
         });
     }
 }

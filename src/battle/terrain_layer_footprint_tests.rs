@@ -88,7 +88,7 @@ fn extents(sh: &Shape) -> Vec<(f32, f32)> {
         .iter()
         .skip(1)
         .filter_map(|op| match op {
-            Op::FillCompound { contours, .. } => {
+            Op::FillCompound { contours, .. } | Op::FillCompoundGradient { contours, .. } => {
                 let (mut x0, mut x1) = (f32::MAX, f32::MIN);
                 let (mut y0, mut y1) = (f32::MAX, f32::MIN);
                 for p in contours.iter().flatten() {

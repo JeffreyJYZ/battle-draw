@@ -1,7 +1,7 @@
 //! The wall's stone: courses and joints at the shader's spacing, chips on a damaged edge.
 
 use super::*;
-use crate::battle::terrain_detail::mask;
+use crate::battle::terrain_detail::{mask, mix};
 use crate::battle::terrain_wall_courses::{COURSES, MORTAR, course_lines};
 use crate::sim::snapshot::Snapshot;
 use rune::shape::Op;
@@ -128,11 +128,15 @@ fn a_damaged_wall_shows_chips() {
         let sh = rendered(hp, 40.0);
         let mut fills = 0;
         for op in sh.ops.iter() {
-            if let Op::FillCompound { contours, .. } = op {
-                fills += 1;
-                if fills == 3 {
-                    return contours.len();
+            let contours = match op {
+                Op::FillCompound { contours, .. } | Op::FillCompoundGradient { contours, .. } => {
+                    contours
                 }
+                _ => continue,
+            };
+            fills += 1;
+            if fills == 3 {
+                return contours.len();
             }
         }
         0

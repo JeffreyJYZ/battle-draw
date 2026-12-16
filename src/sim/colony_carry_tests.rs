@@ -40,6 +40,29 @@ fn a_claim_marks_the_corpse_and_pours_a_carrying_ant() {
     assert_eq!(c.hauls, vec![(body, ant)]);
 }
 
+/// The falling body's `H` (`c3:27633`) derived from food banked against the corpse's worth:
+/// fresh 1, half-eaten 0.5, fully banked 0, clamped at both ends.
+#[test]
+fn the_remaining_meat_falls_with_the_banked_food() {
+    assert_eq!(remaining_meat(0.0, 3.0), 1.0, "a fresh body lost meat");
+    assert_eq!(
+        remaining_meat(1.5, 3.0),
+        0.5,
+        "a half-eaten body is not 0.5"
+    );
+    assert_eq!(remaining_meat(3.0, 3.0), 0.0, "a banked body kept meat");
+    assert_eq!(
+        remaining_meat(6.0, 3.0),
+        0.0,
+        "the fraction was not clamped low"
+    );
+    assert_eq!(
+        remaining_meat(0.0, 0.0),
+        1.0,
+        "a worthless body read as eaten"
+    );
+}
+
 #[test]
 fn a_claim_never_takes_a_hill_body() {
     let mut w = world();
@@ -86,8 +109,14 @@ fn the_haul_walks_the_ant_onto_the_body_and_banks_it() {
         w.units[body].corpse.eaten,
         "the crew never reached the body"
     );
-    // A Soldier's mass is 1, so the extracted `Yt.g * mass` bank is 3.
+    // A Soldier's mass is 1, so the extracted `Yt.g * mass` bank is 3. The whole worth was banked,
+    // so the body publishes `H = 1 - banked/worth = 0` to the falling-body fade.
     assert!((c.food - 3.0).abs() < 1e-4, "banked {}", c.food);
+    assert_eq!(
+        w.units[body].corpse.meat, 0.0,
+        "a banked body kept its meat"
+    );
+    assert_eq!(w.units[body].corpse.meat_fraction(), 0.0);
     // And every ant goes back to `Home`, the extracted `u.subState = O.Home`.
     for ai in ants {
         assert_eq!(w.units[ai].sub_state, state::ANT_HOME);

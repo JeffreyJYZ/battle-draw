@@ -33,17 +33,28 @@ fn near(a: rune::Color, b: (f32, f32, f32)) -> bool {
 fn fill_bbox(sh: &Shape, hit: impl Fn(rune::Color) -> bool) -> (f32, f32, f32, f32) {
     let (mut x0, mut y0, mut x1, mut y1) = (f32::MAX, f32::MAX, f32::MIN, f32::MIN);
     for op in &sh.ops {
-        if let Op::FillCompound {
-            contours, color, ..
-        } = op
-        {
-            if hit(*color) {
-                for p in contours.iter().flatten() {
-                    x0 = x0.min(p[0]);
-                    y0 = y0.min(p[1]);
-                    x1 = x1.max(p[0]);
-                    y1 = y1.max(p[1]);
-                }
+        // The face is a gradient fill now; its head stop is the tone the other ops compare with.
+        let (contours, color) = match op {
+            Op::FillCompound {
+                contours, color, ..
+            } => (contours, *color),
+            Op::FillCompoundGradient {
+                contours, gradient, ..
+            } => (
+                contours,
+                gradient
+                    .stops()
+                    .first()
+                    .map_or(rune::Color::TRANSPARENT, |s| s.1),
+            ),
+            _ => continue,
+        };
+        if hit(color) {
+            for p in contours.iter().flatten() {
+                x0 = x0.min(p[0]);
+                y0 = y0.min(p[1]);
+                x1 = x1.max(p[0]);
+                y1 = y1.max(p[1]);
             }
         }
     }

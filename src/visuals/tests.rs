@@ -131,5 +131,6 @@ fn drawing_allocates_nothing_after_the_first_parse() {
 }
 
 mod compose;
+mod giant_eye;
 mod layers;
 mod pose;

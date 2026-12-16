@@ -111,6 +111,15 @@ impl Effects {
         let emit = self.primed;
         spawn::terrain_puffs(self, world, emit);
         spawn::deaths(self, world, emit);
+        // A corpse's meat falls as haulers feed; the falling body paints with the current
+        // fraction (`c3e6031.pretty.js:27633-27636`), not the one it died with.
+        for pop in self.pops.iter_mut() {
+            if let Some(i) = pop.corpse
+                && let Some(u) = world.units.get(i)
+            {
+                pop.meat = u.corpse.meat_fraction();
+            }
+        }
         spawn::hits(self, world, sounds, emit);
         super::dust::from_sim(self, world, emit);
         spawn::blasts(self, world, emit);

@@ -9,8 +9,13 @@
 //! `col.claimedAt[q]` drops a claim older than 90 s (`:4604`).
 
 /// Extracted ghost state, `c3e6031.pretty.js:4419-4428`, `:4604`.
-#[derive(Clone, Copy, Debug, Default)]
+#[derive(Clone, Copy, Debug)]
 pub struct Corpse {
+    /// Remaining meat fraction `H` of `c3e6031.pretty.js:27633-27636`: `min(1, meat/(c*y^2))`,
+    /// where `meat` starts at `c*y^2` (`:15502`) and falls one unit per ant bite (`:13959`). A
+    /// fresh body is 1, a colony-banked one is 0. Our sim banks a body in one step, so this falls
+    /// from 1 to 0 at the bank; the fraction is what the falling body fades by.
+    pub meat: f32,
     /// `o.eaten[s] = 1` once a colony has banked it (`:4425`).
     pub eaten: bool,
     /// The body left nothing behind: the extracted `u.free(i)` on absorb
@@ -26,10 +31,34 @@ pub struct Corpse {
     pub raised: bool,
 }
 
+impl Default for Corpse {
+    fn default() -> Self {
+        Self {
+            meat: 1.0,
+            eaten: false,
+            gone: false,
+            claimed_by: 0,
+            claimed_at: 0.0,
+            raised: false,
+        }
+    }
+}
+
 impl Corpse {
     /// True when this dead body can be claimed as food: not eaten, not absorbed,
     /// not raised, and held by no colony yet.
     pub fn claimable(&self) -> bool {
         !self.eaten && !self.gone && !self.raised && self.claimed_by == 0
+    }
+
+    /// The fade's `H` (`c3:27633`): `1` for a fresh body, `0` once banked or absorbed. Kept
+    /// separate from the raw field so an eaten body stays at zero even if its meat was not
+    /// rewritten by an older caller.
+    pub fn meat_fraction(&self) -> f32 {
+        if self.eaten || self.gone {
+            0.0
+        } else {
+            self.meat.clamp(0.0, 1.0)
+        }
     }
 }
