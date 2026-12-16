@@ -186,3 +186,7 @@ mod screen_tests;
 #[cfg(test)]
 #[path = "result_layout_tests.rs"]
 mod layout_tests;
+
+#[cfg(test)]
+#[path = "result_scroll_tests.rs"]
+mod scroll_tests;

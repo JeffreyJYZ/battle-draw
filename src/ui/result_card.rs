@@ -64,19 +64,14 @@ pub fn card(outcome: &Outcome, report: &Report) -> El {
     )
 }
 
-/// The same card, measured against an explicit viewport so the chart gives up
-/// height before the highlight tiles leave the card at a small window size.
-pub fn card_at(outcome: &Outcome, report: &Report, viewport: (f32, f32)) -> El {
-    let card_h = (viewport.1
-        - 2.0 * rt::PAGE_PAD
-        - 2.0 * rt::RESULT_GAP
-        - crate::ui::theme::RESULT_TEXT_SIZE * 1.25
-        - crate::ui::theme::START_BTN_H)
-        .max(0.0);
-    const FIXED: f32 = 390.0;
+/// The same card, measured against an explicit viewport. The plot keeps the
+/// reference's own height (`n < 420 ? 160 : 180`, `c3:9970-9972`): 180 at our
+/// 504 pt plot width at every window size. A viewport smaller than the card's
+/// content scrolls (`.report-card{max-height:100%;overflow-y:auto}`), the
+/// reference's own answer, rather than shrinking the plot or trimming its gaps.
+pub fn card_at(outcome: &Outcome, report: &Report, _viewport: (f32, f32)) -> El {
     let plot_w = rt::CARD_W - 2.0 * (rt::CARD_PAD_X + rt::PANEL_PAD_X);
-    let plot_h =
-        (chart_scale::height_for(plot_w).min(rt::CHART_MAX_H)).min((card_h - FIXED).max(0.0));
+    let plot_h = chart_scale::height_for(plot_w);
     let mut card = col()
         .key("report-card")
         .role("dialog")
@@ -149,7 +144,6 @@ fn chart_panel(outcome: &Outcome, plot_h: f32) -> El {
 /// The plot itself, or an empty placeholder when nothing has been sampled yet.
 fn plot(outcome: &Outcome, plot_w: f32, plot_h: f32) -> El {
     let host = col().key("report-plot").w(plot_w);
-    let plot_h = plot_h.clamp(0.0, rt::CHART_MAX_H);
     let Some(layout) = chart::layout(&outcome.series, plot_w, plot_h) else {
         return host.h(chart_scale::H_NARROW);
     };
