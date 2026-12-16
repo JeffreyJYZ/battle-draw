@@ -4,7 +4,7 @@
 use super::attack_fire::fire;
 use super::damage;
 use super::defs::UNIT_DEFS;
-use super::specials::{Special, special_for};
+use super::specials::{Special, ZOMBIE_INFECT, special_for};
 use super::specials_apply;
 use super::world::{UnitKind, World};
 
@@ -45,10 +45,20 @@ pub fn attack(w: &mut World, i: usize, target: Option<usize>) {
     w.units[i].stance.attack = 1.0;
 
     if special_for(&name) == Special::Infect {
-        // Zombie: a bite that infects on top of the strike.
-        damage::apply(w, t, base, i as i32);
+        // Zombie: the bundle's `c = T(t,e,16,i)` returns the shield *and* water
+        // multiplier, and the bite rolls `0.8 * c` (`c3:15318-15320`). Our
+        // `damage::apply` returns the shield part only, so fold the water armour
+        // in here without changing the blast/trample callers of `apply`.
+        let shield = damage::apply(w, t, base, i as i32);
+        let water = if damage::wet(w, t) {
+            UNIT_DEFS[w.units[t].def]
+                .water_armor
+                .unwrap_or(damage::WATER_ARMOR_DEFAULT)
+        } else {
+            1.0
+        };
         strike_sound(w, i);
-        specials_apply::infect(w, t, i);
+        specials_apply::infect(w, t, i, ZOMBIE_INFECT * shield * water);
         w.units[i].cooldown = cd;
         return;
     }

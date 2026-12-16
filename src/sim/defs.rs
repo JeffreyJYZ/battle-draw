@@ -102,6 +102,13 @@ pub struct UnitDef {
     /// plague without ever being damaged by it.
     #[serde(default)]
     pub plague_carrier: bool,
+    /// Extracted `infectable` declaration (`c3e6031.pretty.js:1468`, `:5153`,
+    /// `:5212`, `:15247`, `:18345`, `:20805`): the Zombie bite refuses a body
+    /// that declares `infectable: !1` or a risen body. Most brushes declare
+    /// `!0`, so the JSON default is true and the exceptions are set in
+    /// [`super::defs_table`].
+    #[serde(default = "infectable_default")]
+    pub infectable: bool,
     /// Extracted `flammability` (`module527.txt:421` for the hill, `:108` for an
     /// ant): the roll `rng.next() < chance * flammability` that kindles a body
     /// (`c3e6031.pretty.js:11058-11059`).
@@ -121,6 +128,10 @@ pub struct UnitDef {
 
 fn zero() -> f32 {
     0.0
+}
+
+fn infectable_default() -> bool {
+    true
 }
 
 /// The bundle's `1 / 0` hunt range, held as a finite number so the field can

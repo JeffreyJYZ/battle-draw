@@ -161,7 +161,12 @@ impl Battle {
                 w.units[i].infection = (w.units[i].infection - dt).max(0.0);
             }
             specials_apply::water_heal(w, i, dt);
-            specials_apply::split_slime(w, i);
+            // The Slime's `onDamaged` split (`c3:18982`) runs only on a fresh,
+            // nonlethal blow. `hit_at` is stamped by every damage application,
+            // so a hit this tick is the same trigger without a second hook.
+            if w.time - w.units[i].hit_at < 1.0 / 60.0 * 1.5 {
+                specials_apply::split_slime(w, i);
+            }
         }
         // Corpses: an infected body rises; a fresh death with a special runs it.
         let n = w.units.len();
@@ -169,9 +174,10 @@ impl Battle {
             if w.units[i].alive {
                 continue;
             }
+            // Bundle `onDeath` fires before the infection raise (`c3:6622-6624`
+            // before `:6639`), so an infected corpse still drops its grenade.
             if w.units[i].infection > 0.0 {
                 specials_apply::raise_if_infected(w, i);
-                continue;
             }
             if !w.units[i].death_dropped
                 && w.units[i].hit_at >= 0.0

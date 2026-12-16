@@ -39,6 +39,14 @@ pub struct Blast {
     pub push: f32,
     pub stun: f32,
     pub noise_radius: f32,
+    /// Extracted `tossUp`/`tossSpeed`/`tossFrom` (`c3:4888-4890`, applier
+    /// `:11147-11158`). `toss_from` 0 for a plasma bolt, which declares none.
+    pub toss_up: f32,
+    pub toss_speed: f32,
+    pub toss_from: f32,
+    /// Extracted `hatChance` (`c3:4891`, rolled at `:11160-11163`). Kept in the
+    /// descriptor but unread: this port has no hat state to knock off.
+    pub hat_chance: f32,
     pub plasma: bool,
     pub owner: i32,
 }
@@ -142,6 +150,20 @@ pub fn explode(w: &mut World, center: Vec2, b: &Blast) {
                 y: a.det_sin(),
             }
         };
-        knockback(w, k, dir, push * fall * m, b.stun * fall * m);
+        // Extracted toss gate (`c3:11147-11159`): a living victim at
+        // `falloff * shieldMult >= tossFrom` is thrown, not merely shoved. The
+        // hat roll (`:11160-11163`) is deferred: no hat state exists here.
+        if b.toss_up > 0.0 && fall * m >= b.toss_from {
+            super::toss::toss(
+                w,
+                k,
+                dir.x,
+                dir.y,
+                b.toss_speed * fall * m,
+                b.toss_up * fall * m,
+            );
+        } else {
+            knockback(w, k, dir, push * fall * m, b.stun * fall * m);
+        }
     }
 }

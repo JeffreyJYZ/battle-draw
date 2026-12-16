@@ -104,6 +104,10 @@ fn push_and_stun_apply_the_extracted_amounts() {
         push: 220.0,
         stun: 0.5,
         noise_radius: 380.0,
+        toss_up: 0.0,
+        toss_speed: 0.0,
+        toss_from: 0.0,
+        hat_chance: 0.0,
         plasma: false,
         owner: 0,
     };

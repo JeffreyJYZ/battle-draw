@@ -18,6 +18,26 @@ pub(super) fn move_by_state(
     goal: Option<Vec2>,
     dt: f32,
 ) {
+    // The grenade dodge warning overrides the brain's goal for its window
+    // (`c3:6185`, `gt` at `:3958-3965`): first wait out `dodgeDelay` while the
+    // brain still runs, then run along the recorded escape direction for
+    // `dodgeTime`. `pathing = 1` in the bundle bypasses standoff and flock, so
+    // the raw goal goes straight to the motion applier here.
+    if w.units[i].dodge_time > 0.0 {
+        if w.units[i].dodge_delay > 0.0 {
+            w.units[i].dodge_delay = (w.units[i].dodge_delay - dt).max(0.0);
+        } else {
+            w.units[i].dodge_time = (w.units[i].dodge_time - dt).max(0.0);
+            let speed = step_speed(&w.units[i]);
+            let want = Vec2 {
+                x: w.units[i].dodge_x * speed,
+                y: w.units[i].dodge_y * speed,
+            };
+            motion::apply(w, i, want, dt);
+        }
+        integrate(w, i, dt);
+        return;
+    }
     // The Slime's leap owns the body while airborne: the extracted brain returns
     // before it steers (`c3e6031.pretty.js:18757-18758`).
     if super::slime::steers(w, i, dt) {

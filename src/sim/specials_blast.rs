@@ -15,6 +15,11 @@ use crate::types::Vec2;
 /// of scatter; on expiry it blasts `Ee.radius` 50 for `Ee.damage` 125 with a
 /// 0.2 falloff floor (`4881-4892`). Extracted `p.bounces = 0`.
 pub fn grenadier_death_drop(w: &mut World, i: usize) {
+    // Extracted death gate (`c3:5094`): a spent magazine or a live attack pose
+    // suppresses the drop before the 25 percent roll.
+    if w.units[i].ammo <= 0.0 || w.units[i].stance.attack > specials::GRENADE_DROP_ATTACK_MAX {
+        return;
+    }
     if w.rng.next_f32() >= specials::GRENADE_DROP_CHANCE {
         return;
     }
@@ -29,7 +34,7 @@ pub fn grenadier_death_drop(w: &mut World, i: usize) {
             x: yaw.det_cos() * speed,
             y: yaw.det_sin() * speed,
         },
-        damage: specials::GRENADE_BLAST_DAMAGE,
+        damage: specials::GRENADE_BLAST_DAMAGE + specials::GRENADE_DAMAGE_JITTER * w.rng.signed(),
         team,
         alive: true,
         life: fuse,
@@ -47,6 +52,51 @@ pub fn grenadier_death_drop(w: &mut World, i: usize) {
         trail: 0.0,
         owner: i as i32,
     });
+    // Bundle `B.A` (`c3:5118-5124`, definition `:11206-11227`): warn bodies
+    // whose reaction is shorter than the fuse at the predicted landing point.
+    let q = w.projectiles.last().unwrap();
+    warn_dodge(
+        w,
+        Vec2 {
+            x: q.pos.x + q.vel.x * fuse,
+            y: q.pos.y + q.vel.y * fuse,
+        },
+        specials::GRENADE_BLAST_RADIUS,
+        fuse,
+    );
+}
+
+/// The bundle's `B.A` dodge warning (`c3:11206-11227`): a body with
+/// `reactTime < fuse` near the predicted landing point is told which way to run.
+/// The consumer is the brain's post-brain goal override (`c3:3958-3965`,
+/// `:6185`), implemented in [`super::step_move`].
+pub fn warn_dodge(w: &mut World, at: Vec2, radius: f32, fuse: f32) {
+    for k in 0..w.units.len() {
+        if !w.units[k].alive || w.units[k].is_prop() {
+            continue;
+        }
+        let react = w.units[k].react_time;
+        if react >= fuse {
+            continue;
+        }
+        let dx = w.units[k].pos.x - at.x;
+        let dy = w.units[k].pos.y - at.y;
+        let d = dx.det_hypot(dy);
+        // The grid query pads the blast radius by 6 px (`c3:11209`).
+        if d > radius + w.units[k].radius + 6.0 {
+            continue;
+        }
+        let (x, y) = if d > 0.001 {
+            (dx / d, dy / d)
+        } else {
+            let a = w.rng.next_f32() * std::f32::consts::TAU;
+            (a.det_cos(), a.det_sin())
+        };
+        w.units[k].dodge_x = x;
+        w.units[k].dodge_y = y;
+        w.units[k].dodge_delay = react;
+        w.units[k].dodge_time = fuse - react + specials::DODGE_WARNING_EXTRA;
+    }
 }
 
 /// Extracted blast falloff: `max(minFalloff, 1 - d/r)` with the 0.2 floor

@@ -84,6 +84,29 @@ pub(super) fn burst(w: &mut World, i: usize, at: Vec2) {
         push: p.push,
         stun: p.stun,
         noise_radius: p.noise_radius,
+        // The only non-plasma blast descriptor here is the Grenadier's `Ee`
+        // (`c3:4881-4892`); a plasma bolt declares no toss fields and so takes
+        // the bundle's no-toss arm (`c3:11148-11149`).
+        toss_up: if p.plasma {
+            0.0
+        } else {
+            super::specials::GRENADE_TOSS_UP
+        },
+        toss_speed: if p.plasma {
+            0.0
+        } else {
+            super::specials::GRENADE_TOSS_SPEED
+        },
+        toss_from: if p.plasma {
+            0.0
+        } else {
+            super::specials::GRENADE_TOSS_FROM
+        },
+        hat_chance: if p.plasma {
+            0.0
+        } else {
+            super::specials::GRENADE_HAT_CHANCE
+        },
         plasma: p.plasma,
         owner: owner_of(w, &p),
     };

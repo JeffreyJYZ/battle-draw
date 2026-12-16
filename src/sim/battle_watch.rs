@@ -88,17 +88,18 @@ impl Battle {
         }
     }
 
-    /// The winner's surviving-strength ratio (`c3e6031.pretty.js:9938`):
-    /// `(fielded - lost) / fielded`, i.e. survivors over what that side started
-    /// with. 0 when the side fielded nothing.
+    /// The winner's surviving-strength ratio (`c3e6031.pretty.js:9942`):
+    /// `(total - lost) / total`. The bundle's `total[side]` counts every unit
+    /// ever fielded, including late splits, raises and births (`c3:9888-9909`),
+    /// so the denominator is the live field, not the setup snapshot.
     pub fn survivor_ratio(&self) -> f32 {
         let Some(side) = self.winner else { return 0.0 };
-        let start = self.start_counts[side as usize];
-        if start == 0 {
+        let total = self.world.fielded_of(side);
+        if total == 0 {
             return 0.0;
         }
         let alive = self.world.alive_of(side);
-        alive as f32 / start as f32
+        alive as f32 / total as f32
     }
 
     /// The extracted outcome band for the current result
