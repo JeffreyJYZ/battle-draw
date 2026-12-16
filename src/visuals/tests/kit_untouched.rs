@@ -8,7 +8,9 @@
 //! from `7ec4d6d:assets/data/unit-geometry.json` before regeneration and independently
 //! recomputed from that commit's file; the five the feet work moved were re-recorded
 //! from the regenerated file on 2026-12-13 (see the table comment), as were the four the
-//! rifle arm moved later that day.
+//! rifle arm moved later that day. Giant was re-recorded 2026-12-16 (`0x0a3eafc5` -> `0xf3697d99`)
+//! for the authored rest pupil moving to `[0.45, -2.3325]` with `+look*GIANT_HEAD`; its pupil layer
+//! is the only loop that moved, and the other twenty-two brushes stay byte-identical controls.
 
 use crate::visuals::tests::data::{Row, RowLayer, RowLoop, rows};
 
@@ -79,8 +81,9 @@ fn hash(row: &Row) -> u32 {
 /// boots splitting into `foot.0`/`foot.1` pose layers. Four more were re-recorded on
 /// 2026-12-13 for the holding arm folded into the body layer: Soldier, Sniper and Archer
 /// (the arm protrudes past the body silhouette, so their entry loops move) and Roman (the
-/// arm sits inside its entry union, so only its body layer loop moves). The other eighteen
-/// are unchanged since `7ec4d6d` and stay as controls, at least one per remaining category (animals and
+/// arm sits inside its entry union, so only its body layer loop moves). Giant was re-recorded on
+/// 2026-12-16 from the regenerated file after its authored pupil moved; no assertion was relaxed.
+/// The other eighteen are unchanged since `7ec4d6d` and stay as controls, at least one per category (animals and
 /// mythical brushes, terrain and props). Soldier, Flamethrower, Sniper, Roman, Archer,
 /// Boar, Rat, Ant, Ape, Alligator, Piranha, Snake, Cheetah, Slime, Giant, Dragon, Wall,
 /// Water, Ice, Mines, Banana Peel, Barrel, Tree.
@@ -99,7 +102,7 @@ const UNTOUCHED: &[(&str, u32)] = &[
     ("Snake", 0x1f6aed28),
     ("Cheetah", 0x8d058694),
     ("Slime", 0xbd37b039),
-    ("Giant", 0x0a3eafc5),
+    ("Giant", 0xf3697d99), // re-recorded 2026-12-16 for the authored pupil move, not relaxed
     ("Dragon", 0xf17b5dee),
     ("Wall", 0xd568932d),
     ("Water", 0x1622c2ec),

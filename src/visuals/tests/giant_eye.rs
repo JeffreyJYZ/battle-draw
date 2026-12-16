@@ -5,6 +5,30 @@ use super::super::{
     EYE_DART_RATE, EYE_DART_SNAP, EYE_DART_X, EYE_DART_Y, HASH_X, HASH_Y, eye_dart,
 };
 
+/// Fail-on-old proof for the pupil sign (2026-12-16, `docs/reports/2026-12-16-chip-eye-dart.md`).
+/// The bundle paints the Giant pupil at `eye centre + look * GIANT_HEAD` (shader 25137-25154),
+/// and the palette chip draws that same live eye at seed 0 / time 0. Read the drawn centre from the
+/// authored geometry plus the part transform, so a mirrored sign or a mirrored authored pupil
+/// leaves the chip pupil above the disc centre instead of below it.
+#[test]
+fn chip_rest_pupil_sits_where_the_bundle_draws_it() {
+    use super::super::{EYE_DISC_AT, GIANT_HEAD, PUPIL_AT, REST_LOOK, pupil_part};
+    use crate::visuals::Motion;
+    let dy = eye_dart(0.0, 0.0).1;
+    let look_y = REST_LOOK.1 + dy; // 0.059176 at seed 0, time 0
+    let authored_y = PUPIL_AT[1] - EYE_DISC_AT[1];
+    let drawn_y = authored_y + pupil_part(&Motion::REST).shift.1;
+    assert!(
+        (drawn_y - look_y * GIANT_HEAD).abs() < 1e-4,
+        "chip pupil {drawn_y} body radii, bundle {}",
+        look_y * GIANT_HEAD
+    );
+    assert!(
+        drawn_y > 0.0,
+        "chip pupil must sit below the disc centre, not at the top edge"
+    );
+}
+
 fn fract(x: f32) -> f32 {
     x - x.floor()
 }
