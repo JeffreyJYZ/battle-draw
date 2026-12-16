@@ -74,8 +74,9 @@ fn erase_mode_turns_the_ring_red_and_dashes_it() {
         "the erase ring must dash"
     );
     assert_ne!(ring_color(false), ring_color(true));
-    // `#brush.erasing{border-color:#d04a3a}` (`1ba73cf.js`).
-    assert_eq!(ring_color(true).hex(), theme::erase_ring().alpha(0.9).hex());
+    // `#brush.erasing{border-color:#d04a3a}` with `#brush.visible{opacity:.8}` (`1ba73cf.js`):
+    // the erase ring is red at 0.8, not 0.9 (2026-12-16 audit).
+    assert_eq!(ring_color(true).hex(), theme::erase_ring().alpha(0.8).hex());
     assert_eq!(theme::erase_ring().hex(), "#d04a3aff");
 }
 
@@ -98,6 +99,8 @@ fn while_drawing_the_ring_carries_a_7_percent_fill() {
     assert!(!fills.is_empty(), "drawing ring has no fill");
     if let rune::shape::Op::Fill { color, .. } = fills[0] {
         assert!((color.a - 0.07).abs() < 1e-6, "fill alpha {}", color.a);
+        // A black 7% disc, not a brush-tinted one (2026-12-16 audit).
+        assert_eq!((color.r, color.g, color.b), (0.0, 0.0, 0.0));
     }
     let strokes: Vec<&rune::shape::Op> = sh
         .ops
@@ -114,35 +117,6 @@ fn while_drawing_the_ring_carries_a_7_percent_fill() {
             }),
         "no 1.5 border"
     );
-}
-
-/// The disc is tinted with the selected brush's colour, not one fixed neutral grey: a blue
-/// brush and a red brush leave different washes (`#brush` tints with the brush colour).
-#[test]
-fn the_fill_carries_the_brush_colour() {
-    let c = BrushCursor::at(true, 50.0, 50.0);
-    let blue = ring(c, 20.0, false);
-    let red = cursor_shape(c, 20.0, false, (0.9, 0.1, 0.1));
-    let fill = |sh: &rune::Shape| {
-        sh.ops
-            .iter()
-            .find_map(|op| match op {
-                rune::shape::Op::Fill { color, .. } => Some(*color),
-                _ => None,
-            })
-            .expect("no fill")
-    };
-    let blue = fill(&blue);
-    let red = fill(&red);
-    assert!(
-        blue.b > blue.r,
-        "a blue brush must leave a blue-leaning wash: {blue:?}"
-    );
-    assert!(
-        red.r > red.b,
-        "a red brush must leave a red-leaning wash: {red:?}"
-    );
-    assert_ne!(blue, red, "two brushes left the same neutral disc");
 }
 
 #[test]

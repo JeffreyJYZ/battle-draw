@@ -32,6 +32,10 @@ fn the_block_prints_the_reference_lines_it_can_measure() {
     assert!(lines[1].starts_with("units "), "{}", lines[1]);
     assert!(lines[1].contains("soldiers "), "{}", lines[1]);
     assert!(lines[2].starts_with("bullets 0  draw "), "{}", lines[2]);
+    // The old "three lines" comment was stale: the block prints five, as the bundle does
+    // (`c3:10481-10497`). Pin both trailing prefixes (2026-12-16).
+    assert!(lines[3].starts_with("shots "), "{}", lines[3]);
+    assert!(lines[4].starts_with("infected "), "{}", lines[4]);
 }
 
 #[test]

@@ -7,9 +7,10 @@
 //! the loop's frame and tick cost, the units with their per-brush tally, the bullets in flight,
 //! then two lines of `sim.stats` counters.
 //!
-//! This port prints the three lines it can measure. The counters behind the last two (shots,
-//! hits, charges landed, infections, turns, ignitions) are kept by the reference's own sim and
-//! nothing here records them, so the lines are left out rather than printed as a row of zeroes.
+//! This port prints all five lines: the fps/tick, unit and bullet/draw rows here, plus the shots/
+//! hits/charges and infected/turned/set-alight rows from the sim's own counters
+//! (`c3e6031.pretty.js:10481-10497`). The old "three lines" comment was stale (2026-12-16);
+//! `stats_tests.rs` pins the five lines and both trailing prefixes.
 
 use crate::data::BRUSHES;
 use crate::sim::battle::Battle;

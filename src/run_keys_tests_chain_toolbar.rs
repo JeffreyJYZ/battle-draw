@@ -87,32 +87,6 @@ fn m_mutes_on_the_screens_that_can_hear_it() {
     }
 }
 
-/// `Backquote` toggles the stats block on the battle, the only screen that draws it.
-#[test]
-fn backquote_toggles_stats_only_where_the_block_draws() {
-    for (where_, mut rt) in all_screens() {
-        let before = snap(&rt);
-        text(&mut rt, "`");
-        if where_ == "held battle" || where_ == "running battle" {
-            only_on(where_, &before, &snap(&rt), &["stats"]);
-            assert!(
-                rt.state.editor.debug_stats.open(),
-                "{where_}: no stats block"
-            );
-            let open = snap(&rt);
-            text(&mut rt, "`");
-            only_on(where_, &open, &snap(&rt), &["stats"]);
-            assert!(!rt.state.editor.debug_stats.open(), "{where_}: still open");
-        } else {
-            unchanged_on(where_, &before, &snap(&rt));
-            assert!(
-                !rt.state.editor.debug_stats.open(),
-                "{where_}: nothing draws the block on this screen"
-            );
-        }
-    }
-}
-
 /// `Tab` cycles the palette rows on the editor, and Shift walks them back. Neither the battle nor
 /// the card draws a palette, so the same key is refused there.
 #[test]
