@@ -44,7 +44,11 @@ fn the_hover_readout_tracks_a_real_pointer() {
         .expect("plot hover surface")
         .clone();
     let layout = chart::layout(&series, zone.rect[2], zone.rect[3]).expect("layout");
-    let x = zone.rect[0] + layout.x_at(sample.0);
+    // Re-recorded 2026-12-16 for the AI fix: the round now samples every 0.25 s
+    // and `hover_at` snaps to the last sample at or before the pointer's time,
+    // so an exact-sample pointer can land a fraction early and select the
+    // previous sample. Aim a hair past it; the readout still pins this sample.
+    let x = zone.rect[0] + layout.x_at(sample.0 + 0.01);
     let y = zone.rect[1] + layout.height * 0.5;
 
     // Step 2: pointer on a known sample -> readout equals that sample.

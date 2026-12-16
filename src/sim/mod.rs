@@ -10,6 +10,7 @@ pub mod blast_ring;
 pub mod blasts;
 pub mod charge;
 pub mod clock;
+pub mod cohort_intel;
 pub mod colony;
 pub mod colony_carry;
 pub mod colony_consts;

@@ -123,6 +123,10 @@ pub struct Unit {
     /// `reactTime[i]` on a fresh sighting): seconds left before the unit acts on
     /// a target it has only just noticed.
     pub react: f32,
+    /// Extracted `reactTime[i]` (`c3e6031.pretty.js:6935`): the per-unit reaction
+    /// delay, stamped at spawn as `reactionTime * rng.range(0.4, 2)`. `react` is
+    /// armed from this field, not from the bare def value.
+    pub react_time: f32,
     /// Extracted `burn[i] > 0` gate: a burning body's plague is suppressed
     /// (`c3e6031.pretty.js:12495`).
     pub burning: f32,

@@ -25,12 +25,29 @@ pub use super::morale::FLEE_HP_RATIO;
 /// Reconstructed: how long Alert is held before committing to Advance.
 pub const ALERT_HOLD: f32 = 0.4;
 
+/// Extracted `P(t, i, 6)` (`c3e6031.pretty.js:22740-22742`): a Boar that snaps
+/// to Alert from a heard shot sets its whole cohort's alarm to 6 seconds,
+/// which widens every member's sight (`n.alert[g] > 0`, `:6055`).
+pub const BOAR_COHORT_ALERT: f32 = 6.0;
+
 /// Reconstructed: Charge hold after a strike. The extract shows
 /// `u.timer[i] = t.time + 0.95` next to `subState = 2`, so 0.95 is taken.
 pub const CHARGE_HOLD: f32 = 0.95;
 
-/// Reconstructed: disengage hysteresis multiplier over engage range.
+/// Port-only: the factor a target re-acquisition uses while Engaging to keep a
+/// target it already holds. Not the weapon-range hysteresis below.
 pub const DISENGAGE: f32 = 1.5;
+
+/// Extracted `H(t,i,e,n)` (`c3e6031.pretty.js:12958-12962`): while Engaging the
+/// exit threshold is `1.1 * range + 6`, not `1.5 * radii-inflated reach`.
+pub const DISENGAGE_SCALE: f32 = 1.1;
+pub const DISENGAGE_BONUS: f32 = 6.0;
+
+/// The centre distance past which an Engaging unit leaves the state. Soldier:
+/// `1.1 * 230 + 6 = 259` (the old `1.5 * 247.26 = 370.89`).
+pub fn disengage_range(engage: f32) -> f32 {
+    DISENGAGE_SCALE * engage + DISENGAGE_BONUS
+}
 
 // ===== Ant sub-states, from the extracted ant brain (`module527.txt:65-71`) =====
 /// `O.Home` — the default: wander near the hill / engage.
@@ -107,7 +124,7 @@ pub fn decide(current: u8, ctx: &Ctx, now: f32, timer: f32) -> u8 {
             }
         }
         ENGAGE => {
-            if dist > ctx.engage_range * DISENGAGE {
+            if dist > disengage_range(ctx.engage_range) {
                 ADVANCE
             } else {
                 ENGAGE

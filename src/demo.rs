@@ -1026,7 +1026,11 @@ pub fn scene_risen_beasts(s: &mut AppState) {
     s.start_battle();
     s.start_round();
     if let Some(b) = s.battle.as_mut() {
-        for _ in 0..30 * 60 {
+        // Re-timed 2026-12-16 for the AI sight/reach fix: the shorter weapon
+        // reach and the `F()` stop gate changed the exchange, so no Boar corpse
+        // was raised by the old 30 s cut. 60 s keeps the same real team round
+        // and the documented keep-its-body raise on screen.
+        for _ in 0..60 * 60 {
             if b.done {
                 break;
             }

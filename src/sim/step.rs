@@ -8,7 +8,14 @@ use super::world::{Unit, UnitKind, World};
 use crate::sim::fmath::Det;
 use crate::types::Vec2;
 
-/// Attack range plus body radius: the reach at which Engage is entered.
+/// Centre-to-centre reach at which Engage is entered.
+///
+/// A ranged brain compares centre distance against `range` alone
+/// (`c3e6031.pretty.js:12958-12962`, applied `:12893`): Soldier 230, Archer 340,
+/// Sniper 450. Adding both radii here made Soldier 247.26 and Sniper 467.26.
+/// A melee brain has no `range`; it gates on the two radii plus its own constant
+/// (Ape `+7`, Roman `+10`, Zombie `+3`, Boar `+4`, `:17635`, `:15768`, `:15307`,
+/// `:22688`), not a flat 30 before the radii.
 pub fn engage_range(u: &Unit) -> f32 {
     let def = &UNIT_DEFS[u.def];
     // A Giant carrying a tree measures its melee at `0.8 * (22 + 10)` rather
@@ -18,7 +25,10 @@ pub fn engage_range(u: &Unit) -> f32 {
     } else {
         0.0
     };
-    def.attack_range.unwrap_or(30.0) + u.radius + def.radius + club
+    match def.attack_range {
+        Some(range) => range + club,
+        None => u.radius + def.radius + def.melee_reach_extra + club,
+    }
 }
 
 pub fn step(w: &mut World, i: usize, target: Option<usize>, goal: Option<Vec2>, dt: f32) {
@@ -150,7 +160,27 @@ pub fn step(w: &mut World, i: usize, target: Option<usize>, goal: Option<Vec2>, 
         w.units[i].bravery,
         &mut w.rng,
     );
+    // The Boar's alarm is cohort-wide (`P(t, i, 6)`, `c3e6031.pretty.js:22742`),
+    // so an Idle member of its group sees at alertSightRange too (`:6055`).
+    if next == state::ALERT && alert_timer.is_some() {
+        let cohort = w.units[i].cohort;
+        if cohort >= 0
+            && let Some(c) = w.cohorts.get_mut(cohort as usize)
+        {
+            c.alert = c.alert.max(state::BOAR_COHORT_ALERT);
+        }
+    }
 
+    // The brain's reaction pause (`c3e6031.pretty.js:6178-6184`) sits before
+    // `o.brain()` and so skips the brain's state write as well as movement and
+    // attack. Running it after `decide_full` left the state label changing while
+    // the unit stood still. A unit already fleeing (or breaking this tick)
+    // ignores it: its rout belongs to morale, not the brain.
+    let reacting = super::ai::tick_reaction(w, i, target, dt);
+    if reacting && next != state::FLEE && w.units[i].state != state::FLEE {
+        super::step_move::integrate(w, i, dt);
+        return;
+    }
     if next != cur {
         w.units[i].state = next;
         w.units[i].state_time = 0.0;
@@ -160,14 +190,6 @@ pub fn step(w: &mut World, i: usize, target: Option<usize>, goal: Option<Vec2>, 
         };
     }
     super::ai::face_enemy(w, i, target);
-    // The brain's reaction pause (`c3e6031.pretty.js:6175-6177`): a unit that
-    // has only just noticed a target stands where it is for `reactionTime` and
-    // does not close or swing. A unit already fleeing ignores it, because its
-    // rout is the morale system's decision and not something to reconsider.
-    if w.units[i].state != state::FLEE && super::ai::tick_reaction(w, i, target, dt) {
-        super::step_move::integrate(w, i, dt);
-        return;
-    }
     // Extracted ant brain (`module527.txt:183-198`): a colony-owned ant that
     // finds a foe close to it — or close to its hill — drops what it was doing
     // and defends. That is the only way out of `Foraging`/`Returning` by threat.

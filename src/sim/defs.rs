@@ -113,6 +113,12 @@ pub struct UnitDef {
     /// never closes inside it (`c3e6031:51`).
     #[serde(default)]
     pub min_distance: f32,
+    /// The constant a melee brain adds to the two radii when it gates Engage
+    /// (`radius_i + radius_e + constant`, e.g. Ape `+7`, Roman `+10`, Zombie `+3`,
+    /// Boar `+4`; `c3e6031.pretty.js:17635`, `:15768`, `:15307`, `:22688`).
+    /// Ranged defs leave this at 0 because their brain uses `range` instead.
+    #[serde(default)]
+    pub melee_reach_extra: f32,
     /// Extracted `drilled`: a drilled unit keeps its formation slot exactly and
     /// does not weave while advancing (`c3e6031:52`, `12375`).
     #[serde(default)]

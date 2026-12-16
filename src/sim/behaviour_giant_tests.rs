@@ -74,7 +74,10 @@ fn an_uprooted_tree_turns_the_giant_into_a_club_swinger() {
     // A second Giant stands where only the club's extra 10 px reaches, and is
     // heavy enough that the hurl branch cannot take it.
     let other = defs::UNIT_DEFS[defs::index_of("Giant")].radius;
-    let gap = b.world.units[0].radius + other + SWING_REACH + 5.0;
+    // Re-recorded 2026-12-16 for the AI reach fix: the old +5 sat outside the
+    // new `1.1*reach+6` disengage (63.2). +2 keeps the victim beyond the bare
+    // swing's 60 px yet inside the club's 70 px, so this still tests club-only reach.
+    let gap = b.world.units[0].radius + other + SWING_REACH + 2.0;
     let at = Vec2 {
         x: b.world.units[0].pos.x + gap,
         y: b.world.units[0].pos.y,

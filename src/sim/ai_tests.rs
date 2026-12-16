@@ -118,15 +118,30 @@ fn the_reaction_pause_arms_once_and_then_expires() {
 }
 
 #[test]
-fn a_standoff_unit_backs_out_of_its_min_distance() {
+fn only_a_holds_ground_unit_gets_a_min_distance_backoff() {
     let mut w = World::new(600.0, 600.0, 1);
-    let s = unit(&mut w, "Soldier", 0, 100.0, 100.0);
+    // The bundle's `z()` is the Sniper's alone (`c3e6031:20460`, `:12992-12994`).
+    let s = unit(&mut w, "Sniper", 0, 100.0, 100.0);
     let t = unit(&mut w, "Soldier", 1, 130.0, 100.0);
-    // Inside the 120 px hold: the goal points away from the target.
     let want = Vec2 { x: 100.0, y: 0.0 };
+    // Centre distance 30 px, inside the Sniper's 250 px hold: step away.
     let got = standoff_goal(&w, s, t, want);
     assert!(got.x < 0.0, "should back off, got {got:?}");
-    // Outside it: the goal is untouched.
+    // At 300 px a Soldier's goal is unchanged: it holds inside `range` and
+    // fires, it does not back out of a 247 px radii-inflated threshold.
+    let soldier = unit(&mut w, "Soldier", 0, 500.0, 500.0);
+    let foe = unit(&mut w, "Soldier", 1, 800.0, 500.0);
+    let got = standoff_goal(&w, soldier, foe, want);
+    assert!((got.x - want.x).abs() < 1e-6 && (got.y - want.y).abs() < 1e-6);
+    // Inside 230 px `F()` writes no goal (`:12964-12967`): the unit stops and
+    // fires, it does not walk into contact where a muzzle shot overshoots.
+    w.units[foe].pos = Vec2 { x: 600.0, y: 500.0 };
+    let got = standoff_goal(&w, soldier, foe, want);
+    assert!(
+        got.x.abs() < 1e-6 && got.y.abs() < 1e-6,
+        "F() stop: {got:?}"
+    );
+    // Outside the Sniper's hold the goal is likewise untouched.
     w.units[t].pos = Vec2 { x: 400.0, y: 100.0 };
     let got = standoff_goal(&w, s, t, want);
     assert!((got.x - want.x).abs() < 1e-6 && (got.y - want.y).abs() < 1e-6);

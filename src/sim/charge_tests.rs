@@ -20,6 +20,7 @@ fn a_drilled_cohort_charges_once_at_its_own_size() {
         size: 3,
         faction: 0,
         charging: false,
+        ..Cohort::default()
     });
     for u in &mut w.units {
         u.cohort = 0;

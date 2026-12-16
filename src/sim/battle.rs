@@ -5,9 +5,11 @@
 //! enemy so two separated teams meet without the renderer repositioning them.
 
 use super::colony::{self, Colony};
+use super::defs::UNIT_DEFS;
 use super::specials_apply;
 use super::step;
 use super::world::World;
+use crate::types::Vec2;
 
 pub enum Mode {
     Normal,
@@ -57,6 +59,11 @@ impl Battle {
         w.tick += 1;
         w.time += dt;
         w.rebuild_grid();
+        // Extracted cohort passes before perception: the Boar alarm decays
+        // (`c3e6031.pretty.js:2918-2919`) and the Hunt scan refreshes each
+        // cohort's enemy-centroid intel (`:5844-5868`).
+        w.decay_cohort_alerts(dt);
+        super::cohort_intel::pass(w);
         // Extracted field decay (`c3e6031.pretty.js:6844`, `this.fields.decay(w.a)`):
         // every fear layer halves per 4 s of simulated time.
         w.records.fear.decay(dt);
@@ -97,7 +104,22 @@ impl Battle {
             if !w.units[i].alive {
                 continue;
             }
-            let g = goal[(w.units[i].team as usize) % 2];
+            // A cohort with Hunt intel uses the found enemy centroid instead of
+            // the team centroid: the bundle's `intelX/Y` feed the brain's
+            // navigation when no local target is visible (`:5864-5866`).
+            let cohort = w.units[i].cohort;
+            let g = if cohort >= 0
+                && UNIT_DEFS[w.units[i].def].hunt_range > 0.0
+                && w.cohorts.get(cohort as usize).is_some_and(|c| c.has_intel)
+            {
+                let c = &w.cohorts[cohort as usize];
+                Some(Vec2 {
+                    x: c.intel_x,
+                    y: c.intel_y,
+                })
+            } else {
+                goal[(w.units[i].team as usize) % 2]
+            };
             super::slime::tick(w, i, targets[i]);
             step::step(w, i, targets[i], g, dt);
         }
