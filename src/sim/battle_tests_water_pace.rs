@@ -78,7 +78,12 @@ fn barrel_dies_when_stepped_on() {
         9.0,
     ));
     let before = w.units[0].hp;
-    terrain_hazards::apply(&mut w);
+    // Re-recorded 2026-12-16 for the fixed-3.5 s Barrel fuse slice: the first
+    // pass arms on touch, then 211 more passes run the fuse out. Nothing was
+    // relaxed; the barrel must still be consumed and still do blast damage.
+    for _ in 0..212 {
+        terrain_hazards::apply(&mut w);
+    }
     assert!(
         !w.terrains.iter().any(|t| t.kind == TerrainKind::Barrel),
         "barrel not consumed"

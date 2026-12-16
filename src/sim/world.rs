@@ -22,6 +22,9 @@ pub struct World {
     /// mine terrain's centre so removing one terrain never shifts another mine's
     /// state. An absent entry is the bundle's unarmed `fuse < 0`.
     pub mine_fuses: Vec<(Vec2, f32)>,
+    /// Per-barrel fuses (`S()`, `c3:18255-18263`, fixed `time + 3.5`), keyed by
+    /// centre like `mine_fuses`; touch, shot and 70 px chain arm through here.
+    pub barrel_fuses: Vec<(Vec2, f32)>,
     /// The union water field over every water footprint, and the ice sheet's
     /// per-cell hp over the same lattice. Both are rebuilt from `terrains` by
     /// [`World::rebuild_water`], never edited in place.
@@ -93,6 +96,7 @@ impl World {
             units: Vec::new(),
             terrains: Vec::new(),
             mine_fuses: Vec::new(),
+            barrel_fuses: Vec::new(),
             water: WaterField::default(),
             ice: IceField::default(),
             projectiles: Vec::new(),

@@ -1,11 +1,17 @@
 //! A shot can set off a barrel: the reference treats a Barrel as a prop unit
 //! (`c3e6031.pretty.js:18098-18145`), so a projectile that reaches one runs its
 //! `onDeath` blast. The port keeps barrels as terrain, so `projectile_step`
-//! detonates the barrel it crosses, with the same radius, damage and 0.2 falloff.
+//! arms the barrel it crosses, with the same radius, damage and 0.2 falloff.
+//!
+//! Re-recorded 2026-12-16 for the fixed-3.5 s Barrel fuse slice
+//! (`docs/reports/2026-12-16-row58-residuals-feasibility.md` §1): the shot arms
+//! the fuse on impact and the blast lands 210 tick steps later, not on impact.
+//! Nothing was relaxed: radius, damage and falloff assertions are unchanged.
 //!
 //! A mine is a painted terrain prop in the bundle (no `onDeath` unit), so a
 //! projectile does not set one off; mines stay contact-only.
 
+use crate::sim::blasts::apply_barrels;
 use crate::sim::defs::index_of;
 use crate::sim::projectile::Projectile;
 use crate::sim::projectile_step::projectile_hits;
@@ -78,6 +84,11 @@ fn a_shot_that_reaches_a_barrel_detonates_it() {
     w.projectiles
         .push(shot(Vec2 { x: 200.0, y: 300.0 }, Vec2 { x: 600.0, y: 0.0 }));
     projectile_hits(&mut w, 0.3); // reaches x ~380, crosses the barrel at 300
+    // 2026-12-16 fuse re-record: the shot arms a fixed 3.5 s fuse; 211 barrel
+    // passes run it out before the blast. Radius/damage/falloff are unchanged.
+    for _ in 0..211 {
+        apply_barrels(&mut w);
+    }
 
     assert!(
         !w.terrains.iter().any(|t| t.kind == TerrainKind::Barrel),
@@ -107,10 +118,13 @@ fn a_second_shot_finds_the_barrel_gone() {
     w.units[body].hp = 1e6;
     w.units[body].max_hp = 1e6;
 
-    // First shot detonates the barrel.
+    // First shot arms the barrel; the fixed 3.5 s fuse runs out after 211 passes.
     w.projectiles
         .push(shot(Vec2 { x: 200.0, y: 300.0 }, Vec2 { x: 600.0, y: 0.0 }));
     projectile_hits(&mut w, 0.3);
+    for _ in 0..211 {
+        apply_barrels(&mut w);
+    }
     assert!(!w.terrains.iter().any(|t| t.kind == TerrainKind::Barrel));
 
     let hp_after_first = w.units[body].hp;
