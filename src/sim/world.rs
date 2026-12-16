@@ -224,6 +224,16 @@ impl World {
             .filter(|u| u.alive && u.team == team && !u.is_prop())
             .count() as u32
     }
+
+    /// Every unit the side has ever fielded (`total[side]`, `c3:9888-9909`):
+    /// dead bodies stay in `units`, so this includes split children, raised
+    /// corpses and colony births. It is the outcome band's denominator.
+    pub fn fielded_of(&self, team: u8) -> u32 {
+        self.units
+            .iter()
+            .filter(|u| u.team == team && !u.is_prop())
+            .count() as u32
+    }
 }
 
 #[cfg(test)]

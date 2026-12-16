@@ -5,11 +5,9 @@
 //! explosive half lives in [`super::specials_blast`] and the split/peel half in
 //! [`super::specials_split`], re-exported here so callers keep their paths.
 
-use super::defs::index_of;
+use super::defs::{UNIT_DEFS, index_of};
 use super::dust::DustKind;
-use super::specials::{
-    BOAR_HEAL_BELOW, BOAR_HEAL_PUFF_SIZE, BOAR_HEAL_PUFF_TICKS, BOAR_HEAL_RATE, ZOMBIE_INFECT,
-};
+use super::specials::{BOAR_HEAL_BELOW, BOAR_HEAL_PUFF_SIZE, BOAR_HEAL_PUFF_TICKS, BOAR_HEAL_RATE};
 use super::world::{World, mk_unit};
 
 pub use super::specials_blast::{barrel_death, blast, grenadier_death_drop};
@@ -19,19 +17,36 @@ fn unit_name(w: &World, i: usize) -> String {
     super::defs::UNIT_DEFS[w.units[i].def].name.clone()
 }
 
-/// Zombie bite: infect on a hit (extracted `c3e6031:15320`).
+/// Zombie bite: infect on a hit (extracted `c3e6031:11041-11056`, called from
+/// `:15320` with `0.8 * c`, where `c` is the bite's shield/water multiplier).
 ///
 /// `infection = 1/0` because a zombifying unit sets `turnsWhenKilled`
-/// (`11049`), so the timer never reaches zero on its own.
-pub fn infect(w: &mut World, target: usize, attacker: usize) {
-    if !w.units[target].alive || w.units[target].infection > 0.0 {
+/// (`11049`), so the timer never reaches zero on its own. The per-kind risen
+/// type (`infectType`, `:11052`) stays row 22's accepted divergence: this port
+/// raises every corpse as one Zombie def.
+pub fn infect(w: &mut World, target: usize, attacker: usize, chance: f32) {
+    let (alive, infectable, undead, infected) = {
+        let u = &w.units[target];
+        (
+            u.alive,
+            UNIT_DEFS[u.def].infectable,
+            u.undead || u.skeleton,
+            u.infection > 0.0,
+        )
+    };
+    if !alive || infected || !infectable || undead {
         return;
     }
-    if w.rng.next_f32() >= ZOMBIE_INFECT {
+    // Bundle `skeleton[n] === 1` gate (`c3:11047`): a raised body has no bite.
+    if w.units[attacker].skeleton {
+        return;
+    }
+    if w.rng.next_f32() >= chance {
         return;
     }
     w.units[target].infection = f32::INFINITY;
     w.units[target].infect_team = w.units[attacker].team;
+    w.stats.infections += 1;
 }
 
 /// Raise an infected corpse as a Zombie on the infecting team, then clear it

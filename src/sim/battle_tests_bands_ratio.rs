@@ -80,10 +80,45 @@ fn the_survivor_ratio_drives_the_band() {
         Band::Victory
     };
     assert_eq!(b.band(), want, "one of {start} surviving gives ratio {got}");
-    // And a lone survivor of a bigger army is genuinely pyrrhic.
-    b.start_counts[0] = 40;
+    // And a lone survivor of a bigger army is genuinely pyrrhic. Re-recorded
+    // 2026-12-16 (Grenadier/Zombie/Slime/band fix): the denominator is every
+    // unit the side ever fielded, so grow the field with dead late bodies rather
+    // than rewriting the setup snapshot. Nothing relaxed.
+    let soldier = super::defs::index_of("Soldier");
+    for _ in 0..40 {
+        let mut u = super::world::mk_unit(b.world.units.len() as u32, 0, soldier, Vec2::default());
+        u.alive = false;
+        u.hp = 0.0;
+        b.world.units.push(u);
+    }
     assert!(b.survivor_ratio() < 0.15);
     assert_eq!(b.band(), Band::Pyrrhic);
+}
+
+/// The bundle's `total[side]` counts every unit ever fielded (`c3:9888-9894`),
+/// so a mid-round split or raise cannot push the ratio above 1. Recorded
+/// 2026-12-16 with the band fix; it fails on the old setup-snapshot denominator.
+#[test]
+fn survivor_ratio_counts_late_births_in_the_denominator() {
+    let d = army(super::defs::index_of("Soldier") as u32);
+    let mut b = battle::Battle::new_normal(&d, &d, 11);
+    b.started = true;
+    b.fielded = [true, true];
+    let late = super::world::mk_unit(
+        b.world.units.len() as u32,
+        0,
+        super::defs::index_of("Slime"),
+        Vec2 { x: 100.0, y: 100.0 },
+    );
+    b.world.units.push(late);
+    b.done = true;
+    b.winner = Some(0);
+    let alive = b.world.alive_of(0) as f32;
+    let born = b.world.units.iter().filter(|u| u.team == 0).count() as f32;
+    assert!(
+        (b.survivor_ratio() - alive / born).abs() < 1e-6,
+        "ratio used the setup snapshot instead of all fielded units"
+    );
 }
 
 #[test]

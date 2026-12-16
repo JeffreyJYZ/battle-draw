@@ -146,6 +146,12 @@ pub struct Unit {
     /// Extracted body-stance ramps: `prone`, `perch`/`climb` and the attack pose.
     /// [`super::stance`] owns the rules; the pose mapping and the shader read it.
     pub stance: super::stance::Stance,
+    /// Extracted `dodgeX/dodgeY/dodgeDelay/dodgeTime` (`c3:11222-11225`): the
+    /// grenade warning's escape direction and the delay before the run starts.
+    pub dodge_x: f32,
+    pub dodge_y: f32,
+    pub dodge_delay: f32,
+    pub dodge_time: f32,
     /// Extracted ghost bookkeeping (`c3e6031.pretty.js:4419-4428`): whether this
     /// corpse has been eaten, and which colony claimed it (`ghosts.colony[s]`,
     /// `:6729`). Only a dead unit reads as a claimable body.

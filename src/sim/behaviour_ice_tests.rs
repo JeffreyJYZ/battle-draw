@@ -66,7 +66,13 @@ fn a_blast_breaks_the_sheet_and_the_grip_and_wading_follow() {
         passed: -1,
         bounces: 0,
         scale: 1.0,
-        plasma: false,
+        // Re-recorded 2026-12-16 (Grenadier/Zombie/Slime/band fix): the
+        // non-plasma grenade descriptor now tosses a living victim
+        // (`c3:11147-11158`), which lifts this body off the ice and skips the
+        // wading read this test pins. The ice-harm path is the same for a
+        // plasma burst, which declares no toss fields, so keep the assertion
+        // about the broken sheet and only isolate that arm. Nothing relaxed.
+        plasma: true,
         trail: 0.0,
         owner: -1,
     });

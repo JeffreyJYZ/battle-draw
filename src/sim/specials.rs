@@ -80,6 +80,20 @@ pub const GRENADE_NOISE_RADIUS: f32 = 380.0;
 pub const GRENADE_FUSE: f32 = 0.9;
 pub const GRENADE_FUSE_JITTER: f32 = 0.15;
 pub const GRENADE_DROP_CHANCE: f32 = 0.25;
+/// The death gate (`c3:5094`): a Grenadier drops only with a loaded magazine and
+/// no live attack pose, on top of the 25 percent roll.
+pub const GRENADE_DROP_ATTACK_MAX: f32 = 0.5;
+/// Extracted damage jitter (`c3:5107`): `Ee.damage + 12*rng.signed()`.
+pub const GRENADE_DAMAGE_JITTER: f32 = 12.0;
+/// Extracted Grenadier blast toss fields (`Ee`, `c3:4888-4891`, applier `:11147-11163`).
+pub const GRENADE_TOSS_UP: f32 = 480.0;
+pub const GRENADE_TOSS_SPEED: f32 = 190.0;
+pub const GRENADE_TOSS_FROM: f32 = 0.35;
+pub const GRENADE_HAT_CHANCE: f32 = 0.6;
+/// The dodge warning's extra reaction window (`c3:11225`): `fuse - reactTime + 0.25`.
+pub const DODGE_WARNING_EXTRA: f32 = 0.25;
+/// Extracted Slime split impulse `T` (`c3:18701`, applied `:19015-19016`).
+pub const SLIME_SPLIT_IMPULSE: f32 = 130.0;
 
 pub fn special_for(name: &str) -> Special {
     match name {
@@ -133,5 +147,18 @@ mod tests {
         assert_eq!(CAVALRY_TOSS_UP, 470.0);
         assert_eq!(BOAR_TOSS_SPEED, 170.0);
         assert_eq!(CAVALRY_TOSS_SPEED, 190.0);
+    }
+
+    /// The Grenadier blast's toss block and damage jitter are the values the
+    /// 2026-12-16 specials fix reads (`c3:4881-4892`, `:5107`, `:11225`).
+    #[test]
+    fn grenade_toss_and_jitter_match_the_extracted_block() {
+        assert_eq!(GRENADE_DAMAGE_JITTER, 12.0);
+        assert_eq!(GRENADE_TOSS_UP, 480.0);
+        assert_eq!(GRENADE_TOSS_SPEED, 190.0);
+        assert_eq!(GRENADE_TOSS_FROM, 0.35);
+        assert_eq!(GRENADE_HAT_CHANCE, 0.6);
+        assert_eq!(DODGE_WARNING_EXTRA, 0.25);
+        assert_eq!(SLIME_SPLIT_IMPULSE, 130.0);
     }
 }

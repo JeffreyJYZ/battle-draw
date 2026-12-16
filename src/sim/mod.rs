@@ -27,6 +27,7 @@ pub mod combat;
 pub mod corpse;
 pub mod damage;
 pub mod defs;
+mod defs_flags;
 pub mod defs_table;
 mod density_table;
 pub mod dragon;
@@ -119,6 +120,18 @@ mod determinism_tests;
 #[cfg(test)]
 #[path = "robustness_tests.rs"]
 mod robustness_tests;
+#[cfg(test)]
+#[path = "specials_blast_fix_tests.rs"]
+mod specials_blast_fix_tests;
+#[cfg(test)]
+#[path = "specials_fixes_tests.rs"]
+mod specials_fixes_tests;
+#[cfg(test)]
+#[path = "specials_infect_fix_tests.rs"]
+mod specials_infect_fix_tests;
+#[cfg(test)]
+#[path = "specials_split_fix_tests.rs"]
+mod specials_split_fix_tests;
 #[cfg(test)]
 #[path = "stats_lines_tests.rs"]
 mod stats_lines_tests;

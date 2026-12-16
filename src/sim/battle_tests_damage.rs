@@ -125,6 +125,10 @@ fn alligator_blast_loss(airborne: bool, climbing: bool) -> f32 {
         push: 0.0,
         stun: 0.0,
         noise_radius: 0.0,
+        toss_up: 0.0,
+        toss_speed: 0.0,
+        toss_from: 0.0,
+        hat_chance: 0.0,
         plasma: false,
         owner: -1,
     };

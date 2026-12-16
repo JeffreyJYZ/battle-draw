@@ -15,7 +15,7 @@ fn zombie_bite_infects_and_raises() {
     w.units.push(mk_unit(0, 0, z, Vec2 { x: 100.0, y: 100.0 }));
     w.units.push(mk_unit(1, 1, s, Vec2 { x: 112.0, y: 100.0 }));
     for _ in 0..64 {
-        infect(&mut w, 1, 0);
+        infect(&mut w, 1, 0, super::super::specials::ZOMBIE_INFECT);
         if w.units[1].infection > 0.0 {
             break;
         }
