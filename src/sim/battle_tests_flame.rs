@@ -54,7 +54,10 @@ fn a_dragon_breath_is_size_three() {
 fn a_boar_trample_is_a_speed_fraction() {
     let mut b = battle();
     add(&mut b, 0, "Boar", 300.0, 300.0);
-    add(&mut b, 1, "Giant", 350.0, 300.0);
+    // Re-recorded 2026-12-16 for the AI reach fix: the old 50 px start sat
+    // outside the Boar's new 30.88 px Engage reach, so no trample fired. 30 px
+    // keeps the test's intent (a trample at a close melee range).
+    add(&mut b, 1, "Giant", 330.0, 300.0);
     let cursor = b.world.sounds.written();
     for _ in 0..600 {
         b.tick_force(1.0 / 60.0);

@@ -62,6 +62,15 @@ pub struct Cohort {
     /// Extracted `groups.charging[g]` (`c3e6031.pretty.js:2829`, `:5622`): the
     /// drilled cohort has already emitted its one `Charge` for this approach.
     pub charging: bool,
+    /// Extracted `groups.alert[g]` (`c3e6031.pretty.js:6055`, `:22742`): the
+    /// Boar's shot alarm widens the whole cohort's sight for a few seconds.
+    pub alert: f32,
+    /// Extracted `groups.hasIntel[g]` (`c3e6031.pretty.js:5845-5868`): the cohort
+    /// hunt pass found an enemy cohort inside its `huntRange`.
+    pub has_intel: bool,
+    /// Extracted `groups.intelX[Y][g]` (`:5864-5866`): that cohort's centroid.
+    pub intel_x: f32,
+    pub intel_y: f32,
 }
 impl Cohort {
     /// Extracted `casualtyRatio(g)` (`c3e6031:2867`): `1 - size/joined`.
@@ -169,6 +178,17 @@ impl World {
             });
             if !in_contact {
                 self.cohorts[g].charging = false;
+            }
+        }
+    }
+
+    /// Extracted `groups.update` alert decay (`c3e6031.pretty.js:2918-2919`):
+    /// `alert[g]` bleeds to zero at one second per second. Decayed once per tick
+    /// from the sim clock, before the perception pass reads it for sight.
+    pub fn decay_cohort_alerts(&mut self, dt: f32) {
+        for c in &mut self.cohorts {
+            if c.alert > 0.0 {
+                c.alert = (c.alert - dt).max(0.0);
             }
         }
     }

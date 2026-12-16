@@ -56,6 +56,20 @@ pub fn hopper_for(name: &str) -> bool {
     name == "Slime"
 }
 
+/// Melee brain reach constant added to the two radii (`c3e6031.pretty.js:17635`
+/// Ape `+7`, `:15768` Roman `+10`, `:15307` Zombie `+3`, `:22688` Boar `+4`).
+/// The other melee blocks carry `radius+6` in their `rangeType`; those four are
+/// the ones the audit names from the brain itself, so they win over the label.
+pub fn melee_reach_extra_for(name: &str) -> f32 {
+    match name {
+        "Ape" => 7.0,
+        "Roman" => 10.0,
+        "Zombie" => 3.0,
+        "Boar" => 4.0,
+        _ => 6.0,
+    }
+}
+
 pub use super::raise_defs::{has_risen_type, keeps_body_on_raise};
 
 #[cfg(test)]
@@ -101,6 +115,12 @@ pub static UNIT_DEFS: LazyLock<Vec<UnitDef>> = LazyLock::new(|| {
         d.strength = d.mass.or(Some(1.0));
         d.flammability = flammability_for(&d.name);
         d.burn_time = burn_time_for(&d.name);
+        // Ranged defs keep 0: their brain gates on `range`, not radii.
+        d.melee_reach_extra = if d.attack_range.is_none() {
+            melee_reach_extra_for(&d.name)
+        } else {
+            0.0
+        };
         if d.name == "Ant" {
             d.hit_shock = Some(0.25);
         }

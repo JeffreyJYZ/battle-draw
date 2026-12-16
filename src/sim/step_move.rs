@@ -26,8 +26,8 @@ pub(super) fn move_by_state(
     let st = w.units[i].state;
     // A goal produced by the state, before flock and standoff are layered on.
     let seek = |w: &mut World, want: Vec2, dt: f32| {
-        // Standoff first: a ranged unit holds `minDistance` instead of walking
-        // into contact (`minDistance` is per unit, e.g. 120 for a Soldier).
+        // Standoff first: `z()` backoff for holds-ground, `F()` no-goal inside
+        // `range` for other ranged defs (`c3:12976-12995`, `:12964-12967`).
         let hold = match target {
             Some(t) => super::ai::standoff_goal(w, i, t, want),
             None => want,

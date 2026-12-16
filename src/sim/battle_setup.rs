@@ -35,6 +35,12 @@ impl Battle {
         // order between the two sides.
         for i in 0..w.units.len() {
             w.units[i].bravery = super::morale::bravery(&mut w.rng);
+            // Extracted `u.reactTime[i] = l.reactionTime * h.range(0.4, 2)`
+            // (`c3e6031.pretty.js:6935`): one jittered delay per unit at spawn,
+            // drawn after its bravery in the same deterministic order. A Soldier
+            // opens anywhere in 0.14-0.70 s instead of a fixed 0.35.
+            let base = super::defs::UNIT_DEFS[w.units[i].def].reaction_time;
+            w.units[i].react_time = base * w.rng.range(0.4, 2.0);
         }
         // The water and ice fields are the union of that paint: build them once
         // it has landed, before any tick reads them.

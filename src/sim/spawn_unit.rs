@@ -66,6 +66,7 @@ pub fn push_unit(
         plague_free: false,
         cough_at: 0.0,
         react: 0.0,
+        react_time: def.reaction_time,
         burning: 0.0,
         react_target: None,
         next_think: 0,

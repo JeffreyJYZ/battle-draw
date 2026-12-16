@@ -30,12 +30,27 @@ use crate::types::Vec2;
 
 pub use super::flock::{DEFAULT_SPREAD, SEPARATION_CAP, steer};
 
-/// The sight radius this unit uses right now: the wide one once its cohort is
-/// already alerted, the narrow one otherwise (`c3e6031.pretty.js:6044`).
+/// Extracted `B.d` (`c3e6031.pretty.js:11271`): a fully perched body sees 1.2x.
+const CLIMB_SIGHT: f32 = 1.2;
+
+/// The sight radius this unit uses right now: the wide one whenever `state != Idle`
+/// or its cohort alarm is live, the narrow one otherwise (`c3e6031.pretty.js:6055`).
+/// `Advance` is not `Idle`, so it takes the alert radius too, and full climb
+/// multiplies the result (`R = ... * (climb ? B.d : 1)`, `:6059`).
 pub fn sight_for(w: &World, i: usize) -> f32 {
     let d = &UNIT_DEFS[w.units[i].def];
-    let alert = w.units[i].state != super::state::IDLE && w.units[i].state != super::state::ADVANCE;
-    d.sight(alert)
+    let cohort = w.units[i].cohort;
+    let alert = w.units[i].state != super::state::IDLE
+        || (cohort >= 0
+            && w.cohorts
+                .get(cohort as usize)
+                .is_some_and(|c| c.alert > 0.0));
+    let base = d.sight(alert);
+    if w.units[i].stance.climb >= 1.0 {
+        base * CLIMB_SIGHT
+    } else {
+        base
+    }
 }
 
 /// How far this unit is willing to chase: its sight radius, extended by the
@@ -50,15 +65,11 @@ pub fn hunt_radius(w: &World, i: usize) -> f32 {
     }
 }
 
-/// The range at which this unit wants to stop closing: its attack reach, or its
-/// declared `minDistance` when that is further out.
+/// The range at which a holds-ground unit wants to stop closing. The bundle
+/// measures `minDistance` centre to centre (`c3e6031.pretty.js:12889-12894`,
+/// `:12992-12994`), so no radii are added and the weapon reach does not widen it.
 pub fn standoff_range(w: &World, i: usize) -> f32 {
-    let d = &UNIT_DEFS[w.units[i].def];
-    let reach = super::step::engage_range(&w.units[i]);
-    // `minDistance` is measured between bodies in the bundle (it is compared
-    // against the edge-to-edge gap), so the two radii are added back on.
-    let standoff = d.min_distance + w.units[i].radius + d.radius;
-    reach.max(standoff)
+    UNIT_DEFS[w.units[i].def].min_distance
 }
 
 /// Extracted reaction bookkeeping (`c3e6031.pretty.js:6155-6177`): a target that
@@ -70,7 +81,9 @@ pub fn tick_reaction(w: &mut World, i: usize, target: Option<usize>, dt: f32) ->
     // target is detected by comparing the acquired target with the one the
     // last reaction was armed for.
     if target.is_some() && w.units[i].react_target != target {
-        let rt = UNIT_DEFS[w.units[i].def].reaction_time;
+        // The bundle stores one jittered `reactTime[i]` at spawn
+        // (`c3e6031.pretty.js:6935`) and arms from it, not from the bare def.
+        let rt = w.units[i].react_time;
         w.units[i].react = rt;
         w.units[i].react_target = target;
     }
@@ -83,11 +96,17 @@ pub fn tick_reaction(w: &mut World, i: usize, target: Option<usize>, dt: f32) ->
 
 /// Stop short of the target: given the straight-line goal velocity `want`,
 /// return a goal that holds `standoff_range` instead of closing inside it.
-/// Beyond the standoff a unit closes normally; inside it a ranged unit backs
-/// off, which is what keeps a Soldier at 120 px from what it shoots.
+/// The bundle's `z()` (`c3e6031.pretty.js:12976-12995`) is the sole
+/// `minDistance` backoff and belongs to the Sniper alone (`:20460`). Other
+/// ranged defs follow `F()` (`:12964-12967`): no goal inside `range`, so they
+/// stop and fire rather than walking into contact or stepping backwards. Melee
+/// defs keep the incoming goal.
 pub fn standoff_goal(w: &World, i: usize, target: usize, want: Vec2) -> Vec2 {
     let d = &UNIT_DEFS[w.units[i].def];
-    if d.min_distance <= 0.0 {
+    // `F()` and `z()` are the ranged brain's combat movement laws. A routing
+    // body uses `It()` instead (`c3e6031.pretty.js:11500-11536`); gating its
+    // flee goal with `F()` left a Soldier standing where it should run.
+    if w.units[i].state == super::state::FLEE {
         return want;
     }
     let tp = w.units[target].pos;
@@ -95,16 +114,30 @@ pub fn standoff_goal(w: &World, i: usize, target: usize, want: Vec2) -> Vec2 {
     let dx = tp.x - up.x;
     let dy = tp.y - up.y;
     let dist = (dx * dx + dy * dy).sqrt().max(1e-6);
-    let hold = standoff_range(w, i);
-    if dist >= hold {
-        return want;
+    // `z()` is the bundle's only backoff, and only the Sniper declares
+    // `holdsGround` (`c3e6031.pretty.js:20460`, `:12976-12995`). It measures
+    // centre distance against `minDistance`; inside it the unit steps back out.
+    if super::step_move::holds_ground(&w.units[i]) {
+        let hold = standoff_range(w, i);
+        if hold <= 0.0 || dist >= hold {
+            return want;
+        }
+        let speed = (want.x * want.x + want.y * want.y).sqrt().max(0.0);
+        return Vec2 {
+            x: -dx / dist * speed,
+            y: -dy / dist * speed,
+        };
     }
-    // Inside the hold: step back out along the same line, at the unit's pace.
-    let speed = (want.x * want.x + want.y * want.y).sqrt().max(0.0);
-    Vec2 {
-        x: -dx / dist * speed,
-        y: -dy / dist * speed,
+    // `F()` (`c3e6031.pretty.js:12964-12967`) writes no goal once a ranged body
+    // is inside its `range`: `o <= r || goal = ...walkSpeed*0.6`. Removing the
+    // old radii-inflated backoff left these units free to walk into contact,
+    // where a muzzle-offset projectile spawns past its target and never lands.
+    if let Some(range) = d.attack_range {
+        if dist <= range {
+            return Vec2 { x: 0.0, y: 0.0 };
+        }
     }
+    want
 }
 
 /// The four sums `zt` writes on every think (`c3e6031.pretty.js:4382-4385`):
@@ -226,6 +259,10 @@ pub fn face_enemy(w: &mut World, i: usize, target: Option<usize>) {
 #[cfg(test)]
 #[path = "ai_tests.rs"]
 mod tests;
+
+#[cfg(test)]
+#[path = "ai_bundle_tests.rs"]
+mod bundle_tests;
 
 #[cfg(test)]
 #[path = "ai_flock_tests.rs"]

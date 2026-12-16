@@ -61,6 +61,7 @@ pub fn mk_unit(id: u32, team: u8, def: usize, pos: Vec2) -> Unit {
         plague_free: false,
         cough_at: 0.0,
         react: 0.0,
+        react_time: d.reaction_time,
         burning: 0.0,
         react_target: None,
         target: None,

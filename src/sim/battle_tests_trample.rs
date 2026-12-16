@@ -75,7 +75,10 @@ fn a_boar_and_a_cavalry_ask_for_different_trample_sizes() {
 #[test]
 fn the_trample_saturates_at_full_speed() {
     // Far enough that the 1000 px/s charge does not pass the body in one tick.
-    let (boar, bc) = engaged_at("Boar", "Giant", 1000.0, 40.0);
+    // Re-recorded 2026-12-16 for the AI reach fix: 40 px sat past the new
+    // `1.1*range+6` disengage (39.97), so the Boar left Engage before swinging;
+    // 30 px keeps the same full-speed saturation inside the new 30.88 reach.
+    let (boar, bc) = engaged_at("Boar", "Giant", 1000.0, 30.0);
     let b = magnitude(&heard(&boar, bc), "Trample").expect("no Trample");
     assert_eq!(b, 1.0, "a charge past full speed must clamp to 1");
 }

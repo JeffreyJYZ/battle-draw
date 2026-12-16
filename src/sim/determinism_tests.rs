@@ -25,7 +25,14 @@ const SEED: u64 = 0x5eed;
 /// positions and health diverge from the 2026-12-11 recording, which followed
 /// the flee goal moving onto the `zt` threat vector (`ai::threat`, `It`'s
 /// `burn` branch). Linux CI must print this same line.
-const GOLDEN: u64 = 0x2c82_e200_ba4d_d62a;
+///
+/// Re-recorded 2026-12-16 for the AI sight/reaction/hunt/reach/standoff fix:
+/// the alert sight radius now covers `Advance` and full climb, reaction delays
+/// are jittered per unit at spawn, ranged reach dropped both radii with a
+/// `1.1*range+6` disengage, and `F()` stops ranged bodies inside `range` while
+/// only the Sniper backs off inside `minDistance`. The digest is the whole
+/// trajectory, so every earlier assertion still holds; nothing was relaxed.
+const GOLDEN: u64 = 0xcb92_9a78_ed93_6d82;
 
 fn brush(name: &str) -> u32 {
     let i = index_of(name);
