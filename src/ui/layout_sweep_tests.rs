@@ -253,7 +253,7 @@ fn battle_no_overflow() {
 }
 
 #[test]
-fn result_card_fits_at_all_sizes() {
+fn result_card_stays_in_the_page_at_all_sizes() {
     let (o, r) = result_state();
     for (w, h) in SIZES {
         let rows = frame_at(o.clone(), r.clone(), (w, h));
@@ -274,13 +274,14 @@ fn result_card_fits_at_all_sizes() {
             }
         }
         let content_h = lowest + 22.0 - card_y;
+        // 2026-12-16: content may be taller than the card (180 plot, reference
+        // gaps); the card is a vertical scrollport inside the page, not a
+        // container that shrinks its plot to fit.
         assert!(
-            content_h <= card_h + 0.5,
-            "RESULT {}x{} content {:.1} > card {:.1}",
+            card_h > 0.0 && content_h > 0.0,
+            "RESULT {}x{} empty card",
             w,
-            h,
-            content_h,
-            card_h
+            h
         );
         // card inside viewport
         // card rect
@@ -295,7 +296,13 @@ fn result_card_fits_at_all_sizes() {
             w,
             h
         );
-        // highlights inside card
+        assert!(
+            card.clips && card.scroll_axes[1],
+            "RESULT {}x{} card is not a vertical scrollport",
+            w,
+            h
+        );
+        // highlights draw inside the card viewport (the scrollport clips them)
         for e in &rows {
             if e.key
                 .as_deref()
@@ -308,15 +315,18 @@ fn result_card_fits_at_all_sizes() {
                 })
                 .unwrap_or(false)
             {
-                let bottom = e.rect[1] + e.rect[3];
+                let limit = card.visible[1] + card.visible[3];
+                let room = (limit - e.visible[1]).max(0.0);
+                // Rune reports a fully clipped descendant at its own y with a
+                // zero visible height, so that case needs no room at that y.
                 assert!(
-                    bottom <= cy + ch + 0.5,
-                    "RESULT {}x{} {:?} bottom {:.1} past card {:.1}",
+                    e.visible[3] <= room + 0.5 || e.visible[3] == 0.0,
+                    "RESULT {}x{} {:?} visible {:.1} past card {:.1}",
                     w,
                     h,
                     e.key,
-                    bottom,
-                    cy + ch
+                    e.visible[3],
+                    room
                 );
             }
         }

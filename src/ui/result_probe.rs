@@ -36,6 +36,34 @@ pub fn frame_at(outcome: Outcome, report: Report, size: (f32, f32)) -> Vec<Eleme
     rt.elements()
 }
 
+/// One settled frame at an explicit size with the card's scroll viewport moved to
+/// `y`. Rune's public `Tx::scroll_to_instant` is the request a wheel notch or a
+/// trackpad glide resolves to (`crates/rune/src/el/tx/scroll.rs:301-306`), so this
+/// drives the same live scroll path a player drives, headlessly and without focus.
+/// `ElementInfo::visible` is the part of each rect its ancestors' clips leave on
+/// screen, so a reached tile's visible height equals its laid-out height again.
+pub fn frame_at_scrolled(
+    outcome: Outcome,
+    report: Report,
+    size: (f32, f32),
+    y: f32,
+) -> Vec<ElementInfo> {
+    let mut rt = Runtime::new(
+        Screen {
+            outcome,
+            report,
+            viewport: size,
+        },
+        render,
+        size,
+        Env::default(),
+    );
+    rt.frame(0.0);
+    rt.update(|_, tx| tx.scroll_to_instant("report-card", 0.0, y));
+    rt.frame(0.0);
+    rt.elements()
+}
+
 /// Every `text` the screen draws, in paint order.
 pub fn screen_texts(outcome: Outcome, report: Report) -> Vec<String> {
     frame(outcome, report)
