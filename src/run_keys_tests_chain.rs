@@ -3,13 +3,28 @@
 use super::screens::{all_screens, only_on, unchanged_on};
 use super::*;
 
-/// `Space` toggles pause on a live round and is refused on the screens with no sim to freeze.
+/// `Space` pauses the editor too: its hint advertises the key and the editor already draws the
+/// paused pill (`editor/mod.rs`), so the key now has a visible effect there (2026-12-16). A live
+/// round still freezes; the card keeps its report gate, where only Escape acts.
 #[test]
-fn space_pauses_a_live_round_only() {
+fn space_pauses_the_editor_and_a_live_round() {
     for (where_, mut rt) in all_screens() {
         let before = snap(&rt);
         text(&mut rt, " ");
-        if where_ == "held battle" || where_ == "running battle" {
+        if where_ == "editor" {
+            only_on(where_, &before, &snap(&rt), &["paused"]);
+            assert_ne!(
+                rt.state.paused, before.paused,
+                "{where_}: the advertised Space must pause the editor"
+            );
+            let first = snap(&rt);
+            text(&mut rt, " ");
+            only_on(where_, &first, &snap(&rt), &["paused"]);
+            assert_eq!(
+                rt.state.paused, before.paused,
+                "{where_}: the second Space restores the editor"
+            );
+        } else if where_ == "held battle" || where_ == "running battle" {
             only_on(where_, &before, &snap(&rt), &["paused", "ticks", "time"]);
             assert_ne!(
                 rt.state.paused, before.paused,
@@ -26,7 +41,7 @@ fn space_pauses_a_live_round_only() {
             unchanged_on(where_, &before, &snap(&rt));
             assert_eq!(
                 rt.state.paused, before.paused,
-                "{where_}: no round is on screen to pause"
+                "{where_}: the report gate takes only Escape"
             );
         }
     }
@@ -101,8 +116,8 @@ fn period_is_inert_where_it_cannot_step() {
         text(&mut rt, ".");
         unchanged_on(where_, &before, &snap(&rt));
 
-        // Space cannot give these screens a paused round to step: the editor and the card have
-        // no sim, and the held round has no time to advance.
+        // Space now pauses the editor too (2026-12-16), but the editor and the card have no sim
+        // to step, and the held round has no time to advance.
         text(&mut rt, " ");
         let paused = snap(&rt);
         text(&mut rt, ".");

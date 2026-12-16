@@ -70,6 +70,17 @@ fn press(e: &mut EditorState, text: &str) -> bool {
     on_key(e, &ev, &mut tx)
 }
 
+/// Digits and C belong to `run_keys::chain`, not the direct handler, since the 2026-12-16
+/// dead-arm removal. Drive the same router the player's key goes through.
+fn press_live(e: &mut EditorState, text: &str) -> bool {
+    let ev = rune::KeyEvent {
+        key: rune::Key::Text(text.to_string()),
+        mods: rune::Mods::default(),
+    };
+    let mut tx = rune::Tx::default();
+    crate::run::on_key(e, &ev, &mut tx)
+}
+
 #[test]
 fn many_strokes_undo_and_redo_step_through_every_snapshot() {
     let mut e = editor();
@@ -201,12 +212,12 @@ fn clear_and_brush_picks_keep_the_history_honest() {
 
     let row = crate::ui::palette::brushes_for_tab(e.tab_index);
     assert!(row.len() > 1, "the first tab needs a second chip");
-    assert!(press(&mut e, "2"));
+    assert!(press_live(&mut e, "2"));
     let picked = e.selected_brush;
     assert_eq!(picked, row[1].id.0 as usize);
 
     e.plan_push(stroke(picked as u32, 300.0));
-    assert!(press(&mut e, "c"));
+    assert!(press_live(&mut e, "c"));
     assert!(e.drawing.strokes.is_empty());
 
     assert!(e.undo());

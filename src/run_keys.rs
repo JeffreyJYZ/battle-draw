@@ -8,8 +8,9 @@
 //! The reference has one screen — one canvas that is the game at all times — so "always" means
 //! "whatever the player is looking at". This port has three screens, so [`chain`] keeps its order
 //! and gates each key on the screen whose state it can actually change: the drawing keys only
-//! while the editor is in front of the player, Space only on a live round, Backquote only where
-//! the stats block draws. The reference's own gate (`if(this.report){Escape only}`) becomes
+//! while the editor is in front of the player, Space on the editor (whose hint advertises it) and
+//! a live round, Backquote on either live screen (2026-12-16). The reference's own gate
+//! (`if(this.report){Escape only}`) becomes
 //! [`Screen::Result`]: the port merges its banner and report card into that one screen.
 //! [`additions`] holds the bindings the reference has no line for, which README lists.
 
@@ -45,7 +46,11 @@ fn shortcut_held(ev: &KeyEvent) -> bool {
     ev.mods.cmd || ev.mods.ctrl || ev.mods.alt || ev.mods.logo
 }
 
-/// One character `1` through `9`: `/^Digit[1-9]$/`.
+/// One character `1` through `9`, matched as text. Rune's `KeyEvent` carries only the logical
+/// `Key` and `Mods` (`rune-edit/src/keys.rs:413-417`); the physical `Digit1`/`Numpad1` code lives
+/// in `PhysicalInput` (`rune/src/input/physical_input.rs:32-54`) and never reaches this handler.
+/// So a numpad digit also picks a slot, unlike the bundle's `/^Digit[1-9]$/` on `event.code`
+/// (recorded divergence, 2026-12-16).
 fn is_slot_digit(t: &str) -> bool {
     t.len() == 1 && matches!(t.as_bytes()[0], b'1'..=b'9')
 }
@@ -64,8 +69,10 @@ pub fn on_key(s: &mut AppState, ev: &KeyEvent, tx: &mut Tx) -> bool {
 /// does anything (`1ba73cf.js` `onKey`, `if(this.report)"Escape"===t.code&&(this.report=null);else
 /// …`). The port's result screen is the merged banner-plus-card, so it is that "report open"
 /// state and nothing but Escape acts there. On the other two screens a key is taken only when
-/// its target is visible: the drawing and palette keys need the editor's canvas, Space needs a
-/// live round to freeze, and the stats block draws only on the battle.
+/// its target is visible: the drawing and palette keys need the editor's canvas; Space pauses the
+/// editor too, since its hint advertises the key and the editor already draws the paused pill
+/// (`editor/mod.rs:258-260`); Backquote toggles the always-present stats state on both screens
+/// (2026-12-16), though `stats::block` needs a `&Battle` and draws only on the battle.
 fn chain(s: &mut AppState, ev: &KeyEvent, tx: &mut Tx) -> bool {
     // The reference's report gate: on the card only Escape acts.
     if s.screen == Screen::Result {
@@ -75,14 +82,13 @@ fn chain(s: &mut AppState, ev: &KeyEvent, tx: &mut Tx) -> bool {
         }
         return false;
     }
-    // `Space` pauses a live round. The editor has no sim to freeze, so it is not bound there:
-    // a paused editor would draw a pill over a surface that still draws and erases.
+    // `Space` pauses the editor as its hint says and a live round as the binding says
+    // (`1ba73cf.js` `onKey`). The editor has no sim to freeze, but its view already draws the
+    // paused pill (`editor/mod.rs:258-260`), so the advertised key has a visible effect there
+    // (2026-12-16); drawing and erasing still work when the pill shows.
     if text(ev) == " " {
-        if s.screen == Screen::Battle {
-            s.paused = !s.paused;
-            return true;
-        }
-        return false;
+        s.paused = !s.paused;
+        return true;
     }
     // `Enter` releases a held round (`startRound`). The card's rematch and the editor's start
     // are additions, because the reference has no screen for either; on a running round there
@@ -100,9 +106,10 @@ fn chain(s: &mut AppState, ev: &KeyEvent, tx: &mut Tx) -> bool {
         s.toggle_mute();
         return true;
     }
-    // `Backquote` is the physical key, so its shifted form `~` is the same binding. The `#stats`
-    // block it opens is drawn only by the battle screen, so nowhere else is it a target.
-    if matches!(text(ev), "`" | "~") && s.screen == Screen::Battle {
+    // `Backquote` is the physical key, so its shifted form `~` is the same binding. The state it
+    // toggles lives on the always-present `EditorFields`, and the bundle's one-screen app has no
+    // screen gate, so the editor takes it too (2026-12-16). The card is already gated above.
+    if matches!(text(ev), "`" | "~") {
         s.editor.debug_stats.toggle();
         tx.request_poll();
         return true;

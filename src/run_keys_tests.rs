@@ -25,6 +25,9 @@ mod chain;
 #[path = "run_keys_tests_chain_toolbar.rs"]
 mod chain_toolbar;
 
+#[path = "run_keys_tests_stats.rs"]
+mod stats;
+
 #[path = "run_keys_tests_additions.rs"]
 mod additions;
 

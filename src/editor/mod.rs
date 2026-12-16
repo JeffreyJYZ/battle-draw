@@ -14,6 +14,9 @@ mod erase;
 mod hint;
 mod history;
 mod keys;
+#[cfg(test)]
+#[path = "keys_live_tests.rs"]
+mod keys_live_tests;
 mod pointer;
 pub mod sweep;
 
@@ -118,7 +121,8 @@ impl EditorFields {
         cursor::cursor_shape(self.cursor, 2.0 * self.brush_size, true, self.brush_rgb())
     }
 
-    /// The selected brush's sRGB colour triple, which tints the brush ring's disc.
+    /// The selected brush's sRGB colour triple. Callers still pass it to `cursor_shape`, but the
+    /// bundle never assigns `--brush-color`, so the painted disc stays black at 7% (2026-12-16).
     pub fn brush_rgb(&self) -> (f32, f32, f32) {
         BRUSHES
             .get(self.selected_brush)

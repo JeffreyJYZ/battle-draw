@@ -3,14 +3,17 @@
 //! The reference hides the OS cursor over the canvas (`cursor:none`) and draws a circular brush
 //! (`#brush`) whose diameter follows the scroll wheel, tinted red and dashed in erase mode
 //! (report §3). This mirrors that: the ring's diameter is the stroke width the next drag paints,
-//! and it turns red while the secondary button erases.
+//! and it turns red while the secondary button erases. The bundle never assigns `--brush-color`,
+//! so its disc is black at 7% and its 1.5 px ring black at opacity 0.8 (2026-12-16 audit); ours
+//! follows those colours, with no 0.12 s opacity transition in the per-frame shape renderer.
 
 use crate::ui::theme;
 use rune::{Color, Shape};
 
 /// The ring's stroke width in points. Thin enough to read as a cursor, not a drawn mark.
 pub const RING_WIDTH: f32 = 1.5;
-/// The neutral triple a ring uses when no brush is known.
+/// The neutral triple returned when no brush is known. It is a brush fallback, not a ring colour:
+/// the ring itself is black (`1ba73cf.js` `#brush`, 2026-12-16).
 pub const NEUTRAL_RING: (f32, f32, f32) = (0.12, 0.12, 0.14);
 /// How many dashes make up the erase ring.
 pub const ERASE_DASHES: usize = 12;
@@ -42,13 +45,15 @@ impl BrushCursor {
     }
 }
 
-/// The ring's colour: the brush's own tint, or the erase red the reference uses.
+/// The ring's colour: black at the reference's `#brush.visible{opacity:.8}`, or erase red at the
+/// same opacity (`1ba73cf.js`, 2026-12-16 audit).
 pub fn ring_color(erasing: bool) -> Color {
     if erasing {
         // `#brush.erasing{border-color:#d04a3a}` (`1ba73cf.js`), sampled from the reference.
-        theme::erase_ring().alpha(0.9)
+        theme::erase_ring().alpha(0.8)
     } else {
-        theme::color_a((0.12, 0.12, 0.14), 0.7)
+        // `border:1.5px solid var(--brush-color,#000)`; the variable is never assigned.
+        Color::BLACK.alpha(0.8)
     }
 }
 
@@ -66,25 +71,26 @@ pub fn circle_points(cx: f32, cy: f32, radius: f32, segments: usize) -> Vec<[f32
 /// The ring as a shape: a solid circle normally, a dashed circle in erase mode.
 ///
 /// `diameter` is the brush size, so the ring traces exactly what the next stroke would paint.
-/// `brush` is the selected brush's sRGB colour triple; the disc is tinted with it at 7%
-/// (`#brush` in `1ba73cf.js`), so a blue brush and a red brush do not leave the same grey disc.
-pub fn cursor_shape(c: BrushCursor, diameter: f32, erasing: bool, brush: (f32, f32, f32)) -> Shape {
+/// `_brush` is kept for the existing callers but does not tint the disc: the bundle's
+/// `background:rgba(0,0,0,.07)` has no assigned `--brush-color`, so the disc is black at 7% even
+/// in browsers with `color-mix` (2026-12-16 audit).
+pub fn cursor_shape(
+    c: BrushCursor,
+    diameter: f32,
+    erasing: bool,
+    _brush: (f32, f32, f32),
+) -> Shape {
     let mut sh = Shape::new();
     if !c.visible {
         return sh;
     }
     let radius = (diameter * 0.5).max(RING_WIDTH);
     let col = ring_color(erasing);
-    // Fill the disc: brush colour at 7%, eraser red at 6% (`1ba73cf.js` `#brush`).
+    // Fill the disc: black at 7%, eraser red at 6% (`1ba73cf.js` `#brush`, 2026-12-16).
     let fill_col = if erasing {
         theme::erase_ring().alpha(0.06)
     } else {
-        Color {
-            r: rune::color::srgb_decode(brush.0),
-            g: rune::color::srgb_decode(brush.1),
-            b: rune::color::srgb_decode(brush.2),
-            a: 0.07,
-        }
+        Color::BLACK.alpha(0.07)
     };
     let fill_pts = circle_points(c.x, c.y, radius, 40);
     sh = sh.fill(fill_pts.clone(), fill_col);
@@ -111,3 +117,7 @@ pub fn cursor_shape(c: BrushCursor, diameter: f32, erasing: bool, brush: (f32, f
 #[cfg(test)]
 #[path = "cursor_tests.rs"]
 mod tests;
+
+#[cfg(test)]
+#[path = "cursor_color_tests.rs"]
+mod color_tests;
