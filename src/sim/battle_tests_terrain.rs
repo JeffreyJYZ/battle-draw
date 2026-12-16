@@ -55,7 +55,13 @@ fn a_unit_walks_onto_mines_and_takes_damage() {
         terrain::MINE_RADIUS,
     ));
     let hp0 = w.units[0].hp;
-    terrain_hazards::apply(&mut w);
+    // Re-recorded 2026-12-16 for the Mine arm fuse
+    // (`docs/reports/2026-12-16-mine-fuse-fixes.md`): the first pass arms with
+    // `m = 0.4` (`c3:20037`) and the 24 fuse ticks finish on pass 25. The
+    // damage and consumption assertions are unchanged.
+    for _ in 0..25 {
+        terrain_hazards::apply(&mut w);
+    }
     assert!(w.units[0].hp < hp0, "mine did no damage");
     assert!(
         !w.terrains.iter().any(|t| t.kind == TerrainKind::Mines),
@@ -63,11 +69,16 @@ fn a_unit_walks_onto_mines_and_takes_damage() {
     );
 }
 
-/// Bundle mine guard checks only `z[n] > 0` (`c3e6031.pretty.js:1679`), so a
-/// body at z = 0 with vz > 0 still arms it. Fail-on-old: `!airborne()` also
-/// excluded the rising body and the mine stayed.
+/// The mine body gate is `z <= 0 && vz <= 0` (`c3:20071-20072`), so a body at
+/// z = 0 with vz > 0 (the first tick of a hop) does not press the plate at all:
+/// no arm, no fuse, no explosion. Re-recorded 2026-12-16 for the Mine arm fuse
+/// (`docs/reports/2026-12-16-mine-fuse-fixes.md`): the old pin cited the stale
+/// `c3:1679` guard and expected an explosion on contact, which is neither the
+/// bundle's gate nor the 0.4 s fuse. This is a correction to the bundle, not a
+/// relaxation: the assertion is stronger (the mine must still be there after
+/// 25 passes). The 25 ticks also prove the fuse never started.
 #[test]
-fn a_body_starting_a_hop_on_a_mine_still_triggers_it() {
+fn a_body_starting_a_hop_does_not_arm_a_mine() {
     let mut w = world::World::new(600.0, 600.0, 1);
     w.units.push(world::mk_unit(
         0,
@@ -83,11 +94,23 @@ fn a_body_starting_a_hop_on_a_mine_still_triggers_it() {
         terrain::MINE_RADIUS,
     ));
     let hp0 = w.units[0].hp;
-    crate::sim::blasts::apply_mines(&mut w);
-    assert!(w.units[0].hp < hp0, "the rising body did not arm the mine");
+    for _ in 0..25 {
+        crate::sim::blasts::apply_mines(&mut w);
+    }
+    assert_eq!(
+        w.units[0].hp, hp0,
+        "the rising body armed and blasted the mine"
+    );
     assert!(
-        !w.terrains.iter().any(|t| t.kind == TerrainKind::Mines),
-        "the mine was not consumed"
+        w.terrains.iter().any(|t| t.kind == TerrainKind::Mines),
+        "the rising body consumed the mine"
+    );
+    assert_eq!(
+        (0..w.sounds.written())
+            .filter(|&s| w.sounds.kind_name(s).as_deref() == Some("MineArm"))
+            .count(),
+        0,
+        "the rising body emitted MineArm"
     );
 }
 

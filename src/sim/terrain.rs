@@ -4,6 +4,9 @@
 
 use crate::types::{BrushId, Vec2};
 
+#[path = "mine_state.rs"]
+pub mod mine_state;
+
 pub use super::terrain_consts::{
     BANANA_SLIP, BARREL_DAMAGE, BARREL_MIN_FALLOFF, BARREL_RADIUS, ICE_FRICTION, ICE_HP,
     MINE_DAMAGE, MINE_PLATE, MINE_RADIUS,

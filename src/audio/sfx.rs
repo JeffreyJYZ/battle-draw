@@ -70,4 +70,7 @@ pub enum Sfx {
     /// (`c3:11120`). Bridged 2026-12-16 so barrel, mine and grenade blasts
     /// reach the existing `Event::Explosion` preset.
     Explosion,
+    /// `MineArm` (`:20085`): a mine's 0.4 s arm fuse started, at magnitude 1.
+    /// Bridged 2026-12-16 so the arm has an audible warning before detonation.
+    MineArm,
 }

@@ -6,7 +6,10 @@
 //! Extracted at `c3:18086-18097` (barrel 70/110/0.2 plus the shared arms) and
 //! `c3:20041-20052` (mine blast 46/130/0.2, trigger radius 9.45). The mine's
 //! damage assertion was re-recorded 2026-12-16 for the Barrel/Mine blast fix,
-//! from flat 110 to `130 * max(0.2, 1 - d/(46 + bodyRadius))`.
+//! from flat 110 to `130 * max(0.2, 1 - d/(46 + bodyRadius))`. Re-recorded again
+//! 2026-12-16 for the Mine arm fuse (`docs/reports/2026-12-16-mine-fuse-fixes.md`):
+//! contact arms with `m = 0.4` (`c3:20037`) and the blast lands 24 ticks later,
+//! so the test ticks 24 times before measuring the same falloff.
 
 use crate::sim::battle::Battle;
 use crate::sim::defs;
@@ -52,7 +55,11 @@ fn a_body_that_steps_on_a_mine_takes_the_damage_once() {
     // scales 130 by `max(0.2, 1 - d/reach)` (`c3:11133-11139`).
     let reach = MINE_BLAST_RADIUS + b.world.units[i].radius;
     let expected = MINE_DAMAGE * (1.0 - 1.0 / reach).max(0.2);
-    b.tick(DT);
+    // 2026-12-16 Mine fuse re-record: tick 1 arms after the fuse pass, so the
+    // 0.4 s (24-tick) fuse detonates on tick 25. Nothing was relaxed.
+    for _ in 0..25 {
+        b.tick(DT);
+    }
     let lost = hp0 - b.world.units[i].hp;
     assert!(
         (lost - expected).abs() < 1.0,

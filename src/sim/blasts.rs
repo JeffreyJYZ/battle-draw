@@ -4,11 +4,23 @@
 //! the discrete explosions stay separate.
 
 use super::explosion::{self, Blast};
+use super::motion;
 use super::specials;
 use super::specials_apply;
-use super::terrain::{MINE_RADIUS, TerrainKind};
+use super::terrain::{TerrainKind, mine_state};
 use super::world::World;
+use crate::audio::Sfx;
 use crate::sim::fmath::Det;
+
+#[cfg(test)]
+#[path = "mine_chain_tests.rs"]
+mod mine_chain_tests;
+#[cfg(test)]
+#[path = "mine_fuse_tests.rs"]
+mod mine_fuse_tests;
+#[cfg(test)]
+#[path = "mine_test_util.rs"]
+mod mine_test_util;
 
 pub fn apply_barrels(w: &mut World) {
     let mut exploded: Vec<usize> = Vec::new();
@@ -46,46 +58,76 @@ pub fn apply_barrels(w: &mut World) {
     }
 }
 
+/// One mine's `Q` call (`c3:20065`, descriptor `:20041-20052`, owner `-1`).
+fn detonate(w: &mut World, pos: crate::types::Vec2) {
+    let b = Blast {
+        radius: specials::MINE_BLAST_RADIUS,
+        min_falloff: specials::MINE_MIN_FALLOFF,
+        damage: specials::MINE_BLAST_DAMAGE,
+        push: specials::MINE_PUSH,
+        stun: specials::MINE_STUN,
+        noise_radius: specials::MINE_NOISE_RADIUS,
+        toss_up: specials::MINE_TOSS_UP,
+        toss_speed: specials::MINE_TOSS_SPEED,
+        toss_from: specials::MINE_TOSS_FROM,
+        hat_chance: specials::MINE_HAT_CHANCE,
+        plasma: false,
+        owner: -1,
+    };
+    explosion::explode(w, pos, &b);
+}
+
+/// The mine pass `M` (`c3:20056-20087`): first run armed fuses and detonate the
+/// expired ones, then let each eligible body arm its nearest unarmed mine.
+/// Contact no longer detonates on that same tick: the bundle arms with `m = 0.4`
+/// and emits `MineArm` (`:20080-20087`).
 pub fn apply_mines(w: &mut World) {
-    let mut to_remove: Vec<usize> = Vec::new();
-    for (ti, tr) in w.terrains.iter().enumerate() {
-        if tr.kind != TerrainKind::Mines {
-            continue;
-        }
-        // Bundle mine guard is `hp <= 0 || reach < dist || z[n] > 0`
-        // (`c3e6031.pretty.js:1679`): only height excludes a body, so a unit
-        // at z = 0 with vz > 0 (the first tick of a hop) still triggers.
-        if !w
-            .units
+    mine_state::prune(w);
+    for pos in mine_state::tick_fuses(w) {
+        if let Some(ti) = w
+            .terrains
             .iter()
-            .any(|u| u.alive && u.z <= 0.0 && tr.contains_inflated(u.pos, MINE_RADIUS))
+            .position(|t| t.kind == TerrainKind::Mines && t.pos == pos)
+        {
+            w.terrains.remove(ti);
+        }
+        mine_state::forget(w, pos);
+        detonate(w, pos);
+    }
+    for k in 0..w.units.len() {
+        let (alive, hp, z, vz, leaping, climb, prop, mass, radius, pos) = {
+            let u = &w.units[k];
+            (
+                u.alive,
+                u.hp,
+                u.z,
+                u.vz,
+                u.slime.leaping,
+                u.stance.climb,
+                u.is_prop(),
+                motion::motion_for(u.def).mass,
+                u.radius,
+                u.pos,
+            )
+        };
+        // The body gate (`c3:20067-20079`): dead, airborne, climbing, leaping,
+        // a prop or too light cannot press a plate. The bundle's `d.b` case
+        // (`:20076`) has no port state, so it is not approximated here.
+        if !alive
+            || hp <= 0.0
+            || z > 0.0
+            || vz > 0.0
+            || leaping
+            || climb > 0.0
+            || prop
+            || mass < specials::MINE_MASS_GATE
         {
             continue;
         }
-        to_remove.push(ti);
-    }
-    for &ti in &to_remove {
-        // The mine's own `Q` descriptor (`c3:20041-20052`), owner `-1`. The
-        // contact trigger above and the terrain removal below stay as they are;
-        // the 0.4 s arm fuse and blast chain-arm remain deferred.
-        let b = Blast {
-            radius: specials::MINE_BLAST_RADIUS,
-            min_falloff: specials::MINE_MIN_FALLOFF,
-            damage: specials::MINE_BLAST_DAMAGE,
-            push: specials::MINE_PUSH,
-            stun: specials::MINE_STUN,
-            noise_radius: specials::MINE_NOISE_RADIUS,
-            toss_up: specials::MINE_TOSS_UP,
-            toss_speed: specials::MINE_TOSS_SPEED,
-            toss_from: specials::MINE_TOSS_FROM,
-            hat_chance: specials::MINE_HAT_CHANCE,
-            plasma: false,
-            owner: -1,
-        };
-        explosion::explode(w, w.terrains[ti].pos, &b);
-    }
-    for &ti in to_remove.iter().rev() {
-        w.terrains.remove(ti);
+        if let Some(mp) = mine_state::nearest_unarmed(w, pos, radius + specials::MINE_ARM_PAD) {
+            mine_state::arm(w, mp, specials::MINE_ARM_FUSE);
+            w.sounds.emit_at(Sfx::MineArm, 1.0, mp.x, w.w);
+        }
     }
 }
 
