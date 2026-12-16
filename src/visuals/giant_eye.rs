@@ -26,8 +26,9 @@ pub const EYE_DART_Y: f32 = 0.16;
 pub const REST_LOOK: (f32, f32) = (0.1, 0.03);
 /// Where the look slides while eating, `(0.12, 0.15)` (`:2427`).
 pub const EAT_LOOK: (f32, f32) = (0.12, 0.15);
-/// The pupil's centre as drawn, in body radii (`tools/geom/eyes.ts`).
-pub const PUPIL_AT: [f32; 2] = [0.2, -2.4075];
+/// The pupil's centre as drawn, in body radii (`tools/geom/eyes.ts`): the disc centre plus
+/// `REST_LOOK * GIANT_HEAD`, as the shader places it. Re-recorded 2026-12-16 with the sign fix.
+pub const PUPIL_AT: [f32; 2] = [0.45, -2.3325];
 /// The pupil's share of its width left while eating: `mix(0.15, 0.075, eating)` (`:2428`).
 pub const EAT_PUPIL: f32 = 0.5;
 /// The eye disc's radius as drawn, in face units: the `0.31` of `0.31 + 0.04 * eat` (`:2432`).
@@ -94,8 +95,10 @@ pub fn look(m: &Motion) -> (f32, f32) {
     (x, y)
 }
 
-/// The pupil's transform: shift by the look from where it was drawn, and close in while eating,
-/// or hold the shader's small risen size (`undead ? 0.07 : mix(0.15, 0.075, eating)`, `:2433`).
+/// The pupil's transform: carry the authored rest pupil by `+look * GIANT_HEAD` to the centre the
+/// shader paints (`sdCircle(e - look)`, shader 25137-25154), so the drawn centre is the disc centre
+/// plus `look * GIANT_HEAD` at every seed and time; close in while eating, or hold the shader's
+/// small risen size (`undead ? 0.07 : mix(0.15, 0.075, eating)`, `:2433`).
 pub fn pupil_part(m: &Motion) -> Part {
     let (lx, ly) = look(m);
     let k = if m.undead {
@@ -107,8 +110,8 @@ pub fn pupil_part(m: &Motion) -> Part {
     };
     Part {
         shift: (
-            (REST_LOOK.0 - lx) * super::giant::GIANT_HEAD,
-            (REST_LOOK.1 - ly) * super::giant::GIANT_HEAD,
+            (lx - REST_LOOK.0) * super::giant::GIANT_HEAD,
+            (ly - REST_LOOK.1) * super::giant::GIANT_HEAD,
         ),
         turn: None,
         scale: (k != 1.0).then_some((PUPIL_AT, [k, k])),

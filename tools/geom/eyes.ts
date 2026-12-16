@@ -74,10 +74,13 @@ export const EYES: Record<string, Op[]> = {
 	],
 	// `giantBean`: one big ivory eye, `sdCircle(e, 0.31)`, `e = f - (0.02, -0.12)` in the face
 	// frame `f = (gb - hc) / GIANT_HEAD` about `hc (0.3, -2.22)`, with an ink pupil `0.15` across
-	// `look (0.1, 0.03)` ahead of it. The frame is 1.25 times the body's, so radii and ink scale.
+	// at the look: the shader paints `sdCircle(e - look, ...)`, so the pupil sits at
+	// `+look * GIANT_HEAD` from the eye disc centre. At rest `look (0.1, 0.03) * 1.25 = (0.125,
+	// 0.0375)`, putting it at `[0.45, -2.3325]`. The frame is 1.25 times the body's, so radii and
+	// ink scale; `pupil_part` carries it by `+look * GIANT_HEAD` from there.
 	Giant: [
 		add(C([0.325, -2.37], 0.3875), "eye.disc", 0.0625),
-		add(C([0.2, -2.4075], 0.1875), "eye.pupil"),
+		add(C([0.45, -2.3325], 0.1875), "eye.pupil"),
 	],
 	// `dragonBean`: a yellow eye, `sdEllipse(e, (0.1, 0.075))` inked at 0.05, an ink slit pupil,
 	// `h = (g - n2) / DRAGON_HEAD` about `n2 (1.45, -2.35)` at rest.
