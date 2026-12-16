@@ -9,7 +9,10 @@
 //! from flat 110 to `130 * max(0.2, 1 - d/(46 + bodyRadius))`. Re-recorded again
 //! 2026-12-16 for the Mine arm fuse (`docs/reports/2026-12-16-mine-fuse-fixes.md`):
 //! contact arms with `m = 0.4` (`c3:20037`) and the blast lands 24 ticks later,
-//! so the test ticks 24 times before measuring the same falloff.
+//! so the test ticks 24 times before measuring the same falloff. Re-recorded
+//! again 2026-12-16 for the fixed-3.5 s Barrel fuse slice: its contact arms a
+//! fixed 3.5 s fuse (`S()`, `c3:18255-18263`) and the blast lands after 211 fuse
+//! decrements, on tick 212. Nothing was relaxed.
 
 use crate::sim::battle::Battle;
 use crate::sim::defs;
@@ -98,7 +101,12 @@ fn a_barrel_blasts_its_radius_and_spares_what_is_outside() {
         b.world.units[mid].hp,
         b.world.units[far].hp,
     ];
-    b.tick(DT);
+    // 2026-12-16 fuse re-record: tick 1 arms after the fuse pass, so the fixed
+    // 3.5 s fuse detonates after 211 decrements, on tick 212. Bodies are
+    // stunned in place by `add`, so the same falloff geometry is measured.
+    for _ in 0..212 {
+        b.tick(DT);
+    }
     assert!(
         !b.world
             .terrains
