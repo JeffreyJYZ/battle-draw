@@ -8,7 +8,9 @@
 
 use super::mine_test_util::{CENTRE, body, sound_count};
 use super::{apply_barrel_shot, apply_barrels};
+use crate::sim::rng::Rng;
 use crate::sim::terrain::TerrainKind;
+use crate::sim::terrain::mine_state::SIM_DT;
 use crate::sim::world::{World, mk_terrain};
 use crate::types::Vec2;
 
@@ -151,11 +153,32 @@ fn the_70px_chain_arms_neighbours_through_the_same_fuse() {
         1,
         "the touched barrel did not blast exactly once"
     );
-    // The 60 px neighbour was chain-armed when the first exploded; it blasts
-    // after its own 211 fuse decrements, through the same table.
-    for _ in 0..FUSE_TICKS {
+    // The 60 px neighbour was chain-armed with the bundle's A(0.15) jitter
+    // (`c3:18220-18223`, `:18249-18254`): one `rng.range(0.6,1.4)` draw in
+    // terrain order, so seed 1's fuse has its own strict tick count here.
+    let mut jitter = 0.15 * Rng::new(1).range(0.6, 1.4);
+    let mut chain_ticks = 0;
+    while jitter > 0.0 {
+        jitter -= SIM_DT;
+        chain_ticks += 1;
+    }
+    assert!(
+        (6..=13).contains(&chain_ticks),
+        "the seeded chain fuse left the bundle's 6-13 tick window"
+    );
+    for _ in 0..(chain_ticks - 1) {
         apply_barrels(&mut w);
     }
+    assert!(
+        barrel_at(&w, neighbour),
+        "the jittered chain fuse expired early"
+    );
+    assert_eq!(
+        sound_count(&w, "Explosion"),
+        1,
+        "an early chain blast fired"
+    );
+    apply_barrels(&mut w);
     assert!(
         !barrel_at(&w, neighbour),
         "the chained barrel never detonated"

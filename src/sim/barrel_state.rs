@@ -4,7 +4,9 @@
 //! Snapshots stay unchanged: an authored barrel is unarmed until the sim arms
 //! it. Touch, shot and the 70 px chain all arm through this one table. The shot
 //! arm (`c3:18235-18244`) picks its own fuse length instead of the fixed `S()`
-//! value; already-armed barrels keep the shorter timer.
+//! value; the 70 px chain uses the damage arm's `A(0.15)` jitter
+//! (`c3:18220-18223`, `:18249-18254`); already-armed barrels keep the shorter
+//! timer.
 
 use crate::sim::terrain::TerrainKind;
 use crate::sim::terrain::mine_state;
@@ -15,6 +17,15 @@ use crate::types::Vec2;
 /// `rng.range(0.6,1.4)` belongs to `A()` (`:18249-18254`) for burn, damage and
 /// landing, never to `S()`; `3.5 * range(0.6,1.4) = 2.1-4.9` is not computed.
 pub const BARREL_FUSE: f32 = 3.5;
+
+/// Chain-arm jitter from the damage arm `A(t,i,0.15)` (`c3:18220-18223`): `A`
+/// stamps `time + e * rng.range(0.6,1.4)` (`:18249-18254`), so the port's 70 px
+/// barrel chain arms each neighbour with `0.15 * roll`, a fuse in `[0.09,0.21)`
+/// s (6-13 `SIM_DT` decrements). The bundle has no explicit barrel-to-barrel
+/// call; this is a bounded stand-in for the damage-driven `onDamaged` arm.
+pub const BARREL_CHAIN_FUSE: f32 = 0.15;
+pub const BARREL_CHAIN_JITTER_LO: f32 = 0.6;
+pub const BARREL_CHAIN_JITTER_HI: f32 = 1.4;
 
 /// Shot-puncture arm from `onPunctured` (`c3:18235-18244`): a shot that passes
 /// the 60 % gate waits `4.5 s` when `n = pen > tt` (`c3:6362`, barrel `density
@@ -76,10 +87,12 @@ pub(super) fn tick_fuses(w: &mut World) -> Vec<Vec2> {
 }
 
 /// Preserve the port's 70 px barrel-to-barrel chain through the same table: a
-/// detonation arms every other barrel within `radius` with the fixed fuse, so
-/// each chained barrel detonates on its own timer rather than in this pass.
-/// The bundle's damage-killed barrel uses the shorter `A(0.15)` arm
-/// (`:18220-18223`), deferred with the full trigger set.
+/// detonation arms every other barrel within `radius` with the damage arm's
+/// `A(0.15)` jitter, so each chained barrel detonates on its own timer rather
+/// than in this pass. One `w.rng.range(0.6,1.4)` draw per neighbour in terrain
+/// order, matching the mine chain's RNG placement (`mine_state::chain_arm`).
+/// The 70 px chain stands in for the bundle's damage-driven `onDamaged` arm
+/// (`c3:18220-18223`); burn, landing and the hp/landing fuses stay deferred.
 pub(super) fn chain_arm(w: &mut World, center: Vec2, radius: f32) {
     let reach2 = radius * radius;
     let mut to_arm = Vec::new();
@@ -94,13 +107,15 @@ pub(super) fn chain_arm(w: &mut World, center: Vec2, radius: f32) {
         }
     }
     for pos in to_arm {
-        arm(w, pos, BARREL_FUSE);
+        let roll = w.rng.range(BARREL_CHAIN_JITTER_LO, BARREL_CHAIN_JITTER_HI);
+        arm(w, pos, BARREL_CHAIN_FUSE * roll);
     }
 }
 
 /// `BARREL_FUSE` is 3.5 ever since the fixed 3.5 s `S()` of `c3:18255-18263`;
 /// the 2.1-4.9 s reading belongs to `A()` and is never computed by the bundle.
-/// The longer shot fuses are `onPunctured`'s 4.5/9 s (`c3:18241`).
+/// The longer shot fuses are `onPunctured`'s 4.5/9 s (`c3:18241`). The chain
+/// arm takes `A(0.15)` instead (`c3:18220-18223`, `:18249-18254`).
 #[cfg(test)]
 mod tests {
     use super::*;
