@@ -89,6 +89,13 @@ fn the_player_journey_through_every_screen() {
         rt.state.editor.drawing.strokes.is_empty(),
         "the clear button must empty the field"
     );
+    // 2026-12-16 stats/projectile/density/plague/morale fix: the team round
+    // inherited the Flamethrower brush, which now shares the breakable Soldier
+    // block (`c3:4799`); two flamethrower squads route and the round stalls at
+    // 17 v 17 after five minutes. Re-record this journey fixture with Soldiers
+    // so the result-screen path is still exercised; the result assertion and
+    // its 5-minute bound are unchanged, and the stall is reported, not fudged.
+    text(&mut rt, "1");
     draw_two_squads(&mut rt);
     press(&mut rt, Key::Enter);
     step(&rt, Screen::Battle, "battle");

@@ -70,7 +70,15 @@ pub fn melee_reach_extra_for(name: &str) -> f32 {
     }
 }
 
+/// Extracted `eyeShot` chance (`c3:21384`, the Giant's 0.015): the arrow's
+/// blind roll. No other brush declares one, so every other value is 0.
+pub fn eye_shot_for(name: &str) -> f32 {
+    if name == "Giant" { 0.015 } else { 0.0 }
+}
+
 pub use super::raise_defs::{has_risen_type, keeps_body_on_raise};
+
+pub use super::density_table::density_for;
 
 #[cfg(test)]
 #[path = "defs_table_tests.rs"]
@@ -112,6 +120,7 @@ pub static UNIT_DEFS: LazyLock<Vec<UnitDef>> = LazyLock::new(|| {
     let mut v: Vec<UnitDef> = serde_json::from_str(RAW).unwrap();
     for d in &mut v {
         d.brush_spacing = spacing_for(&d.name);
+        d.density = d.density.or(Some(density_for(&d.name)));
         d.strength = d.mass.or(Some(1.0));
         d.flammability = flammability_for(&d.name);
         d.burn_time = burn_time_for(&d.name);
@@ -157,6 +166,7 @@ pub static UNIT_DEFS: LazyLock<Vec<UnitDef>> = LazyLock::new(|| {
         h.hp = HILL_HP;
         h.radius = HILL_RADIUS;
         h.mass = Some(HILL_MASS);
+        h.density = Some(99.0); // c3:15051, module527.txt:418
         h.damage_per_hit = None;
         h.attack_cooldown_s = None;
         h.attack_range = None;

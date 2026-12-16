@@ -187,6 +187,9 @@ mod fx_tests;
 #[path = "necromancer_pad_tests.rs"]
 mod pad_tests;
 #[cfg(test)]
+#[path = "necromancer_raise_fixture_tests.rs"]
+mod raise_fixture_tests;
+#[cfg(test)]
 #[path = "necromancer_seek_tests.rs"]
 mod seek_tests;
 #[cfg(test)]

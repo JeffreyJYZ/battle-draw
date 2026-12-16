@@ -52,6 +52,11 @@ pub struct UnitDef {
     pub turn_speed_falloff: Option<f32>,
     pub mass: Option<f32>,
     pub radius: f32,
+    /// Extracted per-unit `density` (`density ?? 1`, `c3e6031.pretty.js:6358`):
+    /// a shot penetrates only when its remaining pen exceeds this body's
+    /// density plus any facing shield. Absent means the bundle's default 1.
+    #[serde(default)]
+    pub density: Option<f32>,
     #[serde(default)]
     pub shield: Option<Shield>,
     #[serde(default)]

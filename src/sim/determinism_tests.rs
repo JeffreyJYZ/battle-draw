@@ -46,7 +46,17 @@ const SEED: u64 = 0x5eed;
 /// never declare a winner (`done=false` here), toss landing damps to 0.35,
 /// the clock clamps before the loop, mines arm a rising body and `D()` pads
 /// queries by 46 px. Same drawing, seed, 1200 ticks; nothing relaxed.
-const GOLDEN: u64 = 0xae8d_83c3_d656_e4e8;
+///
+/// Re-recorded 2026-12-16 for the stats/projectile/density/plague/morale fix:
+/// Cheetah max speed 380 and Slime run speed 193.75 are now read as stats;
+/// Flame rolls its speed and life per shot and uses the flammable-only damped
+/// `ct` path; Arrow resolves at life end on the 5 px endpoint test; per-unit
+/// density is read (the drawing's Giant and Boar are denser); plague carriers
+/// spread at 0.15 with gated morale drain and a cough burst; the ranged
+/// backline and Giant now have breakable morale blocks. The same drawing,
+/// seed `0x5eed` and 1200 ticks hash to `9938c54156392850`; `done=false` and
+/// `winner=None` still hold, and no assertion was relaxed.
+const GOLDEN: u64 = 0x9938_c541_5639_2850;
 
 fn brush(name: &str) -> u32 {
     let i = index_of(name);

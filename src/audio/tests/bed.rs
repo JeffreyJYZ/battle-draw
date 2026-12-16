@@ -36,6 +36,12 @@ fn firing_battle() -> Battle {
 /// One engine step through the real emitters: battle state, then the bed list,
 /// then the mixer's own clock.
 fn step(b: &mut Battle, e: &Engine) {
+    // 2026-12-16 stats/projectile/density/plague/morale fix: the Flamethrower
+    // now shares the breakable Soldier morale block (`c3:4799`), so facing a
+    // giant alone drives it below `breakAt 0.22` and it stops firing. This
+    // fixture is about the held flame bed, not routing, so hold its nerve;
+    // the bed's held/retrigger assertions are unchanged.
+    b.world.units[0].morale = 1.0;
     b.tick_force(DT);
     let (beds, n) = crate::sim::voices::flame_beds(&b.world);
     e.set_flame_beds(&beds[..n], b.world.w);
