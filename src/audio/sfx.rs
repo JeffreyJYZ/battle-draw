@@ -44,6 +44,9 @@ pub enum Sfx {
     Flame,
     /// `Hop` (`:7491-7494`): a Slime only.
     Hop,
+    /// `HatOff` (`:7567`): a blast knocks a hat loose (`c3:11291`). Routed to
+    /// the same Arrow preset as `ArrowHit`; bridged 2026-12-16 for the hat arm.
+    HatOff,
     /// `Cough` (`:7489-7490`): the people set only.
     Cough,
     /// `Raise` (`:7556-7557`): a Necromancer's wind-up over a corpse.

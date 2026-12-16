@@ -76,22 +76,28 @@ fn the_hatless_bit_removes_the_headgear() {
     assert_eq!(hatted.shape, bare.shape, "the bit corrupted the shape id");
 }
 
-/// The hatless bit is mapped from the sim's nearest field: a body that died alight. The reference
-/// knocks a hat off on a hit and burns a furry unit's fur off; this sim keeps neither, so
-/// `burning` is what the port can read (`src/sim/unit.rs:82`).
+/// Two corpse states strip a hat: dying alight (`:11070`) and a blast knock-off
+/// (`:11290`). Re-recorded 2026-12-16 with the second state.
 #[test]
-fn a_burning_corpse_is_hatless_and_a_quiet_one_is_not() {
-    assert!(!hatless(0.0), "an unburnt corpse lost its hat");
-    assert!(hatless(0.01), "a burning corpse kept its hat");
-    assert_eq!(kind_of(0, 0.0) & 64, 0, "the quiet corpse's bit is set");
+fn a_burning_or_knocked_off_corpse_is_hatless_and_a_quiet_one_is_not() {
+    assert!(!hatless(0.0, false), "an unburnt corpse lost its hat");
+    assert!(hatless(0.01, false), "a burning corpse kept its hat");
+    assert!(hatless(0.0, true), "a knocked-off hat came back");
     assert_eq!(
-        kind_of(0, 1.0) & 64,
+        kind_of(0, 0.0, false) & 64,
+        0,
+        "the quiet corpse's bit is set"
+    );
+    assert_eq!(
+        kind_of(0, 1.0, false) & 64,
         64,
         "the burning corpse's bit is clear"
     );
+    assert_eq!(kind_of(0, 0.0, true) & 64, 64, "the knock-off bit is clear");
     // A brush with no hat branch is unaffected either way, because it draws none to begin with.
-    assert!(Hat::of_kind(kind_of(2, 1.0)).gear.is_none());
-    assert!(Hat::of_kind(kind_of(2, 0.0)).gear.is_none());
+    assert!(Hat::of_kind(kind_of(2, 1.0, false)).gear.is_none());
+    assert!(Hat::of_kind(kind_of(2, 0.0, true)).gear.is_none());
+    assert!(Hat::of_kind(kind_of(2, 0.0, false)).gear.is_none());
 }
 
 /// A ghost only exists for shapes the bundle draws it for: a snake is skipped (`:27212`).

@@ -93,8 +93,11 @@ pub struct Pop {
     pub ttl: f32,
     /// The dead unit's brush: its silhouette, its headgear and its fall.
     pub brush: u32,
-    /// Whether it died alight, which is the sim's only corpse state that can strip a hat.
+    /// Whether it died alight, one of the two corpse states that strip a hat (`:11070`).
     pub burning: bool,
+    /// Whether a blast knocked the hat off before death (`Unit::hatless`, `:11290`): the
+    /// second corpse state that strips a hat. Re-recorded 2026-12-16.
+    pub hatless: bool,
     /// The remaining meat fraction `H` of `c3e6031.pretty.js:27633-27636`, refreshed from the
     /// corpse each frame; it scales the falling body's alpha by `(0.3 + 0.7*H)`.
     pub meat: f32,

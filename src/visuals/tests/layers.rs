@@ -20,6 +20,8 @@ mod face;
 mod facing;
 #[path = "giant_carry.rs"]
 mod giant_carry;
+#[path = "hatless.rs"]
+mod hatless;
 #[path = "katana.rs"]
 mod katana;
 #[path = "kit_body.rs"]

@@ -163,9 +163,10 @@ pub fn shape(snap: &Snapshot, order: &[usize], w: f32, h: f32) -> Shape {
                 eating: m.eating,
                 eat: m.eat,
                 undead: m.undead,
-                // The hatless bit (`v_shape & 64`) is not published: a boar's burnt-off fur
-                // draws only once SnapUnit carries it.
+                // The hatless bit (`v_shape & 64`, `:22209`): the blast knock-off is
+                // published by `SnapMotion::hatless`; `naked` stays the separate fur bit.
                 naked: false,
+                hatless: m.hatless,
                 // The skeleton bit (`v_shape & 262144`, `:22213`): a body raised by a
                 // Necromancer draws its rib cage instead of a solid body.
                 skeletal: m.skeleton,

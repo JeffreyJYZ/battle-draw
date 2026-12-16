@@ -56,7 +56,15 @@ const SEED: u64 = 0x5eed;
 /// backline and Giant now have breakable morale blocks. The same drawing,
 /// seed `0x5eed` and 1200 ticks hash to `9938c54156392850`; `done=false` and
 /// `winner=None` still hold, and no assertion was relaxed.
-const GOLDEN: u64 = 0x9938_c541_5639_2850;
+///
+/// Re-recorded 2026-12-16 with the hat knock-off and eye-shot blind arms: a
+/// tossing blast now consumes one extra `rng.next()` for the hat roll
+/// (`c3:11160-11163`) and emits `HatOff`, an eye-shot arrow sets `Unit::blind`,
+/// and blind bodies use 55 px sight plus the targetless wander branch. The
+/// drawing, seed and 1200 ticks are unchanged; the digest moves to
+/// `e232232446232e70` with 40 units, `done=false` and `winner=None`. Every
+/// earlier assertion still holds, nothing was relaxed.
+const GOLDEN: u64 = 0xe232_2324_4623_2e70;
 
 fn brush(name: &str) -> u32 {
     let i = index_of(name);

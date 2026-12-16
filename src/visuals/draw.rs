@@ -14,35 +14,14 @@
 //! The sway adds what the bundle adds on top: a held weapon lags and bobs, and the headgear rocks
 //! (`super::motion`).
 
-use super::frame::{BRUSH_SLIME, Frame, MIN_INK_PX, MIN_PART_PX, Part};
+use super::frame::{BRUSH_SLIME, Frame, MIN_INK_PX, MIN_PART_PX};
 use super::giant;
-use super::giant_eye;
 use super::motion::{self, Motion};
 use super::walk::{Step, limb_shift};
-use super::{BrushId, LayerDesc, Pose, layers_pose, walk_of};
+use super::{BrushId, Pose, layers_pose, walk_of};
 use crate::types::Vec2;
 use rune::Color;
 use rune::shape::{FillRule, LineCap};
-
-/// The sway transform a layer takes: a weapon's lag and bob, a hat's rock, a Giant's eye.
-fn part_of(brush: BrushId, layer: &LayerDesc, m: &Motion) -> Part {
-    if brush.0 == giant::BRUSH_GIANT {
-        if layer.tag == "eye.pupil" {
-            return giant_eye::pupil_part(m);
-        }
-        if layer.tag == "eye.disc" {
-            return giant_eye::disc_part(m);
-        }
-    }
-    // A risen boar's pupil is the shader's small undead one, `0.06075` against `0.10935`.
-    if brush.0 == motion::BRUSH_BOAR && m.undead && layer.tag == "eye.pupil" {
-        return Part {
-            scale: Some((motion::BOAR_PUPIL_AT, [motion::BOAR_UNDEAD_PUPIL; 2])),
-            ..Part::STILL
-        };
-    }
-    m.part(layer.part, layer.pivot)
-}
 
 /// Draw a brush's layers into `shape`: `quad` points across, its feet on `feet`, turned by `facing`,
 /// each layer in its own colour over `body`. `step` is the walk state; a brush with no walk ignores
@@ -100,6 +79,10 @@ pub fn draw_layers(
         .then(|| super::skeleton::cage_of(layers))
         .flatten();
     for layer in layers {
+        // The hatless layer filter lives beside this walk in `layer_rules.rs`.
+        if super::layer_rules::hatless_hides(layer, &m) {
+            continue;
+        }
         // The shader draws these inside `if (skeletal)` (`:22213`).
         if layer.skeletal && (!m.skeletal || layer.tag == super::skeleton::CAGE_TAG) {
             continue;
@@ -116,7 +99,7 @@ pub fn draw_layers(
         if (layer.undead && !m.undead) || (m.undead && m.skeletal && layer.tag == "eye.pupil") {
             continue;
         }
-        let part = part_of(brush, layer, &m);
+        let part = super::layer_rules::part_of(brush, layer, &m);
         let shift = limb_shift(layer, &walk, step, &m);
         let path = super::dragon::layer_path(brush, layer, &f, shift, part, &m, &walk);
         // `inked()`'s rim, under the fill: the shader paints it first, and the fill covers all but

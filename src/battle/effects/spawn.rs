@@ -134,6 +134,7 @@ pub(super) fn deaths(e: &mut Effects, w: &crate::sim::world::World, emit: bool) 
             phase,
             u.def as u32,
             u.burning > 0.0,
+            u.hatless,
             u.corpse.meat_fraction(),
             Some(i),
         );

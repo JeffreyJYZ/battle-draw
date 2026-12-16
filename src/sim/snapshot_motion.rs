@@ -37,6 +37,10 @@ pub struct SnapMotion {
     /// Necromancer draws a rib cage (`:22213`, `v_shape & 262144`). The renderer
     /// owns the drawing; this is only the published bit.
     pub skeleton: bool,
+    /// The extracted `hatless[i]` (`:11290`), published as `v_shape & 64`
+    /// (`:22209`): a blast has knocked the unit's headgear off. Re-recorded
+    /// 2026-12-16 with the hat knock-off arm.
+    pub hatless: bool,
     /// World time in seconds, the shader's `u_time`: the clock `eyeDart` reads
     /// (`:22213`, `EYE_DART_RATE` beats a second).
     pub time: f32,

@@ -56,6 +56,40 @@ fn blast(toss: bool) -> Blast {
     }
 }
 
+/// Re-recorded 2026-12-16 with the hat knock-off arm (`c3:11160-11163`,
+/// `:11289-11291`). The old descriptor carried `hat_chance` but no unit bit
+/// existed, so neither the flag nor the event was produced.
+#[test]
+fn a_tossing_blast_knocks_the_hat_off_and_emits_hat_off_last() {
+    let mut w = World::new(400.0, 400.0, 1);
+    w.units.push(mk_unit(
+        0,
+        0,
+        index_of("Soldier"),
+        Vec2 { x: 110.0, y: 100.0 },
+    ));
+    let mut b = blast(true);
+    b.hat_chance = 1.0;
+    super::explosion::explode(&mut w, Vec2 { x: 100.0, y: 100.0 }, &b);
+    assert!(w.units[0].hatless, "the toss did not knock off the hat");
+    assert_eq!(
+        w.sounds.kind_name(w.sounds.written() - 1).as_deref(),
+        Some("HatOff"),
+        "HatOff was not the last sound emitted"
+    );
+
+    // The same chance on a merely pushed, living body consumes no hat roll.
+    let mut w = World::new(400.0, 400.0, 1);
+    w.units.push(mk_unit(
+        0,
+        0,
+        index_of("Soldier"),
+        Vec2 { x: 145.0, y: 100.0 },
+    ));
+    super::explosion::explode(&mut w, Vec2 { x: 100.0, y: 100.0 }, &b);
+    assert!(!w.units[0].hatless, "a push knocked off the hat");
+}
+
 #[test]
 fn a_close_blast_tosses_instead_of_shoving_above_the_threshold() {
     let mut w = World::new(400.0, 400.0, 1);

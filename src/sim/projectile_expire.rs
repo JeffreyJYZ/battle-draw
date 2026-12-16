@@ -102,8 +102,12 @@ pub(super) fn burst(w: &mut World, i: usize, at: Vec2) {
         } else {
             super::specials::GRENADE_TOSS_FROM
         },
+        // Re-recorded 2026-12-16: the plasma bolt now carries the bundle's
+        // `hatChance` 0.2 (`c3:19134`) instead of a stand-in zero. Its roll is
+        // still corpse-only, and `explode` loops over live bodies, so no plasma
+        // blast consumes the draw today; the descriptor matches the bundle.
         hat_chance: if p.plasma {
-            0.0
+            super::explosion::PLASMA_HAT_CHANCE
         } else {
             super::specials::GRENADE_HAT_CHANCE
         },

@@ -42,6 +42,7 @@ fn painted_at(pop: &Pop, age: f32) -> Vec<(rune::Color, Vec<[f32; 2]>)> {
         pop.phase,
         pop.brush,
         pop.burning,
+        pop.hatless,
     );
     e.pops.step(age);
     let mut sh = rune::Shape::new();
