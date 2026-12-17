@@ -137,7 +137,9 @@ fn bounce_folds_the_bundle_size_gain() {
     assert!(mid.audible);
     assert_eq!(mid.voices().len(), 1);
     assert_eq!(mid.voices()[0].preset, Preset::Arrow);
-    for e in [Event::ArrowHit, Event::HatOff, Event::Bow] {
+    // HatOff now folds its own bundle gain and delay (c3:7495-7496), so it is
+    // not a gain-1 control here; tests/hatoff_gain_delay.rs pins its law.
+    for e in [Event::ArrowHit, Event::Bow] {
         let r = e.route(Who::NONE, 0.5, 0.0, 0.0);
         assert_eq!(r.voices()[0].gain, 1.0, "{e:?} must not fold");
         assert_eq!(r.voices()[0].preset, Preset::Arrow, "{e:?} changed preset");
@@ -173,11 +175,11 @@ fn hit_presets_fold_the_bundle_size_gain() {
         "Ricochet cap"
     );
     // Controls: the other direct arms keep gain 1 and their own presets.
+    // HatOff folds its own bundle gain and delay now (c3:7495-7496).
     for (e, preset) in [
         (Event::Shot, Preset::Shot),
         (Event::Bow, Preset::Arrow),
         (Event::ArrowHit, Preset::Arrow),
-        (Event::HatOff, Preset::Arrow),
     ] {
         let r = e.route(Who::NONE, 0.5, 0.0, 0.0);
         assert_eq!(r.voices()[0].gain, 1.0, "{e:?} must not fold");
