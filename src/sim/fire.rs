@@ -14,6 +14,10 @@
 //! timer becomes `burnTime * rng.range(0.5, 1)`, taking `burnTime` from the
 //! definition when it declares one.
 //!
+//! On first ignition a non-prop body also re-aims its burn wander at its current
+//! heading (`c3:11080`, `o.prop || (u.wander[e] = u.heading[e])`); a prop keeps
+//! its wander.
+//!
 //! Ported here because the hill has `flammability 0.35` and `burnTime 8`
 //! (`module527.txt:421-422`) and the bundle lets fire kill it: the extracted
 //! damage pass drains a burning body's HP, and the hill's death is read from its
@@ -134,6 +138,13 @@ pub fn kindle(w: &mut World, i: usize, seconds: f32) -> bool {
         let (x, width) = (w.units[i].pos.x, w.w);
         w.sounds
             .emit_source(crate::audio::Sfx::Ignite, 1.0, x, width, who);
+        // `c3:11080`: `o.prop || (u.wander[e] = u.heading[e])` inside the
+        // first-ignite branch. A non-prop body re-aims its burn wander at its
+        // current heading; a prop keeps its wander. `is_prop` is the port's
+        // `o.prop` (`unit_kind.rs:30`) and `facing` is the port's `heading`.
+        if !w.units[i].kind.is_prop() {
+            w.units[i].wander = w.units[i].facing;
+        }
     }
     true
 }
@@ -141,3 +152,7 @@ pub fn kindle(w: &mut World, i: usize, seconds: f32) -> bool {
 #[cfg(test)]
 #[path = "fire_tests.rs"]
 mod tests;
+
+#[cfg(test)]
+#[path = "fire_kindle_wander_tests.rs"]
+mod kindle_wander_tests;
