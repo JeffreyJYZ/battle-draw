@@ -135,10 +135,11 @@ fn step_one(w: &mut World, i: usize, dt: f32) {
         // The hit body takes the full damage before any penetration is spent
         // (`c3:6386-6389`), then `ot` scales what is left (`c3:3542-3543`).
         let blocked = damage::apply_cause(w, j, p.damage, owner, CAUSE_BLOW);
-        // Extracted impact tick (`c3:6400-6406`, `:3898-3904`): a shot turned by
-        // a shield rings as a ricochet, anything else as a hit. The magnitude is
-        // the shot's own `damage / 30` (capped at 1.5); an arrow is its own name
-        // because an arrow must not play the bullet's preset.
+        // Extracted impact tick (`c3:6400-6406`): a bullet or flame turned by a
+        // shield rings as a Ricochet, anything else as a hit. The arrow's own
+        // arm (`c3:3898-3904`, `:3899`) names `Block` instead and lives in
+        // `projectile_arrow.rs`; an arrow never reaches this shared step.
+        // The magnitude here is the shot's own `damage / 30` (capped at 1.5).
         let (impact, size) = if blocked < 0.5 {
             (crate::audio::Sfx::Ricochet, (p.damage / 30.0).min(1.5))
         } else if arrow(w, &p) {
