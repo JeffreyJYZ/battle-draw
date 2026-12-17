@@ -13,17 +13,27 @@
 
 use super::damage;
 use super::defs::UNIT_DEFS;
+use super::dust::DustKind;
 use super::explosion;
 use super::fire;
 use super::kill_log::CAUSE_BLOW;
 use super::projectile_hit::flammable_hits;
 use super::projectile_owner::owner_of;
 use super::projectile_step::wall_at;
+use super::terrain_mask::DEEP_LEVEL;
 use super::world::World;
 use crate::types::Vec2;
 
 pub(super) const VELOCITY_DAMP: f32 = 2.5;
 pub(super) const ALIGHT_PUSH: f32 = 0.35;
+/// `c3:3599`: deep water shortens a flame's life by `4 * dt` each tick.
+pub(super) const DEEP_STEAM_LIFE_CUT: f32 = 4.0;
+/// `c3:3600`: the Steam arm rolls `rng.next() < 0.08`.
+pub(super) const DEEP_STEAM_CHANCE: f32 = 0.08;
+/// `c3:3601`: one Steam puff of size `0.5` at `-PI/2`.
+pub(super) const DEEP_STEAM_PUFF_SIZE: f32 = 0.5;
+/// `c3:3603`: `18 / X.c`, with `X.c = 26` (`c3:11648`).
+pub(super) const DEEP_STEAM_SOUND_SIZE: f32 = 18.0 / 26.0;
 /// Alight kindle arm (`c3:3645`): `B.j(t,n,1.6*W.a,2.5)`.
 pub(super) const ALIGHT_KINDLE_CHANCE: f32 = 2.5;
 pub(super) const ALIGHT_KINDLE_SECONDS: f32 = 1.6 * fire::IGNITE_SECONDS;
@@ -61,6 +71,27 @@ pub(super) fn step(w: &mut World, i: usize, dt: f32) {
         x: from.x + p.vel.x * dt,
         y: from.y + p.vel.y * dt,
     };
+    // `c3:3596-3603`: over deep water the flame burns `4 * dt` sooner, and a
+    // `rng.next() < 0.08` roll raises one Steam puff and one Steam sound at the
+    // tick's start point. The bundle's `oil.slickAt` gate is inert here (no oil
+    // field, row 28). `t.steam.add` (`c3:3602`) has no port counterpart; the
+    // Steam puff rides the shared dust ring (`DustKind::Steam`). This sits
+    // before wall removal as the bundle's comma expression does (`:3579-3604`),
+    // so the RNG order matches even on a tick that hits a wall.
+    if w.depth_at(from) >= DEEP_LEVEL {
+        w.projectiles[i].life -= DEEP_STEAM_LIFE_CUT * dt;
+        if w.rng.next_f32() < DEEP_STEAM_CHANCE {
+            w.dust.add(
+                from.x,
+                from.y,
+                -std::f32::consts::FRAC_PI_2,
+                DEEP_STEAM_PUFF_SIZE,
+                DustKind::Steam,
+            );
+            w.sounds
+                .emit_at(crate::audio::Sfx::Steam, DEEP_STEAM_SOUND_SIZE, from.x, w.w);
+        }
+    }
     if wall_at(w, to) {
         w.projectiles[i].alive = false; // c3:3663-3664
         return;
@@ -144,3 +175,7 @@ mod reach_tests;
 #[cfg(test)]
 #[path = "projectile_flame_multi_hit_tests.rs"]
 mod multi_hit_tests;
+
+#[cfg(test)]
+#[path = "projectile_flame_steam_tests.rs"]
+mod steam_tests;
