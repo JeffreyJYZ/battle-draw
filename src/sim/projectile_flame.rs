@@ -2,13 +2,11 @@
 //! `projectile_step.rs` so each path stays under the repo's per-file cap.
 //!
 //! ```text
-//! vx *= max(0, 1 - 2.5*dt)                       // 3570-3571
-//! hit reach = radius + clamp(1 - life/maxLife)*scale // 3612, 3642
-//! +5 bounds only the grid-cell window T               // 3613, 3619-3626
-//! only bodies with flammability > 0               // 3635
-//! every flame spawns alight = 1                   // 1986
-//! every in-reach hit: B.h(full damage), kindle, alight push // 3644-3655
-//! damage halves once per tick after all hits, not zeroes // 3657, 3661
+//! vx *= max(0, 1 - 2.5*dt)                        // 3570-3571
+//! live ice: harm(age*scale, 0.9*scale*dt), chance-3 Steam // 3587-3595
+//! deep water: life -= 4*dt, chance-0.08 Steam     // 3596-3603
+//! hit reach = radius + age*scale (+5 only grid T) // 3612, 3619-3626, 3642
+//! each flammable hit: damage, kindle, alight push; one halving // 3644-3661
 //! ```
 
 use super::damage;
@@ -34,16 +32,19 @@ pub(super) const DEEP_STEAM_CHANCE: f32 = 0.08;
 pub(super) const DEEP_STEAM_PUFF_SIZE: f32 = 0.5;
 /// `c3:3603`: `18 / X.c`, with `X.c = 26` (`c3:11648`).
 pub(super) const DEEP_STEAM_SOUND_SIZE: f32 = 18.0 / 26.0;
+// c3:3587-3595: live ice takes damage `0.9*scale*dt` over reach `age*scale`;
+// a `rng.next() < 3*dt` roll then adds one size-`0.8` Steam puff; `minFactor` = 1.
+pub(super) const ICE_HARM_DAMAGE_FACTOR: f32 = 0.9;
+pub(super) const ICE_HARM_STEAM_CHANCE_PER_S: f32 = 3.0;
+pub(super) const ICE_HARM_STEAM_SIZE: f32 = 0.8;
+pub(super) const ICE_HARM_MIN_FACTOR: f32 = 1.0;
 /// Alight kindle arm (`c3:3645`): `B.j(t,n,1.6*W.a,2.5)`.
 pub(super) const ALIGHT_KINDLE_CHANCE: f32 = 2.5;
 pub(super) const ALIGHT_KINDLE_SECONDS: f32 = 1.6 * fire::IGNITE_SECONDS;
 
-/// The bundle's alight push arm (`c3:3648-3655`): force `0.35 * damage`
-/// (`c3:3653`) along the flame's velocity, with `B.p`'s stun argument `0.0`
-/// (`c3:3655`). `c3:3644` discards `B.h`'s shield-scaled return with a comma
-/// expression, so the push is unscaled: the caller's `blocked` is deliberately
-/// not a factor here and only selects the impact sound. The target-liveness
-/// guard `u.hp[n] > 0` (`c3:3647`) is applied by the caller after damage.
+/// Alight push (`c3:3648-3655`): `0.35 * damage` along velocity, stun `0.0`.
+/// `c3:3644` discards `B.h`'s shield return, so the push is unscaled and
+/// `blocked` only picks the sound; the `hp > 0` guard (`c3:3647`) is at the call.
 pub(super) fn apply_alight_push(w: &mut World, j: usize, vel: Vec2, damage: f32, _blocked: f32) {
     let l = (vel.x * vel.x + vel.y * vel.y).sqrt().max(1.0);
     explosion::knockback(
@@ -71,13 +72,30 @@ pub(super) fn step(w: &mut World, i: usize, dt: f32) {
         x: from.x + p.vel.x * dt,
         y: from.y + p.vel.y * dt,
     };
-    // `c3:3596-3603`: over deep water the flame burns `4 * dt` sooner, and a
-    // `rng.next() < 0.08` roll raises one Steam puff and one Steam sound at the
-    // tick's start point. The bundle's `oil.slickAt` gate is inert here (no oil
-    // field, row 28). `t.steam.add` (`c3:3602`) has no port counterpart; the
-    // Steam puff rides the shared dust ring (`DustKind::Steam`). This sits
-    // before wall removal as the bundle's comma expression does (`:3579-3604`),
-    // so the RNG order matches even on a tick that hits a wall.
+    // `c3:3587-3595`: live ice takes `0.9*scale*dt` harm over reach `age*scale`
+    // and a `rng.next() < 3*dt` roll adds one size-`0.8` Steam puff at the tick's
+    // start point. It precedes the deep-water roll (`c3:3600`) for RNG order,
+    // and `age` is read before the `4*dt` life cut (`c3:3599`).
+    let age = (1.0 - p.life / p.max_life.max(1.0e-6f32)).clamp(0.0, 1.0);
+    if w.ice.harm(
+        from,
+        age * p.scale,
+        ICE_HARM_DAMAGE_FACTOR * p.scale * dt,
+        ICE_HARM_MIN_FACTOR,
+    ) && w.rng.next_f32() < ICE_HARM_STEAM_CHANCE_PER_S * dt
+    {
+        w.dust.add(
+            from.x,
+            from.y,
+            -std::f32::consts::FRAC_PI_2,
+            ICE_HARM_STEAM_SIZE,
+            DustKind::Steam,
+        );
+    }
+    // `c3:3596-3603`: over deep water the flame burns `4 * dt` sooner and a
+    // `rng.next() < 0.08` roll raises a size-`0.5` Steam puff and a Steam sound.
+    // `oil.slickAt` is inert (no oil field); `t.steam.add` (`:3602`) has no
+    // port counterpart. This sits before wall removal for RNG order.
     if w.depth_at(from) >= DEEP_LEVEL {
         w.projectiles[i].life -= DEEP_STEAM_LIFE_CUT * dt;
         if w.rng.next_f32() < DEEP_STEAM_CHANCE {
@@ -97,7 +115,6 @@ pub(super) fn step(w: &mut World, i: usize, dt: f32) {
         return;
     }
     if p.damage > 0.0 {
-        let age = (1.0 - p.life / p.max_life.max(1.0e-6f32)).clamp(0.0, 1.0);
         let extra = age * p.scale; // c3:3642-3643: radius + j, no +5
         let hits = flammable_hits(w, &p, from, to, extra);
         if !hits.is_empty() {
@@ -114,15 +131,9 @@ pub(super) fn step(w: &mut World, i: usize, dt: f32) {
                 if w.rng.next_f32() < ALIGHT_KINDLE_CHANCE * def.flammability {
                     fire::kindle(w, j, ALIGHT_KINDLE_SECONDS);
                 }
-                // The push arm is gated on the projectile's own `alight` flag
-                // (`p.alight[e]`, `c3:3644`), always true for a port flame
-                // (`c3:1986`), *and* on the target still having hp (`u.hp[n] > 0`,
-                // `c3:3647`). `damage::apply_cause` zeroes hp and clears `alive`
-                // on a lethal hit (`damage.rs:178-182`), so a body killed by
-                // this hit is not pushed. `B.h`'s shield-scaled return is
-                // discarded (`c3:3644`); `B.p` pushes `0.35 * damage` unscaled
-                // (`c3:3653`) with stun 0.0 (`c3:3655`). `B.j` is the kindle
-                // helper (`c3:11057-11060`), applied above.
+                // Push gate (`c3:3644`, `:3647`): the flame's own alight flag is
+                // always true (`c3:1986`) and a lethal hit leaves hp 0, so only
+                // a survivor is pushed with unscaled `0.35 * damage` (`:3653`).
                 if w.units[j].hp > 0.0 {
                     apply_alight_push(w, j, p.vel, p.damage, blocked);
                 }
@@ -139,13 +150,8 @@ pub(super) fn step(w: &mut World, i: usize, dt: f32) {
                     crate::audio::Who::NONE,
                 );
             }
-            // A flame is spawned alight (`c3:1986`), so `c3:3661` halves its
-            // damage once after every in-reach hit of this tick rather than
-            // zeroing it: `I = !0` is set inside the body loop (`:3657`) and
-            // the single halving follows the loop. The flame keeps flying and
-            // can hit further bodies at half, quarter, ... damage on later
-            // ticks. `p` is the pre-loop snapshot, so all bodies in one tick
-            // take the same full damage before this one factor is applied.
+            // `c3:3661`: one halving after the loop, not a zero; every body in
+            // this tick takes full pre-loop damage (`p` is a snapshot).
             w.projectiles[i].damage *= 0.5;
         }
     }
@@ -179,3 +185,7 @@ mod multi_hit_tests;
 #[cfg(test)]
 #[path = "projectile_flame_steam_tests.rs"]
 mod steam_tests;
+
+#[cfg(test)]
+#[path = "projectile_flame_ice_tests.rs"]
+mod ice_tests;
