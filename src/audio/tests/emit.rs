@@ -74,8 +74,14 @@ fn every_named_melee_arm_sounds_with_its_own_preset() {
             started.iter().any(|v| v.voice == Some(voice)),
             "{attacker} strike named no {voice:?}: {started:?}"
         );
+        // A gated animal call may outrank the base voice, so check the preset
+        // on the named base voice rather than whichever layer started first.
         assert_eq!(
-            started.first().expect("nothing started").preset,
+            started
+                .iter()
+                .find(|v| v.voice == Some(voice))
+                .expect("the named voice did not start")
+                .preset,
             preset,
             "{attacker} strike started the wrong preset"
         );

@@ -87,5 +87,7 @@ fn unraised_zombie_keeps_zombie_voices() {
 fn kept_boar_is_unchanged_by_the_risen_resolution() {
     let b = kept_who("Boar");
     assert_eq!(b.brush, Brush::Boar);
-    assert_eq!(routed(Event::Strike, b, 0.3, 0.5), vec![Voice::Boar]);
+    // The risen Boar is undead, so draw 0.3 clears the zombie extra (0.2)
+    // while staying under the boar call (0.45).
+    assert_eq!(routed(Event::Strike, b, 1.0, 0.3), vec![Voice::Boar]);
 }

@@ -232,7 +232,7 @@ impl Event {
             Charge => arms::charge(who, size),
             Flame => arms::flame(who),
             Ignite => arms::ignite(who, size, random),
-            Strike => arms_combat::strike(who, size),
+            Strike => arms_combat::strike(who, size, random),
             Trample => arms_combat::trample(who, size, random),
             Death => death::death(who, size, random),
         }
