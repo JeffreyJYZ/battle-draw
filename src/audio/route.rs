@@ -175,9 +175,12 @@ impl Event {
             Lightning => self.plays(Preset::Electric),
             Spell | Raise | Teleport => self.plays(Preset::Spell),
             // `:7663-7670`: `splash-big` over `n = 1.2`, `splash` under it (`:7280-7281`).
+            // The small arm is `[]` for the bundle's brush set (`:7664`).
             Splash => {
                 if size > 1.2 {
                     self.plays_with(Preset::Splash, (size / 2.0).min(1.3), 1.0)
+                } else if who.splash_silent() {
+                    Route::silent(Preset::Splash)
                 } else {
                     let layer = Layer::new(Voice::Splash)
                         .gain((0.4 + 0.6 * size).min(1.0))

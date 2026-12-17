@@ -148,7 +148,7 @@ fn every_gate_row_fires_from_its_route_at_its_own_level() {
         ),
         (
             Event::Splash,
-            Who::new(Brush::Soldier),
+            Who::new(Brush::Piranha),
             1.0,
             Voice::Splash,
             1,
@@ -283,7 +283,7 @@ fn two_events_in_one_frame_do_not_share_a_key() {
     m.set_recording(true);
     m.begin_frame();
     m.queue_event_from(Event::Steam, Who::NONE, 1.0, 0.5, 1.0, 0.0);
-    m.queue_event_from(Event::Splash, Who::new(Brush::Soldier), 1.0, 0.5, 1.0, 0.0);
+    m.queue_event_from(Event::Splash, Who::new(Brush::Piranha), 1.0, 0.5, 1.0, 0.0);
     m.finish_frame();
     assert_eq!(m.started_voices().len(), 2, "one event dropped the other");
 }
