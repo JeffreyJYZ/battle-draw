@@ -23,7 +23,8 @@ const X_HIGH: f32 = 26.0;
 
 /// The nearest body whose circle the path crosses, with the hit point. The
 /// bundle projects each body onto the step and keeps the smallest fraction
-/// (`c3:6328-6334`), skipping the body already passed (`e === U`, `:6322`).
+/// (`c3:6328-6334`), skipping the body already passed (`e === U`, `:6322`)
+/// and a submerged deep-walker (`f && d.submerged(...)`, `c3:6325`).
 pub fn first_hit(w: &World, p: &Projectile, from: Vec2, to: Vec2) -> Option<(usize, Vec2)> {
     let sx = to.x - from.x;
     let sy = to.y - from.y;
@@ -31,7 +32,7 @@ pub fn first_hit(w: &World, p: &Projectile, from: Vec2, to: Vec2) -> Option<(usi
     let extra = if p.plasma { PLASMA_HIT_RADIUS } else { 0.0 };
     let mut best: Option<(usize, f32)> = None;
     for (j, u) in w.units.iter().enumerate() {
-        if !u.alive || u.team == p.team || u.airborne() || j as i32 == p.passed {
+        if !u.alive || u.team == p.team || u.airborne() || j as i32 == p.passed || submerged(w, j) {
             continue;
         }
         let dx = u.pos.x - from.x;
@@ -118,10 +119,11 @@ pub fn submerge_x(depth: f32) -> f32 {
     }
 }
 
-/// `t.water.submerged(u, e, O.c[u.type[e]])` (`c3:12258-12262`), the skip the
-/// bundle applies at the arrow's final point (`c3:3851`). No deep cells, a
-/// non-deep-walker or a raised body all read dry; otherwise `x(depthAt)` must
-/// reach the body's radius times `v = 2.2`.
+/// `d.submerged(u, e, O.c[h[e]])` (`c3:12258-12262`), the skip the bundle
+/// applies at the arrow's final point (`c3:3851`) and inside the swept body
+/// loop (`c3:6325`, gated there by `f = deepCells > 0` at `:6268`). No deep
+/// cells, a non-deep-walker or a raised body all read dry; otherwise
+/// `x(depthAt)` must reach the body's radius times `v = 2.2`.
 pub fn submerged(w: &World, j: usize) -> bool {
     let u = &w.units[j];
     let deep_walker =
