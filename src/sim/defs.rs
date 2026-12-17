@@ -50,6 +50,11 @@ pub struct UnitDef {
     /// the bundle's `Infinity`, so the unit steers holonomically.
     #[serde(default)]
     pub turn_speed_falloff: Option<f32>,
+    /// Extracted per-unit `iceGrip` (`c3e6031.pretty.js:1446`, `:15614`,
+    /// `:17248`, `:21359`, `:23146`): the bundle's grip on live ice. Absent
+    /// means the extracted `S = 0.2` default (`:16688`).
+    #[serde(default)]
+    pub ice_grip: Option<f32>,
     pub mass: Option<f32>,
     pub radius: f32,
     /// Extracted per-unit `density` (`density ?? 1`, `c3e6031.pretty.js:6358`):

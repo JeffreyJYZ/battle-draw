@@ -26,12 +26,12 @@ use super::world::{Unit, World};
 use crate::sim::fmath::Det;
 use crate::types::Vec2;
 
+#[path = "motion_grip.rs"]
+pub mod motion_grip;
+pub use motion_grip::grip_for;
+
 /// Extracted `K` (`c3e6031.pretty.js:16709`): the stunned-acceleration floor.
 pub const STUN_ACCEL_FLOOR: f32 = 300.0;
-/// Extracted `S` (`:16688`): the default ice grip used by `he`/`de` at `:17009`.
-pub const ICE_GRIP_DEFAULT: f32 = 0.2;
-/// Extracted `M` (`:16689`): the floor on the iced acceleration factor.
-pub const ICE_GRIP_FLOOR: f32 = 0.35;
 /// Extracted lateral decay rate in `et` (`:17169`).
 pub const LATERAL_DECAY: f32 = 8.0;
 
@@ -169,20 +169,6 @@ pub fn shortest_angle(a: f32) -> f32 {
     x
 }
 
-/// Map the bundle's oil/ice grip factors from the state this sim has. It has a
-/// live ice field (`World::ice`) but no oil field, and `UnitDef` carries no
-/// `iceGrip`, so the oil factor stays 1 and ice uses `S = 0.2` / `M = 0.35`.
-fn grip_for(w: &World, i: usize) -> (f32, f32) {
-    let u = &w.units[i];
-    let def = &UNIT_DEFS[u.def];
-    let aquatic = def.name == "Piranha";
-    if w.ice.cells() > 0 && !u.is_prop() && !aquatic && w.ice.hp_at(u.pos) > 0.0 {
-        (ICE_GRIP_FLOOR, ICE_GRIP_DEFAULT)
-    } else {
-        (1.0, 1.0)
-    }
-}
-
 /// Move a unit one step under its motion constants, using the `goal` velocity
 /// its state produced.
 pub fn apply(w: &mut World, i: usize, goal: Vec2, dt: f32) {
@@ -195,6 +181,9 @@ pub fn apply(w: &mut World, i: usize, goal: Vec2, dt: f32) {
     }
 }
 
+#[cfg(test)]
+#[path = "motion_ice_grip_tests.rs"]
+mod ice_grip_tests;
 #[cfg(test)]
 #[path = "motion_tests.rs"]
 mod tests;
