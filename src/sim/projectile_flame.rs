@@ -6,7 +6,7 @@
 //! reach = radius + clamp(1 - life/maxLife) + 5    // 3612, 3642
 //! only bodies with flammability > 0               // 3635
 //! every flame spawns alight = 1                   // 1986
-//! hit: B.h(damage), kindle, push an alight body   // 3644-3655
+//! hit: B.h(damage), kindle, alight push (always on) // 3644-3655
 //! after a hit, alight damage halves, not zeroes   // 3661
 //! ```
 
@@ -47,29 +47,28 @@ pub(super) fn step(w: &mut World, i: usize, dt: f32) {
         let extra = age * p.scale + QUERY_PAD;
         if let Some((j, at)) = first_flammable_hit(w, &p, from, to, extra) {
             let owner = owner_of(w, &p);
-            let was_alight = w.units[j].burning > 0.0;
             let blocked = damage::apply_cause(w, j, p.damage, owner, CAUSE_BLOW);
             let def = &UNIT_DEFS[w.units[j].def];
             if w.rng.next_f32() < def.flammability {
                 fire::kindle(w, j, fire::IGNITE_SECONDS); // c3:3656, chance 1
             }
-            // Every port flame is spawned alight (`c3:1986`), so the bundle's
-            // push arm (`c3:3644-3655`) is always-on for flames. The target's
-            // burning state is only the still-deferred rank-2 push predicate;
-            // the alight damage law here does not depend on it (`c3:3661`).
-            if was_alight {
-                let l = (p.vel.x * p.vel.x + p.vel.y * p.vel.y).sqrt().max(1.0);
-                explosion::knockback(
-                    w,
-                    j,
-                    Vec2 {
-                        x: p.vel.x / l,
-                        y: p.vel.y / l,
-                    },
-                    ALIGHT_PUSH * p.damage * blocked,
-                    0.0,
-                );
-            }
+            // The bundle gates its push arm on the projectile's own `alight`
+            // flag (`p.alight[e]`, `c3:3644-3655`), not on the target's burning
+            // state. Every port flame is spawned alight (`c3:1986`), so the arm
+            // is always-on here: each hit applies the `0.35 * damage` push along
+            // the flame's velocity (`B.p`, `c3:3648-3655`). The `B.j` stun/fling
+            // term stays deferred, so stun remains 0.0.
+            let l = (p.vel.x * p.vel.x + p.vel.y * p.vel.y).sqrt().max(1.0);
+            explosion::knockback(
+                w,
+                j,
+                Vec2 {
+                    x: p.vel.x / l,
+                    y: p.vel.y / l,
+                },
+                ALIGHT_PUSH * p.damage * blocked,
+                0.0,
+            );
             w.stats.hits += 1;
             w.sounds.emit_source(
                 if blocked < 0.5 {

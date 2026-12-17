@@ -4,8 +4,9 @@
 //! `alight = 1`; a hit therefore halves, not zeroes, the flame's damage. The
 //! first body takes full damage, later bodies take half, quarter, and so on.
 
-use super::step;
+use super::{ALIGHT_PUSH, step};
 use crate::sim::defs::index_of;
+use crate::sim::motion::motion_for;
 use crate::sim::projectile::Projectile;
 use crate::sim::world::{World, mk_unit};
 use crate::types::Vec2;
@@ -116,4 +117,42 @@ fn flame_does_not_spend_damage_on_nonflammable_body() {
         w.projectiles[0].damage, ORIGINAL_DAMAGE,
         "a miss spent the flame's damage"
     );
+}
+
+/// Drive one flame hit on a single Ant and return the Ant's velocity after.
+fn vel_after_hit(burning: f32) -> Vec2 {
+    let mut w = field();
+    ant(&mut w, 0, 140.0);
+    w.units[0].burning = burning;
+    w.projectiles.push(shot(800.0));
+    step(&mut w, 0, DT);
+    w.units[0].vel
+}
+
+/// The bundle's alight push (`B.p`, `c3:3648-3655`) is `0.35 * damage` along
+/// the flame's velocity, divided by the target's mass (`c3:11236-11243`).
+fn assert_alight_push(vel: Vec2) {
+    let mass = motion_for(index_of("Ant")).mass.max(0.25);
+    let expected = ALIGHT_PUSH * ORIGINAL_DAMAGE / mass;
+    let (vx, vy) = (vel.x, vel.y);
+    assert!(
+        (vx - expected).abs() < 1e-3,
+        "push magnitude {vx}, expected {expected}"
+    );
+    assert!(vy.abs() < 1e-6, "push had a y component {vy}");
+}
+
+/// The old predicate's false case: a non-burning target is still pushed,
+/// because the bundle gates on the projectile's `alight`, not the target's
+/// burning state (`c3:3644-3655`, `c3:1986`).
+#[test]
+fn non_burning_ant_is_pushed_by_alight_flame() {
+    assert_alight_push(vel_after_hit(0.0));
+}
+
+/// The old predicate's true case stays pushed after the fix; both target
+/// burning states now agree with the always-alight projectile.
+#[test]
+fn burning_ant_is_pushed_by_alight_flame() {
+    assert_alight_push(vel_after_hit(1.0));
 }
