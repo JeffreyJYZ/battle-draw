@@ -5,7 +5,7 @@
 //! out, against a body within 5 px of the *final point*, never a body merely
 //! crossed mid-flight (`:3831-3854`). The perch redirect, eye-shot blind,
 //! stuck-arrow decal and oil ignition arms are named below where this port has
-//! no counterpart state.
+//! no counterpart state; the dry-landing 50 % mine arm is live (`:3912`).
 
 use super::blasts;
 use super::damage;
@@ -14,7 +14,10 @@ use super::explosion;
 use super::kill_log::CAUSE_BLOW;
 use super::projectile_hit::at_point;
 use super::projectile_owner::owner_of;
+use super::specials::MINE_ARM_FUSE;
+use super::terrain::MINE_RADIUS;
 use super::terrain::TerrainKind;
+use super::terrain::mine_state;
 use super::world::World;
 use crate::sim::fmath::Det;
 use crate::types::Vec2;
@@ -25,6 +28,8 @@ pub(super) const EYE_SHOT_BONUS: f32 = 60.0;
 pub(super) const DEEP_SPLASH_SIZE: f32 = 0.6;
 /// `c3:3908`: a dry landing keeps `ArrowHit` at `0.5`.
 pub(super) const DRY_LANDING_SIZE: f32 = 0.5;
+/// `c3:20054`: module 615's `j` gate `A = 0.5` (`:20098-20102`).
+pub(super) const ARROW_MINE_ARM_CHANCE: f32 = 0.5;
 
 pub(super) fn step(w: &mut World, i: usize, dt: f32) {
     let p = w.projectiles[i];
@@ -97,10 +102,10 @@ pub(super) fn step(w: &mut World, i: usize, dt: f32) {
             crate::audio::Who::NONE,
         );
     } else {
-        // `c3:3907-3910`: over deep water a landing raises a Splash at `0.6`
+        // `c3:3907-3912`: over deep water a landing raises a Splash at `0.6`
         // and one size-`0.6` Splash puff at `-PI/2`; dry ground keeps ArrowHit
-        // at `0.5` and raises no puff. The bundle's stuck-arrow decal, mine
-        // arm and oil ignition arms stay deferred (no counterpart state here).
+        // at `0.5` and rolls the 50 % mine arm. The stuck-arrow decal and oil
+        // ignition stay deferred (no counterpart state here).
         let deep = w.depth_at(at) >= super::terrain_mask::DEEP_LEVEL;
         w.sounds.emit_source(
             if deep {
@@ -119,6 +124,17 @@ pub(super) fn step(w: &mut World, i: usize, dt: f32) {
         );
         if deep {
             super::water_fx::splash_puff(w, at, -std::f32::consts::FRAC_PI_2, DEEP_SPLASH_SIZE);
+        } else {
+            // `c3:3911-3912`: the dry arm adds the stuck-arrow decal (no state
+            // here) and calls module 615's `j` (`:20098-20102`). `j` finds the
+            // nearest mine first, then rolls `rng.next() < A`, so a miss spends
+            // no draw; `E` arms with `m = 0.4` and one MineArm at magnitude 1.
+            if let Some(p) = mine_state::nearest_unarmed(w, at, MINE_RADIUS) {
+                if w.rng.next_f32() < ARROW_MINE_ARM_CHANCE {
+                    mine_state::arm(w, p, MINE_ARM_FUSE);
+                    w.sounds.emit_at(crate::audio::Sfx::MineArm, 1.0, p.x, w.w);
+                }
+            }
         }
     }
     w.projectiles[i].alive = false; // c3:3915
@@ -133,3 +149,7 @@ fn prop_at(w: &World, at: Vec2) -> Option<usize> {
 #[cfg(test)]
 #[path = "projectile_arrow_landing_tests.rs"]
 mod landing_tests;
+
+#[cfg(test)]
+#[path = "projectile_arrow_mine_tests.rs"]
+mod mine_tests;
