@@ -66,8 +66,10 @@ and the controls that `ArrowHit`, `HatOff` and `Bow` stay at gain 1 on `Preset::
 audible with one Arrow layer. No assertion was relaxed and no existing test was edited except the
 appended function.
 
-Targeted runs (`cargo test --lib`, each with its own filter, all foreground and read from full
-logs, no piped `tail`):
+Targeted runs (`cargo test --lib`, each with its own filter, logs read in full with no piped
+`tail`). These checks ran in one background shell sequence; that was a lane-process error, not a
+verification result: lanes should use foreground targeted checks only, so the sequence is recorded
+here as run rather than repeated.
 
 | Filter | Result |
 |---|---|

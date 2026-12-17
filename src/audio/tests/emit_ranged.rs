@@ -54,8 +54,8 @@ fn ranged_impacts_sound_as_the_hit_and_an_arrow_as_the_arrow() {
 }
 
 /// A shot stopped by a wall ricochets at size 0.6 (`c3:6411`); the bundle folds
-/// that size into the arm's `l(...)` gain, so our direct Hit route stays at its
-/// row volume and only the rate would carry it.
+/// that size into the arm's `l(...)` gain (`min(1, n + 0.2)`), so our direct Hit
+/// route carries it in gain (`c3:7459-7462`), not in a rate.
 #[test]
 fn a_wall_stop_ricochets() {
     let mut w = arena(vec![unit("Soldier", 0, 30.0)]);
@@ -68,5 +68,5 @@ fn a_wall_stop_ricochets() {
     projectile_step::projectile_hits(&mut w, 1.0 / 60.0);
     let m = drain(&mut w);
     assert_eq!(m.started_voices().last().unwrap().preset, Preset::Hit);
-    assert!(in_level(gain(&m), 0.25, 1.0), "ricochet {}", gain(&m));
+    assert!(in_level(gain(&m), 0.25, 0.8), "ricochet {}", gain(&m));
 }
