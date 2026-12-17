@@ -60,13 +60,7 @@ fn hat_off_delay_holds_its_pool_slot_before_sounding() {
 /// The landed `Bounce` fold is a control, not a gain-1 assertion.
 #[test]
 fn neighbouring_direct_arms_keep_gain_one_and_no_delay() {
-    for e in [
-        Event::Bow,
-        Event::BowDraw,
-        Event::ArrowHit,
-        Event::Throw,
-        Event::Shot,
-    ] {
+    for e in [Event::Bow, Event::BowDraw, Event::Throw, Event::Shot] {
         let layer = e.route(Who::NONE, 0.5, 0.0, 0.0).voices()[0];
         assert_eq!(layer.gain, 1.0, "{e:?} folded a gain");
         assert_eq!(layer.delay, 0.0, "{e:?} moved its start");

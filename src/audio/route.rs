@@ -163,7 +163,8 @@ impl Event {
             // `c3:7455-7462`: the two Hit arms fold size into gain; `Who::NONE` takes `e < 0`.
             BulletHit => self.plays_with(Preset::Hit, (0.6 + 0.4 * size).min(1.3), 1.0),
             Ricochet => self.plays_with(Preset::Hit, (size + 0.2).min(1.0), 1.0),
-            Bow | BowDraw | ArrowHit | Throw => self.plays(Preset::Arrow),
+            Bow | BowDraw | Throw => self.plays(Preset::Arrow),
+            ArrowHit => self.plays_with(Preset::Arrow, (size + 0.3).min(1.0), 1.0), // c3:7525-7528
             // `c3:7495-7496`: hat-off folds `min(1.2, 0.6 + 0.4 * n)` and starts at +0.08 s.
             HatOff => delay::delayed(HatOff, Preset::Arrow, (0.6 + 0.4 * size).min(1.2), 0.08),
             // `grenade-bounce` folds the bundle's `0.25 + 0.75 * min(1, n)` gain (`:7497-7498`).

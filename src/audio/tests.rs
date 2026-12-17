@@ -161,6 +161,8 @@ fn no_allocation_after_startup() {
     assert!(n > 0, "nothing played");
 }
 
+#[path = "tests/arrowhit_gain.rs"]
+mod arrowhit_gain;
 #[path = "tests/burst.rs"]
 mod burst;
 #[path = "tests/emit.rs"]
