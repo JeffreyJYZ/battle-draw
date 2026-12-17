@@ -19,6 +19,9 @@ pub enum Sfx {
     Bow,
     /// `Ricochet` (`:7459-7462`): a shot turned by a shield, a wall or a solid.
     Ricochet,
+    /// `Bounce` (`c3:7497-7498`): a lobbed grenade's wall or ground rebound,
+    /// `grenade-bounce` with gain `0.25 + 0.75 * min(1, n)`.
+    Bounce,
     /// `Block` (`c3:3899`): a shield-facing arrow hit. Its named voice has an
     /// empty sample bank, so it routes silent (`route.rs`).
     Block,

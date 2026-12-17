@@ -97,6 +97,7 @@ impl Sfx {
             Sfx::Launch => Event::Shot,
             Sfx::Bow => Event::Bow,
             Sfx::Ricochet => Event::Ricochet,
+            Sfx::Bounce => Event::Bounce,
             Sfx::Block => Event::Block,
             Sfx::ArrowHit => Event::ArrowHit,
             Sfx::Impact => Event::BulletHit,

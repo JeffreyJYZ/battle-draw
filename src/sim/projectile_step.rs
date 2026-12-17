@@ -10,6 +10,7 @@ use super::damage;
 use super::kill_log::CAUSE_BLOW;
 use super::projectile::WALL_RESTITUTION;
 use super::projectile_arrow as arrow_path;
+use super::projectile_expire::bounce;
 use super::projectile_flame as flame_path;
 use super::projectile_hit::{PLASMA_HIT_RADIUS, bullet_hit_push, first_hit, shield_density};
 use super::projectile_owner::{arrow, flame, owner_of};
@@ -58,6 +59,8 @@ fn step_one(w: &mut World, i: usize, dt: f32) {
         if p.plasma {
             super::projectile_expire::burst(w, i, to);
         } else if p.lobbed() {
+            // `c3:3715-3720`: `Bounce` at the pre-move x, sized pre-restitution.
+            bounce(w, from.x, 0.8, p.vel);
             w.projectiles[i].vel.x *= -WALL_RESTITUTION;
             w.projectiles[i].vel.y *= -WALL_RESTITUTION;
             w.projectiles[i].life -= dt;
