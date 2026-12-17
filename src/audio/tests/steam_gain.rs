@@ -32,13 +32,13 @@ fn steam_folds_the_bundle_size_gain() {
     assert_eq!(named.rate, 1.0, "the arm has no R(n) rate");
     assert_eq!(named.delay, 0.0, "the arm has no delay");
 
-    // Unrelated arms keep their own gain at the same magnitude. `BulletHit` and
-    // `Bounce` have their own folds, so they are not gain-1 controls here.
+    // Unrelated arms keep their own gain at the same magnitude. `BulletHit`,
+    // `Bounce` and `HatOff` have their own folds, so they are not gain-1
+    // controls here; c3:7495-7496 pins HatOff in tests/hatoff_gain_delay.rs.
     for e in [
         Event::Shot,
         Event::Bow,
         Event::ArrowHit,
-        Event::HatOff,
         Event::MineArm,
         Event::Split,
     ] {

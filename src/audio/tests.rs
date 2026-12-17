@@ -173,6 +173,8 @@ mod engine;
 mod events;
 #[path = "tests/fuzz.rs"]
 mod fuzz;
+#[path = "tests/hatoff_gain_delay.rs"]
+mod hatoff_gain_delay;
 #[path = "tests/limits.rs"]
 mod limits;
 #[path = "tests/mute.rs"]
