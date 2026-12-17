@@ -3,6 +3,7 @@
 //! repo's per-file cap.
 
 use super::explosion::{self, Blast};
+use super::fmath::Det;
 use super::projectile::{
     BOUNCE_LIFE_FRACTION, BOUNCE_MIN_LIFE, BOUNCE_SCALE, BOUNCE_SCATTER, ICE_BOUNCE_SCALE,
     ICE_BOUNCE_SCATTER,
@@ -11,6 +12,19 @@ use super::projectile_owner::{arrow, at_kind, owner_of};
 use super::terrain::TerrainKind;
 use super::world::World;
 use crate::types::Vec2;
+
+/// Queue one grenade `Bounce` (`c3:7497-7498`). The ring keeps the raw
+/// magnitude `n`; routing folds the voice's `0.25 + 0.75 * min(1, n)` gain.
+pub(super) fn bounce(w: &mut World, x: f32, scale: f32, vel: Vec2) {
+    let speed = vel.x.det_hypot(vel.y);
+    w.sounds.emit_source(
+        crate::audio::Sfx::Bounce,
+        scale * (speed / 200.0).min(1.0),
+        x,
+        w.w,
+        crate::audio::Who::NONE,
+    );
+}
 
 /// The extracted expiry (`c3:3771-3818`): water kills the relights, ice grants
 /// one, and a grenade with relights left scatters and flies again instead of
@@ -34,6 +48,11 @@ pub(super) fn expire(w: &mut World, i: usize) {
     }
     if p.bounces > 0 {
         p.bounces -= 1;
+        // `c3:3781-3786`: `Bounce` at the landing x, sized before c3:3794-3795
+        // overwrites the velocity with the scattered vector. Grenade-only.
+        if p.lobbed() {
+            bounce(w, p.pos.x, 1.0, p.vel);
+        }
         let scatter = if ice {
             ICE_BOUNCE_SCATTER
         } else {

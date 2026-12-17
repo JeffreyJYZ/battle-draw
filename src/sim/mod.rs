@@ -94,6 +94,9 @@ mod bullet_push_tests;
 #[cfg(test)]
 mod bullet_submerged_tests;
 #[cfg(test)]
+#[path = "grenade_bounce_sound_tests.rs"]
+mod grenade_bounce_sound_tests;
+#[cfg(test)]
 mod hit_shock_tests;
 #[cfg(test)]
 mod morale_table_tests;
