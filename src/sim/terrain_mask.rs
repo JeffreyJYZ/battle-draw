@@ -32,6 +32,9 @@ pub const WET_LEVEL: f32 = 0.05;
 pub const SHALLOW_LEVEL: f32 = 0.45;
 /// The level past which a cell is deep (module 461 `d`, `:11955`), `u_deep`.
 pub const DEEP_LEVEL: f32 = 0.75;
+/// The upper end of the bundle's `x` depth ramp (module 461 `h`, `:11954`),
+/// distinct from `d = 0.75` above. Used by the arrow's submerged predicate.
+pub const SUBMERGE_DEPTH_MAX: f32 = 1.0;
 /// The shore distance's own cap (`o[t] = 12`, `:12103`).
 pub(crate) const SHORE_CAP: u8 = 12;
 

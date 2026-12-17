@@ -79,6 +79,8 @@ pub mod stance;
 pub mod state;
 
 #[cfg(test)]
+mod at_point_tests;
+#[cfg(test)]
 mod attack_fire_flame_tests;
 #[cfg(test)]
 mod morale_table_tests;
