@@ -18,13 +18,14 @@ fn presets(e: Event, who: Who, size: f32, random: f32) -> Vec<Preset> {
 /// A strike starts every named voice that has samples, in order.
 #[test]
 fn a_strike_layers_its_voices() {
-    // An Ape always names ape-smash; the gorilla call rides `n < 0.3` (`:7582-7586`).
+    // An Ape always names ape-smash; the gorilla call rides the event draw
+    // `n < 0.3` (`:7584`), not size (`:8160`).
     assert_eq!(
-        presets(Event::Strike, Who::new(Brush::Ape), 1.0, 0.0),
+        presets(Event::Strike, Who::new(Brush::Ape), 1.0, 0.5),
         vec![Preset::Heavy]
     );
     assert_eq!(
-        presets(Event::Strike, Who::new(Brush::Ape), 0.2, 0.0),
+        presets(Event::Strike, Who::new(Brush::Ape), 1.0, 0.0),
         vec![Preset::Heavy, Preset::Roar]
     );
     // A Roman charge at n >= 11 is the charge plus the crowd layer (`:7519-7522`).

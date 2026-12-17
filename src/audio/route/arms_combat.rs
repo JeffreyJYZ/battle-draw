@@ -8,12 +8,12 @@ use super::super::voice::Voice;
 use super::layer::size_rate;
 use super::{Layer, Named, Route};
 
-/// `:7560-7619`: one arm per brush, with the `zombie` extra `t && n < 0.2`
-/// (`:7562`) and each arm's own size-gated call. Params are the arm table's own,
-/// e.g. `ape-smash` 1.2 / 0.75 (`:7577`) and `giant` delayed 0.1 (`:7579`).
-pub(super) fn strike(who: Who, size: f32) -> Route {
+/// `:7560-7619`: one arm per brush, each animal call gated by the event draw
+/// `n` (`:8159-8160`), not size; Snake/Slime gains still read size `e`
+/// (`:7607`, `:7613`). Params stay the arm table's own, e.g. `ape-smash` 1.2/0.75.
+pub(super) fn strike(who: Who, size: f32, random: f32) -> Route {
     let undead = who.is_undead();
-    let extra = undead && size < 0.2;
+    let extra = undead && random < 0.2;
     if undead && (who.brush == Brush::Zombie || who.people()) {
         let mut n = Named::new(Layer::new(Voice::ZombieBite));
         if extra {
@@ -31,28 +31,28 @@ pub(super) fn strike(who: Who, size: f32) -> Route {
         Brush::Giant => {
             let mut n = Named::new(Layer::new(Voice::ApeSmash).gain(1.2).rate(0.75));
             n.push(&[Layer::new(Voice::Club)]);
-            if size < 0.15 {
+            if random < 0.15 {
                 n.push(&[Layer::new(Voice::Giant).gain(0.8).delay(0.1)]);
             }
             return n.route(who);
         }
         Brush::Ape => {
             let mut n = Named::new(Layer::new(Voice::ApeSmash));
-            if size < 0.3 {
+            if random < 0.3 {
                 n.push(&[Layer::new(Voice::Gorilla).gain(0.8).delay(0.05)]);
             }
             n
         }
         Brush::Boar => {
             let mut n = Named::new(Layer::new(Voice::Punch).rate(0.85));
-            if size < 0.45 {
+            if random < 0.45 {
                 n.push(&[Layer::new(Voice::Boar)]);
             }
             n
         }
         Brush::Rat => {
             let mut n = Named::new(Layer::new(Voice::RatBite));
-            if size < 0.5 {
+            if random < 0.5 {
                 n.push(&[Layer::new(Voice::Rat)]);
             }
             return n.route(who);
@@ -62,7 +62,7 @@ pub(super) fn strike(who: Who, size: f32) -> Route {
         }
         Brush::Alligator => {
             let mut n = Named::new(Layer::new(Voice::GatorBite).delay(0.13));
-            if size < 0.25 {
+            if random < 0.25 {
                 n.push(&[Layer::new(Voice::Gator).gain(0.7).delay(0.1)]);
             }
             return n.route(who);
