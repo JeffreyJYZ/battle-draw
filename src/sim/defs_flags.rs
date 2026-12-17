@@ -67,6 +67,17 @@ pub fn aquatic_for(name: &str) -> bool {
     name == "Piranha"
 }
 
+/// Extracted `look.hat: !0` declarations: Grenadier (`c3:4933`), Roman
+/// (`:5583`), Soldier (`:12410`), Mage (`:19177`), Sniper (`:20504`) and
+/// Archer (`:22298`). The Knight's `!0` (`:15939`) is not a port brush and the
+/// Necromancer declares `!1` (`:18352`).
+pub fn hat_for(name: &str) -> bool {
+    matches!(
+        name,
+        "Grenadier" | "Roman" | "Soldier" | "Mage" | "Sniper" | "Archer"
+    )
+}
+
 /// Extracted `infectable: !1` declarations: Dragon (`c3:1468`), Piranha
 /// (`:5212`), Snake (`:20805`), Necromancer (`:18345`), Zombie (`:15247`) and
 /// the AntHill (`:15056`). The risen case (`:5153`) is carried by `Unit::undead`

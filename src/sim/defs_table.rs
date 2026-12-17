@@ -9,8 +9,8 @@ use super::defs::UnitDef;
 // Per-brush lookup helpers moved verbatim on 2026-12-16 to keep this table
 // under the 200-line cap; all callers keep their `defs_table::*` paths.
 pub use super::defs_flags::{
-    aquatic_for, deep_walker_for, eye_shot_for, hopper_for, infectable_for, melee_reach_extra_for,
-    spacing_for, swims_for,
+    aquatic_for, deep_walker_for, eye_shot_for, hat_for, hopper_for, infectable_for,
+    melee_reach_extra_for, spacing_for, swims_for,
 };
 
 pub use super::raise_defs::{has_risen_type, keeps_body_on_raise};
@@ -62,6 +62,8 @@ pub static UNIT_DEFS: LazyLock<Vec<UnitDef>> = LazyLock::new(|| {
         d.flammability = flammability_for(&d.name);
         d.burn_time = burn_time_for(&d.name);
         d.infectable = infectable_for(&d.name);
+        // `look.hat` (c3:4933, :5583, :12410, :19177, :20504, :22298).
+        d.hat = hat_for(&d.name);
         // Ranged defs keep 0: their brain gates on `range`, not radii.
         d.melee_reach_extra = if d.attack_range.is_none() {
             melee_reach_extra_for(&d.name)

@@ -137,6 +137,8 @@ fn step_one(w: &mut World, i: usize, dt: f32) {
         let blocked = damage::apply_cause(w, j, p.damage, owner, CAUSE_BLOW);
         // Extracted `B.p` (`c3:6389-6395`), with `climb > 0` gated in the helper.
         bullet_hit_push(w, j, from, to, p.damage, blocked);
+        // Extracted hat knock (`c3:6397`): `At`'s state and sound half only.
+        super::bullet_hat_knock::knock(w, j, p.damage, blocked);
         // Extracted impact tick (`c3:6400-6406`): a bullet or flame turned by a
         // shield rings as a Ricochet, anything else as a hit. The arrow's own
         // arm (`c3:3898-3904`, `:3899`) names `Block` instead and lives in
