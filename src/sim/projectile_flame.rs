@@ -24,6 +24,9 @@ use crate::types::Vec2;
 pub(super) const VELOCITY_DAMP: f32 = 2.5;
 pub(super) const QUERY_PAD: f32 = 5.0;
 pub(super) const ALIGHT_PUSH: f32 = 0.35;
+/// Alight kindle arm (`c3:3645`): `B.j(t,n,1.6*W.a,2.5)`.
+pub(super) const ALIGHT_KINDLE_CHANCE: f32 = 2.5;
+pub(super) const ALIGHT_KINDLE_SECONDS: f32 = 1.6 * fire::IGNITE_SECONDS;
 
 pub(super) fn step(w: &mut World, i: usize, dt: f32) {
     let damp = (1.0 - VELOCITY_DAMP * dt).max(0.0);
@@ -49,15 +52,20 @@ pub(super) fn step(w: &mut World, i: usize, dt: f32) {
             let owner = owner_of(w, &p);
             let blocked = damage::apply_cause(w, j, p.damage, owner, CAUSE_BLOW);
             let def = &UNIT_DEFS[w.units[j].def];
-            if w.rng.next_f32() < def.flammability {
-                fire::kindle(w, j, fire::IGNITE_SECONDS); // c3:3656, chance 1
+            // Every flame is spawned alight (`c3:1986`), so the hit takes the
+            // alight `B.j` arm (`c3:3645`): chance `2.5 * flammability`, base
+            // `1.6 * W.a = 6.4 s`. The non-alight arm (`c3:3656`, chance `1`,
+            // `W.a = 4 s`) is unreachable here.
+            if w.rng.next_f32() < ALIGHT_KINDLE_CHANCE * def.flammability {
+                fire::kindle(w, j, ALIGHT_KINDLE_SECONDS);
             }
             // The bundle gates its push arm on the projectile's own `alight`
             // flag (`p.alight[e]`, `c3:3644-3655`), not on the target's burning
             // state. Every port flame is spawned alight (`c3:1986`), so the arm
             // is always-on here: each hit applies the `0.35 * damage` push along
-            // the flame's velocity (`B.p`, `c3:3648-3655`). The `B.j` stun/fling
-            // term stays deferred, so stun remains 0.0.
+            // the flame's velocity (`B.p`, `c3:3648-3655`), with `B.p`'s stun
+            // argument 0.0 (`c3:3655`). `B.j` is the kindle helper
+            // (`c3:11057-11060`), applied above, not a stun/fling term.
             let l = (p.vel.x * p.vel.x + p.vel.y * p.vel.y).sqrt().max(1.0);
             explosion::knockback(
                 w,
@@ -97,3 +105,7 @@ pub(super) fn step(w: &mut World, i: usize, dt: f32) {
 #[cfg(test)]
 #[path = "projectile_flame_alight_tests.rs"]
 mod alight_tests;
+
+#[cfg(test)]
+#[path = "projectile_flame_kindle_tests.rs"]
+mod kindle_tests;
