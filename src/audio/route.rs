@@ -181,8 +181,12 @@ impl Event {
                     Named::new(layer).route(who)
                 }
             }
-            // `steam` (`:7225`), `ice-crack` (`:7304`) and `ice-break` (`:7305`).
-            Steam => Named::new(Layer::new(Voice::Steam)).route(who),
+            // `steam` (`:7225`) folds `min(1.3, 0.5 + 0.5 * n)` (`:7483-7484`);
+            // `ice-crack` (`:7304`) and `ice-break` (`:7305`) keep their own arms.
+            Steam => {
+                let layer = Layer::new(Voice::Steam).gain((0.5 + 0.5 * size).min(1.3));
+                Named::new(layer).route(who)
+            }
             IceCrack => self.plays_with(
                 Preset::Splash,
                 if size > 1.5 { 1.2 } else { 0.8 },
