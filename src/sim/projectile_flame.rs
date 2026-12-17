@@ -5,8 +5,9 @@
 //! vx *= max(0, 1 - 2.5*dt)                       // 3570-3571
 //! reach = radius + clamp(1 - life/maxLife) + 5    // 3612, 3642
 //! only bodies with flammability > 0               // 3635
+//! every flame spawns alight = 1                   // 1986
 //! hit: B.h(damage), kindle, push an alight body   // 3644-3655
-//! after any hit, damage = 0 (not alight)          // 3661
+//! after a hit, alight damage halves, not zeroes   // 3661
 //! ```
 
 use super::damage;
@@ -52,9 +53,10 @@ pub(super) fn step(w: &mut World, i: usize, dt: f32) {
             if w.rng.next_f32() < def.flammability {
                 fire::kindle(w, j, fire::IGNITE_SECONDS); // c3:3656, chance 1
             }
-            // This port has no projectile `alight` flag (`c3:12708` leaves it
-            // 0 at spawn), so the target's own burning state is the counterpart
-            // for the bundle's push-alight arm (`c3:3648-3655`).
+            // Every port flame is spawned alight (`c3:1986`), so the bundle's
+            // push arm (`c3:3644-3655`) is always-on for flames. The target's
+            // burning state is only the still-deferred rank-2 push predicate;
+            // the alight damage law here does not depend on it (`c3:3661`).
             if was_alight {
                 let l = (p.vel.x * p.vel.x + p.vel.y * p.vel.y).sqrt().max(1.0);
                 explosion::knockback(
@@ -80,10 +82,10 @@ pub(super) fn step(w: &mut World, i: usize, dt: f32) {
                 w.w,
                 crate::audio::Who::NONE,
             );
-            // With `p.alight = 0` the reference zeroes the flame's damage after
-            // its first body (`c3:3661`); it keeps flying and ageing but hurts
-            // nobody else.
-            w.projectiles[i].damage = 0.0;
+            // A flame is spawned alight (`c3:1986`), so `c3:3661` halves its
+            // damage after a hit rather than zeroing it: the flame keeps
+            // flying and can hit further bodies at half, quarter, ... damage.
+            w.projectiles[i].damage *= 0.5;
         }
     }
     w.projectiles[i].pos = to;
@@ -92,3 +94,7 @@ pub(super) fn step(w: &mut World, i: usize, dt: f32) {
         w.projectiles[i].alive = false; // c3:3667-3669
     }
 }
+
+#[cfg(test)]
+#[path = "projectile_flame_alight_tests.rs"]
+mod alight_tests;
