@@ -6,7 +6,7 @@
 //! reach = radius + clamp(1 - life/maxLife) + 5    // 3612, 3642
 //! only bodies with flammability > 0               // 3635
 //! every flame spawns alight = 1                   // 1986
-//! hit: B.h(damage), kindle, alight push (always on) // 3644-3655
+//! hit: B.h(damage), kindle, alight push (live target) // 3644-3655
 //! after a hit, alight damage halves, not zeroes   // 3661
 //! ```
 
@@ -27,6 +27,26 @@ pub(super) const ALIGHT_PUSH: f32 = 0.35;
 /// Alight kindle arm (`c3:3645`): `B.j(t,n,1.6*W.a,2.5)`.
 pub(super) const ALIGHT_KINDLE_CHANCE: f32 = 2.5;
 pub(super) const ALIGHT_KINDLE_SECONDS: f32 = 1.6 * fire::IGNITE_SECONDS;
+
+/// The bundle's alight push arm (`c3:3648-3655`): force `0.35 * damage`
+/// (`c3:3653`) along the flame's velocity, with `B.p`'s stun argument `0.0`
+/// (`c3:3655`). `c3:3644` discards `B.h`'s shield-scaled return with a comma
+/// expression, so the push is unscaled: the caller's `blocked` is deliberately
+/// not a factor here and only selects the impact sound. The target-liveness
+/// guard `u.hp[n] > 0` (`c3:3647`) is applied by the caller after damage.
+pub(super) fn apply_alight_push(w: &mut World, j: usize, vel: Vec2, damage: f32, _blocked: f32) {
+    let l = (vel.x * vel.x + vel.y * vel.y).sqrt().max(1.0);
+    explosion::knockback(
+        w,
+        j,
+        Vec2 {
+            x: vel.x / l,
+            y: vel.y / l,
+        },
+        ALIGHT_PUSH * damage, // c3:3653, unscaled by shield (c3:3644 discards B.h)
+        0.0,                  // c3:3655
+    );
+}
 
 pub(super) fn step(w: &mut World, i: usize, dt: f32) {
     let damp = (1.0 - VELOCITY_DAMP * dt).max(0.0);
@@ -59,24 +79,18 @@ pub(super) fn step(w: &mut World, i: usize, dt: f32) {
             if w.rng.next_f32() < ALIGHT_KINDLE_CHANCE * def.flammability {
                 fire::kindle(w, j, ALIGHT_KINDLE_SECONDS);
             }
-            // The bundle gates its push arm on the projectile's own `alight`
-            // flag (`p.alight[e]`, `c3:3644-3655`), not on the target's burning
-            // state. Every port flame is spawned alight (`c3:1986`), so the arm
-            // is always-on here: each hit applies the `0.35 * damage` push along
-            // the flame's velocity (`B.p`, `c3:3648-3655`), with `B.p`'s stun
-            // argument 0.0 (`c3:3655`). `B.j` is the kindle helper
-            // (`c3:11057-11060`), applied above, not a stun/fling term.
-            let l = (p.vel.x * p.vel.x + p.vel.y * p.vel.y).sqrt().max(1.0);
-            explosion::knockback(
-                w,
-                j,
-                Vec2 {
-                    x: p.vel.x / l,
-                    y: p.vel.y / l,
-                },
-                ALIGHT_PUSH * p.damage * blocked,
-                0.0,
-            );
+            // The push arm is gated on the projectile's own `alight` flag
+            // (`p.alight[e]`, `c3:3644`), always true for a port flame
+            // (`c3:1986`), *and* on the target still having hp (`u.hp[n] > 0`,
+            // `c3:3647`). `damage::apply_cause` zeroes hp and clears `alive` on
+            // a lethal hit (`damage.rs:178-182`), so a body killed by this hit
+            // is not pushed. `B.h`'s shield-scaled return is discarded
+            // (`c3:3644`); `B.p` pushes `0.35 * damage` unscaled (`c3:3653`)
+            // with stun 0.0 (`c3:3655`). `B.j` is the kindle helper
+            // (`c3:11057-11060`), applied above.
+            if w.units[j].hp > 0.0 {
+                apply_alight_push(w, j, p.vel, p.damage, blocked);
+            }
             w.stats.hits += 1;
             w.sounds.emit_source(
                 if blocked < 0.5 {
@@ -109,3 +123,7 @@ mod alight_tests;
 #[cfg(test)]
 #[path = "projectile_flame_kindle_tests.rs"]
 mod kindle_tests;
+
+#[cfg(test)]
+#[path = "projectile_flame_push_tests.rs"]
+mod push_tests;
