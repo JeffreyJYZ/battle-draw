@@ -7,8 +7,8 @@
 //! +5 bounds only the grid-cell window T               // 3613, 3619-3626
 //! only bodies with flammability > 0               // 3635
 //! every flame spawns alight = 1                   // 1986
-//! hit: B.h(damage), kindle, alight push (live target) // 3644-3655
-//! after a hit, alight damage halves, not zeroes   // 3661
+//! every in-reach hit: B.h(full damage), kindle, alight push // 3644-3655
+//! damage halves once per tick after all hits, not zeroes // 3657, 3661
 //! ```
 
 use super::damage;
@@ -16,7 +16,7 @@ use super::defs::UNIT_DEFS;
 use super::explosion;
 use super::fire;
 use super::kill_log::CAUSE_BLOW;
-use super::projectile_hit::first_flammable_hit;
+use super::projectile_hit::flammable_hits;
 use super::projectile_owner::owner_of;
 use super::projectile_step::wall_at;
 use super::world::World;
@@ -68,44 +68,53 @@ pub(super) fn step(w: &mut World, i: usize, dt: f32) {
     if p.damage > 0.0 {
         let age = (1.0 - p.life / p.max_life.max(1.0e-6f32)).clamp(0.0, 1.0);
         let extra = age * p.scale; // c3:3642-3643: radius + j, no +5
-        if let Some((j, at)) = first_flammable_hit(w, &p, from, to, extra) {
+        let hits = flammable_hits(w, &p, from, to, extra);
+        if !hits.is_empty() {
             let owner = owner_of(w, &p);
-            let blocked = damage::apply_cause(w, j, p.damage, owner, CAUSE_BLOW);
-            let def = &UNIT_DEFS[w.units[j].def];
-            // Every flame is spawned alight (`c3:1986`), so the hit takes the
-            // alight `B.j` arm (`c3:3645`): chance `2.5 * flammability`, base
-            // `1.6 * W.a = 6.4 s`. The non-alight arm (`c3:3656`, chance `1`,
-            // `W.a = 4 s`) is unreachable here.
-            if w.rng.next_f32() < ALIGHT_KINDLE_CHANCE * def.flammability {
-                fire::kindle(w, j, ALIGHT_KINDLE_SECONDS);
+            // `p` is a snapshot taken before the loop, so `p.damage` stays at
+            // the pre-halving value for every body (`c3:3644`, `:3653`).
+            for (j, at) in hits {
+                let blocked = damage::apply_cause(w, j, p.damage, owner, CAUSE_BLOW);
+                let def = &UNIT_DEFS[w.units[j].def];
+                // Every flame is spawned alight (`c3:1986`), so each hit takes
+                // the alight `B.j` arm (`c3:3645`): chance `2.5 * flammability`,
+                // base `1.6 * W.a = 6.4 s`. The non-alight arm (`c3:3656`,
+                // chance `1`, `W.a = 4 s`) is unreachable here.
+                if w.rng.next_f32() < ALIGHT_KINDLE_CHANCE * def.flammability {
+                    fire::kindle(w, j, ALIGHT_KINDLE_SECONDS);
+                }
+                // The push arm is gated on the projectile's own `alight` flag
+                // (`p.alight[e]`, `c3:3644`), always true for a port flame
+                // (`c3:1986`), *and* on the target still having hp (`u.hp[n] > 0`,
+                // `c3:3647`). `damage::apply_cause` zeroes hp and clears `alive`
+                // on a lethal hit (`damage.rs:178-182`), so a body killed by
+                // this hit is not pushed. `B.h`'s shield-scaled return is
+                // discarded (`c3:3644`); `B.p` pushes `0.35 * damage` unscaled
+                // (`c3:3653`) with stun 0.0 (`c3:3655`). `B.j` is the kindle
+                // helper (`c3:11057-11060`), applied above.
+                if w.units[j].hp > 0.0 {
+                    apply_alight_push(w, j, p.vel, p.damage, blocked);
+                }
+                w.stats.hits += 1;
+                w.sounds.emit_source(
+                    if blocked < 0.5 {
+                        crate::audio::Sfx::Ricochet
+                    } else {
+                        crate::audio::Sfx::Impact
+                    },
+                    (p.damage / 30.0).min(1.5),
+                    at.x,
+                    w.w,
+                    crate::audio::Who::NONE,
+                );
             }
-            // The push arm is gated on the projectile's own `alight` flag
-            // (`p.alight[e]`, `c3:3644`), always true for a port flame
-            // (`c3:1986`), *and* on the target still having hp (`u.hp[n] > 0`,
-            // `c3:3647`). `damage::apply_cause` zeroes hp and clears `alive` on
-            // a lethal hit (`damage.rs:178-182`), so a body killed by this hit
-            // is not pushed. `B.h`'s shield-scaled return is discarded
-            // (`c3:3644`); `B.p` pushes `0.35 * damage` unscaled (`c3:3653`)
-            // with stun 0.0 (`c3:3655`). `B.j` is the kindle helper
-            // (`c3:11057-11060`), applied above.
-            if w.units[j].hp > 0.0 {
-                apply_alight_push(w, j, p.vel, p.damage, blocked);
-            }
-            w.stats.hits += 1;
-            w.sounds.emit_source(
-                if blocked < 0.5 {
-                    crate::audio::Sfx::Ricochet
-                } else {
-                    crate::audio::Sfx::Impact
-                },
-                (p.damage / 30.0).min(1.5),
-                at.x,
-                w.w,
-                crate::audio::Who::NONE,
-            );
             // A flame is spawned alight (`c3:1986`), so `c3:3661` halves its
-            // damage after a hit rather than zeroing it: the flame keeps
-            // flying and can hit further bodies at half, quarter, ... damage.
+            // damage once after every in-reach hit of this tick rather than
+            // zeroing it: `I = !0` is set inside the body loop (`:3657`) and
+            // the single halving follows the loop. The flame keeps flying and
+            // can hit further bodies at half, quarter, ... damage on later
+            // ticks. `p` is the pre-loop snapshot, so all bodies in one tick
+            // take the same full damage before this one factor is applied.
             w.projectiles[i].damage *= 0.5;
         }
     }
@@ -131,3 +140,7 @@ mod push_tests;
 #[cfg(test)]
 #[path = "projectile_flame_reach_tests.rs"]
 mod reach_tests;
+
+#[cfg(test)]
+#[path = "projectile_flame_multi_hit_tests.rs"]
+mod multi_hit_tests;

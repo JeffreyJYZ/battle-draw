@@ -49,22 +49,26 @@ pub fn first_hit(w: &World, p: &Projectile, from: Vec2, to: Vec2) -> Option<(usi
     })
 }
 
-/// The Flamethrower's `ct` sweep (`c3:3635-3643`): a body only takes flame when
-/// its own definition declares `flammability > 0`, and the flame's age adds to
-/// the reach (`j = 1 - life/maxLife` at `:3612`, `radius + j` at `:3642`).
+/// Every flammable body the Flamethrower's `ct` sweep reaches in one tick,
+/// nearest first (`c3:3635-3643`). A body only takes flame when its own
+/// definition declares `flammability > 0`, and the flame's age adds to the
+/// reach (`j = 1 - life/maxLife` at `:3612`, `radius + j` at `:3642`).
 /// Unlike `first_hit` this has no passed-body skip: the reference's flame
-/// keeps meeting the same body while it is inside the growing reach.
-pub fn first_flammable_hit(
+/// keeps meeting the same body while it is inside the growing reach. The
+/// nested cell scan at `c3:3618-3659` hits every body in the sweep, so this
+/// returns all of them and the caller applies the single `c3:3661` halving
+/// after the whole loop.
+pub fn flammable_hits(
     w: &World,
     p: &Projectile,
     from: Vec2,
     to: Vec2,
     extra: f32,
-) -> Option<(usize, Vec2)> {
+) -> Vec<(usize, Vec2)> {
     let sx = to.x - from.x;
     let sy = to.y - from.y;
     let len2 = (sx * sx + sy * sy).max(1e-6);
-    let mut best: Option<(usize, f32)> = None;
+    let mut hits = Vec::new();
     for (j, u) in w.units.iter().enumerate() {
         if !u.alive || u.team == p.team || u.airborne() {
             continue;
@@ -78,19 +82,21 @@ pub fn first_flammable_hit(
         let cx = dx - sx * t;
         let cy = dy - sy * t;
         let reach = u.radius + extra;
-        if cx * cx + cy * cy < reach * reach && best.is_none_or(|(_, bt)| t < bt) {
-            best = Some((j, t));
+        if cx * cx + cy * cy < reach * reach {
+            hits.push((
+                t,
+                j,
+                Vec2 {
+                    x: from.x + sx * t,
+                    y: from.y + sy * t,
+                },
+            ));
         }
     }
-    best.map(|(j, t)| {
-        (
-            j,
-            Vec2 {
-                x: from.x + sx * t,
-                y: from.y + sy * t,
-            },
-        )
-    })
+    // Nearest first, tie-broken by unit index: a stable order that keeps one
+    // kindle draw pair per body (`c3:3645`) reproducible under a fixed seed.
+    hits.sort_by(|a, b| a.0.total_cmp(&b.0).then_with(|| a.1.cmp(&b.1)));
+    hits.into_iter().map(|(_, j, at)| (j, at)).collect()
 }
 
 /// The Archer's `ft` endpoint test (`c3:3852-3853`): once the life runs out, a
