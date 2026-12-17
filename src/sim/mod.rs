@@ -83,6 +83,8 @@ mod at_point_tests;
 #[cfg(test)]
 mod attack_fire_flame_tests;
 #[cfg(test)]
+mod bullet_submerged_tests;
+#[cfg(test)]
 mod morale_table_tests;
 #[cfg(test)]
 mod plague_fix_tests;
