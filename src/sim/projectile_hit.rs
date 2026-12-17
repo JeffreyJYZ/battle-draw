@@ -160,3 +160,33 @@ pub fn shield_density(w: &World, j: usize, from: Vec2) -> f32 {
         0.0
     }
 }
+
+/// Extracted `B.p` push multiplier, the `1 *` in `1 * damage * l` (`c3:6394`).
+pub const BULLET_PUSH: f32 = 1.0;
+/// Extracted `d >= 50 ? 0.22 * l : 0` (`c3:6395`).
+pub const BULLET_STUN_DAMAGE: f32 = 50.0;
+pub const BULLET_STUN: f32 = 0.22;
+
+/// Extracted `B.p` (`c3:6389-6395`): shove a struck body along the shot by
+/// `1 * damage * blocked / max(0.25, mass)` and raise its stun to
+/// `0.22 * blocked` when the shot's own damage reaches 50. `et` returns early
+/// for a climbing body (`c3:11238`), so the gate stays here, outside the shared
+/// `knockback` helper used by arrows, flames and blasts.
+pub fn bullet_hit_push(w: &mut World, j: usize, from: Vec2, to: Vec2, damage: f32, blocked: f32) {
+    if w.units[j].stance.climb > 0.0 {
+        return;
+    }
+    let sx = to.x - from.x;
+    let sy = to.y - from.y;
+    let h = (sx * sx + sy * sy).max(1e-6).sqrt();
+    let dir = Vec2 {
+        x: sx / h,
+        y: sy / h,
+    };
+    let stun = if damage >= BULLET_STUN_DAMAGE {
+        BULLET_STUN * blocked
+    } else {
+        0.0
+    };
+    super::explosion::knockback(w, j, dir, BULLET_PUSH * damage * blocked, stun);
+}

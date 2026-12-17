@@ -64,7 +64,14 @@ const SEED: u64 = 0x5eed;
 /// drawing, seed and 1200 ticks are unchanged; the digest moves to
 /// `e232232446232e70` with 40 units, `done=false` and `winner=None`. Every
 /// earlier assertion still holds, nothing was relaxed.
-const GOLDEN: u64 = 0xe232_2324_4623_2e70;
+///
+/// Re-recorded 2026-12-17 for the swept bullet hit push and stun: a bullet hit
+/// now shoves its victim along the shot by `damage * blocked / mass` and adds
+/// `0.22 * blocked` stun at damage >= 50 (`c3:6389-6395`), so the same drawing
+/// and seed hash to `fc1b6369baa50c3d`. Positions and health move through the
+/// new push; the drawing, seed, 1200 ticks, 40 units, `done=false` and
+/// `winner=None` are unchanged and no assertion was relaxed.
+const GOLDEN: u64 = 0xfc1b_6369_baa5_0c3d;
 
 fn brush(name: &str) -> u32 {
     let i = index_of(name);

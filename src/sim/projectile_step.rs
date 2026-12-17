@@ -11,7 +11,7 @@ use super::kill_log::CAUSE_BLOW;
 use super::projectile::WALL_RESTITUTION;
 use super::projectile_arrow as arrow_path;
 use super::projectile_flame as flame_path;
-use super::projectile_hit::{PLASMA_HIT_RADIUS, first_hit, shield_density};
+use super::projectile_hit::{PLASMA_HIT_RADIUS, bullet_hit_push, first_hit, shield_density};
 use super::projectile_owner::{arrow, flame, owner_of};
 use super::terrain::TerrainKind;
 use super::world::World;
@@ -135,6 +135,8 @@ fn step_one(w: &mut World, i: usize, dt: f32) {
         // The hit body takes the full damage before any penetration is spent
         // (`c3:6386-6389`), then `ot` scales what is left (`c3:3542-3543`).
         let blocked = damage::apply_cause(w, j, p.damage, owner, CAUSE_BLOW);
+        // Extracted `B.p` (`c3:6389-6395`), with `climb > 0` gated in the helper.
+        bullet_hit_push(w, j, from, to, p.damage, blocked);
         // Extracted impact tick (`c3:6400-6406`): a bullet or flame turned by a
         // shield rings as a Ricochet, anything else as a hit. The arrow's own
         // arm (`c3:3898-3904`, `:3899`) names `Block` instead and lives in
