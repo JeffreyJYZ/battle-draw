@@ -14,7 +14,8 @@ use super::world::World;
 use crate::types::Vec2;
 
 /// Queue one grenade `Bounce` (`c3:7497-7498`). The ring keeps the raw
-/// magnitude `n`; routing folds the voice's `0.25 + 0.75 * min(1, n)` gain.
+/// magnitude `n`; the gain fold belongs in the `Bounce` arm of `audio::route`,
+/// which applies `0.25 + 0.75 * min(1, n)` there, not at emission.
 pub(super) fn bounce(w: &mut World, x: f32, scale: f32, vel: Vec2) {
     let speed = vel.x.det_hypot(vel.y);
     w.sounds.emit_source(

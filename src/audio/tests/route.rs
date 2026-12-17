@@ -119,3 +119,27 @@ fn trample_and_death_calls_obey_their_gates() {
     assert_eq!(Event::Death.route(boar, 1.0, 0.1, 0.0).voices().len(), 2);
     assert_eq!(Event::Death.route(boar, 1.0, 0.9, 0.0).voices().len(), 1);
 }
+
+/// Bounce folds the bundle's `0.25 + 0.75 * min(1, n)` gain into its Arrow layer
+/// (`c3e6031.pretty.js:7497-7498`); the other direct Arrow arms stay at gain 1.
+#[test]
+fn bounce_folds_the_bundle_size_gain() {
+    let bounce = |n: f32| Event::Bounce.route(Who::NONE, n, 0.0, 0.0);
+    assert_eq!(bounce(0.0).voices()[0].gain, 0.25);
+    assert_eq!(bounce(0.5).voices()[0].gain, 0.625);
+    assert!(
+        (bounce(0.76).voices()[0].gain - 0.82).abs() < 1e-6,
+        "n=0.76 gain {}",
+        bounce(0.76).voices()[0].gain
+    );
+    assert_eq!(bounce(2.0).voices()[0].gain, 1.0, "gain clamps at n >= 1");
+    let mid = bounce(0.5);
+    assert!(mid.audible);
+    assert_eq!(mid.voices().len(), 1);
+    assert_eq!(mid.voices()[0].preset, Preset::Arrow);
+    for e in [Event::ArrowHit, Event::HatOff, Event::Bow] {
+        let r = e.route(Who::NONE, 0.5, 0.0, 0.0);
+        assert_eq!(r.voices()[0].gain, 1.0, "{e:?} must not fold");
+        assert_eq!(r.voices()[0].preset, Preset::Arrow, "{e:?} changed preset");
+    }
+}
