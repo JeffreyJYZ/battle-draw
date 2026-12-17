@@ -159,7 +159,9 @@ impl Event {
         match self {
             // Outside the brush-conditional set: one voice group each.
             Shot => self.plays(Preset::Shot),
-            BulletHit | Ricochet => self.plays(Preset::Hit),
+            // `c3:7455-7462`: the two Hit arms fold size into gain; `Who::NONE` takes `e < 0`.
+            BulletHit => self.plays_with(Preset::Hit, (0.6 + 0.4 * size).min(1.3), 1.0),
+            Ricochet => self.plays_with(Preset::Hit, (size + 0.2).min(1.0), 1.0),
             Bow | BowDraw | ArrowHit | Throw | HatOff => self.plays(Preset::Arrow),
             // `grenade-bounce` folds the bundle's `0.25 + 0.75 * min(1, n)` gain (`:7497-7498`).
             Bounce => self.plays_with(Preset::Arrow, 0.25 + 0.75 * size.min(1.0), 1.0),

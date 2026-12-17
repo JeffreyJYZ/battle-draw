@@ -143,3 +143,48 @@ fn bounce_folds_the_bundle_size_gain() {
         assert_eq!(r.voices()[0].preset, Preset::Arrow, "{e:?} changed preset");
     }
 }
+
+/// The two direct Hit arms fold the bundle's size into their gain: `BulletHit`
+/// `min(1.3, 0.6 + 0.4 * n)` and `Ricochet` `min(1, n + 0.2)` for `Who::NONE`
+/// (`c3:7455-7462`). Read `Layer::gain`, never the mixer's jittered last voice.
+#[test]
+fn hit_presets_fold_the_bundle_size_gain() {
+    let gain = |e: Event, n: f32| e.route(Who::NONE, n, 0.0, 0.0).voices()[0].gain;
+    for (n, want) in [(0.0, 0.6), (0.5, 0.8), (1.0, 1.0), (1.5, 1.2)] {
+        assert!(
+            (gain(Event::BulletHit, n) - want).abs() < 1e-6,
+            "BulletHit n={n}: {}",
+            gain(Event::BulletHit, n)
+        );
+    }
+    assert!(
+        (gain(Event::BulletHit, 2.0) - 1.3).abs() < 1e-6,
+        "BulletHit cap"
+    );
+    for (n, want) in [(0.5, 0.7), (0.6, 0.8), (1.0, 1.0)] {
+        assert!(
+            (gain(Event::Ricochet, n) - want).abs() < 1e-6,
+            "Ricochet n={n}: {}",
+            gain(Event::Ricochet, n)
+        );
+    }
+    assert!(
+        (gain(Event::Ricochet, 1.5) - 1.0).abs() < 1e-6,
+        "Ricochet cap"
+    );
+    // Controls: the other direct arms keep gain 1 and their own presets.
+    for (e, preset) in [
+        (Event::Shot, Preset::Shot),
+        (Event::Bow, Preset::Arrow),
+        (Event::ArrowHit, Preset::Arrow),
+        (Event::HatOff, Preset::Arrow),
+    ] {
+        let r = e.route(Who::NONE, 0.5, 0.0, 0.0);
+        assert_eq!(r.voices()[0].gain, 1.0, "{e:?} must not fold");
+        assert_eq!(r.voices()[0].preset, preset, "{e:?} changed preset");
+    }
+    let hit = Event::BulletHit.route(Who::NONE, 0.5, 0.0, 0.0);
+    assert_eq!(hit.voices().len(), 1);
+    assert!(hit.audible);
+    assert_eq!(hit.voices()[0].preset, Preset::Hit);
+}
