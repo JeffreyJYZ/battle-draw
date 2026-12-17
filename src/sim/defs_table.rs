@@ -9,8 +9,8 @@ use super::defs::UnitDef;
 // Per-brush lookup helpers moved verbatim on 2026-12-16 to keep this table
 // under the 200-line cap; all callers keep their `defs_table::*` paths.
 pub use super::defs_flags::{
-    deep_walker_for, eye_shot_for, hopper_for, infectable_for, melee_reach_extra_for, spacing_for,
-    swims_for,
+    aquatic_for, deep_walker_for, eye_shot_for, hopper_for, infectable_for, melee_reach_extra_for,
+    spacing_for, swims_for,
 };
 
 pub use super::raise_defs::{has_risen_type, keeps_body_on_raise};

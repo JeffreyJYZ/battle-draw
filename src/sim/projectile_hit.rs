@@ -23,8 +23,8 @@ const X_HIGH: f32 = 26.0;
 
 /// The nearest body whose circle the path crosses, with the hit point. The
 /// bundle projects each body onto the step and keeps the smallest fraction
-/// (`c3:6328-6334`), skipping the body already passed (`e === U`, `:6322`)
-/// and a submerged deep-walker (`f && d.submerged(...)`, `c3:6325`).
+/// (`c3:6328-6334`), skipping the body already passed (`e === U`, `:6322`), a
+/// submerged deep-walker (`c3:6325`) and a frozen aquatic body (`c3:6323`).
 pub fn first_hit(w: &World, p: &Projectile, from: Vec2, to: Vec2) -> Option<(usize, Vec2)> {
     let sx = to.x - from.x;
     let sy = to.y - from.y;
@@ -32,7 +32,14 @@ pub fn first_hit(w: &World, p: &Projectile, from: Vec2, to: Vec2) -> Option<(usi
     let extra = if p.plasma { PLASMA_HIT_RADIUS } else { 0.0 };
     let mut best: Option<(usize, f32)> = None;
     for (j, u) in w.units.iter().enumerate() {
-        if !u.alive || u.team == p.team || u.airborne() || j as i32 == p.passed || submerged(w, j) {
+        if !u.alive
+            || u.team == p.team
+            || u.airborne()
+            || j as i32 == p.passed
+            || submerged(w, j)
+            || (super::defs_table::aquatic_for(&super::defs::UNIT_DEFS[u.def].name)
+                && w.ice.frozen_at(u.pos, &w.water))
+        {
             continue;
         }
         let dx = u.pos.x - from.x;

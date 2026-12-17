@@ -60,6 +60,13 @@ pub fn deep_walker_for(name: &str) -> bool {
     matches!(name, "Dragon" | "Giant" | "Zombie")
 }
 
+/// Extracted `aquatic: !0` declaration: the Piranha only (`c3:5185`). The
+/// bundle's swept-body loop skips a frozen aquatic body (`c3:6323`); this is
+/// not the swim/wade flag in [`super::defs_table::swims_for`].
+pub fn aquatic_for(name: &str) -> bool {
+    name == "Piranha"
+}
+
 /// Extracted `infectable: !1` declarations: Dragon (`c3:1468`), Piranha
 /// (`:5212`), Snake (`:20805`), Necromancer (`:18345`), Zombie (`:15247`) and
 /// the AntHill (`:15056`). The risen case (`:5153`) is carried by `Unit::undead`
