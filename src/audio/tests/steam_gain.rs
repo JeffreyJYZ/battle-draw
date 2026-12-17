@@ -35,13 +35,7 @@ fn steam_folds_the_bundle_size_gain() {
     // Unrelated arms keep their own gain at the same magnitude. `BulletHit`,
     // `Bounce` and `HatOff` have their own folds, so they are not gain-1
     // controls here; c3:7495-7496 pins HatOff in tests/hatoff_gain_delay.rs.
-    for e in [
-        Event::Shot,
-        Event::Bow,
-        Event::ArrowHit,
-        Event::MineArm,
-        Event::Split,
-    ] {
+    for e in [Event::Shot, Event::Bow, Event::MineArm, Event::Split] {
         let r = e.route(Who::NONE, 0.5, 0.0, 0.0);
         let g = r.voices()[0].gain;
         assert_eq!(g, 1.0, "{e:?} must not fold to Steam's law");

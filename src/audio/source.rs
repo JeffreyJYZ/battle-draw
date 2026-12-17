@@ -138,6 +138,27 @@ impl Who {
         self.brush.people()
     }
 
+    /// The small-`Splash` silence set at `c3:7663-7670`: `E(e)` is the people
+    /// set minus Cavalry and Ninja (`:7357-7368`, `:7392-7394`), `k(e) > 0`
+    /// names Giant, Dragon and Boar (`:7370-7375`), `A(e)` the mounted set
+    /// (`:7377-7385`) and `S(e)` Ape (`:7386-7388`). Risen variants ride the
+    /// `undead` flag on the same brush, so each base brush covers both arms.
+    /// An unknown source takes the bundle's `e < 0` branch and stays audible.
+    pub fn splash_silent(self) -> bool {
+        self.known()
+            && ((self.people() && self.brush != Brush::Cavalry && self.brush != Brush::Ninja)
+                || matches!(
+                    self.brush,
+                    Brush::Giant
+                        | Brush::Dragon
+                        | Brush::Boar
+                        | Brush::Cavalry
+                        | Brush::Horse
+                        | Brush::ApeCavalry
+                        | Brush::Ape
+                ))
+    }
+
     /// Extracted `j(e)` (`:7401-7408`): the Zombie is undead by type, and a
     /// risen body keeps the flag.
     pub fn is_undead(self) -> bool {

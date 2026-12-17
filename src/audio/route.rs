@@ -163,7 +163,8 @@ impl Event {
             // `c3:7455-7462`: the two Hit arms fold size into gain; `Who::NONE` takes `e < 0`.
             BulletHit => self.plays_with(Preset::Hit, (0.6 + 0.4 * size).min(1.3), 1.0),
             Ricochet => self.plays_with(Preset::Hit, (size + 0.2).min(1.0), 1.0),
-            Bow | BowDraw | ArrowHit | Throw => self.plays(Preset::Arrow),
+            Bow | BowDraw | Throw => self.plays(Preset::Arrow),
+            ArrowHit => self.plays_with(Preset::Arrow, (size + 0.3).min(1.0), 1.0), // c3:7525-7528
             // `c3:7495-7496`: hat-off folds `min(1.2, 0.6 + 0.4 * n)` and starts at +0.08 s.
             HatOff => delay::delayed(HatOff, Preset::Arrow, (0.6 + 0.4 * size).min(1.2), 0.08),
             // `grenade-bounce` folds the bundle's `0.25 + 0.75 * min(1, n)` gain (`:7497-7498`).
@@ -174,9 +175,12 @@ impl Event {
             Lightning => self.plays(Preset::Electric),
             Spell | Raise | Teleport => self.plays(Preset::Spell),
             // `:7663-7670`: `splash-big` over `n = 1.2`, `splash` under it (`:7280-7281`).
+            // The small arm is `[]` for the bundle's brush set (`:7664`).
             Splash => {
                 if size > 1.2 {
                     self.plays_with(Preset::Splash, (size / 2.0).min(1.3), 1.0)
+                } else if who.splash_silent() {
+                    Route::silent(Preset::Splash)
                 } else {
                     let layer = Layer::new(Voice::Splash)
                         .gain((0.4 + 0.6 * size).min(1.0))
@@ -213,7 +217,7 @@ impl Event {
             // `slime-split` (`:7683-7684`): gain 1, rate `R(n)`.
             Split => Named::new(Layer::new(Voice::SlimeSplit).rate(size_rate(size))).route(who),
             Place => self.plays(Preset::Place),
-            Ui => self.plays(Preset::Ui),
+            Ui => self.plays_with(Preset::Ui, 1.0, 1.0 + 0.12 * (2.0 * random - 1.0)), // c3:8121-8136
             Win => self.plays(Preset::Win),
             // Every named voice is empty upstream (`AUDIO.md` §2).
             Block => Route::silent(Preset::Hit),
