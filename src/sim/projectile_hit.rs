@@ -3,6 +3,7 @@
 
 use super::damage;
 use super::projectile::Projectile;
+use super::terrain_mask::{SHALLOW_LEVEL, SUBMERGE_DEPTH_MAX, WET_LEVEL};
 use super::world::World;
 use crate::sim::fmath::Det;
 use crate::types::Vec2;
@@ -14,6 +15,11 @@ pub const PLASMA_HIT_RADIUS: f32 = 4.0;
 pub const SHIELD_DENSITY: f32 = 2.0;
 /// The arrow's final-point tolerance in px (`c3:3853`).
 pub const AT_POINT_REACH: f32 = 5.0;
+/// The bundle's submerged radius multiplier `v = 2.2` (`c3:12302`).
+const SUBMERGE_V: f32 = 2.2;
+/// The two ends of the bundle's `x` ramp (`y = 4`, `w = 26`, `c3:12303-12304`).
+const X_LOW: f32 = 4.0;
+const X_HIGH: f32 = 26.0;
 
 /// The nearest body whose circle the path crosses, with the hit point. The
 /// bundle projects each body onto the step and keeps the smallest fraction
@@ -99,13 +105,40 @@ pub fn flammable_hits(
     hits.into_iter().map(|(_, j, at)| (j, at)).collect()
 }
 
+/// The bundle's `x(depth)` (`c3:12305-12310`): 0 below `f = 0.05`, linear up to
+/// `y = 4` at `l = 0.45`, then a smoothstep to `w = 26` at `h = 1` (`:11952-11956`).
+pub fn submerge_x(depth: f32) -> f32 {
+    if depth < WET_LEVEL {
+        0.0
+    } else if depth <= SHALLOW_LEVEL {
+        X_LOW * (depth / SHALLOW_LEVEL).min(1.0)
+    } else {
+        let e = ((depth - SHALLOW_LEVEL) / (SUBMERGE_DEPTH_MAX - SHALLOW_LEVEL)).min(1.0);
+        X_LOW + (X_HIGH - X_LOW) * e * e * (3.0 - 2.0 * e)
+    }
+}
+
+/// `t.water.submerged(u, e, O.c[u.type[e]])` (`c3:12258-12262`), the skip the
+/// bundle applies at the arrow's final point (`c3:3851`). No deep cells, a
+/// non-deep-walker or a raised body all read dry; otherwise `x(depthAt)` must
+/// reach the body's radius times `v = 2.2`.
+pub fn submerged(w: &World, j: usize) -> bool {
+    let u = &w.units[j];
+    let deep_walker =
+        super::defs_table::deep_walker_for(&super::defs::UNIT_DEFS[u.def].name) || u.undead;
+    if w.water.deep_cells() == 0 || !deep_walker || u.z > 0.0 {
+        return false;
+    }
+    submerge_x(w.water.depth_at(u.pos)) >= u.radius * SUBMERGE_V
+}
+
 /// The Archer's `ft` endpoint test (`c3:3852-3853`): once the life runs out, a
 /// body counts when its distance to the final point *minus its radius* is
 /// under 5 px, not when a swept segment crosses it mid-flight.
 pub fn at_point(w: &World, p: &Projectile, at: Vec2) -> Option<usize> {
     let mut best: Option<(usize, f32)> = None;
     for (j, u) in w.units.iter().enumerate() {
-        if !u.alive || u.team == p.team || u.airborne() || super::damage::wet(w, j) {
+        if !u.alive || u.team == p.team || u.airborne() || submerged(w, j) {
             continue;
         }
         let gap = (u.pos.x - at.x).det_hypot(u.pos.y - at.y) - u.radius;

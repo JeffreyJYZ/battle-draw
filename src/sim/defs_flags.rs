@@ -53,6 +53,13 @@ pub fn hopper_for(name: &str) -> bool {
     name == "Slime"
 }
 
+/// Extracted `deepWalker` flag: Dragon (`c3:1440`), Giant (`:21354`) and Zombie
+/// (`:15222`). Every risen carries `deepWalker !0` (`:5145`) through the unit's
+/// `undead` bit; ZombieAlligator's `:5775` `!1` has no brush in this port.
+pub fn deep_walker_for(name: &str) -> bool {
+    matches!(name, "Dragon" | "Giant" | "Zombie")
+}
+
 /// Extracted `infectable: !1` declarations: Dragon (`c3:1468`), Piranha
 /// (`:5212`), Snake (`:20805`), Necromancer (`:18345`), Zombie (`:15247`) and
 /// the AntHill (`:15056`). The risen case (`:5153`) is carried by `Unit::undead`
