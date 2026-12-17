@@ -217,7 +217,7 @@ impl Event {
             // `slime-split` (`:7683-7684`): gain 1, rate `R(n)`.
             Split => Named::new(Layer::new(Voice::SlimeSplit).rate(size_rate(size))).route(who),
             Place => self.plays(Preset::Place),
-            Ui => self.plays(Preset::Ui),
+            Ui => self.plays_with(Preset::Ui, 1.0, 1.0 + 0.12 * (2.0 * random - 1.0)), // c3:8121-8136
             Win => self.plays(Preset::Win),
             // Every named voice is empty upstream (`AUDIO.md` §2).
             Block => Route::silent(Preset::Hit),

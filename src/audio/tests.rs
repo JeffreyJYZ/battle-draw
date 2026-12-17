@@ -189,3 +189,5 @@ mod shock_emit;
 mod splash_silence;
 #[path = "tests/steam_gain.rs"]
 mod steam_gain;
+#[path = "tests/ui_rate.rs"]
+mod ui_rate;
