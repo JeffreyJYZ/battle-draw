@@ -9,6 +9,8 @@ use super::world::{World, mk_terrain, mk_unit};
 use crate::types::Vec2;
 
 const CENTRE: Vec2 = Vec2 { x: 100.0, y: 100.0 };
+/// `m = 1 - block` for the Roman's shield (`c3:5549`, `:10996-10998`).
+const SHIELDED_MULT: f32 = 0.35;
 
 fn body(w: &mut World, at: Vec2) -> usize {
     let i = w.units.len();
@@ -67,7 +69,7 @@ fn owner_minus_one_blast_reads_the_shield_at_the_centre() {
     let blocked = 1e6 - w.units[shielded].hp;
     let full = 1e6 - w.units[open].hp;
     assert!(
-        (blocked - 0.5 * full).abs() < 0.01 * full,
+        (blocked - SHIELDED_MULT * full).abs() < 0.01 * full,
         "shielded {blocked} vs open {full}"
     );
 }

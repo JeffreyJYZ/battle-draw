@@ -127,6 +127,9 @@ mod determinism_tests;
 #[path = "robustness_tests.rs"]
 mod robustness_tests;
 #[cfg(test)]
+#[path = "roman_shield_block_tests.rs"]
+mod roman_shield_block_tests;
+#[cfg(test)]
 #[path = "specials_blast_fix_tests.rs"]
 mod specials_blast_fix_tests;
 #[cfg(test)]
