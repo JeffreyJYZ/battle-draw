@@ -10,6 +10,7 @@ pub mod battle_setup;
 pub mod battle_watch;
 pub mod blast_ring;
 pub mod blasts;
+pub mod bullet_hat_knock;
 pub mod charge;
 pub mod clock;
 pub mod cohort_intel;
