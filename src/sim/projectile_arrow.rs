@@ -20,6 +20,11 @@ use crate::sim::fmath::Det;
 use crate::types::Vec2;
 
 pub(super) const EYE_SHOT_BONUS: f32 = 60.0;
+/// `c3:3908`, `:3910`: a deep-water landing Splash carries magnitude `0.6`,
+/// both as the sound size and the puff size.
+pub(super) const DEEP_SPLASH_SIZE: f32 = 0.6;
+/// `c3:3908`: a dry landing keeps `ArrowHit` at `0.5`.
+pub(super) const DRY_LANDING_SIZE: f32 = 0.5;
 
 pub(super) fn step(w: &mut World, i: usize, dt: f32) {
     let p = w.projectiles[i];
@@ -92,15 +97,29 @@ pub(super) fn step(w: &mut World, i: usize, dt: f32) {
             crate::audio::Who::NONE,
         );
     } else {
-        // No stuck-arrow decal or oil field in this port (`c3:3907-3913`);
-        // the landing sound is the surviving arm.
+        // `c3:3907-3910`: over deep water a landing raises a Splash at `0.6`
+        // and one size-`0.6` Splash puff at `-PI/2`; dry ground keeps ArrowHit
+        // at `0.5` and raises no puff. The bundle's stuck-arrow decal, mine
+        // arm and oil ignition arms stay deferred (no counterpart state here).
+        let deep = w.depth_at(at) >= super::terrain_mask::DEEP_LEVEL;
         w.sounds.emit_source(
-            crate::audio::Sfx::ArrowHit,
-            0.5,
+            if deep {
+                crate::audio::Sfx::Splash
+            } else {
+                crate::audio::Sfx::ArrowHit
+            },
+            if deep {
+                DEEP_SPLASH_SIZE
+            } else {
+                DRY_LANDING_SIZE
+            },
             at.x,
             w.w,
             crate::audio::Who::NONE,
         );
+        if deep {
+            super::water_fx::splash_puff(w, at, -std::f32::consts::FRAC_PI_2, DEEP_SPLASH_SIZE);
+        }
     }
     w.projectiles[i].alive = false; // c3:3915
 }
@@ -110,3 +129,7 @@ fn prop_at(w: &World, at: Vec2) -> Option<usize> {
         .iter()
         .position(|t| matches!(t.kind, TerrainKind::Barrel | TerrainKind::Tree) && t.contains(at))
 }
+
+#[cfg(test)]
+#[path = "projectile_arrow_landing_tests.rs"]
+mod landing_tests;
