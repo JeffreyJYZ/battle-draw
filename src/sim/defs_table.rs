@@ -68,9 +68,6 @@ pub static UNIT_DEFS: LazyLock<Vec<UnitDef>> = LazyLock::new(|| {
         } else {
             0.0
         };
-        if d.name == "Ant" {
-            d.hit_shock = Some(0.25);
-        }
     }
     // The bundle has a distinct `SoldierAnt` type (`Y.e.SoldierAnt`). The JSON
     // does not, so append one beside `Ant` with its own extracted block
@@ -119,7 +116,6 @@ pub static UNIT_DEFS: LazyLock<Vec<UnitDef>> = LazyLock::new(|| {
         h.reaction_time = 0.0;
         h.flock = None;
         h.strength = Some(HILL_MASS);
-        h.hit_shock = Some(0.0);
         h.water_armor = None;
         h.brush_spacing = 40.0;
         h.flammability = HILL_FLAMMABILITY;
