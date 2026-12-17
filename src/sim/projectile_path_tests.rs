@@ -76,8 +76,10 @@ fn flame_damps_velocity_and_hits_a_flammable_body() {
         index_of("Flamethrower"),
         Vec2 { x: 100.0, y: 100.0 },
     ));
+    // The Ant's near edge must lie inside `radius + j` (c3:3642-3643), which
+    // for this j=0 flame ends 5.2 px past the damped endpoint at x=130.
     w.units
-        .push(mk_unit(1, 1, index_of("Ant"), Vec2 { x: 140.0, y: 100.0 }));
+        .push(mk_unit(1, 1, index_of("Ant"), Vec2 { x: 134.0, y: 100.0 }));
     let hp = w.units[1].hp;
     w.projectiles.push(shot(
         Vec2 { x: 100.0, y: 100.0 },

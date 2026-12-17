@@ -3,7 +3,8 @@
 //!
 //! ```text
 //! vx *= max(0, 1 - 2.5*dt)                       // 3570-3571
-//! reach = radius + clamp(1 - life/maxLife) + 5    // 3612, 3642
+//! hit reach = radius + clamp(1 - life/maxLife)*scale // 3612, 3642
+//! +5 bounds only the grid-cell window T               // 3613, 3619-3626
 //! only bodies with flammability > 0               // 3635
 //! every flame spawns alight = 1                   // 1986
 //! hit: B.h(damage), kindle, alight push (live target) // 3644-3655
@@ -22,7 +23,6 @@ use super::world::World;
 use crate::types::Vec2;
 
 pub(super) const VELOCITY_DAMP: f32 = 2.5;
-pub(super) const QUERY_PAD: f32 = 5.0;
 pub(super) const ALIGHT_PUSH: f32 = 0.35;
 /// Alight kindle arm (`c3:3645`): `B.j(t,n,1.6*W.a,2.5)`.
 pub(super) const ALIGHT_KINDLE_CHANCE: f32 = 2.5;
@@ -67,7 +67,7 @@ pub(super) fn step(w: &mut World, i: usize, dt: f32) {
     }
     if p.damage > 0.0 {
         let age = (1.0 - p.life / p.max_life.max(1.0e-6f32)).clamp(0.0, 1.0);
-        let extra = age * p.scale + QUERY_PAD;
+        let extra = age * p.scale; // c3:3642-3643: radius + j, no +5
         if let Some((j, at)) = first_flammable_hit(w, &p, from, to, extra) {
             let owner = owner_of(w, &p);
             let blocked = damage::apply_cause(w, j, p.damage, owner, CAUSE_BLOW);
@@ -127,3 +127,7 @@ mod kindle_tests;
 #[cfg(test)]
 #[path = "projectile_flame_push_tests.rs"]
 mod push_tests;
+
+#[cfg(test)]
+#[path = "projectile_flame_reach_tests.rs"]
+mod reach_tests;
