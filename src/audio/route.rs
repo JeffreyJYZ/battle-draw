@@ -160,7 +160,9 @@ impl Event {
             // Outside the brush-conditional set: one voice group each.
             Shot => self.plays(Preset::Shot),
             BulletHit | Ricochet => self.plays(Preset::Hit),
-            Bow | BowDraw | ArrowHit | Throw | HatOff | Bounce => self.plays(Preset::Arrow),
+            Bow | BowDraw | ArrowHit | Throw | HatOff => self.plays(Preset::Arrow),
+            // `grenade-bounce` folds the bundle's `0.25 + 0.75 * min(1, n)` gain (`:7497-7498`).
+            Bounce => self.plays_with(Preset::Arrow, 0.25 + 0.75 * size.min(1.0), 1.0),
             WaterShock => shock::water_shock(random),
             // `lightning` is its own source; the bundle aliases `lightning-water`
             // to it (`:7238-7243`), so neither belongs to the spell chime.
