@@ -74,9 +74,12 @@ pub(super) fn step(w: &mut World, i: usize, dt: f32) {
         }
         let blocked = damage::apply_cause(w, j, p.damage, owner, CAUSE_BLOW);
         explosion::knockback(w, j, dir, 45.0 * blocked, 0.1 * blocked); // c3:3896
+        // `c3:3898-3904`, `:3899`: a shield-facing arrow (x < 0.5) names `Block`,
+        // not the bullet path's `Ricochet` (`c3:6401`); an unblocked hit keeps
+        // `ArrowHit`. `Block` routes to the silent Hit group (`audio/route.rs`).
         w.sounds.emit_source(
             if blocked < 0.5 {
-                crate::audio::Sfx::Ricochet
+                crate::audio::Sfx::Block
             } else {
                 crate::audio::Sfx::ArrowHit
             },
@@ -153,3 +156,7 @@ mod landing_tests;
 #[cfg(test)]
 #[path = "projectile_arrow_mine_tests.rs"]
 mod mine_tests;
+
+#[cfg(test)]
+#[path = "projectile_arrow_block_sound_tests.rs"]
+mod block_sound_tests;

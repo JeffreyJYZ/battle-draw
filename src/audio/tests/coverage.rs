@@ -191,6 +191,7 @@ fn no_sfx_reaches_the_three_inert_family_choices() {
         Sfx::Launch,
         Sfx::Bow,
         Sfx::Ricochet,
+        Sfx::Block,
         Sfx::ArrowHit,
         Sfx::Impact,
         Sfx::Spawn,

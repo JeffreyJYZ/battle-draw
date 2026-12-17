@@ -19,6 +19,9 @@ pub enum Sfx {
     Bow,
     /// `Ricochet` (`:7459-7462`): a shot turned by a shield, a wall or a solid.
     Ricochet,
+    /// `Block` (`c3:3899`): a shield-facing arrow hit. Its named voice has an
+    /// empty sample bank, so it routes silent (`route.rs`).
+    Block,
     /// `ArrowHit` (`:7525-7528`): an arrow landing on a body, prop or ground.
     ArrowHit,
     /// `BulletHit` (`:7455-7458`): a bullet striking a body, `bullet-hit`.
