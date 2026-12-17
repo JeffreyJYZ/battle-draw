@@ -96,6 +96,12 @@ fn step_one(w: &mut World, i: usize, dt: f32) {
             barrel_hit = Some((ti, tt));
         }
     }
+    // The bundle's near-miss arm (`c3:6335-6338`) runs inside the body sweep,
+    // before the direct-hit resolution below. Separate `&mut World` pass:
+    // `first_hit` only borrows, while `B.x` (`c3:11228-11235`) mutates morale.
+    if !p.lobbed() {
+        super::bullet_near_miss::suppress(w, &p, from, to);
+    }
     let unit_hit = if !p.lobbed() {
         first_hit(w, &p, from, to)
     } else {

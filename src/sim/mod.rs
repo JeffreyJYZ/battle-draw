@@ -11,6 +11,7 @@ pub mod battle_watch;
 pub mod blast_ring;
 pub mod blasts;
 pub mod bullet_hat_knock;
+pub mod bullet_near_miss;
 pub mod charge;
 pub mod clock;
 pub mod cohort_intel;
@@ -85,6 +86,9 @@ mod at_point_tests;
 mod attack_fire_flame_tests;
 #[cfg(test)]
 mod bullet_frozen_aquatic_tests;
+#[cfg(test)]
+#[path = "bullet_near_miss_tests.rs"]
+mod bullet_near_miss_tests;
 #[cfg(test)]
 mod bullet_push_tests;
 #[cfg(test)]
