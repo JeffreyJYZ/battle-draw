@@ -141,10 +141,11 @@ pub fn for_unit(name: &str) -> Morale {
         "Rat" => m(
             0.85, 0.08, 0.05, 0.04, 0.0, 0.03, 0.15, 0.5, 1.0, 4.0, 0.5, 0.4, 0.3,
         ),
-        // c3e6031.pretty.js:22826 lists breakAt 0.12 and oddsWeight 0.3; the
-        // rest is the shared block.
+        // c3e6031.pretty.js:22826 overrides only breakAt 0.12 and oddsWeight
+        // 0.3; the rest is the shared module466 block (module466.txt:68-84),
+        // whose hitShock is 0 (`:74`). The old 0.02 here was unsupported.
         "Ninja" => m(
-            0.9, 0.3, 0.02, 0.02, 0.2, 0.02, 0.12, 0.5, 2.0, 3.0, 0.3, 0.2, 0.0,
+            0.9, 0.3, 0.02, 0.02, 0.2, 0.0, 0.12, 0.5, 2.0, 3.0, 0.3, 0.2, 0.0,
         ),
         // Non-breaking blocks live in `morale_table_nonbreak.rs`; an unlisted
         // unit keeps `STEADY`.

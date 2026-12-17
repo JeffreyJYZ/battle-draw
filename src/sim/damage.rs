@@ -117,7 +117,10 @@ fn apply_cause_with(
             .unwrap_or(WATER_ARMOR_DEFAULT);
     }
     dmg *= m;
-    let hit_shock = UNIT_DEFS[w.units[target].def].hit_shock.unwrap_or(0.0);
+    // Direct-hit morale shock reads the bundle's morale table `hitShock`
+    // (`c3:11018`, `u.morale[e] = max(0, u.morale[e] - h.morale.hitShock * m)`),
+    // scaled by the same shield multiplier `m` at line 185.
+    let hit_shock = super::morale_table::for_unit(&UNIT_DEFS[w.units[target].def].name).hit_shock;
 
     // One sound reaction per hit: Death or Hurt from the victim's brush, at
     // `M / maxHp` or `radius / X.b` (`c3:11019-11021`, `:6634`). A hurt under

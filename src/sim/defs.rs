@@ -66,8 +66,6 @@ pub struct UnitDef {
     pub shield: Option<Shield>,
     #[serde(default)]
     pub water_armor: Option<f32>,
-    #[serde(default)]
-    pub hit_shock: Option<f32>,
     /// Extracted `sightRange` (`c3e6031:46`, per unit): the radius a unit notices
     /// an enemy at when it is idle. `alertSightRange` is the wider one it uses
     /// once its cohort is already alert.
