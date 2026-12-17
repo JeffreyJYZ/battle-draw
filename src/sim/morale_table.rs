@@ -165,3 +165,17 @@ pub fn fear_weights(name: &str) -> (f32, f32) {
     }
     super::morale_table_nonbreak::fear(name)
 }
+
+/// The bundle's near-miss morale suppression (`c3e6031.pretty.js:6336-6337`),
+/// applied by `B.x` (`tt`, `:11228-11235`). Only Ape `0.02` (`:17291`) and
+/// Cavalry `0.01` (`:15595`) declare a nonzero value; the other ten `c3`
+/// declarations (`:1491`, `:2149`, `:5233`, `:5571`, `:12398`, `:15268`,
+/// `:20827`, `:21400`, `:22519`, `:23167`) and `module466.txt:75` are 0. A
+/// name-keyed helper covers every shipped def without a new `Morale` field.
+pub fn suppression(name: &str) -> f32 {
+    match name {
+        "Ape" => 0.02,
+        "Cavalry" => 0.01,
+        _ => 0.0,
+    }
+}
