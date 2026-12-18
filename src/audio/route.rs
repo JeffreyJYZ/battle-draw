@@ -167,20 +167,28 @@ impl Event {
                     self.plays(Preset::Shot)
                 }
             }
-            // `c3:7455-7462`: the two Hit arms fold size into gain; `Who::NONE` takes `e < 0`.
-            BulletHit => self.plays_with(Preset::Hit, (0.6 + 0.4 * size).min(1.3), 1.0),
+            // `c3:7455-7462`: the two Hit arms fold size into gain; `Who::NONE` takes `e < 0`,
+            // naming `bullet-hit` (`:7208`, `:7458`). Ricochet keeps the shared Hit row.
+            BulletHit => Named::new(Layer::new(Voice::BulletHit).gain((0.6 + 0.4 * size).min(1.3)))
+                .route(who),
             Ricochet => self.plays_with(Preset::Hit, (size + 0.2).min(1.0), 1.0),
             Bow | BowDraw | Throw => self.plays(Preset::Arrow),
             ArrowHit => self.plays_with(Preset::Arrow, (size + 0.3).min(1.0), 1.0), // c3:7525-7528
             // `c3:7495-7496`: hat-off folds `min(1.2, 0.6 + 0.4 * n)` and starts at +0.08 s.
             HatOff => delay::delayed(HatOff, Preset::Arrow, (0.6 + 0.4 * size).min(1.2), 0.08),
             // `grenade-bounce` folds the bundle's `0.25 + 0.75 * min(1, n)` gain (`:7497-7498`).
-            Bounce => self.plays_with(Preset::Arrow, 0.25 + 0.75 * size.min(1.0), 1.0),
+            Bounce => {
+                Named::new(Layer::new(Voice::GrenadeBounce).gain(0.25 + 0.75 * size.min(1.0)))
+                    .route(who)
+            }
             WaterShock => shock::water_shock(random),
             // `lightning` is its own source; the bundle aliases `lightning-water`
             // to it (`:7238-7243`), so neither belongs to the spell chime.
             Lightning => self.plays(Preset::Electric),
-            Spell | Raise | Teleport => self.plays(Preset::Spell),
+            Spell => self.plays(Preset::Spell),
+            // `:7556-7559`: Raise and Teleport name their own bundle rows.
+            Raise => Named::new(Layer::new(Voice::Raise)).route(who),
+            Teleport => Named::new(Layer::new(Voice::Teleport)).route(who),
             // `:7663-7670`: `splash-big` over `n = 1.2`, `splash` under it (`:7280-7281`).
             // The small arm is `[]` for the bundle's brush set (`:7664`).
             Splash => {

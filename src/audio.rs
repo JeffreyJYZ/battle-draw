@@ -458,3 +458,7 @@ mod device_tests;
 #[cfg(test)]
 #[path = "audio/tests/risen_voice.rs"]
 mod risen_voice_tests;
+
+#[cfg(test)]
+#[path = "audio/tests/name_rows_spell_hit.rs"]
+mod name_rows_spell_hit;
