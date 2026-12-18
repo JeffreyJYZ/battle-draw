@@ -51,7 +51,7 @@ pub(super) struct Gate {
 }
 
 /// Gate rows in [`Id`] order.
-pub(super) const COUNT: usize = 32;
+pub(super) const COUNT: usize = 36;
 
 /// Every name that carries a gate, one variant each.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -88,6 +88,10 @@ pub(super) enum Id {
     Horse,
     Zombie,
     Rat,
+    Flop,
+    ArrowHit,
+    HatOff,
+    HitSolid,
 }
 
 /// The gated names' own rows. A gated name always reads its own row, never its
@@ -322,6 +326,35 @@ impl Rows {
         max_window: 1,
         jitter: 0.12,
     };
+    /// `flop` (`c3:7283`): `v(0.18,1,1,0.15)`, no budget; named at `:7688`.
+    const FLOP: Row = Row {
+        volume: 0.18,
+        priority: 1,
+        max_window: 1,
+        jitter: 0.15,
+    };
+    /// `arrow-hit` (`c3:7213`): `v(0.16,2,2,0.12)`, no budget; named at `:7528`.
+    const ARROW_HIT: Row = Row {
+        volume: 0.16,
+        priority: 2,
+        max_window: 2,
+        jitter: 0.12,
+    };
+    /// `hat-off` (`c3:7233`): `v(0.22,2,4,0.15)`, no budget; named at `:7496`.
+    const HAT_OFF: Row = Row {
+        volume: 0.22,
+        priority: 4,
+        max_window: 2,
+        jitter: 0.15,
+    };
+    /// `hit-solid` (`c3:7210`): `v(0.15,2,2,0.12)`, no budget; only the
+    /// `e < 0` Ricochet arm (`:7461`) is live.
+    const HIT_SOLID: Row = Row {
+        volume: 0.15,
+        priority: 2,
+        max_window: 2,
+        jitter: 0.12,
+    };
 }
 
 /// A gate with a name's own row, one line per entry.
@@ -399,6 +432,14 @@ pub(super) static GATES: [Gate; COUNT] = [
     gated(Rows::ZOMBIE, None, false, false),
     // rat: v(0.15, 1, 1, 0.12), no budget (`:7293`, `:7594`).
     gated(Rows::RAT, None, false, false),
+    // flop: v(0.18, 1, 1, 0.15), no budget (`:7283`, `:7688`).
+    gated(Rows::FLOP, None, false, false),
+    // arrow-hit: v(0.16, 2, 2, 0.12), no budget (`:7213`, `:7528`).
+    gated(Rows::ARROW_HIT, None, false, false),
+    // hat-off: v(0.22, 2, 4, 0.15), no budget (`:7233`, `:7496`).
+    gated(Rows::HAT_OFF, None, false, false),
+    // hit-solid: v(0.15, 2, 2, 0.12), no budget (`:7210`, `:7461`).
+    gated(Rows::HIT_SOLID, None, false, false),
 ];
 
 impl Voice {
@@ -439,6 +480,10 @@ impl Voice {
             Horse => Id::Horse,
             Zombie => Id::Zombie,
             Rat => Id::Rat,
+            Flop => Id::Flop,
+            ArrowHit => Id::ArrowHit,
+            HatOff => Id::HatOff,
+            HitSolid => Id::HitSolid,
             _ => return None,
         })
     }

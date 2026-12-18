@@ -474,3 +474,7 @@ mod cheetah_zombie_spear_rows;
 #[cfg(test)]
 #[path = "audio/tests/remaining_name_rows.rs"]
 mod remaining_name_rows;
+
+#[cfg(test)]
+#[path = "audio/tests/routing_key_rows.rs"]
+mod routing_key_rows;

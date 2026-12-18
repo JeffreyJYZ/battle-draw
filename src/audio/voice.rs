@@ -69,6 +69,12 @@ pub enum Voice {
     Raise,
     Teleport,
     BulletHit,
+    // Direct arms that now name their own gated rows: `c3:7283` (`:7688`),
+    // `:7213` (`:7528`), `:7233` (`:7496`) and `:7210` (`:7461`).
+    Flop,
+    ArrowHit,
+    HatOff,
+    HitSolid,
 }
 
 impl Voice {
@@ -97,7 +103,9 @@ impl Voice {
             ShotSniper => Preset::Shot,
             GrenadeBounce => Preset::Arrow,
             Raise | Teleport => Preset::Spell,
-            BulletHit => Preset::Hit,
+            BulletHit | HitSolid => Preset::Hit,
+            Flop => Preset::Thud,
+            ArrowHit | HatOff => Preset::Arrow,
         }
     }
 

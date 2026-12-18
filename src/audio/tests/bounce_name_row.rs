@@ -51,20 +51,22 @@ fn bounce_row_is_not_brush_conditional() {
     }
 }
 
-/// Neighbouring direct Arrow arms keep their unnamed identity, fold and preset.
+/// Bow arms keep their unnamed identity, fold and preset; ArrowHit and
+/// HatOff now name their own rows (`c3:7528`, `:7496`) with gains intact.
 #[test]
 fn neighbouring_arrow_arms_keep_their_gain_and_preset() {
-    for (event, gain) in [
-        (Event::Bow, 1.0),
-        (Event::BowDraw, 1.0),
-        (Event::ArrowHit, 0.8),
-    ] {
+    for (event, gain) in [(Event::Bow, 1.0), (Event::BowDraw, 1.0)] {
         let layer = event.route(Who::NONE, 0.5, 0.0, 0.0).voices()[0];
         assert!(layer.voice.is_none(), "{event:?} named a voice");
         assert_eq!(layer.preset, Preset::Arrow, "{event:?} changed preset");
         assert!((layer.gain - gain).abs() < 1e-6, "{event:?} gain moved");
     }
+    let arrow = Event::ArrowHit.route(Who::NONE, 0.5, 0.0, 0.0).voices()[0];
+    assert!(arrow.voice.is_some(), "ArrowHit kept the unnamed Arrow arm");
+    assert_eq!(arrow.preset, Preset::Arrow, "ArrowHit changed preset");
+    assert!((arrow.gain - 0.8).abs() < 1e-6, "ArrowHit gain moved");
     let hat = Event::HatOff.route(Who::NONE, 0.5, 0.0, 0.0).voices()[0];
+    assert!(hat.voice.is_some(), "HatOff kept the unnamed Arrow arm");
     assert!((hat.gain - 0.8).abs() < 1e-6, "HatOff gain moved");
     assert!((hat.delay - 0.08).abs() < 1e-6, "HatOff delay moved");
 }
