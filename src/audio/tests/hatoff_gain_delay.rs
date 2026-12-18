@@ -54,10 +54,11 @@ fn hat_off_delay_holds_its_pool_slot_before_sounding() {
 }
 
 /// Neighbouring direct arms are unaffected: gain 1, no delay, own presets.
-/// The landed `Bounce` fold is a control, not a gain-1 assertion.
+/// `Throw` is excluded: `c3:7531-7532` folds its gain and gives `Who::NONE`
+/// one `[t]` layer. The landed `Bounce` fold is a control, not gain 1.
 #[test]
 fn neighbouring_direct_arms_keep_gain_one_and_no_delay() {
-    for e in [Event::Bow, Event::BowDraw, Event::Throw, Event::Shot] {
+    for e in [Event::Bow, Event::BowDraw, Event::Shot] {
         let layer = e.route(Who::NONE, 0.5, 0.0, 0.0).voices()[0];
         assert_eq!(layer.gain, 1.0, "{e:?} folded a gain");
         assert_eq!(layer.delay, 0.0, "{e:?} moved its start");
@@ -65,4 +66,15 @@ fn neighbouring_direct_arms_keep_gain_one_and_no_delay() {
     let bounce = Event::Bounce.route(Who::NONE, 0.5, 0.0, 0.0).voices()[0];
     assert_eq!(bounce.gain, 0.625, "the landed Bounce fold moved");
     assert_eq!(bounce.delay, 0.0, "Bounce has no start offset");
+}
+
+/// `c3:7531-7532`: no-source `Throw` starts one folded layer at gain 0.5 at
+/// n=0.5, with no delay, so it cannot belong to the gain-1 control above.
+#[test]
+fn throw_keeps_its_folded_single_layer_and_no_delay() {
+    let r = Event::Throw.route(Who::NONE, 0.5, 0.0, 0.0);
+    assert_eq!(r.voices().len(), 1, "no-source Throw kept a second layer");
+    let l = r.voices()[0];
+    assert!((l.gain - 0.5).abs() < 1e-6, "Throw gain fold");
+    assert_eq!(l.delay, 0.0, "Throw moved its start");
 }
