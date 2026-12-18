@@ -68,7 +68,6 @@ fn step_one(w: &mut World, i: usize, dt: f32) {
                 super::projectile_expire::expire(w, i);
             }
         } else {
-            // Extracted ricochet off a solid (`:6411`): size 0.6 at the impact.
             w.sounds.emit_source(
                 crate::audio::Sfx::Ricochet,
                 0.6,
@@ -76,6 +75,9 @@ fn step_one(w: &mut World, i: usize, dt: f32) {
                 w.w,
                 crate::audio::Who::NONE,
             );
+            let angle = (-(p.vel.y)).atan2(-(p.vel.x)) + 0.9 * w.rng.signed();
+            w.dust
+                .add(to.x, to.y, angle, 0.7, super::dust::DustKind::Spark);
             w.projectiles[i].alive = false;
         }
         return;

@@ -63,7 +63,7 @@ fn effects_expire_after_their_lifetime() {
 fn the_puff_kinds_equal_the_extracted_set() {
     let mut got: Vec<&str> = Puff::ALL.iter().map(|p| puff_name(*p)).collect();
     got.sort_unstable();
-    let want = ["Dust", "Splash", "Steam", "Trail"];
+    let want = ["Dust", "Spark", "Splash", "Steam", "Trail"];
     assert_eq!(got, want, "puff kinds drifted from the extracted set");
 }
 
@@ -73,6 +73,7 @@ fn puff_name(p: Puff) -> &'static str {
         Puff::Splash => "Splash",
         Puff::Steam => "Steam",
         Puff::Trail => "Trail",
+        Puff::Spark => "Spark",
     }
 }
 

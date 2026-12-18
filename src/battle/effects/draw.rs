@@ -92,7 +92,7 @@ fn puff_quads(sh: &mut Shape, e: &Effects) {
                 p.seed,
                 &mut quads[..puffs::DUST_QUADS],
             ),
-            Puff::Splash | Puff::Steam => puffs::spray(
+            Puff::Splash | Puff::Steam | Puff::Spark => puffs::spray(
                 p.x,
                 p.y,
                 p.angle,
