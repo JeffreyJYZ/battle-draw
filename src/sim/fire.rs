@@ -114,6 +114,7 @@ pub fn kindle(w: &mut World, i: usize, seconds: f32) -> bool {
     if damage::wet(w, i) && w.units[i].burning <= 0.0 {
         return false;
     }
+    w.units[i].kindled = true;
     // `void 0 !== o.burnTime && (n = o.burnTime)`: a definition that declares
     // its own burn time wins over the caller's (`:11068`).
     let seconds = if def.burn_time > 0.0 {

@@ -71,6 +71,7 @@ fn field(iced: bool, seed: u64) -> World {
         plasma: false,
         trail: 0.0,
         owner: -1,
+        alight: false,
     });
     w
 }

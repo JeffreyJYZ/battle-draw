@@ -82,6 +82,7 @@ fn a_bursting_bolt_ripples_the_surface() {
         plasma: true,
         trail: 0.0,
         owner: -1,
+        alight: false,
     });
     assert!(b.world.projectiles.len() == 1);
     assert!(
@@ -187,6 +188,7 @@ fn a_dry_burst_raises_no_ripple() {
         plasma: true,
         trail: 0.0,
         owner: -1,
+        alight: false,
     });
     assert_eq!(peak_after(&mut b, 3), 0.0);
 }

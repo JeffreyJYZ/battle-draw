@@ -80,6 +80,7 @@ fn an_eye_shot_arrow_blinds_a_giant_that_already_has_a_target() {
         plasma: false,
         trail: 0.0,
         owner: archer as i32,
+        alight: false,
     };
     w.projectiles.push(p);
     projectile_hits(&mut w, 0.25);

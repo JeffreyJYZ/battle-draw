@@ -64,6 +64,7 @@ pub fn mk_unit(id: u32, team: u8, def: usize, pos: Vec2) -> Unit {
         react: 0.0,
         react_time: d.reaction_time,
         burning: 0.0,
+        kindled: false,
         hatless: false,
         blind: false,
         react_target: None,

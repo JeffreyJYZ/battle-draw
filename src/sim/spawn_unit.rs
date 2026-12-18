@@ -69,6 +69,7 @@ pub fn push_unit(
         react: 0.0,
         react_time: def.reaction_time,
         burning: 0.0,
+        kindled: false,
         hatless: false,
         blind: false,
         react_target: None,
