@@ -7,34 +7,25 @@ no worktree, no commit, no push, no PR, no capture, no GUI launch, no full gate.
 ## 0. Factual errors and corrections
 
 1. **Stale HEAD and branch in brief line 13 and feasibility report §0(1) (report
-   lines 10-13) and §4 (lines 124-126).** They call the source PR #184 head
-   `5871aad` on `fix/grenadier-throw-sound`, still awaiting merge. At dispatch
-   HEAD was `b39b1c1` (`docs: twenty-seventh residual slice feasibility`) on
-   `fix/giant-throw-single-layer`, on top of the squash merge `6d98823`
-   (`Grenadier and Giant launch emit Throw with named rows (#184)`).
-   `git merge-base --is-ancestor 5871aad HEAD` exits 1, so `5871aad` is not on
-   this branch. Both commits have the same tree: `git diff --stat 5871aad HEAD -- src`
-   is empty and `git show 5871aad:src/audio/route.rs` hashes to
-   `d63ec2a04f2f4399d18e3837fbb388b153d90efc9fb66ea8a4a18e9e1bfced7c`, the same
-   as the pre-red working file. The fail-on-old pin against `5871aad` therefore
-   stays valid; only the HEAD/branch wording is wrong.
-2. **Stale line-cap estimates in feasibility report §3 (lines 115-116).** It
-   predicts `route.rs` 272 to about 275 and `throw_rows.rs` 143 to about 155.
-   Measured after `cargo fmt`: 278 and 172. Both caps still hold (throw_rows is
-   under 200; route.rs was already over at HEAD).
-3. **Bundle citations and the correctness finding check out.** `c3:7529-7533`
-   reads exactly as the report says, including `c3:7532`:
-   `return b === h.e.Grenadier ? [l("grenade-pin"), t] : [t];`. The Giant takes
-   the single `[t]` arm. `c3:7214` `throw: v(0.22, 1, 3)`, `c3:7216`
-   `"grenade-pin": v(0.2, 1, 3, 0.06)`, `c3:7416-7418` `R(n)`, `c3:5080`
-   Grenadier magnitude 1 and `c3:21441` Giant magnitude 2 all match. The ring
-   carries `who` at `src/audio/events.rs:92-109`, the mixer routes it at
-   `src/audio/mixer/frame.rs:44-54`, and `src/sim/voices.rs:26-33` resolves a
-   Giant to `Brush::Giant`. The brief's `events.rs:92-109` is correct but omits
-   the `src/audio/` path.
-4. **Report 26 §2 rank 2 and the landed report §2 remain wrong as recorded.** That text says the Giant "gains one `throw` layer" on a port arm that
-   previously started two for every brush; feasibility report §0(3) already
-   corrects it. No prior report was edited here.
+   lines 10-13) and §4 (lines 124-126).** They call the source PR #184 head `5871aad`
+   on `fix/grenadier-throw-sound`, still awaiting merge. At dispatch HEAD was `b39b1c1`
+   (`docs: twenty-seventh residual slice feasibility`) on `fix/giant-throw-single-layer`,
+   on top of the squash merge `6d98823` (`Grenadier and Giant launch emit Throw with named rows (#184)`).
+   `git merge-base --is-ancestor 5871aad HEAD` exits 1, so `5871aad` is not on this branch,
+   but `git diff --stat 5871aad HEAD -- src` is empty and `git show 5871aad:src/audio/route.rs`
+   hashes to `d63ec2a04f2f4399d18e3837fbb388b153d90efc9fb66ea8a4a18e9e1bfced7c`, the pre-red file.
+   The fail-on-old pin stays valid; only the HEAD/branch wording is wrong.
+2. **Stale line-cap estimates in feasibility report §3 (lines 115-116).** It predicts
+   `route.rs` 272 to about 275 and `throw_rows.rs` 143 to about 155; measured after
+   `cargo fmt`: 278 and 172. Both caps still hold (throw_rows under 200, route.rs over at HEAD).
+3. **Bundle citations and the correctness finding check out.** `c3:7529-7533` reads exactly
+   as the report says, including `c3:7532`: `return b === h.e.Grenadier ? [l("grenade-pin"), t] : [t];`.
+   The Giant takes the single `[t]` arm. `c3:7214` `throw: v(0.22, 1, 3)`, `c3:7216`
+   `"grenade-pin": v(0.2, 1, 3, 0.06)`, `c3:7416-7418` `R(n)`, `c3:5080` Grenadier magnitude 1
+   and `c3:21441` Giant magnitude 2 all match. The ring carries `who` at `src/audio/events.rs:92-109`,
+   the mixer routes it at `src/audio/mixer/frame.rs:44-54`, and `src/sim/voices.rs:26-33` resolves a Giant to `Brush::Giant`.
+   The brief's `events.rs:92-109` is correct but omits the `src/audio/` path.
+4. **Report 26 §2 rank 2 and the landed report §2 remain wrong as recorded.** That text says the Giant "gains one `throw` layer" on a port arm that previously started two for every brush; feasibility report §0(3) already corrects it. No prior report was edited here.
 
 ## 1. Bundle evidence
 
@@ -81,12 +72,19 @@ All commands were foreground, unpiped and inside this repo. No full gate and no
 | `cargo test --lib giant_tree` | 4 passed, 1 ignored (pre-existing bench) |
 | `cargo test --lib attack_fire` | 12 passed, 0 failed |
 | `cargo test --lib throw_rows` after red proof and restore | 5 passed, 0 failed |
+| `cargo test --lib arrowhit_gain` | 4 passed, 0 failed |
+| `cargo test --lib hatoff_gain_delay` | 4 passed, 0 failed |
 
 Tests are deterministic: the mixer is seeded with `set_state(0)`, the route is
 read through `Event::route`, and row values come from `GATES` via `Voice::gate`.
 No assertion was relaxed or deleted; the three that encoded the old "two layers
-for every brush" behavior were corrected. `bow_and_shot_arms_stay_put` and the
-no-source `m.play(Sfx::Throw)` case stay as unaffected controls.
+for every brush" behavior were corrected. `bow_and_shot_arms_stay_put`, the
+no-source `m.play(Sfx::Throw)` case and `Bounce`'s landed fold stay controls.
+PR #185 CI was red on two existing gain-1 controls: `arrowhit_gain.rs:46-50` and
+`hatoff_gain_delay.rs:59-64` still listed `Event::Throw` at gain 1, while the
+verified no-source arm folds to gain 0.5 at n=0.5 (`c3:7531-7532`). Both drop
+`Throw` from the gain-1 list and add explicit single-layer folded-gain/no-delay
+assertions; unrelated Bow, BowDraw, Shot and Bounce assertions are unchanged.
 
 ## 4. Fail-on-old evidence
 
@@ -182,12 +180,13 @@ on non-budgeted rows with no extra `start_voice` draw. Cold targeted compile
 | --- | --- | --- |
 | `src/audio/route.rs` | 272 | 278 (already over at HEAD) |
 | `src/audio/tests/throw_rows.rs` | 143 | 172 (under cap) |
+| `src/audio/tests/arrowhit_gain.rs` | 51 | 64 (under cap) |
+| `src/audio/tests/hatoff_gain_delay.rs` | 68 | 80 (under cap) |
 | `PARITY.md` | 287 | 287 (wording only, no lines added) |
 | `docs/reports/2026-12-18-giant-throw-single-layer.md` | new | see final `wc -l` |
 
-No file was trimmed of code, comments or tests to meet a cap. `route.rs` grew by
-six formatted lines; `throw_rows.rs` grew by 29 lines for the brush-conditional
-and Giant cases. `src/audio.rs` (484) was not touched.
+No file was trimmed of code, comments or tests to meet a cap. `route.rs` grew by six formatted lines; `throw_rows.rs` grew by 29 lines for the brush-conditional and Giant cases.
+`src/audio.rs` (484) was not touched.
 
 ## 8. Scope and files changed
 
@@ -195,5 +194,7 @@ The full gate and `scripts/gate.sh` were **not** run, by brief; the coordinator 
 
 - `src/audio/route.rs`
 - `src/audio/tests/throw_rows.rs`
+- `src/audio/tests/arrowhit_gain.rs` (PR #185 control fix)
+- `src/audio/tests/hatoff_gain_delay.rs` (PR #185 control fix)
 - `PARITY.md`
 - `docs/reports/2026-12-18-giant-throw-single-layer.md` (new)
