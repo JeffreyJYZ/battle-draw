@@ -51,7 +51,7 @@ pub(super) struct Gate {
 }
 
 /// Gate rows in [`Id`] order.
-pub(super) const COUNT: usize = 36;
+pub(super) const COUNT: usize = 38;
 
 /// Every name that carries a gate, one variant each.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -92,6 +92,8 @@ pub(super) enum Id {
     ArrowHit,
     HatOff,
     HitSolid,
+    GrenadePin,
+    Throw,
 }
 
 /// The gated names' own rows. A gated name always reads its own row, never its
@@ -355,6 +357,21 @@ impl Rows {
         max_window: 2,
         jitter: 0.12,
     };
+    /// `grenade-pin` (`c3:7216`): `v(0.2,1,3,0.06)`, no budget (`:7532`).
+    const GRENADE_PIN: Row = Row {
+        volume: 0.2,
+        priority: 3,
+        max_window: 1,
+        jitter: 0.06,
+    };
+    /// `throw` (`c3:7214`): `v(0.22,1,3)` with `v()`'s 0.08 default jitter
+    /// (`:7194-7200`); the arm folds `min(1.4,n)` and `R(n)` (`:7531`).
+    const THROW: Row = Row {
+        volume: 0.22,
+        priority: 3,
+        max_window: 1,
+        jitter: 0.08,
+    };
 }
 
 /// A gate with a name's own row, one line per entry.
@@ -440,6 +457,10 @@ pub(super) static GATES: [Gate; COUNT] = [
     gated(Rows::HAT_OFF, None, false, false),
     // hit-solid: v(0.15, 2, 2, 0.12), no budget (`:7210`, `:7461`).
     gated(Rows::HIT_SOLID, None, false, false),
+    // grenade-pin: v(0.2, 1, 3, 0.06), no budget (`:7216`, `:7532`).
+    gated(Rows::GRENADE_PIN, None, false, false),
+    // throw: v(0.22, 1, 3), no budget (`:7214`, `:7531`).
+    gated(Rows::THROW, None, false, false),
 ];
 
 impl Voice {
@@ -484,6 +505,8 @@ impl Voice {
             ArrowHit => Id::ArrowHit,
             HatOff => Id::HatOff,
             HitSolid => Id::HitSolid,
+            GrenadePin => Id::GrenadePin,
+            Throw => Id::Throw,
             _ => return None,
         })
     }

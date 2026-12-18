@@ -95,6 +95,7 @@ impl Sfx {
             Sfx::MeleeHit => Event::Strike,
             Sfx::Death => Event::Death,
             Sfx::Launch => Event::Shot,
+            Sfx::Throw => Event::Throw,
             Sfx::Bow => Event::Bow,
             Sfx::Ricochet => Event::Ricochet,
             Sfx::Bounce => Event::Bounce,

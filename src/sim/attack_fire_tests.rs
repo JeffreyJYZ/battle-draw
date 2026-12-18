@@ -57,3 +57,38 @@ fn an_ordinary_shot_never_queues_flame() {
     assert!(names.iter().any(|n| n == "Shot"), "{names:?}");
     assert!(names.iter().all(|n| n != "Flame"), "{names:?}");
 }
+
+fn sizes_named(w: &World, name: &str) -> Vec<f32> {
+    (0..w.sounds.written())
+        .filter(|&s| w.sounds.kind_name(s).as_deref() == Some(name))
+        .filter_map(|s| w.sounds.size(s))
+        .collect()
+}
+
+/// `c3:5080`: the Grenadier's grenade launch emits `Throw` at magnitude 1,
+/// not the generic rifle `Launch` every other gun uses (`c3:11496`).
+#[test]
+fn a_grenadier_launch_queues_throw_at_size_one() {
+    let (mut w, i, t) = world_with("Grenadier");
+    let p = UNIT_DEFS[w.units[i].def].projectile.clone().expect("block");
+    fire(&mut w, i, t, &p, 1.0);
+    let thrown = sizes_named(&w, "Throw");
+    assert_eq!(thrown.len(), 1, "expected one Throw, got {thrown:?}");
+    assert!((thrown[0] - 1.0).abs() < 1e-6, "Throw size {}", thrown[0]);
+    assert!(
+        sizes_named(&w, "Launch").is_empty(),
+        "the Grenadier still queued Launch"
+    );
+}
+
+/// The control: a gun that is not a Grenadier keeps its one `Shot` at size 1.
+#[test]
+fn a_soldier_launch_stays_shot_not_throw() {
+    let (mut w, i, t) = world_with("Soldier");
+    let p = UNIT_DEFS[w.units[i].def].projectile.clone().expect("block");
+    fire(&mut w, i, t, &p, 1.0);
+    let shot = sizes_named(&w, "Shot");
+    assert_eq!(shot.len(), 1, "expected one Shot, got {shot:?}");
+    assert!((shot[0] - 1.0).abs() < 1e-6, "Shot size {}", shot[0]);
+    assert!(sizes_named(&w, "Throw").is_empty(), "Soldier queued Throw");
+}

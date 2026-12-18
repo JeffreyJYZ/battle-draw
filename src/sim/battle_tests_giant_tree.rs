@@ -160,3 +160,28 @@ fn a_giant_throws_a_grabbed_body_on_the_extracted_arc() {
     );
     assert!(b.world.units[0].giant.fired_at > 0.0);
 }
+
+/// `c3:21441`: the release emits `Throw` at magnitude 2, while grabbing and
+/// carrying the body are silent. No other unit in this fight can fire.
+#[test]
+fn a_giant_throw_queues_one_throw_at_size_two() {
+    let mut b = giant_fight(3);
+    let start = b.world.sounds.written();
+    let mut threw = false;
+    for _ in 0..2400 {
+        b.tick(DT);
+        if (start..b.world.sounds.written())
+            .any(|s| b.world.sounds.kind_name(s).as_deref() == Some("Throw"))
+        {
+            threw = true;
+            break;
+        }
+    }
+    assert!(threw, "the Giant's throw queued no Throw sound");
+    let sizes: Vec<f32> = (start..b.world.sounds.written())
+        .filter(|&s| b.world.sounds.kind_name(s).as_deref() == Some("Throw"))
+        .filter_map(|s| b.world.sounds.size(s))
+        .collect();
+    assert_eq!(sizes.len(), 1, "expected one Throw, got {sizes:?}");
+    assert!((sizes[0] - 2.0).abs() < 1e-6, "Throw size {}", sizes[0]);
+}

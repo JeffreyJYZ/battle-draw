@@ -75,6 +75,10 @@ pub enum Voice {
     ArrowHit,
     HatOff,
     HitSolid,
+    // `throw` and `grenade-pin` (`c3:7214`, `:7216`): the two names of the
+    // Grenadier's `Throw` arm (`:7529-7533`); a Giant's Throw names only `throw`.
+    GrenadePin,
+    Throw,
 }
 
 impl Voice {
@@ -105,7 +109,7 @@ impl Voice {
             Raise | Teleport => Preset::Spell,
             BulletHit | HitSolid => Preset::Hit,
             Flop => Preset::Thud,
-            ArrowHit | HatOff => Preset::Arrow,
+            ArrowHit | HatOff | GrenadePin | Throw => Preset::Arrow,
         }
     }
 
