@@ -137,13 +137,13 @@ pub fn fire(w: &mut World, i: usize, t: usize, p: &ProjectileDef, cd: f32) {
     // Extracted shot noise (`c3:11493`): 0.4 into the noise layer at the shooter.
     w.records.fear.splat_noise(from.x, from.y, 0.4, p.noise());
     let who = super::voices::who(&w.units[i]);
-    // Extracted launch sound: `Shot` for a gun (`:11496`), but the Archer's own
-    // brain emits `Bow` at size 1 (`:22398`). They are different reference names
-    // with different rows, so an arrow must not play the rifle preset.
-    let launch = if def.name == "Archer" {
-        crate::audio::Sfx::Bow
-    } else {
-        crate::audio::Sfx::Launch
+    // Extracted launch sound: `Shot` for a gun (`:11496`), the Archer's own
+    // `Bow` at size 1 (`:22398`), and a Grenadier's launch `Throw` (`c3:5080`)
+    // whose arm names `grenade-pin` beside `throw` (`:7529-7533`).
+    let launch = match def.name.as_str() {
+        "Archer" => crate::audio::Sfx::Bow,
+        "Grenadier" => crate::audio::Sfx::Throw,
+        _ => crate::audio::Sfx::Launch,
     };
     w.sounds.emit_source(launch, 1.0, from.x, w.w, who);
     if let Some(size) = flame {

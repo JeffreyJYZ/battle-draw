@@ -131,7 +131,7 @@ fn routing_key_rows_are_not_brush_conditional() {
 /// keep their own identity, gain and preset.
 #[test]
 fn unaffected_arms_and_rows_stay_put() {
-    for event in [Event::Bow, Event::BowDraw, Event::Throw] {
+    for event in [Event::Bow, Event::BowDraw] {
         let l = event.route(Who::NONE, 0.5, 0.0, 0.0).voices()[0];
         assert!(l.voice.is_none(), "{event:?} gained a name");
         assert_eq!(l.preset, Preset::Arrow, "{event:?} family moved");

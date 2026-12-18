@@ -478,3 +478,7 @@ mod remaining_name_rows;
 #[cfg(test)]
 #[path = "audio/tests/routing_key_rows.rs"]
 mod routing_key_rows;
+
+#[cfg(test)]
+#[path = "audio/tests/throw_rows.rs"]
+mod throw_rows;

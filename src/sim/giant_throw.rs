@@ -162,8 +162,11 @@ pub fn run(w: &mut World, i: usize, target: Option<usize>, dt: f32) -> bool {
     true
 }
 
-/// The launch itself (`:21439-21462`), from the aim point to the body.
+/// The launch itself (`:21439-21462`, `Throw` emitted at `c3:21441`), from the aim point to the body.
 fn launch(w: &mut World, i: usize, v: usize, e: usize) {
+    let who = crate::sim::voices::who(&w.units[i]);
+    w.sounds
+        .emit_source(crate::audio::Sfx::Throw, 2.0, w.units[i].pos.x, w.w, who);
     let o = w.units[e].pos.x - w.units[v].pos.x;
     let r = w.units[e].pos.y - w.units[v].pos.y;
     let l = (o.det_hypot(r) / ARC_DIST).clamp(ARC_MIN, ARC_MAX);

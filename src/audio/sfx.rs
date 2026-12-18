@@ -14,6 +14,9 @@ pub enum Sfx {
     Death,
     /// `Shot` -> `shot-rifle` (`:7453-7454`), except a Sniper's `shot-sniper`.
     Launch,
+    /// `Throw` (`c3:5080`, `:21441`): a Grenadier's launch and a Giant's thrown
+    /// body. The Grenadier arm names `grenade-pin` beside `throw` (`:7529-7533`).
+    Throw,
     /// `Bow` (`:7463-7464`): an Archer's own shot, `bow` rather than `shot-rifle`
     /// (`:22398`). Distinct preset so a bow never plays the rifle row.
     Bow,
