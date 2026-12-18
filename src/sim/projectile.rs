@@ -69,7 +69,15 @@ pub struct Projectile {
     /// (`c3e6031.pretty.js:11450-11460`, `owner` with `ownerGen`). A hit only
     /// credits it while the unit is alive (`isCurrent`, `:3615-3616`).
     pub owner: i32,
+    /// Extracted `p.alight` (`c3:1986`, `:22397`): a Flamethrower's flame is
+    /// always alight; an Archer's arrow copies its spawner's `kindled` flag.
+    /// Drives the arrow ignite arm (`c3:3863`).
+    pub alight: bool,
 }
+
+#[cfg(test)]
+#[path = "alight_tests.rs"]
+mod alight_tests;
 
 impl Projectile {
     /// A lobbed projectile (a grenade): it has a blast but is not a plasma

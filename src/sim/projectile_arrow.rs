@@ -11,6 +11,7 @@ use super::blasts;
 use super::damage;
 use super::defs::UNIT_DEFS;
 use super::explosion;
+use super::fire;
 use super::kill_log::CAUSE_BLOW;
 use super::projectile_hit::at_point;
 use super::projectile_owner::owner_of;
@@ -73,6 +74,10 @@ pub(super) fn step(w: &mut World, i: usize, dt: f32) {
             return;
         }
         let blocked = damage::apply_cause(w, j, p.damage, owner, CAUSE_BLOW);
+        // `c3:3863`: an alight arrow ignites the struck body (`B.m(t, l, W.a)`).
+        if p.alight {
+            fire::kindle(w, j, fire::IGNITE_SECONDS);
+        }
         explosion::knockback(w, j, dir, 45.0 * blocked, 0.1 * blocked); // c3:3896
         // `c3:3898-3904`, `:3899`: a shield-facing arrow (x < 0.5) names `Block`,
         // not the bullet path's `Ricochet` (`c3:6401`); an unblocked hit keeps

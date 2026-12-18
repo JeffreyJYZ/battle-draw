@@ -118,6 +118,20 @@ pub fn tick(w: &mut World, dt: f32) {
                 }
             }
         }
+        // `c3:870-873`: water clears the kindled flag with a 0.8 Steam puff
+        // unless the body is a Giant in deep water (`j && !(E >= y.a)`).
+        // `n.burningAt(A, S)` has no port counterpart (no oil field), so it is
+        // always false here.
+        if w.units[i].kindled && !(giant && depth < DEEP_LEVEL) {
+            w.units[i].kindled = false;
+            w.dust.add(
+                p.x,
+                p.y - KINDLED_PUFF_OFFSET * radius,
+                -FRAC_PI_2,
+                KINDLED_PUFF_SIZE,
+                DustKind::Steam,
+            );
+        }
         let speed = u.vel.x.det_hypot(u.vel.y);
         if speed > WAKE_SPEED && (w.tick + i as u64).is_multiple_of(WAKE_TICKS) {
             // `:912-922`: the body's own Splash puff and sound, once on the

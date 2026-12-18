@@ -52,6 +52,7 @@ fn shot(pos: Vec2, vel: Vec2, life: f32, owner: i32) -> Projectile {
         plasma: false,
         trail: 0.0,
         owner,
+        alight: false,
     }
 }
 

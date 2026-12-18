@@ -178,6 +178,7 @@ fn a_grenade_blasts_on_expiry_not_before() {
         plasma: false,
         trail: 0.0,
         owner: 0,
+        alight: false,
     });
     let hp0 = w.units[1].hp;
     // One small step: not yet expired, so no damage.

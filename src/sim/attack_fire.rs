@@ -133,6 +133,13 @@ pub fn fire(w: &mut World, i: usize, t: usize, p: &ProjectileDef, cd: f32) {
         plasma,
         trail: p.tracer(),
         owner: i as i32,
+        alight: if def.name == "Flamethrower" {
+            true
+        } else if def.name == "Archer" {
+            w.units[i].kindled
+        } else {
+            false
+        },
     });
     // Extracted shot noise (`c3:11493`): 0.4 into the noise layer at the shooter.
     w.records.fear.splat_noise(from.x, from.y, 0.4, p.noise());

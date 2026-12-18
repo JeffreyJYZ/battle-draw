@@ -44,6 +44,7 @@ fn shot() -> Projectile {
         plasma: false,
         trail: 0.0,
         owner: -1,
+        alight: false,
     }
 }
 
