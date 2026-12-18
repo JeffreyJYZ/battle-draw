@@ -37,6 +37,7 @@ fn plasma_bolt(at: Vec2) -> Projectile {
         plasma: true,
         trail: 0.0,
         owner: -1,
+        alight: false,
     }
 }
 
