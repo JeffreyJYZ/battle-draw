@@ -2,8 +2,7 @@
 //! plasma bursts and expiry.
 //!
 //! The bundle runs three projectile paths: `ct` for bullets, flames and plasma
-//! (`c3e6031.pretty.js:3565-3670`), `lt` for grenades (`:3671-3819`) and `ft`
-//! for arrows (`:3822-3920`). This port shares one step and reads the
+//! (`c3e6031.pretty.js:3565-3670`), `lt` for grenades (`:3671-3819`) and `ft` for arrows (`:3822-3920`). This port shares one step and reads the
 //! projectile's own fields to choose the path.
 
 use super::damage;
@@ -142,6 +141,9 @@ fn step_one(w: &mut World, i: usize, dt: f32) {
             super::projectile_expire::burst(w, i, at);
             return;
         }
+        if super::projectile_deflect::try_deflect_gate(w, i, j, from, to, at) {
+            return;
+        }
         let owner = owner_of(w, &p);
         // The hit body takes the full damage before any penetration is spent
         // (`c3:6386-6389`), then `ot` scales what is left (`c3:3542-3543`).
@@ -164,10 +166,10 @@ fn step_one(w: &mut World, i: usize, dt: f32) {
         };
         w.sounds
             .emit_source(impact, size, at.x, w.w, crate::audio::Who::NONE);
-        let body_density = super::defs::UNIT_DEFS[w.units[j].def]
+        let density = super::defs::UNIT_DEFS[w.units[j].def]
             .density
-            .unwrap_or(DEFAULT_DENSITY);
-        let density = body_density + shield_density(w, j, p.pos);
+            .unwrap_or(DEFAULT_DENSITY)
+            + shield_density(w, j, p.pos);
         if p.penetration > density {
             let pen = p.penetration;
             w.projectiles[i].damage *= (pen - density) / pen;
@@ -190,11 +192,9 @@ pub(super) fn wall_at(w: &World, p: Vec2) -> bool {
         .iter()
         .any(|t| t.kind == TerrainKind::Wall && t.contains(p))
 }
-
-#[cfg(test)]
-#[path = "projectile_step_tests.rs"]
-mod tests;
-
 #[cfg(test)]
 #[path = "projectile_penetration_tests.rs"]
 mod penetration_tests;
+#[cfg(test)]
+#[path = "projectile_step_tests.rs"]
+mod tests;

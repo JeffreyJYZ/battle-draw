@@ -60,6 +60,7 @@ pub mod pose;
 pub mod projectile;
 pub mod projectile_arrow;
 pub mod projectile_def;
+mod projectile_deflect;
 pub mod projectile_expire;
 mod projectile_flame;
 pub mod projectile_hit;

@@ -67,6 +67,13 @@ pub fn aquatic_for(name: &str) -> bool {
     name == "Piranha"
 }
 
+/// Extracted `deflects: !0` (`c3e6031.pretty.js:1448` Dragon, `:21361` Giant):
+/// only these two brushes declare it. A blocked hit (`!et`, `c3:6368`)
+/// rolls and ricochets instead of penetrating.
+pub fn deflects_for(name: &str) -> bool {
+    matches!(name, "Dragon" | "Giant")
+}
+
 /// Extracted `look.hat: !0` declarations: Grenadier (`c3:4933`), Roman
 /// (`:5583`), Soldier (`:12410`), Mage (`:19177`), Sniper (`:20504`) and
 /// Archer (`:22298`). The Knight's `!0` (`:15939`) is not a port brush and the
