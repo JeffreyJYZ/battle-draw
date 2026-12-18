@@ -1,7 +1,5 @@
-//! Solids and fluids: the continuous terrain passes.
-//!
-//! Discreet explosions live in [`super::blasts`]; their numbers in
-//! [`super::terrain_consts`].
+//! Solids and fluids: the continuous terrain passes. Discreet explosions live in
+//! [`super::blasts`]; their numbers in [`super::terrain_consts`].
 
 use super::defs::UNIT_DEFS;
 use super::defs_table::{hopper_for, swims_for};
@@ -190,6 +188,7 @@ pub fn apply(w: &mut World) {
     apply_fluids(w);
     super::blasts::apply_barrels(w);
     super::blasts::apply_mines(w);
+    super::ice_events::tick(w);
 }
 
 #[path = "terrain_peel.rs"]

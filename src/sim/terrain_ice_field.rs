@@ -1,11 +1,7 @@
 //! The ice sheet's per-cell hp, the bundle's module 1081 (`c3e6031.pretty.js:1276-1388`).
-//!
-//! A painted ice cell starts at hp 1; a blast's `harm` (`:1348-1376`) takes each
-//! cell in its reach down by `damage * (1 - d/reach * (1 - minFactor))`, so
-//! damage cracks locally and a broken hole stays where it was hit. The layer
-//! upload (`:24712-24723`) turns hp into the crack channel
-//! `(0.8 - hp)/0.8 + (hp < 1 ? 0.05 : 0)` and the water's deep mask into the
-//! blue underlay.
+//! A painted cell starts at hp 1; `harm` (`:1348-1376`) takes reached cells down
+//! by `damage * (1 - d/reach * (1 - minFactor))`, and the upload (`:24712-24723`)
+//! maps hp to the crack channel and the water's deep mask to the underlay.
 
 use super::super::terrain::{Terrain, TerrainKind};
 use super::super::terrain_cells::TILE;
@@ -186,6 +182,13 @@ impl IceField {
     /// 461's wet threshold). A dry ice dab is not frozen ground.
     pub fn frozen_at(&self, p: Vec2, water: &WaterField) -> bool {
         self.hp_at(p) > 0.0 && water.depth_at(p) >= crate::sim::terrain_mask::WET_LEVEL
+    }
+
+    pub fn take_events(&mut self) -> (Vec<usize>, Vec<usize>) {
+        (
+            std::mem::take(&mut self.cracked),
+            std::mem::take(&mut self.broken),
+        )
     }
 }
 
