@@ -35,7 +35,11 @@ pub(crate) fn shut_segments(shape: &mut rune::Shape, layer: &LayerDesc, f: &Fram
         let b = f.at(cx + half, cy);
         let mut path = Path::new();
         path = path.polygon(vec![a, b]);
-        *shape =
-            std::mem::take(shape).stroke_path(&path, 0.13 * f.body_radius(), LineCap::Round, color);
+        *shape = std::mem::take(shape).stroke_path(
+            &path,
+            0.065 * f.body_radius(),
+            LineCap::Round,
+            color,
+        );
     }
 }
