@@ -79,6 +79,8 @@ pub enum Voice {
     // Grenadier's `Throw` arm (`:7529-7533`); a Giant's Throw names only `throw`.
     GrenadePin,
     Throw,
+    // `slip` (`c3:7220`, `:7679-7680`): the peel's own gated row.
+    Slip,
 }
 
 impl Voice {
@@ -94,7 +96,7 @@ impl Voice {
             Boar | Horse | Gorilla | Gator | Zombie | Rat | Giant | BoarHit | CheetahHit
             | GiantHit => Preset::Roar,
             Slime | SlimeHit | SlimeHop | SlimeSplit => Preset::Slime,
-            Grunt | Cough => Preset::Voice,
+            Grunt | Cough | Slip => Preset::Voice,
             DragonBreath | Flame | Ignite => Preset::Fire,
             RomanCharge | RomanChargeCrowd => Preset::Charge,
             Death => Preset::Thud,

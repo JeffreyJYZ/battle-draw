@@ -21,6 +21,10 @@ pub const ICE_HP: f32 = 1.0;
 pub const BANANA_SLIP: f32 = -0.4;
 /// The peel's entry splash size `S = 0.35` (`c3e6031.pretty.js:44`, `:63`).
 pub const PEEL_SPLASH_SIZE: f32 = 0.35;
+/// The peel's own speed gate: a body slower than 20 px/s is not kicked and
+/// starts no slip sound (`c3e6031.pretty.js:38` `v = 20`, `:88-89`
+/// `if (h < v) continue`).
+pub const PEEL_SLIP_SPEED: f32 = 20.0;
 /// Extracted mine trigger radius (`MINE_R`, `c3e6031:14367`).
 pub const MINE_RADIUS: f32 = 9.45;
 /// Extracted mine plate radius (`MINE_PLATE_R`, `c3e6031:14368`).

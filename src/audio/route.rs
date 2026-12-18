@@ -251,7 +251,9 @@ impl Event {
             // `c3:7688` names `flop` (`:7283`); the Thud family and 0.8 gain stay.
             Flop => Named::new(Layer::new(Voice::Flop).gain(0.8)).route(who),
             Land => self.plays_with(Preset::Thud, (0.3 + 0.5 * size).min(1.0), size_rate(size)),
-            Slip => self.plays(Preset::Voice),
+            // `c3:7679-7680` names `slip` (`c3:7220`, `v(0.25, 2, 5, 0.1)`)
+            // with default gain and rate, on the Voice family.
+            Slip => Named::new(Layer::new(Voice::Slip)).route(who),
             // `slime-split` (`:7683-7684`): gain 1, rate `R(n)`.
             Split => Named::new(Layer::new(Voice::SlimeSplit).rate(size_rate(size))).route(who),
             Place => self.plays(Preset::Place),

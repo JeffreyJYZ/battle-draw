@@ -124,6 +124,7 @@ impl Sfx {
             Sfx::WaterShock => Event::WaterShock,
             Sfx::Explosion => Event::Explosion,
             Sfx::MineArm => Event::MineArm,
+            Sfx::Slip => Event::Slip,
         }
     }
 }

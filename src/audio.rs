@@ -482,3 +482,7 @@ mod routing_key_rows;
 #[cfg(test)]
 #[path = "audio/tests/throw_rows.rs"]
 mod throw_rows;
+
+#[cfg(test)]
+#[path = "audio/tests/slip_name_row.rs"]
+mod slip_name_row;
