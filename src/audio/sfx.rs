@@ -86,4 +86,12 @@ pub enum Sfx {
     /// (`c3:7220`, `v(0.25, 2, 5, 0.1)`) at magnitude 1 (`c3:94`). Bridged
     /// 2026-12-18 so the already-routed event is audible.
     Slip,
+    /// `IceCrack` (`c3:6529-6538`): one crack mark at the first cracked cell's
+    /// centre, magnitude 2 when its hp is at or below 0.4 else 1. Bridged
+    /// 2026-12-18 so the already-routed event is audible.
+    IceCrack,
+    /// `IceBreak` (`c3:6540-6560`): one break at the broken cells' centroid,
+    /// magnitude `min(3, n/4)` where `n` is the broken count. Bridged
+    /// 2026-12-18 so the already-routed event is audible.
+    IceBreak,
 }

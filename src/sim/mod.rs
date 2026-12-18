@@ -44,6 +44,7 @@ pub mod giant_swing;
 pub mod grid;
 pub mod hill;
 pub mod hill_death;
+pub mod ice_events;
 pub mod kill_log;
 pub mod melee;
 pub mod morale;
@@ -98,6 +99,9 @@ mod bullet_submerged_tests;
 mod grenade_bounce_sound_tests;
 #[cfg(test)]
 mod hit_shock_tests;
+#[cfg(test)]
+#[path = "ice_crack_sound_tests.rs"]
+mod ice_crack_sound_tests;
 #[cfg(test)]
 mod morale_table_tests;
 #[cfg(test)]
