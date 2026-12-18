@@ -486,3 +486,7 @@ mod throw_rows;
 #[cfg(test)]
 #[path = "audio/tests/slip_name_row.rs"]
 mod slip_name_row;
+
+#[cfg(test)]
+#[path = "audio/tests/ice_name_row.rs"]
+mod ice_name_row;

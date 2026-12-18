@@ -231,14 +231,18 @@ impl Event {
                 let layer = Layer::new(Voice::Steam).gain((0.5 + 0.5 * size).min(1.3));
                 Named::new(layer).route(who)
             }
-            IceCrack => self.plays_with(
-                Preset::Splash,
-                if size > 1.5 { 1.2 } else { 0.8 },
-                if size > 1.5 { 0.9 } else { 1.1 },
-            ),
-            IceBreak => {
-                self.plays_with(Preset::Splash, (0.8 + 0.2 * size).min(1.4), size_rate(size))
-            }
+            IceCrack => Named::new(
+                Layer::new(Voice::IceCrack)
+                    .gain(if size > 1.5 { 1.2 } else { 0.8 })
+                    .rate(if size > 1.5 { 0.9 } else { 1.1 }),
+            )
+            .route(who),
+            IceBreak => Named::new(
+                Layer::new(Voice::IceBreak)
+                    .gain((0.8 + 0.2 * size).min(1.4))
+                    .rate(size_rate(size)),
+            )
+            .route(who),
             Explosion => self.plays_with(
                 Preset::Blast,
                 (0.5 + 0.5 * size).min(1.3),
