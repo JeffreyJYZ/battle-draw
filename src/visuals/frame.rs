@@ -39,6 +39,7 @@ pub(crate) struct Frame {
     /// A Slime's whole-body squash: x times it, y over it, about [`BODY_LIFT`]
     /// (`:26205-26227`). 1 for every other brush and at rest.
     squash: f32,
+    duck: f32,
 }
 
 impl Frame {
@@ -53,6 +54,7 @@ impl Frame {
             shear: 0.0,
             stretch: 1.0,
             squash: 1.0,
+            duck: 0.0,
         }
     }
 
@@ -90,6 +92,12 @@ impl Frame {
     }
 
     /// One body radius in points, `quad / 6`: the scale an ink width is measured at.
+    /// Near-miss duck (`c3:24198-24207`): scales sizeY by `1 - 0.5*duck`.
+    pub(crate) fn duck(mut self, d: f32) -> Frame {
+        self.duck = d;
+        self
+    }
+
     pub(crate) fn body_radius(&self) -> f32 {
         self.r
     }
@@ -100,7 +108,10 @@ impl Frame {
     /// mirror flips only the horizontal coordinate, so the vertical order is the same at
     /// either facing.
     pub(crate) fn at(&self, x: f32, y: f32) -> [f32; 2] {
-        let (x, y) = (x + self.shear * y, y * self.stretch);
+        let (x, y) = (
+            x + self.shear * y,
+            y * self.stretch * (1.0 - 0.5 * self.duck),
+        );
         let x = x * self.squash;
         let y = -BODY_LIFT + (y + BODY_LIFT) / self.squash;
         [self.feet.x + x * self.r * self.mx, self.feet.y + y * self.r]

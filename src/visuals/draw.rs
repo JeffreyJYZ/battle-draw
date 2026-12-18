@@ -69,6 +69,7 @@ pub fn draw_layers(
         f = f.jelly(m.sway).squash(m.squash);
         f = f.slime_gait(m.walk_phase, m.stride);
     }
+    f = f.duck(m.duck);
     // The Dragon's leap pose: its far wing behind the layers, its near wing and jaws over them.
     super::dragon::behind(shape, brush, &f, &m, body);
     // A part under half a pixel here is invisible; the body layer is always drawn, never a hole.

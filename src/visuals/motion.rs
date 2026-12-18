@@ -103,6 +103,8 @@ pub struct Motion {
     pub giant_windup: f32,
     /// The Giant's attack pose, `v_pose.y` (`SnapMotion::giant_attack`): overhead to smash.
     pub giant_attack: f32,
+    /// The near-miss duck factor, `c3:24198-24207`: 0..1, drives sizeY and eye close.
+    pub duck: f32,
     /// The body's own tint, the shader's `base` (`:22213`): the front arm that holds the
     /// club is filled with it. The field publishes the unit's colour; a rest draw uses grey.
     pub skin: (f32, f32, f32),
@@ -135,6 +137,7 @@ impl Motion {
         lift: 0.0,
         giant_windup: 0.0,
         giant_attack: 0.0,
+        duck: 0.0,
         skin: (0.5, 0.5, 0.5),
         dragon: super::dragon::DragonPose::REST,
     };

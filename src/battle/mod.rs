@@ -38,6 +38,10 @@ mod field_fixture;
 mod field_unit_tests;
 
 #[cfg(test)]
+#[path = "field_duck_tests.rs"]
+mod field_duck_tests;
+
+#[cfg(test)]
 #[path = "field_hill_tests.rs"]
 mod field_hill_tests;
 
