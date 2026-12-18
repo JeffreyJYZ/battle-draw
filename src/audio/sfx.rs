@@ -82,4 +82,8 @@ pub enum Sfx {
     /// `MineArm` (`:20085`): a mine's 0.4 s arm fuse started, at magnitude 1.
     /// Bridged 2026-12-16 so the arm has an audible warning before detonation.
     MineArm,
+    /// `Slip` (`c3:7679-7680`): a body slipping on a dry peel, named `slip`
+    /// (`c3:7220`, `v(0.25, 2, 5, 0.1)`) at magnitude 1 (`c3:94`). Bridged
+    /// 2026-12-18 so the already-routed event is audible.
+    Slip,
 }

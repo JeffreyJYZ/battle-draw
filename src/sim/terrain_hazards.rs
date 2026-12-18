@@ -7,6 +7,7 @@ use super::defs::UNIT_DEFS;
 use super::defs_table::{hopper_for, swims_for};
 use super::specials_apply;
 use super::terrain::{ICE_FRICTION, TerrainKind, blocks};
+use super::terrain_consts::PEEL_SLIP_SPEED;
 use super::terrain_mask::{SHALLOW_LEVEL, WET_LEVEL};
 use super::world::World;
 use crate::sim::fmath::Det;
@@ -54,7 +55,6 @@ pub const WET_DEPTH: f32 = WET_LEVEL;
 /// (`-Math.min(0.12, …)`).
 const RIPPLE_WAKE_SPEED: f32 = 12.0;
 const RIPPLE_WAKE_DEPTH: f32 = 0.12;
-
 pub fn apply_solids(w: &mut World) {
     for i in 0..w.units.len() {
         // A prop is planted where it was placed; nothing pushes a hill around.
@@ -171,9 +171,14 @@ pub fn apply_fluids(w: &mut World) {
             w.units[i].vel.x *= ICE_FRICTION;
             w.units[i].vel.y *= ICE_FRICTION;
         }
-        if on_banana {
-            // The extracted peel kick stuns 0.9 and reverses motion.
+        if on_banana && speed >= PEEL_SLIP_SPEED {
+            // The extracted peel kick stuns 0.9 and reverses motion (`c3:92`),
+            // and the bundle names `slip` at the peel with the victim's type
+            // and magnitude 1 (`c3:94`). No RNG draw belongs to this arm.
+            let who = super::voices::who(&w.units[i]);
             specials_apply::peel_slip(&mut w.units[i]);
+            w.sounds
+                .emit_source(crate::audio::Sfx::Slip, 1.0, p.x, w.w, who);
         }
     }
 }
@@ -189,3 +194,7 @@ pub fn apply(w: &mut World) {
 
 #[path = "terrain_peel.rs"]
 mod peel;
+
+#[cfg(test)]
+#[path = "terrain_slip_sound_tests.rs"]
+mod slip_sound_tests;
