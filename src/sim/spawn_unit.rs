@@ -37,6 +37,7 @@ pub fn push_unit(
         timer: 0.0,
         state_time: 0.0,
         morale: super::morale::for_unit(&def.name).baseline,
+        flinch_at: 0.0,
         fear: 0.0,
         noise: 0.0,
         threat_x: 0.0,

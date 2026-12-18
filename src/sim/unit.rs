@@ -38,6 +38,10 @@ pub struct Unit {
     /// before rallying out of Flee (`c3e6031:6142`).
     pub state_time: f32,
     pub morale: f32,
+    /// Extracted `flinchAt[i]` (`c3e6031.pretty.js:11228-11235`): sim time at which
+    /// this body took near-miss morale suppression; 0 when none. Drives the render
+    /// duck pose (sizeY and eye close) for ~0.61 s after the near miss.
+    pub flinch_at: f32,
     /// Extracted `bravery[i]`, stamped once at spawn from
     /// `rng.range(0.85, 1.15)` (`c3e6031.pretty.js:6934`) and multiplied into
     /// the morale baseline (`:6111`). A braver unit's morale sits higher before

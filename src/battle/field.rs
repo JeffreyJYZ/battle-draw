@@ -145,6 +145,11 @@ pub fn shape(snap: &Snapshot, order: &[usize], w: f32, h: f32) -> Shape {
             // The sway and face channels ride beside the unit (`Snapshot::motion`), index for
             // index; a snapshot without them draws a unit at rest.
             let m = snap.motion.get(i).copied().unwrap_or_default();
+            let melee = crate::sim::UNIT_DEFS
+                .get(u.brush.0 as usize)
+                .map(|d| d.attack_range.is_none())
+                .unwrap_or(false);
+            let duck = crate::sim::bullet_near_miss::duck(m.flinch_at, m.time, melee);
             let motion = visuals::Motion {
                 sway: m.sway,
                 // The same `v_walk.x` the motion row carries, read from the unit row so the gait
@@ -194,6 +199,7 @@ pub fn shape(snap: &Snapshot, order: &[usize], w: f32, h: f32) -> Shape {
                     tail: m.dragon_tail,
                     head: m.dragon_head,
                 },
+                duck,
             };
             // Extracted: a unit's quad spans ±3 body radii across (`UNIT_EXTENT = vec2(3.0, 2.0)`,
             // `c3e6031.pretty.js:22209`), so its drawn width is `6 * radius`. The bundle's

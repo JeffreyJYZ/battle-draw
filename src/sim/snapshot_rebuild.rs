@@ -80,6 +80,7 @@ impl Snapshot {
                 undead: u.extracted_undead(),
                 skeleton: u.skeleton,
                 hatless: u.hatless,
+                flinch_at: u.flinch_at,
                 time: w.time,
                 dart_seed: (DART_SPREAD * i as f32).det_fmod(1.0),
                 hop_lift: u.slime.lift,

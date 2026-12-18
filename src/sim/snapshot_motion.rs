@@ -41,6 +41,10 @@ pub struct SnapMotion {
     /// (`:22209`): a blast has knocked the unit's headgear off. Re-recorded
     /// 2026-12-16 with the hat knock-off arm.
     pub hatless: bool,
+    /// Extracted `flinchAt[i]` (`c3e6031.pretty.js:11228-11235`): sim time at which
+    /// this body took near-miss morale suppression; 0 when none. Published so the
+    /// renderer can compute the duck pose. Re-recorded 2026-12-18.
+    pub flinch_at: f32,
     /// World time in seconds, the shader's `u_time`: the clock `eyeDart` reads
     /// (`:22213`, `EYE_DART_RATE` beats a second).
     pub time: f32,

@@ -32,6 +32,7 @@ pub fn mk_unit(id: u32, team: u8, def: usize, pos: Vec2) -> Unit {
         timer: 0.0,
         state_time: 0.0,
         morale: crate::sim::morale::for_unit(&d.name).baseline,
+        flinch_at: 0.0,
         bravery: 1.0,
         fear: 0.0,
         noise: 0.0,

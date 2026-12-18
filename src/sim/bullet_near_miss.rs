@@ -13,6 +13,35 @@ use crate::types::Vec2;
 /// the plasma extra (`D = 4`, `c3:6302`).
 pub const NEAR_MISS_EXTRA: f32 = 10.0;
 
+/// The near-miss duck window (`c3:24198-24207`): 0.61 s from `flinchAt`.
+pub const DUCK_WINDOW: f32 = 0.61;
+/// The duck rise time (`c3:23778`): 0.06 s.
+pub const DUCK_RISE: f32 = 0.06;
+/// The duck hold before fall (`c3:24207`): 0.15 s.
+pub const DUCK_HOLD: f32 = 0.15;
+/// The duck fall time (`c3:24207`): 0.4 s.
+pub const DUCK_FALL: f32 = 0.4;
+
+/// Per-unit-frame duck factor (`c3:24198-24207`). `melee` is the brush's melee flag.
+pub fn duck(flinch_at: f32, time: f32, melee: bool) -> f32 {
+    if !melee || flinch_at <= 0.0 {
+        return 0.0;
+    }
+    let et = time - flinch_at;
+    if et < 0.0 || et >= DUCK_WINDOW {
+        return 0.0;
+    }
+    if et < DUCK_RISE {
+        et / DUCK_RISE
+    } else {
+        1.0 - ((et - DUCK_RISE - DUCK_HOLD) / DUCK_FALL).clamp(0.0, 1.0)
+    }
+}
+
+#[cfg(test)]
+#[path = "flinch_tests.rs"]
+mod flinch_tests;
+
 /// Apply `B.x` to every body whose closest approach falls outside the hit
 /// radius but inside `radius + 10` (`c3:6330-6338`). The direct-hit arm is
 /// `A < M*M`, so a body inside that radius, including a non-nearest one whose
@@ -61,5 +90,6 @@ pub fn suppress(w: &mut World, p: &Projectile, from: Vec2, to: Vec2) {
     for (j, amount) in charged {
         let u = &mut w.units[j];
         u.morale = (u.morale - amount).max(0.0);
+        u.flinch_at = w.time;
     }
 }

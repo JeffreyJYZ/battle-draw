@@ -14,6 +14,8 @@ mod cavalry_coat;
 mod cavalry_rider;
 #[path = "dragon_pose_gap.rs"]
 mod dragon_pose_gap;
+#[path = "duck_render.rs"]
+mod duck_render;
 #[path = "face.rs"]
 mod face;
 #[path = "facing.rs"]

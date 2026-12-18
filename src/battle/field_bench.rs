@@ -84,6 +84,7 @@ fn motion(i: usize) -> SnapMotion {
         dragon_jaws: (i % 3) as f32 * 0.3,
         dragon_tail: (i % 5) as f32 * 0.2,
         dragon_head: (i % 7) as f32 * 0.1,
+        flinch_at: 0.0,
     }
 }
 
