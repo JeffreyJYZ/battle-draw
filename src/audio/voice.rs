@@ -64,6 +64,11 @@ pub enum Voice {
     LightningWater,
     // A Sniper's launch names `shot-sniper` (`:7207`, `:7453-7454`).
     ShotSniper,
+    // Name rows landed on 2026-12-18 (`c3:7208`, `:7217-7218`, `:7224`).
+    GrenadeBounce,
+    Raise,
+    Teleport,
+    BulletHit,
 }
 
 impl Voice {
@@ -90,6 +95,9 @@ impl Voice {
             Scream => Preset::Scream,
             LightningWater => Preset::Electric,
             ShotSniper => Preset::Shot,
+            GrenadeBounce => Preset::Arrow,
+            Raise | Teleport => Preset::Spell,
+            BulletHit => Preset::Hit,
         }
     }
 

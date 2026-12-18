@@ -51,7 +51,7 @@ pub(super) struct Gate {
 }
 
 /// Gate rows in [`Id`] order.
-pub(super) const COUNT: usize = 12;
+pub(super) const COUNT: usize = 16;
 
 /// Every name that carries a gate, one variant each.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -68,6 +68,10 @@ pub(super) enum Id {
     RomanCharge,
     RomanChargeCrowd,
     ShotSniper,
+    GrenadeBounce,
+    Raise,
+    Teleport,
+    BulletHit,
 }
 
 /// The gated names' own rows. A gated name always reads its own row, never its
@@ -156,6 +160,35 @@ impl Rows {
         max_window: 1,
         jitter: 0.05,
     };
+    /// `grenade-bounce` (`c3:7224`): `v(0.1215, 2, 2, 0.1)`, no budget (`:7498`).
+    const GRENADE_BOUNCE: Row = Row {
+        volume: 0.1215,
+        priority: 2,
+        max_window: 2,
+        jitter: 0.1,
+    };
+    /// `raise` (`c3:7217`): `v(0.25, 1, 7, 0.04)`, no budget (`:7557`).
+    const RAISE: Row = Row {
+        volume: 0.25,
+        priority: 7,
+        max_window: 1,
+        jitter: 0.04,
+    };
+    /// `teleport` (`c3:7218`): `v(0.3, 2, 6, 0.08)`, no budget (`:7559`).
+    const TELEPORT: Row = Row {
+        volume: 0.3,
+        priority: 6,
+        max_window: 2,
+        jitter: 0.08,
+    };
+    /// `bullet-hit` (`c3:7208`): `v(0.3, 2, 4)`; jitter 0.08 is `v()`'s default
+    /// (`:7198-7200`). The non-prop body names it at `:7458`; no budget.
+    const BULLET_HIT: Row = Row {
+        volume: 0.3,
+        priority: 4,
+        max_window: 2,
+        jitter: 0.08,
+    };
 }
 
 /// A gate with a name's own row, one line per entry.
@@ -193,6 +226,14 @@ pub(super) static GATES: [Gate; COUNT] = [
     gated(Rows::ROMAN_CHARGE_CROWD, None, false, true),
     // shot-sniper: v(0.35, 1, 6, 0.05), no budget or exemption (`:7207`, `:7454`).
     gated(Rows::SHOT_SNIPER, None, false, false),
+    // grenade-bounce: v(0.1215, 2, 2, 0.1), no budget (`:7224`, `:7498`).
+    gated(Rows::GRENADE_BOUNCE, None, false, false),
+    // raise: v(0.25, 1, 7, 0.04), no budget (`:7217`, `:7557`).
+    gated(Rows::RAISE, None, false, false),
+    // teleport: v(0.3, 2, 6, 0.08), no budget (`:7218`, `:7559`).
+    gated(Rows::TELEPORT, None, false, false),
+    // bullet-hit: v(0.3, 2, 4), no budget (`:7208`, `:7458`).
+    gated(Rows::BULLET_HIT, None, false, false),
 ];
 
 impl Voice {
@@ -213,6 +254,10 @@ impl Voice {
             RomanCharge => Id::RomanCharge,
             RomanChargeCrowd => Id::RomanChargeCrowd,
             ShotSniper => Id::ShotSniper,
+            GrenadeBounce => Id::GrenadeBounce,
+            Raise => Id::Raise,
+            Teleport => Id::Teleport,
+            BulletHit => Id::BulletHit,
             _ => return None,
         })
     }
