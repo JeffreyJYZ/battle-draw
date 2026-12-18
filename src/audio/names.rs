@@ -51,7 +51,7 @@ pub(super) struct Gate {
 }
 
 /// Gate rows in [`Id`] order.
-pub(super) const COUNT: usize = 18;
+pub(super) const COUNT: usize = 21;
 
 /// Every name that carries a gate, one variant each.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -74,6 +74,9 @@ pub(super) enum Id {
     BulletHit,
     BoarHit,
     RatBite,
+    CheetahHit,
+    ZombieBite,
+    Spear,
 }
 
 /// The gated names' own rows. A gated name always reads its own row, never its
@@ -207,6 +210,30 @@ impl Rows {
         max_window: 2,
         jitter: 0.12,
     };
+    /// `cheetah-hit` (`c3:7231`): `v(0.2, 2, 3, 0.08)`, no budget; named in Hurt
+    /// (`c3:7510`).
+    const CHEETAH_HIT: Row = Row {
+        volume: 0.2,
+        priority: 3,
+        max_window: 2,
+        jitter: 0.08,
+    };
+    /// `zombie-bite` (`c3:7249`): `v(0.17, 2, 3, 0.08)`, no budget; named for an
+    /// undead Zombie or person in Strike (`c3:7563-7564`).
+    const ZOMBIE_BITE: Row = Row {
+        volume: 0.17,
+        priority: 3,
+        max_window: 2,
+        jitter: 0.08,
+    };
+    /// `spear` (`c3:7248`): `v(0.187, 2, 3, 0.08)`, no budget; named for Roman,
+    /// Cavalry and Ninja strikes (`c3:7566-7572`).
+    const SPEAR: Row = Row {
+        volume: 0.187,
+        priority: 3,
+        max_window: 2,
+        jitter: 0.08,
+    };
 }
 
 /// A gate with a name's own row, one line per entry.
@@ -256,6 +283,12 @@ pub(super) static GATES: [Gate; COUNT] = [
     gated(Rows::BOAR_HIT, None, false, false),
     // rat-bite: v(0.14, 2, 2, 0.12), no budget (`:7278`, `:7594`).
     gated(Rows::RAT_BITE, None, false, false),
+    // cheetah-hit: v(0.2, 2, 3, 0.08), no budget (`:7231`, `:7510`).
+    gated(Rows::CHEETAH_HIT, None, false, false),
+    // zombie-bite: v(0.17, 2, 3, 0.08), no budget (`:7249`, `:7563-7564`).
+    gated(Rows::ZOMBIE_BITE, None, false, false),
+    // spear: v(0.187, 2, 3, 0.08), no budget (`:7248`, `:7566-7572`).
+    gated(Rows::SPEAR, None, false, false),
 ];
 
 impl Voice {
@@ -282,6 +315,9 @@ impl Voice {
             BulletHit => Id::BulletHit,
             BoarHit => Id::BoarHit,
             RatBite => Id::RatBite,
+            CheetahHit => Id::CheetahHit,
+            ZombieBite => Id::ZombieBite,
+            Spear => Id::Spear,
             _ => return None,
         })
     }
