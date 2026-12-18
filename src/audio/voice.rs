@@ -62,6 +62,8 @@ pub enum Voice {
     Splash,
     SlimeSplit,
     LightningWater,
+    // A Sniper's launch names `shot-sniper` (`:7207`, `:7453-7454`).
+    ShotSniper,
 }
 
 impl Voice {
@@ -87,6 +89,7 @@ impl Voice {
             GatorHiss => Preset::Hiss,
             Scream => Preset::Scream,
             LightningWater => Preset::Electric,
+            ShotSniper => Preset::Shot,
         }
     }
 

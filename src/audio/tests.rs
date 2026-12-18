@@ -185,6 +185,8 @@ mod mute;
 mod presets_envelope;
 #[path = "tests/shock_emit.rs"]
 mod shock_emit;
+#[path = "tests/shot_sniper_row.rs"]
+mod shot_sniper_row;
 #[path = "tests/splash_silence.rs"]
 mod splash_silence;
 #[path = "tests/steam_gain.rs"]

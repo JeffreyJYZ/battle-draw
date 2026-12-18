@@ -51,7 +51,7 @@ pub(super) struct Gate {
 }
 
 /// Gate rows in [`Id`] order.
-pub(super) const COUNT: usize = 11;
+pub(super) const COUNT: usize = 12;
 
 /// Every name that carries a gate, one variant each.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -67,6 +67,7 @@ pub(super) enum Id {
     LightningWater,
     RomanCharge,
     RomanChargeCrowd,
+    ShotSniper,
 }
 
 /// The gated names' own rows. A gated name always reads its own row, never its
@@ -146,6 +147,15 @@ impl Rows {
         max_window: 1,
         jitter: 0.04,
     };
+    /// `shot-sniper` (`:7207`): `v(0.35, 1, 6, 0.05)` in the bundle's
+    /// `volume / max / priority / jitter` order, its own row instead of the Shot
+    /// preset's rifle representative (`:7206`). No budget or exemption.
+    const SHOT_SNIPER: Row = Row {
+        volume: 0.35,
+        priority: 6,
+        max_window: 1,
+        jitter: 0.05,
+    };
 }
 
 /// A gate with a name's own row, one line per entry.
@@ -181,6 +191,8 @@ pub(super) static GATES: [Gate; COUNT] = [
     gated(Rows::ROMAN_CHARGE, None, false, true),
     // roman-charge-crowd: v(0.26, 1, 8, 0.04), `always` (`:7251`).
     gated(Rows::ROMAN_CHARGE_CROWD, None, false, true),
+    // shot-sniper: v(0.35, 1, 6, 0.05), no budget or exemption (`:7207`, `:7454`).
+    gated(Rows::SHOT_SNIPER, None, false, false),
 ];
 
 impl Voice {
@@ -200,6 +212,7 @@ impl Voice {
             LightningWater => Id::LightningWater,
             RomanCharge => Id::RomanCharge,
             RomanChargeCrowd => Id::RomanChargeCrowd,
+            ShotSniper => Id::ShotSniper,
             _ => return None,
         })
     }
