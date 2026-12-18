@@ -114,10 +114,11 @@ pub struct UnitDef {
     pub infectable: bool,
     /// Extracted `look.hat: !0` (`c3:4933`, `:5583`, `:12410`, `:19177`,
     /// `:20504`, `:22298`): a hatted body can lose its hat to a blast
-    /// (`c3:11160`) or a heavy bullet (`c3:6397`). `unit-stats.json` has no
-    /// `hat` key, so the table sets it from `hat_for`.
+    /// (`c3:11160`) or a heavy bullet (`c3:6397`); table sets from `hat_for`.
     #[serde(default)]
     pub hat: bool,
+    #[serde(default)]
+    pub deflects: bool,
     /// Extracted `flammability` (`module527.txt:421` for the hill, `:108` for an
     /// ant): the roll `rng.next() < chance * flammability` that kindles a body
     /// (`c3e6031.pretty.js:11058-11059`).

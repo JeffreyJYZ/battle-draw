@@ -71,7 +71,12 @@ const SEED: u64 = 0x5eed;
 /// and seed hash to `fc1b6369baa50c3d`. Positions and health move through the
 /// new push; the drawing, seed, 1200 ticks, 40 units, `done=false` and
 /// `winner=None` are unchanged and no assertion was relaxed.
-const GOLDEN: u64 = 0xfc1b_6369_baa5_0c3d;
+/// Re-recorded 2026-12-18 for the Dragon/Giant deflect: a blocked hit now
+/// rolls `at` and ricochets, consuming one RNG draw and changing damage/pen/
+/// velocity, so the same drawing and seed hash to `e01b76faf95b9ee6`. The
+/// drawing, seed, 1200 ticks, 40 units, `done=false` and `winner=None` are
+/// unchanged and no assertion was relaxed.
+const GOLDEN: u64 = 0xe01b_76fa_f95b_9ee6;
 
 fn brush(name: &str) -> u32 {
     let i = index_of(name);
