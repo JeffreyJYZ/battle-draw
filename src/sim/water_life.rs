@@ -95,29 +95,6 @@ pub fn tick(w: &mut World, dt: f32) {
             );
         }
         let giant = matches!(u.kind, UnitKind::Giant);
-        if burning && !(giant && depth < DEEP_LEVEL) {
-            // The kindled flag and `burn` are one timer in this port (the new
-            // rule: feature-complete, not byte-identical hidden state). The
-            // second hiss is the flag clearing, `:870-881`.
-            w.dust.add(
-                p.x,
-                p.y - KINDLED_PUFF_OFFSET * radius,
-                -FRAC_PI_2,
-                KINDLED_PUFF_SIZE,
-                DustKind::Steam,
-            );
-            if u.kind == UnitKind::AntHill {
-                // `:883`: `P * min(1, depth) * dt`, a hazard with no attacker.
-                damage::apply(w, i, HILL_DROWN_PER_SEC * depth.min(1.0) * dt, -1);
-                if (w.tick + i as u64).is_multiple_of(HILL_SPLASH_TICKS) {
-                    let at = Vec2 {
-                        x: p.x + w.rng.signed() * radius,
-                        y: p.y,
-                    };
-                    water_fx::splash_puff(w, at, -FRAC_PI_2, HILL_SPLASH_SIZE);
-                }
-            }
-        }
         // `c3:870-873`: water clears the kindled flag with a 0.8 Steam puff
         // unless the body is a Giant in deep water (`j && !(E >= y.a)`).
         // `n.burningAt(A, S)` has no port counterpart (no oil field), so it is
@@ -131,6 +108,18 @@ pub fn tick(w: &mut World, dt: f32) {
                 KINDLED_PUFF_SIZE,
                 DustKind::Steam,
             );
+        }
+        // `c3:882-884`: AntHill drown damage + splash runs every wet tick,
+        // independent of burning/kindled (a hazard with no attacker).
+        if u.kind == UnitKind::AntHill {
+            damage::apply(w, i, HILL_DROWN_PER_SEC * depth.min(1.0) * dt, -1);
+            if (w.tick + i as u64).is_multiple_of(HILL_SPLASH_TICKS) {
+                let at = Vec2 {
+                    x: p.x + w.rng.signed() * radius,
+                    y: p.y,
+                };
+                water_fx::splash_puff(w, at, -FRAC_PI_2, HILL_SPLASH_SIZE);
+            }
         }
         let speed = u.vel.x.det_hypot(u.vel.y);
         if speed > WAKE_SPEED && (w.tick + i as u64).is_multiple_of(WAKE_TICKS) {
@@ -151,6 +140,9 @@ pub fn tick(w: &mut World, dt: f32) {
     }
 }
 
+#[cfg(test)]
+#[path = "water_life_regress_tests.rs"]
+mod regress_tests;
 #[cfg(test)]
 #[path = "water_life_tests.rs"]
 mod tests;
