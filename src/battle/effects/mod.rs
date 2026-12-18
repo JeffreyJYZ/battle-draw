@@ -31,6 +31,7 @@ mod body;
 pub mod draw;
 mod dust;
 mod ghost;
+pub mod hats;
 mod headgear;
 mod headgear_fancy;
 mod headgear_metal;

@@ -191,6 +191,7 @@ pub fn explode(w: &mut World, center: Vec2, b: &Blast) {
                     crate::audio::Who::NONE,
                 );
             }
+            super::hat_pool::spawn(w, k, pos, dir, fall);
         }
     }
     // The applier's mine chain (`c3:11181`, module 615 `T` at `:20104-20108`)

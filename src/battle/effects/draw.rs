@@ -52,6 +52,7 @@ pub fn pop_shape(age: f32, _ttl: f32) -> (f32, f32) {
 /// Paint puffs, death bodies and death ghosts onto the field, over the terrain and under the
 /// living.
 pub fn behind_units(sh: &mut Shape, e: &Effects) {
+    super::hats::before(sh, e);
     puff_quads(sh, e);
     for pop in e.pops.iter() {
         paint_death(sh, pop, e.now);
@@ -62,6 +63,7 @@ pub fn behind_units(sh: &mut Shape, e: &Effects) {
 /// The bundle writes its units first and the blasts after them (`:25488` then `:25494`).
 pub fn in_front(sh: &mut Shape, e: &Effects) {
     blast_rings(sh, e);
+    super::hats::after(sh, e);
 }
 
 /// Every kind-3 blast still inside its life, as the reference's Shockwave ring

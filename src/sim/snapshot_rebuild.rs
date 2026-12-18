@@ -22,6 +22,7 @@ impl Snapshot {
         self.terrains.clear();
         self.projectiles.clear();
         self.hills.clear();
+        self.hats.clear();
         self.motion.clear();
         self.hill_growth.clear();
         self.kills.clear();
@@ -155,6 +156,21 @@ impl Snapshot {
                     trail: p.trail,
                 });
             }
+        }
+        for h in w.hats.iter() {
+            self.hats.push(super::SnapHat {
+                x: h.x,
+                y: h.y,
+                z: h.z,
+                size: h.size,
+                vx: h.vx,
+                vy: h.vy,
+                vz: h.vz,
+                spin: h.spin,
+                shape: h.shape,
+                color: h.color,
+                time: h.time,
+            });
         }
         self.samples = w.samples.clone();
         self.left_alive = w
