@@ -44,9 +44,10 @@ fn write(sh: &mut Shape, e: &Effects, pass_air: bool) {
         }
         let s = h.x + h.vx * w;
         let mm = h.y + h.vy * w;
+        let yh = mm - xh;
         let fade = 1.0f32.min((2.0 - age) / 0.6);
         if !pass_air {
-            let shadow_size = 0.7 * c * (1.0 - 0.5f32.min(xh / (8.0 * c)));
+            let shadow_size = 0.7 * c * 2.2 * (1.0 - 0.5f32.min(xh / (8.0 * c)));
             if shadow_size > 0.0 && fade > 0.0 {
                 let mut pts = [[0.0f32; 2]; 12];
                 for (i, p) in pts.iter_mut().enumerate() {
@@ -77,11 +78,11 @@ fn write(sh: &mut Shape, e: &Effects, pass_air: bool) {
         let pts = [
             [
                 s + (-hs) * cos - (-hs) * sin,
-                mm + (-hs) * sin + (-hs) * cos,
+                yh + (-hs) * sin + (-hs) * cos,
             ],
-            [s + hs * cos - (-hs) * sin, mm + hs * sin + (-hs) * cos],
-            [s + hs * cos - hs * sin, mm + hs * sin + hs * cos],
-            [s + (-hs) * cos - hs * sin, mm + (-hs) * sin + hs * cos],
+            [s + hs * cos - (-hs) * sin, yh + hs * sin + (-hs) * cos],
+            [s + hs * cos - hs * sin, yh + hs * sin + hs * cos],
+            [s + (-hs) * cos - hs * sin, yh + (-hs) * sin + hs * cos],
         ];
         let path = rune::shape::Path::new().polygon(pts);
         *sh = std::mem::take(sh).fill_path_with(&path, rune::shape::FillRule::NonZero, col);

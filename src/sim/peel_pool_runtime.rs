@@ -159,6 +159,8 @@ impl PeelPool {
                 let uy = w.units[r].vel.y / h;
                 // peel kick
                 self.kick(o, ux, uy, KICK_COOL, KICK_ANGLE * w.rng.signed());
+                // toss (bundle T: w=70, x=260)
+                crate::sim::toss::toss(w, r, ux, uy, 70.0, 260.0);
                 // stun
                 if w.units[r].stun < STUN {
                     w.units[r].stun = STUN;

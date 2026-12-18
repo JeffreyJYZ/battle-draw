@@ -56,6 +56,37 @@ mod peel_pool_integration_tests {
     }
 
     #[test]
+    fn apply_collision_tosses_victim() {
+        let mut w = world::World::new(200.0, 200.0, 7);
+        w.rebuild_water();
+        let mut p = PeelPool::new();
+        p.paint(
+            Vec2 { x: 100.0, y: 100.0 },
+            Vec2 { x: 100.0, y: 100.0 },
+            10.0,
+            |_, _| true,
+        );
+        w.peels = p;
+        w.units.push(world::mk_unit(
+            0,
+            0,
+            crate::sim::defs::index_of("Soldier"),
+            Vec2 { x: 100.0, y: 100.0 },
+        ));
+        if let Some(u) = w.units.last_mut() {
+            u.vel.x = 50.0;
+            u.vel.y = 0.0;
+            u.alive = true;
+            u.hp = 10.0;
+            u.z = 0.0;
+            u.vz = 0.0;
+        }
+        terrain_hazards::apply(&mut w);
+        assert!(w.units[0].vz > 0.0, "victim should be tossed (vz>0)");
+        assert!(w.units[0].stun >= 0.9, "victim should be stunned >=0.9");
+    }
+
+    #[test]
     fn afloat_transition_on_deep_water() {
         let mut w = world::World::new(200.0, 200.0, 3);
         w.terrains.push(world::mk_terrain(
