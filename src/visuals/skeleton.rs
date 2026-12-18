@@ -72,7 +72,7 @@ pub(crate) fn cage_of(layers: &[LayerDesc]) -> Option<&LayerDesc> {
 /// holes under the same even-odd rule the body fill already uses.
 pub(crate) fn cage_path(cage: &LayerDesc, f: &Frame, shift: (f32, f32), part: Part) -> Path {
     let mut p = Path::new();
-    layer_path(&mut p, cage.loops, f, shift, part);
+    layer_path(&mut p, cage.loops, f, shift, part, 1.0);
     p
 }
 

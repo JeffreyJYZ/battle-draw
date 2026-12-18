@@ -94,6 +94,7 @@ pub(crate) fn leg_path(
     part: Part,
     m: &Motion,
     walk: &WalkDesc,
+    eye_scale: f32,
 ) -> Path {
     let mut path = Path::new();
     let ends = if is_beast_leg(brush, layer) {
@@ -118,7 +119,7 @@ pub(crate) fn leg_path(
             path.polygon(pts)
         }
         None => {
-            layer_path(&mut path, layer.loops, f, shift, part);
+            layer_path(&mut path, layer.loops, f, shift, part, eye_scale);
             path
         }
     }

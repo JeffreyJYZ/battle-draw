@@ -79,6 +79,9 @@ pub fn draw_layers(
         .skeletal
         .then(|| super::skeleton::cage_of(layers))
         .flatten();
+    // The bundle's eye close, driven here only by the duck factor (`shut = duck`); the
+    // daze/hacking/sickly branches have no ported state, so they stay at identity.
+    let closed = m.duck.clamp(0.0, 1.0);
     for layer in layers {
         // The hatless layer filter lives beside this walk in `layer_rules.rs`.
         if super::layer_rules::hatless_hides(layer, &m) {
@@ -100,9 +103,16 @@ pub fn draw_layers(
         if (layer.undead && !m.undead) || (m.undead && m.skeletal && layer.tag == "eye.pupil") {
             continue;
         }
+        let is_eye =
+            layer.tag == "eye" || layer.tag == "rider.eye" || layer.tag.starts_with("eye.");
+        if is_eye && closed > 0.75 {
+            super::eye_close::shut_segments(shape, layer, &f);
+            continue;
+        }
+        let eye_scale = if is_eye { 1.0 - closed } else { 1.0 };
         let part = super::layer_rules::part_of(brush, layer, &m);
         let shift = limb_shift(layer, &walk, step, &m);
-        let path = super::dragon::layer_path(brush, layer, &f, shift, part, &m, &walk);
+        let path = super::dragon::layer_path(brush, layer, &f, shift, part, &m, &walk, eye_scale);
         // `inked()`'s rim, under the fill: the shader paints it first, and the fill covers all but
         // the band outside the part's own loop.
         let rim = super::shade::rim_points(layer.ink, f.body_radius());
