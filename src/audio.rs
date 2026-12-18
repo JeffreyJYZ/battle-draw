@@ -470,3 +470,7 @@ mod boar_rat_audio_rows;
 #[cfg(test)]
 #[path = "audio/tests/cheetah_zombie_spear_rows.rs"]
 mod cheetah_zombie_spear_rows;
+
+#[cfg(test)]
+#[path = "audio/tests/remaining_name_rows.rs"]
+mod remaining_name_rows;
