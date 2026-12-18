@@ -113,7 +113,7 @@ pub(super) fn ignite(who: Who, size: f32, random: f32) -> Route {
     };
     if who.brush == Brush::Boar && !who.is_undead() {
         let mut n = Named::new(ignite());
-        n.push(&[Layer::new(Voice::BoarHit)]);
+        n.push(&[Layer::new(Voice::BoarHit).gain(1.1)]);
         return n.route(who);
     }
     let mut n = Named::new(ignite());
