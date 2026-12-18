@@ -94,16 +94,27 @@ pub(crate) fn layer_path(
     part: Part,
     m: &Motion,
     walk: &WalkDesc,
+    eye_scale: f32,
 ) -> Path {
     if brush.0 != super::BRUSH_DRAGON || m.dragon.at_rest() {
-        return crate::visuals::leg_path(brush, layer, f, shift, part, m, walk);
+        return crate::visuals::leg_path(brush, layer, f, shift, part, m, walk, eye_scale);
     }
     let leap = Leap::new(m.dragon, m.time, m.dart_seed);
     let mut path = Path::new();
     let mut any = false;
     for l in layer.loops {
+        let cy = if l.pts.is_empty() {
+            0.0
+        } else {
+            l.pts.iter().map(|p| p.1).sum::<f32>() / l.pts.len() as f32
+        };
         let mut pts = Vec::with_capacity(l.pts.len());
         for &(px, py) in l.pts {
+            let py = if eye_scale != 1.0 {
+                cy + (py - cy) * eye_scale
+            } else {
+                py
+            };
             let (x, y) = bend(px, py, shift, part);
             pts.push(field_at(f, &leap, [x, y]));
         }

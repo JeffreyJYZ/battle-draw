@@ -48,7 +48,7 @@ pub fn draw_silhouette_pose(
     }
     let f = Frame::new(feet, facing, quad);
     let mut path = Path::new();
-    layer_path(&mut path, d.loops, &f, (0.0, 0.0), Part::STILL);
+    layer_path(&mut path, d.loops, &f, (0.0, 0.0), Part::STILL, 1.0);
     *shape = std::mem::take(shape).fill_path_with(&path, FillRule::EvenOdd, color);
 }
 
@@ -132,7 +132,7 @@ pub fn draw_terrain(shape: &mut rune::Shape, brush: BrushId, pos: Vec2, scale: f
     }
     let f = terrain_frame(brush, pos, scale);
     let mut path = Path::new();
-    layer_path(&mut path, d.loops, &f, (0.0, 0.0), Part::STILL);
+    layer_path(&mut path, d.loops, &f, (0.0, 0.0), Part::STILL, 1.0);
     *shape = std::mem::take(shape).fill_path_with(&path, FillRule::EvenOdd, color);
 }
 
@@ -152,7 +152,7 @@ pub fn draw_terrain_cut(
     }
     let f = terrain_frame(brush, pos, scale);
     let mut path = Path::new();
-    layer_path(&mut path, d.loops, &f, (0.0, 0.0), Part::STILL);
+    layer_path(&mut path, d.loops, &f, (0.0, 0.0), Part::STILL, 1.0);
     for hole in holes {
         if hole.len() >= 3 {
             path = std::mem::take(&mut path).polygon(hole.clone());
@@ -178,7 +178,7 @@ pub fn draw_terrain_cut_gradient(
     }
     let f = terrain_frame(brush, pos, scale);
     let mut path = Path::new();
-    layer_path(&mut path, d.loops, &f, (0.0, 0.0), Part::STILL);
+    layer_path(&mut path, d.loops, &f, (0.0, 0.0), Part::STILL, 1.0);
     for hole in holes {
         if hole.len() >= 3 {
             path = std::mem::take(&mut path).polygon(hole.clone());

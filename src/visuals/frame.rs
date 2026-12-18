@@ -2,17 +2,14 @@
 //!
 //! Split from `draw` so the painting and the geometry stay two readable files. `pos` is a unit's
 //! feet; a layer's coordinates are body radii up from there, mirrored by its facing.
-
 use super::Loop;
 use crate::types::Vec2;
 use rune::shape::Path;
-
 /// The Slime's catalogue index (`src/data.rs` order), the one brush drawn as jelly.
 pub(crate) const BRUSH_SLIME: u32 = 17;
 /// How far a Slime's jelly shears over and stretches up per unit of sway (`SLIME_WOBBLE`,
 /// `:22213`): its top lags its base as it starts, stops and lands.
 pub(crate) const SLIME_WOBBLE: f32 = 0.32;
-
 /// The shader's body lift, `BEAN_LIFT` (`:22213`): a unit's quad is centred this many body radii
 /// above its feet, so a whole-body squash scales about this point.
 pub(crate) const BODY_LIFT: f32 = 1.345;
@@ -137,23 +134,33 @@ pub(crate) fn bend(x: f32, y: f32, shift: (f32, f32), part: Part) -> (f32, f32) 
     (x + part.shift.0, y + part.shift.1)
 }
 
-/// Build `path` from one layer's loops, every loop of the layer in one compound path so its
-/// even-odd rule cuts a real hole and no two loops double-blend.
-///
-/// `shift` is the walk's offset for the layer's limb; `part` is the sway transform. The order is
-/// the shader's: the walk moves the part, the spring then turns or closes it about its pivot.
+/// Build `path` from one layer's loops, compound, even-odd holes.
+/// `shift` walk offset; `part` sway transform; `eye_scale` vertical scale for open eyes.
 pub(crate) fn layer_path(
     path: &mut Path,
     loops: &[Loop],
     f: &Frame,
     shift: (f32, f32),
     part: Part,
+    eye_scale: f32,
 ) {
     for l in loops {
         // One allocation of the exact size per loop: `move_to`/`line_to` grow the point list
         // geometrically, so a 65-point body reallocates and copies its points seven times.
         let mut pts = Vec::with_capacity(l.pts.len());
+        // The bundle scales an open eye's height by `1 - closed` about its own centre
+        // (`beanFace`, `c3e6031.pretty.js:22213`); a closed eye is handled by the caller.
+        let cy = if l.pts.is_empty() {
+            0.0
+        } else {
+            l.pts.iter().map(|p| p.1).sum::<f32>() / l.pts.len() as f32
+        };
         for &(px, py) in l.pts {
+            let py = if eye_scale != 1.0 {
+                cy + (py - cy) * eye_scale
+            } else {
+                py
+            };
             let (x, y) = bend(px, py, shift, part);
             pts.push(f.at(x, y));
         }

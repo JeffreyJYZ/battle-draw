@@ -47,6 +47,7 @@ pub use giant_hoist::*;
 
 mod draw;
 pub use draw::*;
+mod eye_close;
 mod layer_rules;
 
 mod dragon;
