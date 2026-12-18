@@ -42,6 +42,7 @@ pub mod fmath;
 pub mod giant_attack;
 pub mod giant_swing;
 pub mod grid;
+pub mod hat_pool;
 pub mod hill;
 pub mod hill_death;
 pub mod ice_events;
@@ -131,7 +132,6 @@ pub mod water_fx;
 pub mod water_life;
 pub mod water_taint;
 pub mod world;
-
 pub use defs::UNIT_DEFS;
 
 #[cfg(test)]
@@ -192,6 +192,9 @@ mod behaviour_plague_tests;
 #[cfg(test)]
 #[path = "behaviour_water_tests.rs"]
 mod behaviour_water_tests;
+#[cfg(test)]
+#[path = "hat_pool_tests.rs"]
+mod hat_pool_tests;
 #[cfg(test)]
 #[path = "ricochet_spark_tests.rs"]
 mod ricochet_spark_tests;

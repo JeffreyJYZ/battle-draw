@@ -110,6 +110,21 @@ pub struct SnapHill {
 }
 
 #[derive(Clone, Debug, Default)]
+pub struct SnapHat {
+    pub x: f32,
+    pub y: f32,
+    pub z: f32,
+    pub size: f32,
+    pub vx: f32,
+    pub vy: f32,
+    pub vz: f32,
+    pub spin: f32,
+    pub shape: u32,
+    pub color: (f32, f32, f32),
+    pub time: f32,
+}
+
+#[derive(Clone, Debug, Default)]
 pub struct Snapshot {
     pub units: Vec<SnapUnit>,
     pub terrains: Vec<SnapTerrain>,
@@ -129,6 +144,7 @@ pub struct Snapshot {
     /// The kill list, oldest first: empty unless the world's log is enabled
     /// (`c3e6031.pretty.js:14298`; the report card's highlight tiles read it).
     pub kills: Vec<super::kill_log::Kill>,
+    pub hats: Vec<SnapHat>,
 }
 
 #[path = "snapshot_motion.rs"]
