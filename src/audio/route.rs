@@ -14,7 +14,7 @@
 
 use super::catalog::Event;
 use super::presets::Preset;
-use super::source::Who;
+use super::source::{Brush, Who};
 use super::voice::Voice;
 
 mod arms;
@@ -158,8 +158,15 @@ impl Event {
     pub(crate) fn route(self, who: Who, size: f32, random: f32, demand: f32) -> Route {
         use Event::*;
         match self {
-            // Outside the brush-conditional set: one voice group each.
-            Shot => self.plays(Preset::Shot),
+            // `c3:7453-7454`: a Sniper's launch names `shot-sniper` (`:7207`);
+            // every other gun keeps the shared rifle arm at `:7206`.
+            Shot => {
+                if who.brush == Brush::Sniper {
+                    Named::new(Layer::new(Voice::ShotSniper)).route(who)
+                } else {
+                    self.plays(Preset::Shot)
+                }
+            }
             // `c3:7455-7462`: the two Hit arms fold size into gain; `Who::NONE` takes `e < 0`.
             BulletHit => self.plays_with(Preset::Hit, (0.6 + 0.4 * size).min(1.3), 1.0),
             Ricochet => self.plays_with(Preset::Hit, (size + 0.2).min(1.0), 1.0),
