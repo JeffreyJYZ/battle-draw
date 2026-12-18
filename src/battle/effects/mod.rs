@@ -37,6 +37,7 @@ mod headgear_fancy;
 mod headgear_metal;
 mod kinds;
 mod particles;
+pub mod peels;
 mod place;
 mod pool;
 mod puffs;

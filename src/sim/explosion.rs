@@ -3,7 +3,6 @@
 //! Wet non-plasma: damage/push *= 0.4, tossUp *= 1.4, tossSpeed *= 0.3,
 //! tossFrom = 0; Explosion at radius / 60; noise 1.2 over noiseRadius. Inside
 //! radius + body radius: falloff, shield at centre, toss/knockback, hat, mine arm.
-
 use super::damage;
 use super::kill_log::CAUSE_BLAST;
 use super::motion;
@@ -12,7 +11,6 @@ use super::terrain_ice::{ICE_BLAST_DAMAGE, ICE_BLAST_MIN, ICE_BLAST_REACH};
 use super::world::World;
 use crate::sim::fmath::Det;
 use crate::types::Vec2;
-
 /// Non-plasma deep-water damage and push factor (`c3:11112`, `:11116`).
 pub const WATER_DAMAGE: f32 = 0.4;
 pub const WATER_PUSH: f32 = 0.4;
@@ -27,7 +25,6 @@ pub const BLAST_NOISE: f32 = 1.2;
 /// Extracted Mage plasma `hatChance` (`c3:19134`), rolled only on a corpse
 /// because a plasma blast declares no `tossUp` (`c3:19127-19136`).
 pub const PLASMA_HAT_CHANCE: f32 = 0.2;
-
 /// Everything one blast needs, read off the projectile block or the constants
 /// of a barrel/grenade.
 #[derive(Clone, Copy, Debug)]
@@ -50,7 +47,6 @@ pub struct Blast {
     pub plasma: bool,
     pub owner: i32,
 }
-
 /// True when `p` lies in a water body. The bundle asks `isDeepAt`; the port has
 /// no separate depth map, so any water cell counts, the same test
 /// [`super::damage::wet`] uses.
@@ -59,7 +55,6 @@ pub fn in_water(w: &World, p: Vec2) -> bool {
         .iter()
         .any(|t| t.kind == TerrainKind::Water && t.contains(p))
 }
-
 /// Extracted `et` (`c3:11236-11243`): knock a body by `push / max(0.25, mass)`
 /// along the unit direction, and raise its stun to `stun`.
 pub fn knockback(w: &mut World, i: usize, dir: Vec2, push: f32, stun: f32) {
@@ -71,13 +66,11 @@ pub fn knockback(w: &mut World, i: usize, dir: Vec2, push: f32, stun: f32) {
         w.units[i].stun = stun;
     }
 }
-
 /// WaterShock magnitude (`c3:19497-19531`): `min(40, max(6, round(cells/24)))`
 /// over this port's one union water field, standing in for the bundle's ponds.
 fn water_shock_size(w: &World) -> f32 {
     (w.water.cells() as f32 / 24.0).round().clamp(6.0, 40.0)
 }
-
 /// Apply one blast at `center`.
 pub fn explode(w: &mut World, center: Vec2, b: &Blast) {
     // The surface ripple (`c3:28015-28035`): kind 1 for plasma, 0 otherwise;
@@ -194,6 +187,8 @@ pub fn explode(w: &mut World, center: Vec2, b: &Blast) {
             super::hat_pool::spawn(w, k, pos, dir, fall);
         }
     }
+    // Blast flings all peels within reach*1.2 (`c3:11182`).
+    super::peel_pool::fling_all(w, center, b.radius);
     // The applier's mine chain (`c3:11181`, module 615 `T` at `:20104-20108`)
     // runs after the unit loop: one RNG draw per unarmed mine within 1.25 radii.
     super::terrain::mine_state::chain_arm(w, center, b.radius);

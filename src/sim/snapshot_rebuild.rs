@@ -1,9 +1,4 @@
-//! [`Snapshot::rebuild`]: the world projected onto the renderer's rows.
-//!
-//! Split from `snapshot.rs` so the row types stay one readable file and this
-//! pass owns the mapping, including the animation rows beside each unit and the
-//! growth row beside each hill.
-
+//! [`Snapshot::rebuild`].
 use super::super::world::World;
 use super::TerrainKind;
 use super::{
@@ -11,11 +6,9 @@ use super::{
 };
 use crate::sim::fmath::Det;
 use crate::types::BrushId;
-
 /// The extracted eye-dart spread, `0.618034` (`c3e6031.pretty.js:26375`,
 /// `(0.618034 * i) % 1`): each Giant's pupil is on its own beat.
 const DART_SPREAD: f32 = 0.618034;
-
 impl Snapshot {
     pub fn rebuild(&mut self, w: &World) {
         self.units.clear();
@@ -23,6 +16,7 @@ impl Snapshot {
         self.projectiles.clear();
         self.hills.clear();
         self.hats.clear();
+        self.peels.clear();
         self.motion.clear();
         self.hill_growth.clear();
         self.kills.clear();
@@ -171,6 +165,21 @@ impl Snapshot {
                 shape: h.shape,
                 color: h.color,
                 time: h.time,
+            });
+        }
+        self.peels.clear();
+        for i in 0..w.peels.high {
+            if w.peels.alive[i] == 0 {
+                continue;
+            }
+            self.peels.push(super::SnapPeel {
+                x: w.peels.x[i],
+                y: w.peels.y[i],
+                vx: w.peels.vx[i],
+                vy: w.peels.vy[i],
+                angle: w.peels.angle[i],
+                cool: w.peels.cool[i],
+                afloat: w.peels.afloat[i] == 1,
             });
         }
         self.samples = w.samples.clone();

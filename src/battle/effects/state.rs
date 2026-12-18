@@ -38,6 +38,7 @@ pub struct Effects {
     /// Kind-3 blast requests copied out of the sim's ring, the bundle's `t.blasts`.
     pub(crate) rings: crate::sim::blast_ring::Blasts,
     pub hats: crate::sim::hat_pool::HatPool,
+    pub peels: crate::sim::peel_pool::PeelPool,
     /// The blast ring cursor, kept like the event ring's.
     pub(crate) seen_blasts: u64,
     /// Per-unit flash, `0..1`, decaying over [`super::FLASH_TTL`].
@@ -70,6 +71,7 @@ impl Effects {
             seen_dust: 0,
             rings: crate::sim::blast_ring::Blasts::new(),
             hats: crate::sim::hat_pool::HatPool::new(),
+            peels: crate::sim::peel_pool::PeelPool::new(),
             seen_blasts: 0,
             flash: [0.0; UNIT_SLOTS],
             squash: [1.0; UNIT_SLOTS],
@@ -128,6 +130,7 @@ impl Effects {
         super::squash::update(self, world);
         self.seen_written = sounds.written();
         self.hats = world.hats.clone();
+        self.peels = world.peels.clone();
         self.primed = true;
     }
 
