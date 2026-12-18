@@ -18,12 +18,20 @@ pub enum Puff {
     Steam,
     /// A projectile's smoke trail, drawn along its angle.
     Trail,
+    /// Wall-ricochet exit spray (c3e6031.pretty.js:6410-6420, :27034-27041).
+    Spark,
 }
 
 impl Puff {
     /// Every kind this app models, for the set test.
     #[cfg(test)]
-    pub const ALL: [Puff; 4] = [Puff::Dust, Puff::Splash, Puff::Steam, Puff::Trail];
+    pub const ALL: [Puff; 5] = [
+        Puff::Dust,
+        Puff::Splash,
+        Puff::Steam,
+        Puff::Trail,
+        Puff::Spark,
+    ];
 
     /// How long one of this kind is drawn for, in seconds.
     ///
@@ -35,6 +43,7 @@ impl Puff {
             Puff::Splash => 0.35,
             Puff::Steam => 0.7,
             Puff::Trail => 1.4,
+            Puff::Spark => 0.22,
         }
     }
 
@@ -46,6 +55,7 @@ impl Puff {
             Puff::Splash => (214u8, 236u8, 252u8, 235u8),
             Puff::Steam => (246u8, 247u8, 250u8, 210u8),
             Puff::Trail => (208u8, 209u8, 215u8, 60u8),
+            Puff::Spark => (255u8, 214u8, 90u8, 255u8),
         };
         (
             f32::from(r) / 255.0,

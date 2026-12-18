@@ -26,6 +26,8 @@ pub enum DustKind {
     /// the same request ring as the other puffs, drawn as the effects layer's
     /// `Puff::Steam`.
     Steam,
+    /// Wall-ricochet exit spray (`c3e6031.pretty.js:6410-6420`, `:27034-27041`).
+    Spark,
 }
 
 /// One recorded request: anchor, fan direction, size and kind. There is no

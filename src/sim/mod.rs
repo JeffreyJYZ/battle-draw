@@ -191,3 +191,6 @@ mod behaviour_plague_tests;
 #[cfg(test)]
 #[path = "behaviour_water_tests.rs"]
 mod behaviour_water_tests;
+#[cfg(test)]
+#[path = "ricochet_spark_tests.rs"]
+mod ricochet_spark_tests;
