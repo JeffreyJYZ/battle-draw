@@ -466,3 +466,7 @@ mod name_rows_spell_hit;
 #[cfg(test)]
 #[path = "audio/tests/boar_rat_audio_rows.rs"]
 mod boar_rat_audio_rows;
+
+#[cfg(test)]
+#[path = "audio/tests/cheetah_zombie_spear_rows.rs"]
+mod cheetah_zombie_spear_rows;
