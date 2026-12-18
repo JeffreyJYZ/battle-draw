@@ -53,6 +53,7 @@ pub fn pop_shape(age: f32, _ttl: f32) -> (f32, f32) {
 /// living.
 pub fn behind_units(sh: &mut Shape, e: &Effects) {
     super::hats::before(sh, e);
+    super::peels::draw(sh, e);
     puff_quads(sh, e);
     for pop in e.pops.iter() {
         paint_death(sh, pop, e.now);

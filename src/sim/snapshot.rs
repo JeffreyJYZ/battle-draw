@@ -110,6 +110,17 @@ pub struct SnapHill {
 }
 
 #[derive(Clone, Debug, Default)]
+pub struct SnapPeel {
+    pub x: f32,
+    pub y: f32,
+    pub vx: f32,
+    pub vy: f32,
+    pub angle: f32,
+    pub cool: f32,
+    pub afloat: bool,
+}
+
+#[derive(Clone, Debug, Default)]
 pub struct SnapHat {
     pub x: f32,
     pub y: f32,
@@ -145,6 +156,7 @@ pub struct Snapshot {
     /// (`c3e6031.pretty.js:14298`; the report card's highlight tiles read it).
     pub kills: Vec<super::kill_log::Kill>,
     pub hats: Vec<SnapHat>,
+    pub peels: Vec<SnapPeel>,
 }
 
 #[path = "snapshot_motion.rs"]

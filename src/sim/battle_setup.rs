@@ -7,7 +7,7 @@
 use super::battle::{Battle, Mode};
 use super::colony_seed;
 use super::world::World;
-use crate::types::Drawing;
+use crate::types::{Drawing, Vec2};
 
 impl Battle {
     pub fn new_normal(left: &Drawing, right: &Drawing, seed: u64) -> Self {
@@ -45,6 +45,33 @@ impl Battle {
         // The water and ice fields are the union of that paint: build them once
         // it has landed, before any tick reads them.
         w.rebuild_water();
+        // Peel pool population from Banana strokes (paint-time). Bundle paintPeels
+        // runs after the stroke lands; water is now built so afloat can be set.
+        for drawing in [left, right] {
+            for stroke in &drawing.strokes {
+                let Some(kind) = super::terrain::kind_for_brush(stroke.brush) else {
+                    continue;
+                };
+                if kind != super::terrain::TerrainKind::Banana {
+                    continue;
+                }
+                let radius = stroke.width.max(super::terrain::terrain_radius(kind) * 0.5);
+                if let (Some(first), Some(last)) = (stroke.points.first(), stroke.points.last()) {
+                    let f = Vec2 {
+                        x: first.x,
+                        y: first.y,
+                    };
+                    let l = Vec2 {
+                        x: last.x,
+                        y: last.y,
+                    };
+                    w.peels.paint(f, l, radius, |x, y| {
+                        x >= 0.0 && x <= w.w && y >= 0.0 && y <= w.h
+                    });
+                }
+            }
+        }
+        super::peel_pool::update_afloat_quiet(&mut w);
         // The battle's water surface runs a ripple from the start, so a wake or
         // a splash has somewhere to land; every later rebuild keeps it.
         w.attach_ripple();

@@ -185,6 +185,7 @@ pub fn apply_fluids(w: &mut World) {
 pub fn apply(w: &mut World) {
     apply_solids(w);
     peel::apply(w);
+    super::peel_pool::apply(w);
     apply_fluids(w);
     super::blasts::apply_barrels(w);
     super::blasts::apply_mines(w);

@@ -1,17 +1,30 @@
 pub mod ai;
 pub mod anim;
 pub mod ant;
+#[cfg(test)]
+mod at_point_tests;
 pub mod attack;
 pub mod attack_fire;
 mod attack_fire_flame;
+#[cfg(test)]
+mod attack_fire_flame_tests;
 mod attack_fire_geometry;
 pub mod battle;
 pub mod battle_setup;
 pub mod battle_watch;
 pub mod blast_ring;
 pub mod blasts;
+#[cfg(test)]
+mod bullet_frozen_aquatic_tests;
 pub mod bullet_hat_knock;
 pub mod bullet_near_miss;
+#[cfg(test)]
+#[path = "bullet_near_miss_tests.rs"]
+mod bullet_near_miss_tests;
+#[cfg(test)]
+mod bullet_push_tests;
+#[cfg(test)]
+mod bullet_submerged_tests;
 pub mod charge;
 pub mod clock;
 pub mod cohort_intel;
@@ -41,22 +54,35 @@ pub mod flock;
 pub mod fmath;
 pub mod giant_attack;
 pub mod giant_swing;
+#[cfg(test)]
+#[path = "grenade_bounce_sound_tests.rs"]
+mod grenade_bounce_sound_tests;
 pub mod grid;
 pub mod hat_pool;
 pub mod hill;
 pub mod hill_death;
+#[cfg(test)]
+mod hit_shock_tests;
+#[cfg(test)]
+#[path = "ice_crack_sound_tests.rs"]
+mod ice_crack_sound_tests;
 pub mod ice_events;
 pub mod kill_log;
 pub mod melee;
 pub mod morale;
 pub mod morale_table;
 mod morale_table_nonbreak;
+#[cfg(test)]
+mod morale_table_tests;
 pub mod motion;
 pub mod necromancer;
 pub mod necromancer_consts;
 pub mod necromancer_state;
+pub mod peel_pool;
 pub mod plague;
 mod plague_cough;
+#[cfg(test)]
+mod plague_fix_tests;
 pub mod pose;
 pub mod projectile;
 pub mod projectile_arrow;
@@ -66,6 +92,8 @@ pub mod projectile_expire;
 mod projectile_flame;
 pub mod projectile_hit;
 mod projectile_owner;
+#[cfg(test)]
+mod projectile_path_tests;
 pub mod projectile_step;
 pub mod raise_defs;
 pub mod records;
@@ -82,34 +110,6 @@ pub mod specials_blast;
 pub mod specials_split;
 pub mod stance;
 pub mod state;
-
-#[cfg(test)]
-mod at_point_tests;
-#[cfg(test)]
-mod attack_fire_flame_tests;
-#[cfg(test)]
-mod bullet_frozen_aquatic_tests;
-#[cfg(test)]
-#[path = "bullet_near_miss_tests.rs"]
-mod bullet_near_miss_tests;
-#[cfg(test)]
-mod bullet_push_tests;
-#[cfg(test)]
-mod bullet_submerged_tests;
-#[cfg(test)]
-#[path = "grenade_bounce_sound_tests.rs"]
-mod grenade_bounce_sound_tests;
-#[cfg(test)]
-mod hit_shock_tests;
-#[cfg(test)]
-#[path = "ice_crack_sound_tests.rs"]
-mod ice_crack_sound_tests;
-#[cfg(test)]
-mod morale_table_tests;
-#[cfg(test)]
-mod plague_fix_tests;
-#[cfg(test)]
-mod projectile_path_tests;
 pub mod stats_counters;
 pub mod step;
 pub mod step_move;
