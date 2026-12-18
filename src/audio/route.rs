@@ -176,14 +176,20 @@ impl Event {
                 Named::new(Layer::new(Voice::HitSolid).gain((size + 0.2).min(1.0))).route(who)
             }
             Bow | BowDraw => self.plays(Preset::Arrow),
-            // `c3:7529-7533`: a Grenadier's launch names `grenade-pin` first,
-            // then `throw` at gain `min(1.4,n)` and rate `R(n)` (`:7416-7418`).
+            // `c3:7529-7533`: only a Grenadier's launch names `grenade-pin`
+            // before `throw`; every other brush, including Giant, names `throw`
+            // alone (`:7532`), at gain `min(1.4,n)` and rate `R(n)` (`:7416-7418`).
             Throw => {
-                let mut n = Named::new(Layer::new(Voice::GrenadePin));
-                n.push(&[Layer::new(Voice::Throw)
+                let thrown = Layer::new(Voice::Throw)
                     .gain(size.min(1.4))
-                    .rate(size_rate(size))]);
-                n.route(who)
+                    .rate(size_rate(size));
+                if who.brush == Brush::Grenadier {
+                    let mut n = Named::new(Layer::new(Voice::GrenadePin));
+                    n.push(&[thrown]);
+                    n.route(who)
+                } else {
+                    Named::new(thrown).route(who)
+                }
             }
             // `c3:7525-7528`: the non-`T(e)` arm names `arrow-hit` (`:7213`, `:7528`).
             ArrowHit => {
