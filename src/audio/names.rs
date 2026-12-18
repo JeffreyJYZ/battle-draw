@@ -51,7 +51,7 @@ pub(super) struct Gate {
 }
 
 /// Gate rows in [`Id`] order.
-pub(super) const COUNT: usize = 39;
+pub(super) const COUNT: usize = 41;
 
 /// Every name that carries a gate, one variant each.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -95,6 +95,8 @@ pub(super) enum Id {
     GrenadePin,
     Throw,
     Slip,
+    IceCrack,
+    IceBreak,
 }
 
 /// The gated names' own rows. A gated name always reads its own row, never its
@@ -380,6 +382,20 @@ impl Rows {
         max_window: 2,
         jitter: 0.1,
     };
+    /// `ice-crack` (`c3:7304`): `v(0.2, 2, 4)`, jitter 0.08 by default.
+    const ICE_CRACK: Row = Row {
+        volume: 0.2,
+        priority: 4,
+        max_window: 2,
+        jitter: 0.08,
+    };
+    /// `ice-break` (`c3:7305`): `v(0.4, 2, 8)`, jitter 0.08 by default.
+    const ICE_BREAK: Row = Row {
+        volume: 0.4,
+        priority: 8,
+        max_window: 2,
+        jitter: 0.08,
+    };
 }
 
 /// A gate with a name's own row, one line per entry.
@@ -471,6 +487,10 @@ pub(super) static GATES: [Gate; COUNT] = [
     gated(Rows::THROW, None, false, false),
     // slip: v(0.25, 2, 5, 0.1), no budget (`c3:7220`, `:7679-7680`).
     gated(Rows::SLIP, None, false, false),
+    // ice-crack: v(0.2, 2, 4), jitter 0.08, no budget (`c3:7304`).
+    gated(Rows::ICE_CRACK, None, false, false),
+    // ice-break: v(0.4, 2, 8), jitter 0.08, no budget (`c3:7305`).
+    gated(Rows::ICE_BREAK, None, false, false),
 ];
 
 impl Voice {
@@ -518,6 +538,8 @@ impl Voice {
             GrenadePin => Id::GrenadePin,
             Throw => Id::Throw,
             Slip => Id::Slip,
+            IceCrack => Id::IceCrack,
+            IceBreak => Id::IceBreak,
             _ => return None,
         })
     }

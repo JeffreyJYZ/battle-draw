@@ -81,6 +81,9 @@ pub enum Voice {
     Throw,
     // `slip` (`c3:7220`, `:7679-7680`): the peel's own gated row.
     Slip,
+    // `ice-crack` (`c3:7304`) and `ice-break` (`c3:7305`): own gated rows.
+    IceCrack,
+    IceBreak,
 }
 
 impl Voice {
@@ -100,7 +103,7 @@ impl Voice {
             DragonBreath | Flame | Ignite => Preset::Fire,
             RomanCharge | RomanChargeCrowd => Preset::Charge,
             Death => Preset::Thud,
-            Steam | Splash => Preset::Splash,
+            Steam | Splash | IceCrack | IceBreak => Preset::Splash,
             // The audit's three audible family contradictions (`c3:7277`, `:7237`,
             // `:7238-7243`): each keeps its own gated row or bank budget.
             GatorHiss => Preset::Hiss,
