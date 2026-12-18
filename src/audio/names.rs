@@ -51,7 +51,7 @@ pub(super) struct Gate {
 }
 
 /// Gate rows in [`Id`] order.
-pub(super) const COUNT: usize = 21;
+pub(super) const COUNT: usize = 32;
 
 /// Every name that carries a gate, one variant each.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -77,6 +77,17 @@ pub(super) enum Id {
     CheetahHit,
     ZombieBite,
     Spear,
+    CheetahBite,
+    SnakeBite,
+    SnakeSnap,
+    Club,
+    ApeSmash,
+    Gorilla,
+    Gator,
+    Boar,
+    Horse,
+    Zombie,
+    Rat,
 }
 
 /// The gated names' own rows. A gated name always reads its own row, never its
@@ -234,6 +245,83 @@ impl Rows {
         max_window: 2,
         jitter: 0.08,
     };
+    /// `cheetah-bite` (`c3:7274`): `v(0.25, 2, 5, 0.08)`, no budget; named in a Cheetah's Strike (`:7574`).
+    const CHEETAH_BITE: Row = Row {
+        volume: 0.25,
+        priority: 5,
+        max_window: 2,
+        jitter: 0.08,
+    };
+    /// `snake-bite` (`c3:7275`): `v(0.154, 2, 4, 0.1)`, no budget; named at `:7607`.
+    const SNAKE_BITE: Row = Row {
+        volume: 0.154,
+        priority: 4,
+        max_window: 2,
+        jitter: 0.1,
+    };
+    /// `snake-snap` (`c3:7276`): `v(0.27, 2, 4, 0.12)`, no budget; named at `:7608`.
+    const SNAKE_SNAP: Row = Row {
+        volume: 0.27,
+        priority: 4,
+        max_window: 2,
+        jitter: 0.12,
+    };
+    /// `club` (`c3:7266`): `v(0.3, 1, 4)`, jitter 0.08 is `v()`'s default; named at `:7578`.
+    const CLUB: Row = Row {
+        volume: 0.3,
+        priority: 4,
+        max_window: 1,
+        jitter: 0.08,
+    };
+    /// `ape-smash` (`c3:7268`): `v(0.35, 1, 6, 0.08)`, no budget; named at `:7577` and `:7583`.
+    const APE_SMASH: Row = Row {
+        volume: 0.35,
+        priority: 6,
+        max_window: 1,
+        jitter: 0.08,
+    };
+    /// `gorilla` (`c3:7285`): `v(0.35, 1, 5, 0.06)`, no budget; named at `:7584` and `:7646`.
+    const GORILLA: Row = Row {
+        volume: 0.35,
+        priority: 5,
+        max_window: 1,
+        jitter: 0.06,
+    };
+    /// `gator` (`c3:7286`): `v(0.3, 1, 4, 0.05)`, no budget; named at `:7601` and `:7652`.
+    const GATOR: Row = Row {
+        volume: 0.3,
+        priority: 4,
+        max_window: 1,
+        jitter: 0.05,
+    };
+    /// `boar` (`c3:7287`): `v(0.28, 1, 4, 0.1)`, no budget; named at `:7590`, `:7627` and `:7644`.
+    const BOAR: Row = Row {
+        volume: 0.28,
+        priority: 4,
+        max_window: 1,
+        jitter: 0.1,
+    };
+    /// `horse` (`c3:7289`): `v(0.25, 1, 3, 0.06)`, no budget; named at `:7630` and `:7650`.
+    const HORSE: Row = Row {
+        volume: 0.25,
+        priority: 3,
+        max_window: 1,
+        jitter: 0.06,
+    };
+    /// `zombie` (`c3:7290`): `v(0.2, 1, 2, 0.1)`, no budget; named at `:7562` and `:7660`.
+    const ZOMBIE: Row = Row {
+        volume: 0.2,
+        priority: 2,
+        max_window: 1,
+        jitter: 0.1,
+    };
+    /// `rat` (`c3:7293`): `v(0.15, 1, 1, 0.12)`, no budget; named in the Rat's Strike arm (`:7594`).
+    const RAT: Row = Row {
+        volume: 0.15,
+        priority: 1,
+        max_window: 1,
+        jitter: 0.12,
+    };
 }
 
 /// A gate with a name's own row, one line per entry.
@@ -289,6 +377,28 @@ pub(super) static GATES: [Gate; COUNT] = [
     gated(Rows::ZOMBIE_BITE, None, false, false),
     // spear: v(0.187, 2, 3, 0.08), no budget (`:7248`, `:7566-7572`).
     gated(Rows::SPEAR, None, false, false),
+    // cheetah-bite: v(0.25, 2, 5, 0.08), no budget (`:7274`, `:7574`).
+    gated(Rows::CHEETAH_BITE, None, false, false),
+    // snake-bite: v(0.154, 2, 4, 0.1), no budget (`:7275`, `:7607`).
+    gated(Rows::SNAKE_BITE, None, false, false),
+    // snake-snap: v(0.27, 2, 4, 0.12), no budget (`:7276`, `:7608`).
+    gated(Rows::SNAKE_SNAP, None, false, false),
+    // club: v(0.3, 1, 4), jitter 0.08 by default (`:7266`, `:7578`).
+    gated(Rows::CLUB, None, false, false),
+    // ape-smash: v(0.35, 1, 6, 0.08), no budget (`:7268`, `:7577`, `:7583`).
+    gated(Rows::APE_SMASH, None, false, false),
+    // gorilla: v(0.35, 1, 5, 0.06), no budget (`:7285`, `:7584`, `:7646`).
+    gated(Rows::GORILLA, None, false, false),
+    // gator: v(0.3, 1, 4, 0.05), no budget (`:7286`, `:7601`, `:7652`).
+    gated(Rows::GATOR, None, false, false),
+    // boar: v(0.28, 1, 4, 0.1), no budget (`:7287`, `:7590`, `:7627`, `:7644`).
+    gated(Rows::BOAR, None, false, false),
+    // horse: v(0.25, 1, 3, 0.06), no budget (`:7289`, `:7630`, `:7650`).
+    gated(Rows::HORSE, None, false, false),
+    // zombie: v(0.2, 1, 2, 0.1), no budget (`:7290`, `:7562`, `:7660`).
+    gated(Rows::ZOMBIE, None, false, false),
+    // rat: v(0.15, 1, 1, 0.12), no budget (`:7293`, `:7594`).
+    gated(Rows::RAT, None, false, false),
 ];
 
 impl Voice {
@@ -318,6 +428,17 @@ impl Voice {
             CheetahHit => Id::CheetahHit,
             ZombieBite => Id::ZombieBite,
             Spear => Id::Spear,
+            CheetahBite => Id::CheetahBite,
+            SnakeBite => Id::SnakeBite,
+            SnakeSnap => Id::SnakeSnap,
+            Club => Id::Club,
+            ApeSmash => Id::ApeSmash,
+            Gorilla => Id::Gorilla,
+            Gator => Id::Gator,
+            Boar => Id::Boar,
+            Horse => Id::Horse,
+            Zombie => Id::Zombie,
+            Rat => Id::Rat,
             _ => return None,
         })
     }

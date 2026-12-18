@@ -4,24 +4,27 @@
 
 use super::catalog::Event;
 use super::mixer::Mixer;
-use super::presets::Preset;
+use super::names::GATES;
 use super::source::{Brush, Who};
 use super::voice::Voice;
 use super::*;
 
 /// Starts go in rank order, not arm order (`:8164-8177`, `:8214`): an Ape's
-/// strike names ape-smash (Heavy) before gorilla (Roar), but Roar's priority
-/// ranks it first.
+/// strike names ape-smash (`c3:7268`) before gorilla (`:7285`), and the
+/// ape-smash row's priority outranks the gorilla row's now that both read their
+/// own bundle rows instead of the Heavy and Roar representatives.
 #[test]
 fn starts_are_rank_sorted_not_arm_ordered() {
     let mut m = Mixer::new();
     m.play_event_from(Event::Strike, Who::new(Brush::Ape), 0.2, 50.0, 100.0, 0.0);
+    let priority = |v: Voice| {
+        GATES[v.gate().expect("a named gate row") as usize]
+            .row
+            .priority
+    };
     assert_eq!(
         m.live_priorities(),
-        vec![
-            super::presets::PRESETS[Preset::Roar as usize].priority,
-            super::presets::PRESETS[Preset::Heavy as usize].priority,
-        ],
+        vec![priority(Voice::ApeSmash), priority(Voice::Gorilla)],
         "the arm's first layer took the first slot"
     );
 }
