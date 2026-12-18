@@ -462,3 +462,7 @@ mod risen_voice_tests;
 #[cfg(test)]
 #[path = "audio/tests/name_rows_spell_hit.rs"]
 mod name_rows_spell_hit;
+
+#[cfg(test)]
+#[path = "audio/tests/boar_rat_audio_rows.rs"]
+mod boar_rat_audio_rows;

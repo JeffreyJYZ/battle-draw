@@ -51,7 +51,7 @@ pub(super) struct Gate {
 }
 
 /// Gate rows in [`Id`] order.
-pub(super) const COUNT: usize = 16;
+pub(super) const COUNT: usize = 18;
 
 /// Every name that carries a gate, one variant each.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -72,6 +72,8 @@ pub(super) enum Id {
     Raise,
     Teleport,
     BulletHit,
+    BoarHit,
+    RatBite,
 }
 
 /// The gated names' own rows. A gated name always reads its own row, never its
@@ -189,6 +191,22 @@ impl Rows {
         max_window: 2,
         jitter: 0.08,
     };
+    /// `boar-hit` (`c3:7230`): `v(0.2, 2, 3, 0.08)`, no budget; named in Hurt
+    /// (`:7511`) and Ignite (`:7548`).
+    const BOAR_HIT: Row = Row {
+        volume: 0.2,
+        priority: 3,
+        max_window: 2,
+        jitter: 0.08,
+    };
+    /// `rat-bite` (`c3:7278`): `v(0.14, 2, 2, 0.12)`, no budget; named in the
+    /// Rat's Strike arm (`:7594`).
+    const RAT_BITE: Row = Row {
+        volume: 0.14,
+        priority: 2,
+        max_window: 2,
+        jitter: 0.12,
+    };
 }
 
 /// A gate with a name's own row, one line per entry.
@@ -234,6 +252,10 @@ pub(super) static GATES: [Gate; COUNT] = [
     gated(Rows::TELEPORT, None, false, false),
     // bullet-hit: v(0.3, 2, 4), no budget (`:7208`, `:7458`).
     gated(Rows::BULLET_HIT, None, false, false),
+    // boar-hit: v(0.2, 2, 3, 0.08), no budget (`:7230`, `:7511`, `:7548`).
+    gated(Rows::BOAR_HIT, None, false, false),
+    // rat-bite: v(0.14, 2, 2, 0.12), no budget (`:7278`, `:7594`).
+    gated(Rows::RAT_BITE, None, false, false),
 ];
 
 impl Voice {
@@ -258,6 +280,8 @@ impl Voice {
             Raise => Id::Raise,
             Teleport => Id::Teleport,
             BulletHit => Id::BulletHit,
+            BoarHit => Id::BoarHit,
+            RatBite => Id::RatBite,
             _ => return None,
         })
     }
