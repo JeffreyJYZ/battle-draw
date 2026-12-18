@@ -7,7 +7,7 @@ use super::source::{Brush, Who};
 
 /// `c3:7525-7528`: `arrow-hit` is `l("arrow-hit", min(1, n + 0.3))` when `T(e)`
 /// is false; every sim emitter passes `Who::NONE`, so that is the live branch.
-/// The route keeps `Key::Event(ArrowHit)` and `Preset::Arrow`; no `hit-solid`
+/// The route now names `arrow-hit` (`c3:7528`) and keeps `Preset::Arrow`; no `hit-solid`
 /// arm is reachable here.
 #[test]
 fn arrow_hit_folds_the_bundle_size_gain() {
@@ -20,7 +20,8 @@ fn arrow_hit_folds_the_bundle_size_gain() {
             l.gain
         );
         assert_eq!(l.preset, Preset::Arrow, "family moved");
-        assert_eq!(l.key, Key::Event(Event::ArrowHit), "limiter identity moved");
+        assert!(l.voice.is_some(), "ArrowHit kept the unnamed Arrow arm");
+        assert!(matches!(l.key, Key::Voice(_)), "limiter identity moved");
         assert_eq!(l.rate, 1.0, "the bundle arm passes rate 1");
         assert_eq!(l.delay, 0.0, "the bundle arm has no delay");
     }

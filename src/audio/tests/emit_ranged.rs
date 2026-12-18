@@ -50,7 +50,8 @@ fn ranged_impacts_sound_as_the_hit_and_an_arrow_as_the_arrow() {
     projectile_step::projectile_hits(&mut w, 1.0 / 60.0);
     let m = drain(&mut w);
     assert_eq!(m.started_voices().last().unwrap().preset, Preset::Arrow);
-    assert!(in_level(gain(&m), 0.20, 1.0), "arrow {}", gain(&m));
+    // `c3:7213` gives `arrow-hit` its own `v(0.16,2,2,0.12)` row (`c3:7528`).
+    assert!(in_level(gain(&m), 0.16, 1.0), "arrow {}", gain(&m));
 }
 
 /// A shot stopped by a wall ricochets at size 0.6 (`c3:6411`); the bundle folds
@@ -68,5 +69,6 @@ fn a_wall_stop_ricochets() {
     projectile_step::projectile_hits(&mut w, 1.0 / 60.0);
     let m = drain(&mut w);
     assert_eq!(m.started_voices().last().unwrap().preset, Preset::Hit);
-    assert!(in_level(gain(&m), 0.25, 0.8), "ricochet {}", gain(&m));
+    // `c3:7210` gives hit-solid `v(0.15,2,2,0.12)` on the `e < 0` arm (`:7461`).
+    assert!(in_level(gain(&m), 0.15, 0.8), "ricochet {}", gain(&m));
 }

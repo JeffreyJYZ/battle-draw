@@ -8,7 +8,7 @@ use super::presets::Preset;
 use super::source::Who;
 
 /// `c3:7495-7496`: `l("hat-off", min(1.2, 0.6 + 0.4 * n), 1, 0.08)`. The route
-/// keeps `Key::Event(HatOff)` and `Preset::Arrow`; only gain and the start
+/// now names `hat-off` (`c3:7496`) and keeps `Preset::Arrow`; only gain and the start
 /// offset move. Read `Layer::gain`/`Layer::delay`, never the mixer's jitter.
 #[test]
 fn hat_off_folds_the_bundle_gain_and_delay() {
@@ -27,11 +27,8 @@ fn hat_off_folds_the_bundle_gain_and_delay() {
         );
         assert_eq!(layer.rate, 1.0, "the bundle arm passes rate 1");
         assert_eq!(layer.preset, Preset::Arrow, "the family stays Arrow");
-        assert_eq!(
-            layer.key,
-            Key::Event(Event::HatOff),
-            "limiter identity moved"
-        );
+        assert!(layer.voice.is_some(), "HatOff kept the unnamed Arrow arm");
+        assert!(matches!(layer.key, Key::Voice(_)), "limiter identity moved");
     }
     let hit = route(1.0);
     assert!(hit.audible);

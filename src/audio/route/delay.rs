@@ -3,14 +3,13 @@
 //! (`c3e6031.pretty.js:7422-7438`), so this module builds the one arm that
 //! needs a start offset without growing the already-over-cap `route.rs`.
 
-use super::super::catalog::Event;
-use super::super::presets::Preset;
+use super::super::voice::Voice;
 use super::{Layer, Route};
 
-/// A direct arm with a bundle gain fold and a start delay. The event stays the
-/// limiter key and the preset stays the family the arm selected, so only gain
-/// and `delay` move from the plain `plays` route.
-pub(super) fn delayed(event: Event, preset: Preset, gain: f32, delay: f32) -> Route {
-    let layer = Layer::of_event(event, preset).gain(gain).delay(delay);
+/// A named direct arm with a bundle gain fold and a start delay. The voice
+/// carries its own gate row, limiter key and family; only gain and `delay`
+/// move from a plain named layer.
+pub(super) fn delayed(voice: Voice, gain: f32, delay: f32) -> Route {
+    let layer = Layer::new(voice).gain(gain).delay(delay);
     Route::list(&[layer])
 }

@@ -167,15 +167,22 @@ impl Event {
                     self.plays(Preset::Shot)
                 }
             }
-            // `c3:7455-7462`: the two Hit arms fold size into gain; `Who::NONE` takes `e < 0`,
-            // naming `bullet-hit` (`:7208`, `:7458`). Ricochet keeps the shared Hit row.
+            // `c3:7455-7462`: the non-prop body names `bullet-hit` (`:7208`, `:7458`);
+            // the `e < 0` Ricochet names `hit-solid` (`:7210`, `:7461`), the only
+            // reachable hit-solid arm (`T(e)` is false for every live `Who::NONE`).
             BulletHit => Named::new(Layer::new(Voice::BulletHit).gain((0.6 + 0.4 * size).min(1.3)))
                 .route(who),
-            Ricochet => self.plays_with(Preset::Hit, (size + 0.2).min(1.0), 1.0),
+            Ricochet => {
+                Named::new(Layer::new(Voice::HitSolid).gain((size + 0.2).min(1.0))).route(who)
+            }
             Bow | BowDraw | Throw => self.plays(Preset::Arrow),
-            ArrowHit => self.plays_with(Preset::Arrow, (size + 0.3).min(1.0), 1.0), // c3:7525-7528
-            // `c3:7495-7496`: hat-off folds `min(1.2, 0.6 + 0.4 * n)` and starts at +0.08 s.
-            HatOff => delay::delayed(HatOff, Preset::Arrow, (0.6 + 0.4 * size).min(1.2), 0.08),
+            // `c3:7525-7528`: the non-`T(e)` arm names `arrow-hit` (`:7213`, `:7528`).
+            ArrowHit => {
+                Named::new(Layer::new(Voice::ArrowHit).gain((size + 0.3).min(1.0))).route(who)
+            }
+            // `c3:7495-7496`: hat-off names `hat-off` (`:7233`), folds
+            // `min(1.2, 0.6 + 0.4 * n)` and starts at +0.08 s.
+            HatOff => delay::delayed(Voice::HatOff, (0.6 + 0.4 * size).min(1.2), 0.08),
             // `grenade-bounce` folds the bundle's `0.25 + 0.75 * min(1, n)` gain (`:7497-7498`).
             Bounce => {
                 Named::new(Layer::new(Voice::GrenadeBounce).gain(0.25 + 0.75 * size.min(1.0)))
@@ -226,7 +233,8 @@ impl Event {
             Tongue => self.plays_with(Preset::Bite, 1.0, size_rate(size)),
             ChestBeat | Roar | Descend => self.plays(Preset::Roar),
             TreeUproot => self.plays(Preset::Thud),
-            Flop => self.plays_with(Preset::Thud, 0.8, 1.0),
+            // `c3:7688` names `flop` (`:7283`); the Thud family and 0.8 gain stay.
+            Flop => Named::new(Layer::new(Voice::Flop).gain(0.8)).route(who),
             Land => self.plays_with(Preset::Thud, (0.3 + 0.5 * size).min(1.0), size_rate(size)),
             Slip => self.plays(Preset::Voice),
             // `slime-split` (`:7683-7684`): gain 1, rate `R(n)`.

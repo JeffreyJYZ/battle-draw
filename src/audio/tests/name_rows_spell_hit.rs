@@ -72,8 +72,11 @@ fn spell_and_hit_controls_keep_their_presets_and_folds() {
         assert_eq!(route.voices().len(), 1, "{event:?} layer count moved");
         assert_eq!(route.voices()[0].preset, preset, "{event:?} changed preset");
     }
+    // `c3:7461`: the only reachable hit-solid arm is the `e < 0` Ricochet;
+    // `T(e)` is false for every live `Who::NONE` emitter.
     let ric = Event::Ricochet.route(Who::NONE, 0.5, 0.0, 0.0).voices()[0];
-    assert!(ric.voice.is_none(), "Ricochet gained a name");
+    assert!(ric.voice.is_some(), "Ricochet kept the unnamed Hit arm");
+    assert_eq!(ric.preset, Preset::Hit, "hit-solid changed family");
     assert!((ric.gain - 0.7).abs() < 1e-6, "Ricochet gain moved");
     let spell = Event::Spell.route(Who::NONE, 1.0, 0.0, 0.0).voices()[0];
     assert!((spell.gain - 1.0).abs() < 1e-6, "Spell gain moved");
