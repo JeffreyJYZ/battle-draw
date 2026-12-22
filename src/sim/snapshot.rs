@@ -138,6 +138,11 @@ pub struct SnapHat {
 #[derive(Clone, Debug, Default)]
 pub struct Snapshot {
     pub units: Vec<SnapUnit>,
+    /// For each row of `units`, that unit's index in `World::units`. Props are not
+    /// published, so the two lists diverge once a hill exists; presentation effects
+    /// (hit flash, hop squash) are keyed by world index and must be read through
+    /// [`Snapshot::world_index`], never by row.
+    pub unit_world: Vec<usize>,
     pub terrains: Vec<SnapTerrain>,
     pub projectiles: Vec<SnapProjectile>,
     /// Every colony's hill body, drawn as scenery rather than as a unit.
@@ -157,6 +162,14 @@ pub struct Snapshot {
     pub kills: Vec<super::kill_log::Kill>,
     pub hats: Vec<SnapHat>,
     pub peels: Vec<SnapPeel>,
+}
+
+impl Snapshot {
+    /// The world index of the unit in snapshot row `i`. A hand-built snapshot with
+    /// no map (a bench, an old fixture) has no props, so its row is its world index.
+    pub fn world_index(&self, i: usize) -> usize {
+        self.unit_world.get(i).copied().unwrap_or(i)
+    }
 }
 
 #[path = "snapshot_motion.rs"]

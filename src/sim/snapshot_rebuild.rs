@@ -12,6 +12,7 @@ const DART_SPREAD: f32 = 0.618034;
 impl Snapshot {
     pub fn rebuild(&mut self, w: &World) {
         self.units.clear();
+        self.unit_world.clear();
         self.terrains.clear();
         self.projectiles.clear();
         self.hills.clear();
@@ -47,6 +48,9 @@ impl Snapshot {
             let (pose, pose_variant) = super::super::pose::pose_for(u);
             let dragon = super::super::dragon::pose(w, i);
             let giant = u.kind == super::super::unit_kind::UnitKind::Giant;
+            // The row's world index: the effects layer keys its per-unit arrays by
+            // this, and a prop above has already made the two lists differ.
+            self.unit_world.push(i);
             self.units.push(SnapUnit {
                 pos: u.pos,
                 z: u.z,
