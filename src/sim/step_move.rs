@@ -49,6 +49,20 @@ pub(super) fn move_by_state(
         return;
     }
     let st = w.units[i].state;
+    // Per-brush group-memory movement helper `m` (`c3e6031.pretty.js:11849-11878`):
+    // only the brushes whose own brain calls it, and only at a no-target branch.
+    // The blind brain returns before `m` in the bundle (`:21612`), and Charge and
+    // Flee have their own branches, so those states keep their current path.
+    if target.is_none()
+        && !w.units[i].blind
+        && matches!(
+            st,
+            state::IDLE | state::ADVANCE | state::ENGAGE | state::ALERT
+        )
+        && super::contact_reaction::apply(w, i, dt)
+    {
+        return;
+    }
     // A goal produced by the state, before flock and standoff are layered on.
     let seek = |w: &mut World, want: Vec2, dt: f32| {
         // Standoff first: `z()` backoff for holds-ground, `F()` no-goal inside
