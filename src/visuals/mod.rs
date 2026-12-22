@@ -58,6 +58,8 @@ mod skeleton;
 mod sickly;
 pub use sickly::*;
 
+mod mood_marks;
+
 mod silhouette;
 pub use silhouette::*;
 
