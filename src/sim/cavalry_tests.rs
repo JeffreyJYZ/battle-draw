@@ -147,6 +147,33 @@ fn the_charge_goal_leads_a_moving_target_at_full_speed() {
 }
 
 #[test]
+fn a_live_trample_hold_is_not_refreshed_by_later_hits() {
+    // Bundle hold branch (`:15701-15720`) re-runs the trample gate every tick
+    // but never re-arms; the arm at `:15763-15766` is the base Charge branch,
+    // reached only after the hold expires. The `sub_state == 0` guard is that.
+    let mut w = world_with(
+        "Cavalry",
+        "Rat",
+        Vec2 { x: 300.0, y: 300.0 },
+        Vec2 { x: 312.0, y: 300.0 },
+    );
+    w.units[0].vel = Vec2 { x: 290.0, y: 0.0 };
+    w.units[0].facing = 0.0;
+    w.units[0].sub_state = 1;
+    w.units[0].timer = 5.0;
+    strike(&mut w, 0, Some(1));
+    assert_eq!(w.units[0].timer, 5.0, "a mid-hold hit moved the hold timer");
+    assert_eq!(w.units[0].sub_state, 1);
+    w.units[0].timer = w.time;
+    strike(&mut w, 0, Some(1));
+    assert_eq!(w.units[0].sub_state, 1);
+    assert!(
+        w.units[0].timer > w.time,
+        "the expired hold was not re-armed"
+    );
+}
+
+#[test]
 fn the_hold_walks_along_the_heading_not_at_the_target() {
     let mut w = world_with(
         "Cavalry",

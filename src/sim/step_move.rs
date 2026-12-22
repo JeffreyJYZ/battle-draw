@@ -121,7 +121,15 @@ pub(super) fn move_by_state(
         state::ADVANCE | state::ENGAGE => match target {
             Some(t) => {
                 let p = w.units[t].pos;
-                let speed = step_speed(&w.units[i]);
+                // Wet Engage walks at the brush's `walkSpeed`, not the generic
+                // run speed (`c3e6031.pretty.js:15739`).
+                let speed = if w.units[i].kind == UnitKind::Cavalry && st == state::ENGAGE {
+                    UNIT_DEFS[w.units[i].def]
+                        .walk_speed
+                        .unwrap_or_else(|| step_speed(&w.units[i]))
+                } else {
+                    step_speed(&w.units[i])
+                };
                 let want = toward(w, i, p, 1.0, speed);
                 seek(w, want, dt);
             }
