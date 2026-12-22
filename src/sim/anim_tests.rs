@@ -155,6 +155,8 @@ fn the_animation_channels_are_deterministic() {
         assert_eq!(x.anim.sway.to_bits(), y.anim.sway.to_bits());
         assert_eq!(x.anim.sway_v.to_bits(), y.anim.sway_v.to_bits());
         assert_eq!(x.anim.walk_phase.to_bits(), y.anim.walk_phase.to_bits());
+        assert_eq!(x.anim.stride_size.to_bits(), y.anim.stride_size.to_bits());
+        assert_eq!(x.anim.limp.to_bits(), y.anim.limp.to_bits());
         assert_eq!(x.anim.eat.to_bits(), y.anim.eat.to_bits());
         assert_eq!(x.anim.windup.to_bits(), y.anim.windup.to_bits());
         assert_eq!(x.generation, y.generation);

@@ -60,6 +60,8 @@ fn the_animation_rows_are_index_parallel() {
     a.anim.mood = -0.5;
     a.anim.sway = 0.25;
     a.anim.walk_phase = 1.5;
+    a.anim.stride_size = 0.6;
+    a.anim.limp = 0.25;
     // The two Giant pose channels are seeded on the first unit so a row cannot copy
     // its neighbour: the Giant carries both, the Soldier neither.
     a.anim.windup = 0.4;
@@ -80,6 +82,8 @@ fn the_animation_rows_are_index_parallel() {
     assert_eq!(s.motion[0].angry, 0.5);
     assert_eq!(s.motion[0].sway, 0.25);
     assert_eq!(s.motion[0].walk_phase, 1.5);
+    assert_eq!(s.motion[0].stride_size, 0.6, "the stride size was lost");
+    assert_eq!(s.motion[0].limp, 0.25, "the limp was lost");
     assert_eq!(s.motion[0].time, 4.0);
     assert_eq!(s.motion[0].giant_windup, 0.4, "the wind-up row was lost");
     assert_eq!(s.motion[0].giant_attack, 0.75, "the attack row was lost");

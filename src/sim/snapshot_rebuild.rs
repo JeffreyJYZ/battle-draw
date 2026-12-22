@@ -69,6 +69,8 @@ impl Snapshot {
                 angry: super::super::anim::angry(u),
                 sway: u.anim.sway,
                 walk_phase: u.anim.walk_phase,
+                stride_size: u.anim.stride_size,
+                limp: u.anim.limp,
                 eating: super::super::anim::eating(u),
                 eat: super::super::anim::eat_fraction(u),
                 undead: u.extracted_undead(),

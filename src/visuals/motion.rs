@@ -16,7 +16,8 @@
 //!   tip travels `(-EAR_FLOP*sway, 0.4*EAR_FLOP*|sway|)`; the gut's middle shifts with the sway and
 //!   wobbles with the stride, `GUT_JIGGLE * sin(2*walk.x - 0.6) * min(walk.y, 1)`.
 
-use super::frame::Part;
+#[path = "motion_part.rs"]
+mod motion_part;
 
 /// How far a held weapon lags behind the body, in radians (`WEAPON_LAG`, `:22213`).
 pub const WEAPON_LAG: f32 = 0.3;
@@ -62,6 +63,9 @@ pub struct Motion {
     pub walk_phase: f32,
     /// How much of the walk cycle is running, 0..1: the shader's `walk.y` (stride size).
     pub stride: f32,
+    /// The limp channel, `walk.z` (`0..1`): `beanFeet` shortens the second foot's lift
+    /// by `1 - limp` and shifts the first foot by `-0.2 * limp` (`:22213`).
+    pub limp: f32,
     /// `max(-mood, 0)`: the weight a face gives an angry eye and brow.
     pub angry: f32,
     /// A Giant's meal, 0..1.
@@ -122,6 +126,7 @@ impl Motion {
         sway: 0.0,
         walk_phase: 0.0,
         stride: 0.0,
+        limp: 0.0,
         angry: 0.0,
         eating: 0.0,
         eat: 0.0,
@@ -156,52 +161,6 @@ impl Motion {
     /// (`:22213`, inside `beanHeadgear`).
     fn hat_rock(&self, extra: f32) -> f32 {
         (HAT_ROCK + extra) * self.sway
-    }
-
-    /// The transform a layer takes from the spring, resolved from its parsed kind. `pivot` is the
-    /// point the layer's own geometry bends about (an ear's base, a gut's middle).
-    pub fn part(&self, kind: super::PartKind, pivot: [f32; 2]) -> Part {
-        use super::PartKind;
-        match kind {
-            PartKind::Still => Part::STILL,
-            PartKind::Weapon => Part {
-                turn: Some((HAND, self.weapon_lean())),
-                ..Part::STILL
-            },
-            PartKind::Hat => Part {
-                turn: Some((HAT_PIVOT, self.hat_rock(0.0))),
-                ..Part::STILL
-            },
-            PartKind::Plume | PartKind::HatCone => Part {
-                turn: Some((HAT_PIVOT, self.hat_rock(0.45))),
-                ..Part::STILL
-            },
-            PartKind::Tails => Part {
-                turn: Some((HAT_PIVOT, self.hat_rock(0.35))),
-                ..Part::STILL
-            },
-            PartKind::Ear => Part {
-                // Half the tip's travel as a rigid shift is exact for a round ear, whose pivot is
-                // its centre; the turn about the base bends the rest of it, as the shader's
-                // moving tip does for a taper.
-                shift: (
-                    -0.5 * EAR_FLOP * self.sway,
-                    0.2 * EAR_FLOP * self.sway.abs(),
-                ),
-                turn: Some((pivot, EAR_FLOP * self.sway)),
-                ..Part::STILL
-            },
-            PartKind::Gut => {
-                // `jiggle = GUT_JIGGLE * sin(2*walk.x - 0.6) * min(walk.y, 1)`: its middle shifts
-                // `(-0.06*sway, 0.05*jiggle)` and its radii grow `(1 + 0.5j, 1 - j)`.
-                let j = GUT_JIGGLE * (2.0 * self.walk_phase - 0.6).sin() * self.stride.min(1.0);
-                Part {
-                    shift: (-0.06 * self.sway, 0.05 * j),
-                    scale: Some((pivot, [1.0 + 0.5 * j, 1.0 - j])),
-                    ..Part::STILL
-                }
-            }
-        }
     }
 
     /// The red a charging boar's pupil takes, or `None` while it is calm: the shader
