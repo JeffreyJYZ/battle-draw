@@ -55,6 +55,9 @@ pub use dragon::*;
 
 mod skeleton;
 
+mod sickly;
+pub use sickly::*;
+
 mod silhouette;
 pub use silhouette::*;
 

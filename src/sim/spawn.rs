@@ -69,7 +69,19 @@ const MAX_STAMPS: usize = 8192;
 /// Still omitted here: the painter heading (`:9682-9691`) and the snake
 /// `faceStroke` relayout (`:8850-8853`).
 pub fn stamp_points(stroke: &Stroke, spacing: f32, budget: usize) -> Vec<(Vec2, f32)> {
-    stamp_walk(stroke, spacing, budget, None)
+    stamp_walk(stroke, spacing, budget, 0, None)
+}
+
+/// [`stamp_points`] for a stroke at `index` in its `Drawing.strokes`: the index
+/// joins the seed, so two identical strokes in one drawing draw different
+/// stamps. Index 0 is the plain walk, unchanged.
+pub fn stamp_points_at(
+    stroke: &Stroke,
+    spacing: f32,
+    budget: usize,
+    index: usize,
+) -> Vec<(Vec2, f32)> {
+    stamp_walk(stroke, spacing, budget, index, None)
 }
 
 /// The same walk with the field's placement search: every stamp is clamped
@@ -82,13 +94,26 @@ pub fn stamp_points_in(
     budget: usize,
     place: &mut super::spawn_place::FieldPlacement<'_>,
 ) -> Vec<(Vec2, f32)> {
-    stamp_walk(stroke, spacing, budget, Some(place))
+    stamp_walk(stroke, spacing, budget, 0, Some(place))
+}
+
+/// [`stamp_points_in`] with the stroke's index in `Drawing.strokes`, the same
+/// identity [`stamp_points_at`] uses, so the field and the preview agree.
+pub fn stamp_points_in_at(
+    stroke: &Stroke,
+    spacing: f32,
+    budget: usize,
+    index: usize,
+    place: &mut super::spawn_place::FieldPlacement<'_>,
+) -> Vec<(Vec2, f32)> {
+    stamp_walk(stroke, spacing, budget, index, Some(place))
 }
 
 fn stamp_walk(
     stroke: &Stroke,
     spacing: f32,
     budget: usize,
+    index: usize,
     mut place: Option<&mut super::spawn_place::FieldPlacement<'_>>,
 ) -> Vec<(Vec2, f32)> {
     let mut out = Vec::new();
@@ -108,7 +133,6 @@ fn stamp_walk(
         .get(stroke.brush as usize)
         .map_or(0.0, |d| d.radius);
     let unit_area = spacing * spacing * UNIT_AREA_FACTOR;
-    let mut rng = super::rng::Rng::new(stroke_seed(stroke, spacing));
     let budget = budget.min(MAX_STAMPS);
     let fallback = stroke
         .points
@@ -138,6 +162,14 @@ fn stamp_walk(
         if zero_len && a == b && nseg > 1 {
             continue;
         }
+        // One stream per segment: its seed names the stroke, its index in the
+        // drawing and both endpoints, so appending a tail point leaves every
+        // earlier segment's draws untouched, strokes that share a start diverge
+        // from the first segment where they part, and two identical strokes in
+        // one drawing never share a stream.
+        // The bundle consumes one global RNG across strokes (`c3:8824`); a saved
+        // drawing cannot replay that, so this reseed is the recorded replacement.
+        let mut rng = super::rng::Rng::new(segment_seed(stroke, spacing, index, a, b));
         let (dx, dy) = (b.x - a.x, b.y - a.y);
         let mut facing = if dx == 0.0 && dy == 0.0 {
             None
@@ -196,19 +228,43 @@ fn stamp_walk(
     out
 }
 
-fn stroke_seed(stroke: &Stroke, spacing: f32) -> u64 {
+/// FNV-1a mix of one value into a running seed.
+fn mix_seed(h: &mut u64, v: u64) {
+    *h ^= v;
+    *h = h.wrapping_mul(0x0000_0100_0000_01b3);
+}
+
+/// Stroke-wide part of a stream seed: the invariants shared by every segment.
+/// Only the first point is mixed, so appending a tail point never moves it.
+/// The stroke's drawing index is mixed too, and index 0 mixes nothing, so the
+/// first stroke keeps the pre-index stream and a golden recorded before it
+/// still describes that stroke.
+fn stroke_seed(stroke: &Stroke, spacing: f32, index: usize) -> u64 {
     let mut h = 0xcbf2_9ce4_8422_2325u64;
-    let mut mix = |v: u64| {
-        h ^= v;
-        h = h.wrapping_mul(0x0000_0100_0000_01b3);
-    };
-    mix(stroke.width.to_bits() as u64);
-    mix(spacing.to_bits() as u64);
-    mix(stroke.brush as u64);
-    for p in &stroke.points {
-        mix(p.x.to_bits() as u64);
-        mix(p.y.to_bits() as u64);
+    mix_seed(&mut h, stroke.width.to_bits() as u64);
+    mix_seed(&mut h, spacing.to_bits() as u64);
+    mix_seed(&mut h, stroke.brush as u64);
+    if let Some(p) = stroke.points.first() {
+        mix_seed(&mut h, p.x.to_bits() as u64);
+        mix_seed(&mut h, p.y.to_bits() as u64);
     }
+    if index != 0 {
+        mix_seed(&mut h, index as u64);
+    }
+    h
+}
+
+/// One segment's stream seed: the stroke seed plus both endpoints. Two strokes that
+/// share a prefix and an index draw the same stamps over that prefix and differ from
+/// the first segment where they part; a stroke's own earlier segments are unchanged
+/// when its tail grows, and a duplicated point (a zero-length segment) does not
+/// perturb the stream of the segment that follows it.
+fn segment_seed(stroke: &Stroke, spacing: f32, index: usize, a: Vec2, b: Vec2) -> u64 {
+    let mut h = stroke_seed(stroke, spacing, index);
+    mix_seed(&mut h, a.x.to_bits() as u64);
+    mix_seed(&mut h, a.y.to_bits() as u64);
+    mix_seed(&mut h, b.x.to_bits() as u64);
+    mix_seed(&mut h, b.y.to_bits() as u64);
     h
 }
 
@@ -308,7 +364,9 @@ fn spawn_units_impl(
 ) -> Vec<Unit> {
     let mut out = Vec::new();
     let mut id = 0u32;
-    for stroke in &drawing.strokes {
+    // The index is the stroke's position in the whole drawing, terrain strokes
+    // included, so it matches what the editor preview passes for the same stroke.
+    for (index, stroke) in drawing.strokes.iter().enumerate() {
         // Brushes 22..28 are terrain, not units. The unit table happens to have
         // rows at those indices (the appended SoldierAnt sits at 22), so a
         // wall stroke would otherwise stamp ants.
@@ -321,8 +379,8 @@ fn spawn_units_impl(
         let spacing = def.brush_spacing;
         let count = stamp_budget(stroke, spacing);
         let stamps = match place.as_deref_mut() {
-            Some(fp) => stamp_points_in(stroke, spacing, count, fp),
-            None => stamp_points(stroke, spacing, count),
+            Some(fp) => stamp_points_in_at(stroke, spacing, count, index, fp),
+            None => stamp_points_at(stroke, spacing, count, index),
         };
         for (pt, dir) in stamps {
             let t = split_width.map_or(team, |w| u8::from(pt.x >= w * 0.5));
@@ -366,3 +424,7 @@ pub fn spawn_terrain(drawing: &Drawing) -> Vec<Terrain> {
 #[cfg(test)]
 #[path = "spawn_tests.rs"]
 mod tests;
+
+#[cfg(test)]
+#[path = "spawn_prefix_tests.rs"]
+mod prefix_tests;

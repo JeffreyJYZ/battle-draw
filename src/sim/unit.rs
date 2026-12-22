@@ -104,6 +104,12 @@ pub struct Unit {
     /// Extracted `group[i]` (`c3e6031:6921`): the cohort id, `-1` when ungrouped.
     /// Casualties in a cohort lower its living members' morale (`casualtyRatio`).
     pub cohort: i32,
+    /// Extracted `homeX/homeY` (`c3e6031:6927-6928`): spawn position, stamped once.
+    pub home_x: f32,
+    pub home_y: f32,
+    /// Extracted `slotX/slotY` (`c3e6031:3966-4049`): laid-out formation slot.
+    pub slot_x: f32,
+    pub slot_y: f32,
     /// The extracted unit kind (`Y.e`), resolved once from the definition name.
     pub kind: UnitKind,
     /// Set once a corpse has run its `onDeath` drop, so it fires only once
@@ -170,6 +176,10 @@ pub struct Unit {
     pub dodge_y: f32,
     pub dodge_delay: f32,
     pub dodge_time: f32,
+    /// Extracted `u.pathing[i]` (`c3e6031.pretty.js:6182`, `:3964`, `:11842`,
+    /// `:14001`): set while a forced goal (nav route or dodge run) owns the body,
+    /// which bypasses standoff, flock and the formation force (`:16943`).
+    pub pathing: bool,
     /// Extracted ghost bookkeeping (`c3e6031.pretty.js:4419-4428`): whether this
     /// corpse has been eaten, and which colony claimed it (`ghosts.colony[s]`,
     /// `:6729`). Only a dead unit reads as a claimable body.

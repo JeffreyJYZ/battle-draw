@@ -76,7 +76,21 @@ const SEED: u64 = 0x5eed;
 /// velocity, so the same drawing and seed hash to `e01b76faf95b9ee6`. The
 /// drawing, seed, 1200 ticks, 40 units, `done=false` and `winner=None` are
 /// unchanged and no assertion was relaxed.
-const GOLDEN: u64 = 0xe01b_76fa_f95b_9ee6;
+// Re-recorded 2026-12-22 on the uncommitted `fix/perfection-pass` tree, which
+// combines two features, so this one digest cannot be attributed to either
+// alone: the Roman formation relayout and force (`src/sim/formation.rs`,
+// `sync_cohorts` in `world.rs`) and the draw-spawn stream split (one RNG per
+// segment, seeded from its endpoints, in `spawn.rs`). Each has its own focused
+// tests (`formation_tests.rs`, `spawn_prefix_tests.rs`, the spawn and canvas
+// suites); this golden guards their interaction. The drawing, seed, 1200
+// ticks, 40 units, done=false and winner=None are unchanged and no assertion
+// was relaxed.
+// Re-recorded again 2026-12-22 for the stroke-index spawn seed: each stroke's
+// index in `Drawing.strokes` now joins its segment seed in `spawn.rs` (index 0
+// unchanged), so strokes after the first draw a different stream. The digest
+// moved to `148fa57c4e25376f`; drawing, seed, 1200 ticks, 40 units, done=false
+// and winner=None are unchanged and no assertion was relaxed.
+const GOLDEN: u64 = 0x148f_a57c_4e25_376f;
 
 fn brush(name: &str) -> u32 {
     let i = index_of(name);

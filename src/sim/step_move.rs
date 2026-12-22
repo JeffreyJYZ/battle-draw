@@ -18,6 +18,10 @@ pub(super) fn move_by_state(
     goal: Option<Vec2>,
     dt: f32,
 ) {
+    // The bundle clears `u.pathing[i]` before the brain each think (`c3:6182`)
+    // and only a forced goal (nav route or the grenade dodge run, `:3964`,
+    // `:11842`, `:14001`) sets it again.
+    w.units[i].pathing = false;
     // The grenade dodge warning overrides the brain's goal for its window
     // (`c3:6185`, `gt` at `:3958-3965`): first wait out `dodgeDelay` while the
     // brain still runs, then run along the recorded escape direction for
@@ -28,6 +32,7 @@ pub(super) fn move_by_state(
             w.units[i].dodge_delay = (w.units[i].dodge_delay - dt).max(0.0);
         } else {
             w.units[i].dodge_time = (w.units[i].dodge_time - dt).max(0.0);
+            w.units[i].pathing = true;
             let speed = step_speed(&w.units[i]);
             let want = Vec2 {
                 x: w.units[i].dodge_x * speed,

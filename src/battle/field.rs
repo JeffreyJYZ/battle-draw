@@ -218,6 +218,7 @@ pub fn shape(snap: &Snapshot, order: &[usize], w: f32, h: f32) -> Shape {
             visuals::draw_unit_pose(
                 &mut sh, u.brush, unit_pose, feet, u.facing, quad, tint, step, motion,
             );
+            crate::visuals::overlay(&mut sh, feet, u.facing, quad, tint, u.plague);
         }
     });
     // The Shockwave rings paint over the living, as the bundle writes its blasts after its
