@@ -71,7 +71,8 @@ fn a_squinting_face_shuts_its_eye_by_the_bundle_amount() {
 #[test]
 fn a_beasts_mood_marks_sit_at_its_own_head_offset() {
     // Every `moodMarks(acc, g, at, ...)` caller (`:22213`), by brush index. Ape passes
-    // `mix(0.25, 1.15, lying)`: its standing value, since no lying channel is published.
+    // `vec2(1.0, mix(0.25, 1.15, lying))` with `lying = v_spring.y`, which the bundle writes 0
+    // for every unit (`:26412`), so its standing 0.25 is exact.
     let at: [(u32, [f32; 2]); 9] = [
         (8, [0.0, 0.62]),   // Boar
         (9, [0.3, 0.62]),   // Rat

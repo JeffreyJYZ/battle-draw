@@ -86,8 +86,9 @@ pub fn squint(brush: BrushId, undead: bool) -> f32 {
 
 /// The `at` head offset a beast's `moodMarks(acc, g, at, ...)` call passes (`:22213`).
 ///
-/// The Ape's is `mix(0.25, 1.15, lying)`, and `lying` is `v_spring.y`, a channel this port does
-/// not publish: the standing value is returned. Every other caller's `at` is a constant.
+/// The Ape's is `vec2(1.0, mix(0.25, 1.15, lying))`, and `lying` is `v_spring.y`, which the
+/// bundle writes `0` for every unit (`c3e6031.pretty.js:26412`, `Y[he + 21] = 0`): the standing
+/// value `0.25` is exact, not an approximation. Every other caller's `at` is a constant.
 pub fn head_offset(brush: BrushId) -> [f32; 2] {
     match brush.0 {
         8 => [0.0, 0.62],   // Boar
