@@ -85,6 +85,8 @@ pub struct Motion {
     /// (`:26169`). Above 0.2 the shader circles stars round the head and spins rings
     /// in the eyes instead of pupils (`:22213`).
     pub daze: f32,
+    /// The unit's world index `i`, the daze wobble's phase offset: `sin(9 * V + i)` (`:26170`).
+    pub index: f32,
     /// A Giant's meal, 0..1.
     pub eating: f32,
     /// The same meal before the smoothstep, 0..1: the bundle's `eat` (`:22213`), which
@@ -150,6 +152,7 @@ impl Motion {
         mood: 0.0,
         angry: 0.0,
         daze: 0.0,
+        index: 0.0,
         eating: 0.0,
         eat: 0.0,
         undead: false,
@@ -179,12 +182,6 @@ impl Motion {
     /// The angle a held weapon lags by: the shader's `held.x` addition (`:2787`).
     pub fn weapon_lean(&self) -> f32 {
         WEAPON_LAG * self.sway + WEAPON_BOB * (2.0 * self.walk_phase).sin() * self.stride.min(1.0)
-    }
-
-    /// The hat's rock: `sway * HAT_ROCK`, plus the extra a plume, a cone or a pair of tails adds
-    /// (`:22213`, inside `beanHeadgear`).
-    fn hat_rock(&self, extra: f32) -> f32 {
-        (HAT_ROCK + extra) * self.sway
     }
 
     /// The red a charging boar's pupil takes, or `None` while it is calm: the shader

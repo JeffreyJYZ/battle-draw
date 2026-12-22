@@ -2,11 +2,17 @@
 //!
 //! Split from `motion.rs` to keep each file under the repo's line cap.
 
-use super::{EAR_FLOP, GUT_JIGGLE, HAT_PIVOT, Motion};
+use super::{EAR_FLOP, GUT_JIGGLE, HAT_PIVOT, HAT_ROCK, Motion};
 use crate::visuals::PartKind;
 use crate::visuals::frame::Part;
 
 impl Motion {
+    /// The hat's rock: `sway * HAT_ROCK`, plus the extra a plume, a cone or a pair of tails adds
+    /// (`:22213`, inside `beanHeadgear`).
+    pub(crate) fn hat_rock(&self, extra: f32) -> f32 {
+        (HAT_ROCK + extra) * self.sway
+    }
+
     /// The transform a layer takes from the spring, resolved from its parsed kind. `pivot` is the
     /// point the layer's own geometry bends about (an ear's base, a gut's middle).
     pub fn part(&self, kind: PartKind, pivot: [f32; 2]) -> Part {

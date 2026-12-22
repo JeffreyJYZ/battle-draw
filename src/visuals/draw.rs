@@ -15,11 +15,14 @@
 //! (`super::motion`).
 
 use super::frame::{BODY_LIFT, BRUSH_SLIME, Frame, MIN_INK_PX, MIN_PART_PX};
+#[path = "draw_unit.rs"]
+mod draw_unit;
 use super::giant;
 use super::motion::{self, Motion};
 use super::walk::{Step, limb_shift};
 use super::{BrushId, Pose, layers_pose, walk_of};
 use crate::types::Vec2;
+pub use draw_unit::*;
 use rune::Color;
 use rune::shape::{FillRule, LineCap};
 
@@ -70,6 +73,8 @@ pub fn draw_layers(
         f = f.slime_gait(m.walk_phase, m.stride);
     }
     f = f.duck(m.duck);
+    // The unit's whole turn, `Jt` about the feet after its mirror and squash (`:22207`, `:26249`).
+    f = f.turn(m.daze_turn());
     // The Dragon's leap pose: its far wing behind the layers, its near wing and jaws over them.
     super::dragon::behind(shape, brush, &f, &m, body);
     // A part under half a pixel here is invisible; the body layer is always drawn, never a hole.
@@ -176,25 +181,4 @@ pub fn draw_layers(
         super::giant_hoist::arm(shape, &f, &m, body);
         super::giant_club::club(shape, &f, &m);
     }
-}
-
-/// Draw a unit: its feet on `pos`, its body above it, `quad` points across, in `pose`, stepped, and
-/// bent by `m`.
-///
-/// The reference is the same: a unit's quad is centred `BEAN_LIFT` body radii above its feet, so the
-/// point a unit occupies is where its feet are and its body rises from there.
-// The same nine fields as `draw_layers`, which it forwards to: see the note there.
-#[allow(clippy::too_many_arguments)]
-pub fn draw_unit_pose(
-    shape: &mut rune::Shape,
-    brush: BrushId,
-    pose: Pose,
-    pos: Vec2,
-    facing: f32,
-    scale: f32,
-    tint: (f32, f32, f32),
-    step: Step,
-    m: Motion,
-) {
-    draw_layers(shape, brush, pose, pos, facing, scale, tint, step, m);
 }

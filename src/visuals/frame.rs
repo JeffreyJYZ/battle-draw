@@ -5,6 +5,9 @@
 use super::Loop;
 use crate::types::Vec2;
 use rune::shape::Path;
+#[path = "part.rs"]
+mod part;
+pub use part::*;
 /// The Slime's catalogue index (`src/data.rs` order), the one brush drawn as jelly.
 pub(crate) const BRUSH_SLIME: u32 = 17;
 /// How far a Slime's jelly shears over and stretches up per unit of sway (`SLIME_WOBBLE`,
@@ -37,6 +40,9 @@ pub(crate) struct Frame {
     /// (`:26205-26227`). 1 for every other brush and at rest.
     squash: f32,
     duck: f32,
+    /// The whole unit's turn about its feet, the shader's `a_angle` (`:22207`): `Jt`, written
+    /// `Y[he + 2]` (`:26249`). 0 at rest, so the identity is the untouched draw.
+    turn: f32,
 }
 
 impl Frame {
@@ -52,6 +58,7 @@ impl Frame {
             stretch: 1.0,
             squash: 1.0,
             duck: 0.0,
+            turn: 0.0,
         }
     }
 
@@ -95,6 +102,14 @@ impl Frame {
         self
     }
 
+    /// The whole unit's turn by `a` radians about its feet, the vertex shader's rotation of the
+    /// quad (`:22207`): it comes after the mirror, shear, stretch, squash and duck, so the local
+    /// point is already in points and this only turns it.
+    pub(crate) fn turn(mut self, a: f32) -> Frame {
+        self.turn = a;
+        self
+    }
+
     pub(crate) fn body_radius(&self) -> f32 {
         self.r
     }
@@ -111,27 +126,10 @@ impl Frame {
         );
         let x = x * self.squash;
         let y = -BODY_LIFT + (y + BODY_LIFT) / self.squash;
-        [self.feet.x + x * self.r * self.mx, self.feet.y + y * self.r]
+        let (dx, dy) = (x * self.r * self.mx, y * self.r);
+        let (s, c) = self.turn.sin_cos();
+        [self.feet.x + c * dx - s * dy, self.feet.y + s * dx + c * dy]
     }
-}
-
-/// A point in a layer's own body-radii space after its walk shift and its sway transform, before
-/// the [`Frame`] maps it: the shader's order, the walk moving the part and the spring then turning
-/// or closing it about its pivot.
-pub(crate) fn bend(x: f32, y: f32, shift: (f32, f32), part: Part) -> (f32, f32) {
-    let (mut x, mut y) = (x + shift.0, y + shift.1);
-    if let Some((p, k)) = part.scale {
-        x = p[0] + (x - p[0]) * k[0];
-        y = p[1] + (y - p[1]) * k[1];
-    }
-    if let Some((p, a)) = part.turn {
-        // The shader's `rot(p, a) = (c*x + s*y, -s*x + c*y)` (`:22213`).
-        let (s, c) = a.sin_cos();
-        let (dx, dy) = (x - p[0], y - p[1]);
-        x = p[0] + c * dx + s * dy;
-        y = p[1] - s * dx + c * dy;
-    }
-    (x + part.shift.0, y + part.shift.1)
 }
 
 /// Build `path` from one layer's loops, compound, even-odd holes.
@@ -178,23 +176,3 @@ pub(crate) const MIN_PART_PX: f32 = 0.55;
 /// The smallest a part's ink rim may be, in points. Below this the rim is the antialiased edge
 /// itself: a rim under a third of a pixel paints nothing the fill's own edge did not.
 pub(crate) const MIN_INK_PX: f32 = 0.3;
-
-/// One layer's transform for the frame, in body radii from the feet.
-#[derive(Clone, Copy, Debug, Default, PartialEq)]
-pub struct Part {
-    /// A translation after the layer's own walk offset.
-    pub shift: (f32, f32),
-    /// A turn of `angle` radians about `pivot`, the shader's `rot`.
-    pub turn: Option<([f32; 2], f32)>,
-    /// A scale by `(kx, ky)` about `pivot`, for a part that changes shape in place.
-    pub scale: Option<([f32; 2], [f32; 2])>,
-}
-
-impl Part {
-    /// No transform: the layer draws where the geometry file put it.
-    pub const STILL: Part = Part {
-        shift: (0.0, 0.0),
-        turn: None,
-        scale: None,
-    };
-}

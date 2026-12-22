@@ -21,22 +21,33 @@ fn a_dazed_face_circles_three_stars_on_the_bundles_orbit() {
             ds::STAR_COLOR,
         )
     };
-    let (a, b) = (at(0.0), at(0.25));
+    // A ninth of a PI later the wobble is back at sin(PI) = 0, so the body is unturned at both
+    // samples and only the orbit has moved; the orbit runs at 4 radians a second (`:22213`).
+    let dt = std::f32::consts::PI / 9.0;
+    let wobble = |t: f32| {
+        Motion {
+            time: t,
+            daze: 0.3,
+            ..Motion::REST
+        }
+        .daze_turn()
+    };
+    assert!(wobble(dt).abs() < 1e-6, "the sample is not unturned");
+    let (a, b) = (at(0.0), at(dt));
     assert_eq!(a.len(), 3, "three stars, not {}", a.len());
     assert_eq!(b.len(), 3, "three stars, not {}", b.len());
-    // A quarter second later each star has turned by 1 radian: the orbit centre moves
-    // (cos(a + 1) - cos(a)) * 0.8 across and (sin(a + 1) - sin(a)) * 0.25 up.
-    let want = [
-        [-0.367758 * R, 0.210368 * R],
-        [-0.399368 * R, -0.204662 * R],
-        [0.766853 * R, -0.005846 * R],
-    ];
-    for (k, w) in want.iter().enumerate() {
+    let step = 4.0 * dt;
+    for k in 0..3 {
+        let angle = k as f32 * 2.094;
+        let want = [
+            (angle + step).cos() * 0.8 * R - angle.cos() * 0.8 * R,
+            (angle + step).sin() * 0.25 * R - angle.sin() * 0.25 * R,
+        ];
         let (ca, cb) = (centre(&a[k]), centre(&b[k]));
         let got = [cb[0] - ca[0], cb[1] - ca[1]];
         assert!(
-            (got[0] - w[0]).abs() < 1e-3 * R && (got[1] - w[1]).abs() < 1e-3 * R,
-            "star {k} moved {got:?}, want {w:?}"
+            (got[0] - want[0]).abs() < 1e-3 * R && (got[1] - want[1]).abs() < 1e-3 * R,
+            "star {k} moved {got:?}, want {want:?}"
         );
     }
 }
