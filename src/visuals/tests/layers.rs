@@ -68,6 +68,8 @@ mod rifle_arm;
 mod risen_arms;
 #[path = "risen_eyes.rs"]
 mod risen_eyes;
+#[path = "sickly_overlay.rs"]
+mod sickly_overlay;
 #[path = "skeleton.rs"]
 mod skeleton;
 #[path = "skeleton_bench.rs"]

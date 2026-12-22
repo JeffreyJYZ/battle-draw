@@ -80,6 +80,25 @@ pub struct Cohort {
     /// Extracted `groups.intelX[Y][g]` (`:5864-5866`): that cohort's centroid.
     pub intel_x: f32,
     pub intel_y: f32,
+    /// Extracted formation front angle (`c3e6031:3966-4049`).
+    pub front: f32,
+    /// Extracted formation column count (`files`).
+    pub files: u32,
+    /// Extracted `laidOut[g]`: member count at last layout.
+    pub laid_out: u32,
+    /// Cohort centroid (`cx,cy`).
+    pub cx: f32,
+    pub cy: f32,
+    /// Cohort offset from home (`offX/offY`).
+    pub off_x: f32,
+    pub off_y: f32,
+    /// Extracted `groups.contactAge[g]` (`c3e6031.pretty.js:2917`, reset by
+    /// `reportContact` `:2862`): seconds since a member last had a target.
+    /// A cohort is created at infinity (`:2822`).
+    pub contact_age: f32,
+    /// Extracted `groups.inContact[g]` (`:2920`, `markEngaged` `:2865`): a member
+    /// is engaged inside the charge ring.
+    pub in_contact: bool,
 }
 impl Cohort {
     /// Extracted `casualtyRatio(g)` (`c3e6031:2867`): `1 - size/joined`.
@@ -137,6 +156,8 @@ impl World {
         }
         if self.cohorts[c].joined == 0 {
             self.cohorts[c].faction = faction;
+            // A new group starts with no contact (`c3:2822`).
+            self.cohorts[c].contact_age = f32::INFINITY;
         }
         self.cohorts[c].joined += 1;
         self.cohorts[c].size += 1;
@@ -156,7 +177,7 @@ impl World {
     /// Recount every cohort's live members so `casualty_ratio` follows deaths
     /// (`c3e6031.pretty.js:2871`, `groups.update`). `joined` never shrinks; only
     /// `size` tracks survivors.
-    pub fn sync_cohorts(&mut self) {
+    pub fn sync_cohorts(&mut self, dt: f32) {
         for c in &mut self.cohorts {
             c.size = 0;
         }
@@ -168,31 +189,7 @@ impl World {
                 c.size += 1;
             }
         }
-        // Extracted `formation` pass (`c3e6031.pretty.js:5901-5913`): a charging
-        // cohort leaves its charge once it is out of contact. This port has no
-        // `contactAge`, so a cohort with no member inside the charge ring drops
-        // the flag and may charge again on the next approach.
-        for g in 0..self.cohorts.len() {
-            if !self.cohorts[g].charging {
-                continue;
-            }
-            let reach = super::charge::CHARGE_RANGE * super::charge::CHARGE_RANGE;
-            let in_contact = self.units.iter().any(|u| {
-                u.alive
-                    && u.cohort == g as i32
-                    && u.target.is_some_and(|t| {
-                        self.units.get(t).is_some_and(|v| {
-                            v.alive
-                                && (v.pos.x - u.pos.x) * (v.pos.x - u.pos.x)
-                                    + (v.pos.y - u.pos.y) * (v.pos.y - u.pos.y)
-                                    < reach
-                        })
-                    })
-            });
-            if !in_contact {
-                self.cohorts[g].charging = false;
-            }
-        }
+        super::formation::formation_sync::sync_cohort_formations(self, dt);
     }
 
     /// Extracted `groups.update` alert decay (`c3e6031.pretty.js:2918-2919`):

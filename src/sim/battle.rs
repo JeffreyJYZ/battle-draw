@@ -191,7 +191,7 @@ impl Battle {
             }
         }
         // Cohort sizes track living members so `casualtyRatio` moves (`2867`).
-        w.sync_cohorts();
+        w.sync_cohorts(dt);
     }
 }
 

@@ -52,6 +52,7 @@ pub mod fear;
 pub mod fire;
 pub mod flock;
 pub mod fmath;
+pub mod formation;
 pub mod giant_attack;
 pub mod giant_swing;
 #[cfg(test)]
@@ -133,7 +134,6 @@ pub mod water_life;
 pub mod water_taint;
 pub mod world;
 pub use defs::UNIT_DEFS;
-
 #[cfg(test)]
 #[path = "barrel_mine_blast_tests.rs"]
 mod barrel_mine_blast_tests;

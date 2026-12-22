@@ -77,7 +77,7 @@ impl PeelPool {
             0.0
         };
         f = f.clamp(0.0, 1.0);
-        ((px - ax - l * f).hypot(py - ay - h * f))
+        (px - ax - l * f).hypot(py - ay - h * f)
     }
     pub fn crowded(&self, x: f32, y: f32) -> bool {
         for n in 0..self.high {

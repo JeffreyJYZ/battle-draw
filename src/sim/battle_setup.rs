@@ -89,7 +89,17 @@ impl Battle {
                 c.joined = n;
                 c.size = n;
             }
+            // Drilled cohort initial layout (`c3:6892-6893`).
+            let drilled = w
+                .units
+                .iter()
+                .filter(|u| u.team == team)
+                .any(|u| super::defs::UNIT_DEFS[u.def].drilled);
+            if drilled {
+                super::formation::layout_cohort(&mut w, cohort as usize, true);
+            }
         }
+        super::formation::formation_sync::update_cohort_centroids(&mut w);
         // Colonies come from the drawing, never from a team centroid: the
         // extracted `Ant.init` creates one for a drawn ant and for nothing else
         // (`module527.txt:127-153`), so a battle with no ant drawn has none.

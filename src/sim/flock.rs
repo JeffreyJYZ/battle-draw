@@ -139,6 +139,13 @@ pub fn steer(w: &mut World, i: usize, goal: Vec2) -> Vec2 {
         out.x += (coal.x / n - me.x) * c;
         out.y += (coal.y / n - me.y) * c;
     }
+    // Formation force (`c3e6031:16943-16963`), only while no forced goal owns
+    // the body (`0 === u.pathing[i]`).
+    if !w.units[i].pathing {
+        let fd = super::formation::formation_delta(w, i, me, cohort, state, f);
+        out.x += fd.x;
+        out.y += fd.y;
+    }
     out
 }
 

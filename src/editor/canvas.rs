@@ -11,26 +11,65 @@ use std::cell::RefCell;
 
 /// Cached canvas geometry and the key it was built for.
 struct Cached {
-    key: (usize, usize, u32, u32),
+    key: (u64, u32, u32, u64),
     shape: Shape,
 }
 
 thread_local! {
-    /// Cached geometry for the committed strokes, keyed by their slice identity, length and
-    /// viewport, so a frame that changes nothing rebuilds nothing.
+    /// Cached geometry for the committed strokes, keyed by their content, the viewport and the
+    /// palette's canvas colour, so a frame that changes none of those rebuilds nothing and a
+    /// theme switch cannot reuse shapes painted for the old one.
     static COMMITTED: RefCell<Option<Cached>> = const { RefCell::new(None) };
+}
+
+/// The one palette colour the canvas geometry embeds: the paper the strokes sit on. Hashed
+/// rather than held so the key stays one word, and every channel counts (a dark theme differs
+/// in rgb as well as alpha).
+fn canvas_colour_hash(c: Color) -> u64 {
+    let mut h = 0xcbf2_9ce4_8422_2325u64;
+    for v in [c.r, c.g, c.b, c.a] {
+        h ^= v.to_bits() as u64;
+        h = h.wrapping_mul(0x0000_0100_0000_01b3);
+    }
+    h
+}
+
+/// The cache key: stroke content, viewport and canvas colour.
+fn canvas_key(strokes: &[Stroke], w: f32, h: f32, p: &theme::Palette) -> (u64, u32, u32, u64) {
+    (
+        strokes_content_hash(strokes),
+        w.to_bits(),
+        h.to_bits(),
+        canvas_colour_hash(p.canvas),
+    )
+}
+
+/// Content-based key for a stroke slice, so identical content reuses the cache even when the
+/// allocation changes (pointer identity is unstable across erase/push).
+fn strokes_content_hash(strokes: &[Stroke]) -> u64 {
+    let mut h = 0xcbf2_9ce4_8422_2325u64;
+    let mut mix = |v: u64| {
+        h ^= v;
+        h = h.wrapping_mul(0x0000_0100_0000_01b3);
+    };
+    mix(strokes.len() as u64);
+    for st in strokes {
+        mix(st.width.to_bits() as u64);
+        mix(st.brush as u64);
+        mix(st.points.len() as u64);
+        for p in &st.points {
+            mix(p.x.to_bits() as u64);
+            mix(p.y.to_bits() as u64);
+        }
+    }
+    h
 }
 
 /// The full-bleed canvas shape for a viewport: white, then the committed and in-progress
 /// strokes in paint order.
 pub fn canvas_shape(strokes: &[Stroke], current: Option<&Stroke>, w: f32, h: f32) -> Shape {
     let p = theme::palette();
-    let key = (
-        strokes.as_ptr() as usize,
-        strokes.len(),
-        w.to_bits(),
-        h.to_bits(),
-    );
+    let key = canvas_key(strokes, w, h, p);
     let committed = COMMITTED.with(|c| {
         let mut c = c.borrow_mut();
         if let Some(cached) = c.as_ref()
@@ -39,8 +78,8 @@ pub fn canvas_shape(strokes: &[Stroke], current: Option<&Stroke>, w: f32, h: f32
             return cached.shape.clone();
         }
         let mut sh = Shape::new().view_box(w, h).rect([0.0, 0.0, w, h], p.canvas);
-        for st in strokes {
-            draw_stroke(&mut sh, st);
+        for (i, st) in strokes.iter().enumerate() {
+            draw_stroke_at(&mut sh, st, i);
         }
         *c = Some(Cached {
             key,
@@ -50,7 +89,9 @@ pub fn canvas_shape(strokes: &[Stroke], current: Option<&Stroke>, w: f32, h: f32
     });
     let mut sh = committed;
     if let Some(st) = current {
-        draw_stroke(&mut sh, st);
+        // The in-progress stroke draws at the index it gets once committed, so
+        // its preview equals the stamps the battle will spawn for it.
+        draw_stroke_at(&mut sh, st, strokes.len());
     }
     sh
 }
@@ -154,7 +195,14 @@ fn stamp_count(st: &Stroke) -> usize {
 
 /// Paints one stroke as the stamps the spawner would make: the brush's own sprite at each
 /// stamp position, at the spacing and size the simulation uses. The stroke itself is unchanged.
+#[cfg_attr(not(test), allow(dead_code))] // the unindexed form is for editor tests
 pub fn draw_stroke(sh: &mut Shape, st: &Stroke) {
+    draw_stroke_at(sh, st, 0);
+}
+
+/// [`draw_stroke`] for a stroke at `index` in `Drawing.strokes`: the same index
+/// the battle spawn mixes into its stream seed, so preview and spawn agree.
+pub fn draw_stroke_at(sh: &mut Shape, st: &Stroke, index: usize) {
     let col = stroke_color(st);
     let brush_id = BrushId(st.brush);
     let brush = BRUSHES.get(st.brush as usize);
@@ -252,7 +300,7 @@ pub fn draw_stroke(sh: &mut Shape, st: &Stroke) {
     // and drops a stamp whose every try lands inside a wall. The field can
     // therefore place fewer units than this preview draws, and never one
     // standing in a wall.
-    for (pt, _) in spawn::stamp_points(st, spacing, budget) {
+    for (pt, _) in spawn::stamp_points_at(st, spacing, budget, index) {
         visuals::draw_unit(sh, brush_id, pt, 0.0, scale, tint);
     }
 }
@@ -274,6 +322,25 @@ mod tests {
     fn an_empty_canvas_is_still_a_shape() {
         let sh = canvas_shape(&[], None, 400.0, 300.0);
         assert!(!sh.is_empty());
+    }
+
+    #[test]
+    fn palette_change_invalidates_the_canvas_cache() {
+        let st = stroke(vec![Vec2 { x: 1.0, y: 2.0 }, Vec2 { x: 30.0, y: 40.0 }]);
+        let light = canvas_key(std::slice::from_ref(&st), 400.0, 300.0, &theme::LIGHT);
+        let dark = canvas_key(&[st], 400.0, 300.0, &theme::DARK);
+        assert_ne!(light, dark, "a palette switch must not reuse the old shape");
+    }
+
+    #[test]
+    fn identical_content_reuses_the_canvas_cache() {
+        let a = stroke(vec![Vec2 { x: 1.0, y: 2.0 }, Vec2 { x: 30.0, y: 40.0 }]);
+        let b = stroke(vec![Vec2 { x: 1.0, y: 2.0 }, Vec2 { x: 30.0, y: 40.0 }]);
+        let ka = canvas_key(&[a], 400.0, 300.0, &theme::LIGHT);
+        let kb = canvas_key(&[b], 400.0, 300.0, &theme::LIGHT);
+        assert_eq!(ka, kb, "equal content must hit the same cache entry");
+        let c = stroke(vec![Vec2 { x: 1.0, y: 2.0 }, Vec2 { x: 30.0, y: 41.0 }]);
+        assert_ne!(ka, canvas_key(&[c], 400.0, 300.0, &theme::LIGHT));
     }
 
     #[test]
