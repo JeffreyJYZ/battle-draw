@@ -137,7 +137,11 @@ pub fn shape(snap: &Snapshot, order: &[usize], w: f32, h: f32) -> Shape {
             if !u.alive {
                 continue;
             }
-            let tint = effects::draw::flashed_tint(u.color, e.flash_of(i));
+            // Effects are keyed by world index while `i` is a snapshot row: a prop
+            // dropped from the snapshot would otherwise shift every later unit's
+            // flash and squash onto its neighbour.
+            let wi = snap.world_index(i);
+            let tint = effects::draw::flashed_tint(u.color, e.flash_of(wi));
             // The pose and the walk state come from the snapshot together: the unit's real stride
             // phase picks which foot leads.
             let (unit_pose, step) = visuals::pose_and_step(u.pose, u.pose_variant, u.phase);
@@ -152,7 +156,7 @@ pub fn shape(snap: &Snapshot, order: &[usize], w: f32, h: f32) -> Shape {
             // The motion row mapped beside `Motion` itself (`motion_from.rs`), with the three
             // values only the field computes: the Slime's hop squash, the near-miss duck and
             // the body tint.
-            let motion = visuals::Motion::from_snap(&m, u.phase, e.squash_of(i), duck, tint);
+            let motion = visuals::Motion::from_snap(&m, u.phase, e.squash_of(wi), duck, tint);
             // Extracted: a unit's quad spans ±3 body radii across (`UNIT_EXTENT = vec2(3.0, 2.0)`,
             // `c3e6031.pretty.js:22209`), so its drawn width is `6 * radius`. The bundle's
             // `d[$ + 3] = 3 * y * M * D` (`:27693`) is the quad's HALF-width, not its width.

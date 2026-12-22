@@ -139,6 +139,9 @@ mod puff_tests;
 #[cfg(test)]
 #[path = "tests.rs"]
 mod tests;
+#[cfg(test)]
+#[path = "world_index_tests.rs"]
+mod world_index_tests;
 
 thread_local! {
     static FRAME: std::cell::RefCell<Option<Effects>> = const { std::cell::RefCell::new(None) };
