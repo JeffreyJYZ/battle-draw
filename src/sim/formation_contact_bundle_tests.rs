@@ -54,6 +54,25 @@ fn distant_held_target_keeps_contact_fresh_and_charge() {
 }
 
 #[test]
+fn contact_ring_is_the_two_radii_plus_24() {
+    let (mut w, foe) = charging_world();
+    let r = w.units[0].radius + w.units[foe].radius + 24.0;
+    assert!((r - 41.26).abs() < 0.01, "two 8.63 radii, got {r}");
+    w.units[foe].pos = Vec2 {
+        x: 100.0 + r - 0.5,
+        y: 100.0,
+    };
+    sync_cohort_formations(&mut w, 0.0);
+    assert!(w.cohorts[0].in_contact, "just inside {r} px");
+    w.units[foe].pos = Vec2 {
+        x: 100.0 + r + 0.5,
+        y: 100.0,
+    };
+    sync_cohort_formations(&mut w, 0.0);
+    assert!(!w.cohorts[0].in_contact, "just outside {r} px");
+}
+
+#[test]
 fn losing_the_target_ages_contact_and_releases() {
     let (mut w, _foe) = charging_world();
     sync_cohort_formations(&mut w, 1.0);

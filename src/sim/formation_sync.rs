@@ -17,13 +17,13 @@ pub fn sync_cohort_formations(w: &mut World, dt: f32) {
     // `groups.update` (`:2911`) centres each group before the formation pass
     // reads `cx/cy` for `reportContact` and the wheel.
     update_cohort_centroids(w);
-    let reach = crate::sim::charge::CHARGE_RANGE * crate::sim::charge::CHARGE_RANGE;
     for g in 0..w.cohorts.len() {
         // The port's slice of `groups.update` (`:2889-2922`): sum the member
         // threat vectors, report a contact for every member holding a live
         // target, at any range (`reportContact`, `:2850-2862`, called at
-        // `:6085-6088`), age the contact, and read `inContact` from the
-        // engaged ring (`markEngaged`, `:2865`).
+        // `:6085-6088`), age the contact, and read `inContact` from
+        // `markEngaged` (`:2865`), which fires at the body-contact distance
+        // below, not at the Charge emit ring (`:5620-5623`).
         let mut members = 0u32;
         let mut drilled = false;
         let mut px = 0.0f32;
@@ -46,7 +46,10 @@ pub fn sync_cohort_formations(w: &mut World, dt: f32) {
             let dx = v.pos.x - u.pos.x;
             let dy = v.pos.y - u.pos.y;
             contacts.push((v.pos.x, v.pos.y));
-            if dx * dx + dy * dy < reach {
+            // `markEngaged` fires when `d <= radius[i] + radius[n] + 14 + 10`
+            // (`c3e6031.pretty.js:5631-5633`), an inclusive test.
+            let contact = u.radius + v.radius + 24.0;
+            if dx * dx + dy * dy <= contact * contact {
                 in_contact = true;
             }
         }

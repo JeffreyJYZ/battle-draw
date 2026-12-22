@@ -166,7 +166,9 @@ pub struct Threat {
 /// The extracted `zt` sums (`c3e6031.pretty.js:4340-4386`), ported whole.
 ///
 /// Every body inside `k = 110` px is weighted by `strength * (1 - v / k)`, with
-/// `v >= 110` skipped (`m >= 12100`). Self is skipped, the unit's own strength
+/// `v >= 110` skipped (`m >= 12100`). There is no prop test: `zt` walks the
+/// faction mask and the hill is an ordinary body in it (`:4356-4381`), so a
+/// hill feeds `threat`/`odds` like any other unit. Self is skipped, the unit's own strength
 /// seeds the denominator, and allies add to it too — a surrounded survivor is
 /// not judged alone. Only enemies feed the directional sums, and a body closing
 /// on the unit faster than 20 px/s is worth more: `R = j * (1 + min(T, 150) /
@@ -193,7 +195,7 @@ pub fn threat(w: &World, i: usize) -> Threat {
     let mut y = 0.0f32;
     let mut total = 0.0f32;
     for (j, u) in w.units.iter().enumerate() {
-        if j == i || !u.alive || u.is_prop() {
+        if j == i || !u.alive {
             continue;
         }
         let dx = u.pos.x - p.x;
@@ -266,6 +268,10 @@ pub fn face_enemy(w: &mut World, i: usize, target: Option<usize>) {
 #[cfg(test)]
 #[path = "ai_tests.rs"]
 mod tests;
+
+#[cfg(test)]
+#[path = "ai_threat_tests.rs"]
+mod threat_tests;
 
 #[cfg(test)]
 #[path = "ai_bundle_tests.rs"]
