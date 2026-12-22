@@ -182,3 +182,7 @@ mod rebuild;
 #[cfg(test)]
 #[path = "snapshot_tests.rs"]
 mod tests;
+
+#[cfg(test)]
+#[path = "snapshot_daze_tests.rs"]
+mod daze_tests;

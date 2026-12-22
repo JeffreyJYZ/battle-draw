@@ -82,6 +82,10 @@ pub struct Motion {
     pub mood: f32,
     /// `max(-mood, 0)`: the weight a face gives an angry eye and brow.
     pub angry: f32,
+    /// The dazed weight, `v_pose.z` (`:26291`): `clamp((stun - 0.15) / 0.35, 0, 1)`
+    /// (`:26169`). Above 0.2 the shader circles stars round the head and spins rings
+    /// in the eyes instead of pupils (`:22213`).
+    pub daze: f32,
     /// A Giant's meal, 0..1.
     pub eating: f32,
     /// The same meal before the smoothstep, 0..1: the bundle's `eat` (`:22213`), which
@@ -145,6 +149,7 @@ impl Motion {
         aim: 0.0,
         mood: 0.0,
         angry: 0.0,
+        daze: 0.0,
         eating: 0.0,
         eat: 0.0,
         undead: false,

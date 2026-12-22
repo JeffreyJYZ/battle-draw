@@ -83,6 +83,7 @@ impl Snapshot {
                 hatless: u.hatless,
                 attack: u.stance.attack,
                 aim: super::aim_angle(u.facing),
+                daze: super::motion_rows::daze(u.stun),
                 flinch_at: u.flinch_at,
                 time: w.time,
                 dart_seed: (DART_SPREAD * i as f32).det_fmod(1.0),

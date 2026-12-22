@@ -39,6 +39,10 @@ pub struct SnapMotion {
     /// mirrored by the way it faces and clamped to +-1.1 radians (+ down), which
     /// the shader's `beanFace` and weapon branches read. [`aim_angle`] derives it.
     pub aim: f32,
+    /// The dazed weight, `v_pose.z` (`:26291`): [`daze`] of the remaining
+    /// `stun`, `clamp((stun - 0.15) / 0.35, 0, 1)` (`:26169`). Above 0.2 the
+    /// shader draws circling stars, eye rings and the daze mouth (`:22213`).
+    pub daze: f32,
     /// A Giant's meal, 0..1: the shader's `eating` (`:22213`) drives its face.
     pub eating: f32,
     /// The same meal before the smoothstep, 0..1: the bundle's `eat` (`:22213`),
@@ -109,6 +113,19 @@ pub fn aim_angle(facing: f32) -> f32 {
         std::f32::consts::PI - facing
     };
     kt.sin().atan2(kt.cos()).clamp(-1.1, 1.1)
+}
+
+/// Stun seconds before the daze starts to show, `0.15` (`c3e6031.pretty.js:26169`).
+pub const DAZE_FLOOR: f32 = 0.15;
+/// Stun seconds over which daze ramps to full, `0.35` (`:26169`).
+pub const DAZE_SPAN: f32 = 0.35;
+
+/// The dazed weight from a unit's remaining stun, the bundle's `Qt`
+/// (`c3e6031.pretty.js:26169`): `Math.max(0, Math.min(1, (B[i] - 0.15) / 0.35))`,
+/// written `v_pose.z` at `:26291`. Zero through the first [`DAZE_FLOOR`]
+/// seconds of stun, one from `0.5`, and clamped either way.
+pub fn daze(stun: f32) -> f32 {
+    ((stun - DAZE_FLOOR) / DAZE_SPAN).clamp(0.0, 1.0)
 }
 
 /// How grown one hill is, parallel to `Snapshot::hills`.

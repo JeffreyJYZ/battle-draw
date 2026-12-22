@@ -74,13 +74,13 @@ pub fn draw_layers(
     super::dragon::behind(shape, brush, &f, &m, body);
     // A part under half a pixel here is invisible; the body layer is always drawn, never a hole.
     let min_extent = (MIN_PART_PX * 0.5) / f.body_radius();
+    let dazed = m.daze > super::daze_face::DAZE_AT;
     // A skeleton's rib cage: read as the body's fill, so the paint under each gap is really gone.
     let cage = m
         .skeletal
         .then(|| super::skeleton::cage_of(layers))
         .flatten();
-    // The bundle's eye close, driven here only by the duck factor (`shut = duck`); the
-    // daze/hacking/sickly branches have no ported state, so they stay at identity.
+    // The bundle's eye close: `shut = duck`, overridden open by daze (`:22213`).
     let closed = m.duck.clamp(0.0, 1.0);
     for layer in layers {
         // The hatless layer filter lives beside this walk in `layer_rules.rs`.
@@ -105,8 +105,13 @@ pub fn draw_layers(
         }
         let is_eye =
             layer.tag == "eye" || layer.tag == "rider.eye" || layer.tag.starts_with("eye.");
+        let closed = super::daze_face::closed(layer.tag, dazed, closed);
         if is_eye && closed > 0.75 {
             super::eye_close::shut_segments(shape, layer, &f);
+            continue;
+        }
+        if dazed && (layer.tag == "pupil" || layer.tag == "rider.pupil") {
+            super::daze_face::face(shape, brush, layers, &f, &m);
             continue;
         }
         let eye_scale = if is_eye { 1.0 - closed } else { 1.0 };

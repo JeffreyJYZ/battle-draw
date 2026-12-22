@@ -60,6 +60,9 @@ pub use sickly::*;
 
 mod mood_marks;
 
+mod daze_face;
+mod daze_star;
+
 mod silhouette;
 pub use silhouette::*;
 
