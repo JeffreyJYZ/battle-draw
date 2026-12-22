@@ -14,7 +14,7 @@
 //! The sway adds what the bundle adds on top: a held weapon lags and bobs, and the headgear rocks
 //! (`super::motion`).
 
-use super::frame::{BRUSH_SLIME, Frame, MIN_INK_PX, MIN_PART_PX};
+use super::frame::{BODY_LIFT, BRUSH_SLIME, Frame, MIN_INK_PX, MIN_PART_PX};
 use super::giant;
 use super::motion::{self, Motion};
 use super::walk::{Step, limb_shift};
@@ -62,9 +62,9 @@ pub fn draw_layers(
     // Slime's body is jelly: its top lags its base by `SLIME_WOBBLE * sway` (`:22213`).
     let feet = Vec2 {
         x: feet.x,
-        y: feet.y - m.hop_lift,
+        y: feet.y - m.hop_lift - BODY_LIFT * quad.max(0.5) / 6.0 * m.march_dip,
     };
-    let mut f = Frame::new(feet, facing, quad);
+    let mut f = Frame::new(feet, facing, quad * (1.0 - m.march_dip));
     if brush.0 == BRUSH_SLIME {
         f = f.jelly(m.sway).squash(m.squash);
         f = f.slime_gait(m.walk_phase, m.stride);

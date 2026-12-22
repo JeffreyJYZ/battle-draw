@@ -93,8 +93,7 @@ pub struct Motion {
     /// Whether the unit is risen, the shader's `undead` (`:22213`): it draws a milky eye.
     pub undead: bool,
     /// Whether a furry unit's fur is burnt off, the shader's `naked`/hatless bit: a boar (or
-    /// cheetah) is then drawn towards `NAKED_SKIN` (`:22213`). The snapshot does not publish it
-    /// yet, so the field draws false; see `shade::naked_tone` for the mix it would drive.
+    /// cheetah) is drawn towards `NAKED_SKIN` (`:22213`); the snapshot does not publish it yet.
     pub naked: bool,
     /// Whether a blast has knocked the unit's headgear off, the shader's
     /// `v_shape & 64` hatless bit (`:22209`): the renderer skips the Hat and
@@ -102,16 +101,16 @@ pub struct Motion {
     pub hatless: bool,
     /// Whether the unit is risen and its bones show, the shader's `skeletal`
     /// (`(v_shape & 262144) != 0`, `:22213`): the cage replaces the body's fill and its ink
-    /// band is drawn beside the ribs. Published as `SnapMotion::skeleton`
-    /// (`c3e6031.pretty.js:18439`).
+    /// band is drawn beside the ribs (`SnapMotion::skeleton`, `c3e6031.pretty.js:18439`).
     pub skeletal: bool,
     /// World time in seconds, the clock a darting pupil reads.
     pub time: f32,
     /// The eye-dart seed, so each Giant's pupil is on its own beat.
     pub dart_seed: f32,
-    /// The Slime's leap height in px (`SnapMotion::hop_lift`, `:24300-24305`): the whole body
-    /// is drawn this much above its feet while airborne.
+    /// The Slime's leap height in px (`SnapMotion::hop_lift`, `:24300-24305`), drawn above its feet.
     pub hop_lift: f32,
+    /// The Roman stamp's size bob (`SnapMotion::march_dip`, `c3:24172-24175`): drawn body scale.
+    pub march_dip: f32,
     /// The Slime's whole-body squash, the bundle's `gt` hop factor (`:24102-24108`, applied
     /// at `:26205-26227`): the body is drawn this much wider and `1 / squash` as tall. `1` at
     /// rest; under it in the air, over it on the landing pulses.
@@ -160,6 +159,7 @@ impl Motion {
         time: 0.0,
         dart_seed: 0.0,
         hop_lift: 0.0,
+        march_dip: 0.0,
         squash: 1.0,
         tree: 0,
         lift: 0.0,

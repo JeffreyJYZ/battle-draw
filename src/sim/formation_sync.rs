@@ -11,6 +11,7 @@ mod formation_wheel;
 use super::layout_cohort;
 use crate::sim::defs::UNIT_DEFS;
 use crate::sim::fmath::Det;
+use crate::sim::roman_march;
 use crate::sim::world::World;
 
 pub fn sync_cohort_formations(w: &mut World, dt: f32) {
@@ -74,6 +75,8 @@ pub fn sync_cohort_formations(w: &mut World, dt: f32) {
             // centroid when one was recorded, and re-lays the cohort.
             w.cohorts[g].marching = false;
             w.cohorts[g].wheeling = false;
+            let now = w.time;
+            roman_march::track_stamp(&mut w.cohorts[g], members > 0, drilled, now);
             let c = &w.cohorts[g];
             let release = c.contact_age > 3.0 && !c.in_contact;
             let front = if c.has_intel {
@@ -97,6 +100,8 @@ pub fn sync_cohort_formations(w: &mut World, dt: f32) {
         if drilled && members > 0 {
             formation_wheel::wheel(&mut w.cohorts[g], dt);
         }
+        let now = w.time;
+        roman_march::track_stamp(&mut w.cohorts[g], members > 0, drilled, now);
     }
 }
 

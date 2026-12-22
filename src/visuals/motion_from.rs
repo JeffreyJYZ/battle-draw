@@ -36,6 +36,7 @@ impl Motion {
             time: s.time,
             dart_seed: s.dart_seed,
             hop_lift: s.hop_lift,
+            march_dip: s.march_dip,
             squash,
             tree: s.giant_tree,
             lift: s.giant_lift,

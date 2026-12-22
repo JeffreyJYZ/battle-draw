@@ -75,6 +75,10 @@ pub struct SnapMotion {
     /// `4 * 0.9 * radius * n * (1 - n)` through the 0.32 s hop. 0 for every other
     /// brush and while grounded.
     pub hop_lift: f32,
+    /// The Roman cohort stamp's size bob (`:24172-24175`): `0.07 * sin(PI*t/0.22)`
+    /// for 0.22 s after a drilled cohort stops marching, `t` since the stamp. The
+    /// renderer shrinks the body by `1 - march_dip` about its centre. 0 otherwise.
+    pub march_dip: f32,
     /// The Giant's carried tree, the shader's `more.w` club bit (`:22213`):
     /// 0 none, 1 a green tree, 2 a charred one (`role[i]`, `:21957`).
     pub giant_tree: u8,

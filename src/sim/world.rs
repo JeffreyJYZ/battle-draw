@@ -111,10 +111,17 @@ pub struct Cohort {
     /// Extracted `groups.wheeling/marching[g]` (`:5937-5953`): the wheel
     /// hysteresis latch, and whether the cohort is aligned enough to march.
     /// `marching` drives the Roman drilled branch and its stride phase
-    /// (`:5683`, `:23938`); heard-march audio (`:8421`) and stamp timing
-    /// (`:23838-23845`) are not ported (PARITY section 9).
+    /// (`:5683`, `:23938`); heard-march audio (`:8421`) is not ported
+    /// (PARITY section 9), while the stamp it times is `march_stamp`.
     pub wheeling: bool,
     pub marching: bool,
+    /// The animation system's own `marching[g]` copy (`:23836-23846`):
+    /// last tick's `alive && drilled && marching`, the edge the stamp reads.
+    pub march_live: bool,
+    /// Extracted `stampAt[g]` (`:23833`, `:23841-23844`): the clock a cohort
+    /// stopped marching at, `None` until then (the bundle's `-1e9`). The
+    /// 0.22 s size bob counts from it.
+    pub march_stamp: Option<f32>,
     /// Extracted `groups.pressureX/pressureY/pressureTotal[g]` (`:2887-2900`):
     /// the member `threatX/threatY/threat` sums, and their `calm*` smooths
     /// (`:5926-5931`) that drive the wheel.
