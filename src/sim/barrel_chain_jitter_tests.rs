@@ -73,7 +73,7 @@ fn chain_fuse(seed: u64) -> f32 {
 fn chain_arm_fuse_lies_in_the_bundle_jitter_bounds() {
     let f = chain_fuse(1);
     assert!(
-        f >= CHAIN_LO && f < CHAIN_HI,
+        (CHAIN_LO..CHAIN_HI).contains(&f),
         "chain fuse {f} is outside the bundle's 0.09..0.21 s window"
     );
     let expected = 0.15 * Rng::new(1).range(0.6, 1.4);
@@ -86,11 +86,11 @@ fn chain_arm_jitter_differs_across_rng_outcomes() {
     let b = chain_fuse(8);
     assert!(a != b, "two seeds gave the same chain fuse: {a}");
     assert!(
-        a >= CHAIN_LO && a < CHAIN_HI,
+        (CHAIN_LO..CHAIN_HI).contains(&a),
         "seed 1 fuse {a} out of bounds"
     );
     assert!(
-        b >= CHAIN_LO && b < CHAIN_HI,
+        (CHAIN_LO..CHAIN_HI).contains(&b),
         "seed 8 fuse {b} out of bounds"
     );
 }

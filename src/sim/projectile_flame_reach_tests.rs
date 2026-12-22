@@ -81,10 +81,12 @@ fn body_inside_bundle_hit_reach_is_hit() {
 /// outside `radius + j`, inside the band the port used to ignite.
 #[test]
 fn body_in_former_five_px_pad_is_not_hit() {
-    assert!(
-        BAND < BUNDLE_GRID_WINDOW_PAD,
-        "fixture must lie inside the old padded band"
-    );
+    const {
+        assert!(
+            BAND < BUNDLE_GRID_WINDOW_PAD,
+            "fixture must lie inside the old padded band"
+        )
+    };
     let mut w = field_with_gap(BAND);
     let hp = w.units[0].hp;
     step(&mut w, 0, DT);

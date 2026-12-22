@@ -125,6 +125,11 @@ pub(super) fn hash01(i: usize, t: u64) -> f32 {
 }
 
 #[cfg(test)]
+#[path = "stance_tests_fixtures.rs"]
+#[allow(dead_code)] // shared fixtures: each includer uses only its subset
+mod stance_tests_fixtures;
+
+#[cfg(test)]
 #[path = "stance_tests_live.rs"]
 mod live_tests;
 #[cfg(test)]

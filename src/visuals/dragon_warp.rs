@@ -86,6 +86,7 @@ pub(super) fn field_at(f: &Frame, l: &Leap, p: [f32; 2]) -> [f32; 2] {
 
 /// One layer's path for a Dragon in its leap: the baked loops with the pose's bend on every
 /// point, plus the mouth as an even-odd hole so the field shows through the open jaw.
+#[allow(clippy::too_many_arguments)] // The frame, pose and layer are each needed; grouping them only renames the fields.
 pub(crate) fn layer_path(
     brush: BrushId,
     layer: &LayerDesc,

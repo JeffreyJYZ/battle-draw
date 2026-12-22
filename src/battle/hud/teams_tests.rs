@@ -118,8 +118,10 @@ fn the_team_panel_at_1280x720_clears_the_palette_and_the_start_pill() {
 fn the_snapshot_panel_splits_only_when_teams_is_set() {
     fn dispatch_host(s: &crate::app::AppState, cx: &mut rune::Cx<crate::app::AppState>) -> El {
         let _ = s;
-        let mut host_snap = Snapshot::default();
-        host_snap.units = vec![unit_on(2, true, 0), unit_on(2, true, 1)];
+        let host_snap = Snapshot {
+            units: vec![unit_on(2, true, 0), unit_on(2, true, 1)],
+            ..Default::default()
+        };
         col()
             .key("counts-host")
             .w_full()

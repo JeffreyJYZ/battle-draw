@@ -176,17 +176,16 @@ fn the_expanded_panel_fits_with_margin_for_the_largest_category() {
 
 #[test]
 fn the_expanded_team_panel_fits_with_margin_for_the_union_of_both_teams() {
-    for (w, h) in [(1280.0, 720.0)] {
-        set_expanded(true);
-        let mut rt = rune::Runtime::new(
-            crate::app::AppState::headless(),
-            worst_team_host,
-            (w, h),
-            rune::Env::default(),
-        );
-        rt.frame(0.0);
-        assert_expanded_fits(&rt, w, h);
-    }
+    set_expanded(true);
+    let (w, h) = (1280.0, 720.0);
+    let mut rt = rune::Runtime::new(
+        crate::app::AppState::headless(),
+        worst_team_host,
+        (w, h),
+        rune::Env::default(),
+    );
+    rt.frame(0.0);
+    assert_expanded_fits(&rt, w, h);
     set_expanded(false);
 }
 #[test]

@@ -6,7 +6,6 @@
 //! recorded here so it cannot be forgotten.
 
 use super::layers_fixture::row;
-use crate::visuals::tests::data::rows;
 use crate::visuals::*;
 
 const ARMED: [&str; 6] = [

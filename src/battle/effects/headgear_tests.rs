@@ -69,7 +69,7 @@ fn the_same_case_still_takes_its_brush_colour() {
 #[test]
 fn the_hatless_bit_removes_the_headgear() {
     let hatted = Hat::of_kind(0);
-    let bare = Hat::of_kind(0 | 64);
+    let bare = Hat::of_kind(64);
     assert!(hatted.gear.is_some(), "a hatless corpse kept its hat");
     assert!(bare.gear.is_none(), "the hatless bit was ignored");
     // The shape survives the bit, so a hatted corpse can be compared with its bare twin.

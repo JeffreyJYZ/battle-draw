@@ -26,7 +26,7 @@ fn a_kindled_body_burns_for_a_jittered_burn_time() {
     let b = w.units[i].burning;
     // `burnTime * rng.range(0.5, 1.0)` (`:11081`), `burnTime 8` for the hill.
     assert!(
-        b >= 8.0 * KINDLE_MIN - 1e-4 && b <= 8.0 + 1e-4,
+        (8.0 * KINDLE_MIN - 1e-4..=8.0 + 1e-4).contains(&b),
         "burning {b}"
     );
 }

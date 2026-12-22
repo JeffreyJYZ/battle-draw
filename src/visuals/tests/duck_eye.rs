@@ -1,4 +1,4 @@
-use super::layers_fixture::{INK, IVORY, draw_moved, fills};
+use super::layers_fixture::{IVORY, draw_moved, fills};
 use crate::types::Vec2;
 use crate::visuals::*;
 

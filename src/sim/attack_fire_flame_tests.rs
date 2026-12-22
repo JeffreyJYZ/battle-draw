@@ -48,7 +48,7 @@ fn flame_speed_and_life_roll_independently_per_shot() {
         let shot = w.projectiles.last().unwrap();
         let speed = (shot.vel.x * shot.vel.x + shot.vel.y * shot.vel.y).sqrt();
         assert!(
-            speed >= FLAME_SPEED_BASE * FLAME_ROLL_LO && speed < FLAME_SPEED_BASE * FLAME_ROLL_HI,
+            (FLAME_SPEED_BASE * FLAME_ROLL_LO..FLAME_SPEED_BASE * FLAME_ROLL_HI).contains(&speed),
             "speed {speed} outside 255..330"
         );
         assert!(

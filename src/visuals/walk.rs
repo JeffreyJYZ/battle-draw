@@ -105,7 +105,10 @@ mod tests {
             "swing is ({x}, {y})"
         );
         let (_, top) = foot_step(std::f32::consts::TAU * 0.625);
-        assert!((top - 0.7071).abs() < 1e-3, "quarter swing lifts {top}");
+        assert!(
+            (top - std::f32::consts::FRAC_1_SQRT_2).abs() < 1e-3,
+            "quarter swing lifts {top}"
+        );
         // A whole cycle comes back to the same place, and the second half is the lifted one.
         assert_eq!(foot_step(std::f32::consts::TAU), foot_step(0.0));
         assert_eq!(foot_step(std::f32::consts::PI * 0.25).1, 0.0);

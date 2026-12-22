@@ -7,10 +7,7 @@ use crate::sim::terrain::TerrainKind;
 use crate::sim::world::World;
 use crate::types::Vec2;
 
-#[path = "stance_tests_fixtures.rs"]
-#[allow(dead_code)] // shared fixtures: each includer uses only its subset
-mod fixtures;
-use fixtures::{AT, duel, index, run, tree};
+use super::stance_tests_fixtures::{AT, duel, index, run, tree};
 
 #[test]
 fn a_sniper_with_room_goes_prone_and_a_moving_one_stands() {

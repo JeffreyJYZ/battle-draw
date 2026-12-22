@@ -54,7 +54,9 @@ pub fn fills(sh: &rune::Shape) -> Vec<(rune::Color, Vec<[f32; 2]>)> {
 }
 
 /// Every gradient fill in a built shape, as `(its stops, points)`: the body's shading wash.
-pub fn gradients(sh: &rune::Shape) -> Vec<(Vec<(f32, rune::Color)>, Vec<[f32; 2]>)> {
+type Gradient = (Vec<(f32, rune::Color)>, Vec<[f32; 2]>);
+
+pub fn gradients(sh: &rune::Shape) -> Vec<Gradient> {
     let mut out = Vec::new();
     for op in sh.ops.iter() {
         if let Op::FillCompoundGradient {

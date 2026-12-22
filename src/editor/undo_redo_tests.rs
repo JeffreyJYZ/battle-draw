@@ -102,9 +102,9 @@ fn many_strokes_undo_and_redo_step_through_every_snapshot() {
     assert!(!e.undo(), "undo past the first stroke must be a no-op");
     assert_drawing(&e, &snaps[0], "after the extra undo");
 
-    for i in 1..=24 {
+    for (i, snap) in snaps.iter().enumerate().take(25).skip(1) {
         assert!(e.redo(), "redo to snapshot {i}");
-        assert_drawing(&e, &snaps[i], &format!("after redo to {i}"));
+        assert_drawing(&e, snap, &format!("after redo to {i}"));
     }
     assert!(!e.redo(), "redo past the newest stroke must be a no-op");
     assert_eq!(
@@ -123,7 +123,7 @@ fn a_new_stroke_after_undo_drops_the_redo_branch() {
     e.plan_push(a.clone());
     e.plan_push(b);
     assert!(e.undo());
-    assert_drawing(&e, &[a.clone()], "after undoing b");
+    assert_drawing(&e, std::slice::from_ref(&a), "after undoing b");
 
     e.plan_push(c.clone());
     assert!(!e.redo(), "the stale redo must be dropped, not applied");
@@ -190,7 +190,7 @@ fn the_team_toggle_is_not_an_undo_step() {
     assert!(e.undo());
     assert_drawing(
         &e,
-        &[a.clone()],
+        std::slice::from_ref(&a),
         "undo after the toggle steps back one stroke, not the toggle",
     );
     assert!(e.team_battle, "undo does not switch team mode back off");
@@ -252,7 +252,7 @@ fn undo_across_a_screen_transition_leaves_the_battle_and_the_drawing_alone() {
 
     // Undo while the battle is live: it edits the editor drawing, never the fight.
     assert!(e.undo());
-    assert_drawing(&e, &[a.clone()], "undo during the battle");
+    assert_drawing(&e, std::slice::from_ref(&a), "undo during the battle");
     let battle = e.battle.as_ref().expect("battle still there");
     assert_eq!(battle.world.units.len(), units, "the battle lost a unit");
     assert_eq!(battle.world.units.iter().filter(|u| u.alive).count(), alive);
@@ -266,7 +266,11 @@ fn undo_across_a_screen_transition_leaves_the_battle_and_the_drawing_alone() {
 
     e.back_to_editor();
     assert!(e.battle.is_none());
-    assert_drawing(&e, &[a.clone()], "the drawing after coming back");
+    assert_drawing(
+        &e,
+        std::slice::from_ref(&a),
+        "the drawing after coming back",
+    );
     assert!(e.redo());
     assert_drawing(&e, &[a, b], "redo after coming back");
 }

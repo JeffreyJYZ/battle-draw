@@ -34,10 +34,10 @@ fn is_reference_copy(s: &str) -> bool {
     if BRUSHES.iter().any(|b| b.name == s) {
         return true;
     }
-    if let Some(base) = s.strip_prefix(copy::SKELETON) {
-        if BRUSHES.iter().any(|b| b.name == base) {
-            return true;
-        }
+    if let Some(base) = s.strip_prefix(copy::SKELETON)
+        && BRUSHES.iter().any(|b| b.name == base)
+    {
+        return true;
     }
     if let Some((from, to)) = s.split_once(&format!(" {} ", copy::ARROW)) {
         return from.parse::<u32>().is_ok() && to.parse::<u32>().is_ok();

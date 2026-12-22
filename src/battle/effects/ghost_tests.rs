@@ -16,7 +16,7 @@ fn the_ghost_waits_its_delay_then_rises() {
     assert_eq!(birth.alpha, 0.0, "the ghost starts visible");
     assert_close(birth.frame.cy, 300.0 - GHOST_LIFT * 8.0);
     let mid = pose(1.0, 300.0, 300.0, 8.0, 0.0, 0).expect("no ghost at 1.0 s");
-    assert_close(mid.frame.cy, 259.604137);
+    assert_close(mid.frame.cy, 259.604_13);
     assert!(mid.frame.cy < birth.frame.cy, "the ghost did not rise");
     let end = pose(GHOST_DELAY + GHOST_SPAN, 300.0, 300.0, 8.0, 0.0, 0).expect("no ghost at 1.2");
     assert_eq!(end.alpha, 0.0, "the ghost outlived its fade");

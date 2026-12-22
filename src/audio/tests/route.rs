@@ -140,11 +140,10 @@ fn bounce_folds_the_bundle_size_gain() {
     assert_eq!(mid.voices()[0].preset, Preset::Arrow);
     // HatOff now folds its own bundle gain and delay (c3:7495-7496), so it is
     // not a gain-1 control here; tests/hatoff_gain_delay.rs pins its law.
-    for e in [Event::Bow] {
-        let r = e.route(Who::NONE, 0.5, 0.0, 0.0);
-        assert_eq!(r.voices()[0].gain, 1.0, "{e:?} must not fold");
-        assert_eq!(r.voices()[0].preset, Preset::Arrow, "{e:?} changed preset");
-    }
+    let e = Event::Bow;
+    let r = e.route(Who::NONE, 0.5, 0.0, 0.0);
+    assert_eq!(r.voices()[0].gain, 1.0, "{e:?} must not fold");
+    assert_eq!(r.voices()[0].preset, Preset::Arrow, "{e:?} changed preset");
 }
 
 /// The two direct Hit arms fold the bundle's size into their gain: `BulletHit`

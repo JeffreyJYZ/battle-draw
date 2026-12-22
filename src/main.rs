@@ -77,6 +77,7 @@ fn app_spec() -> AppSpec<app::AppState> {
 ///   * a flag where a value is expected is refused (never silently taken as a path);
 ///   * the two-token `--snap-state NAME` form is folded into `--snap-state=NAME`,
 ///     which is the only form the rest of this binary recognises.
+///
 /// Returns `Err(message)` on a refusal; the caller prints it and exits non-zero.
 pub fn normalize_args(args: &[String]) -> Result<Vec<String>, String> {
     let mut out = Vec::with_capacity(args.len());

@@ -147,5 +147,5 @@ fn dust_is_raised_on_the_landing_tick_not_the_toss() {
     assert_eq!(w.dust.written(), 1);
     // Airtime is `2*vz/g = 1 s`, so the landing tick is near 600 at this dt.
     let want = (2.0 * 450.0 / GRAVITY * 600.0) as i32;
-    assert!((ticks as i32 - want).abs() <= 2, "landed at tick {ticks}");
+    assert!((ticks - want).abs() <= 2, "landed at tick {ticks}");
 }

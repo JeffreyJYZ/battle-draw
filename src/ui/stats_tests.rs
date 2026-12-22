@@ -69,20 +69,12 @@ fn the_frame_metre_smooths_with_the_reference_weight() {
     let mut st = Stats::new();
     // At rest the reference names 59.88 fps (1e3 / 16.7).
     assert!((st.frame_ms() - 16.7).abs() < 1e-3, "16.7 ms at rest");
-    assert!(
-        (st.fps() - 59.880239520958085).abs() < 1e-3,
-        "got {}",
-        st.fps()
-    );
+    assert!((st.fps() - 59.880_24).abs() < 1e-3, "got {}", st.fps());
     st.sample_frame(0.020);
     let want = 16.7 + 0.05 * (20.0 - 16.7);
     assert!((st.frame_ms() - want).abs() < 1e-4, "got {}", st.frame_ms());
     // Independent of fps()'s own definition: 1e3 / 16.8665.
-    assert!(
-        (st.fps() - 59.29439667951379).abs() < 1e-3,
-        "got {}",
-        st.fps()
-    );
+    assert!((st.fps() - 59.294_395).abs() < 1e-3, "got {}", st.fps());
 }
 
 #[test]

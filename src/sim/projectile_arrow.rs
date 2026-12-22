@@ -137,11 +137,11 @@ pub(super) fn step(w: &mut World, i: usize, dt: f32) {
             // here) and calls module 615's `j` (`:20098-20102`). `j` finds the
             // nearest mine first, then rolls `rng.next() < A`, so a miss spends
             // no draw; `E` arms with `m = 0.4` and one MineArm at magnitude 1.
-            if let Some(p) = mine_state::nearest_unarmed(w, at, MINE_RADIUS) {
-                if w.rng.next_f32() < ARROW_MINE_ARM_CHANCE {
-                    mine_state::arm(w, p, MINE_ARM_FUSE);
-                    w.sounds.emit_at(crate::audio::Sfx::MineArm, 1.0, p.x, w.w);
-                }
+            if let Some(p) = mine_state::nearest_unarmed(w, at, MINE_RADIUS)
+                && w.rng.next_f32() < ARROW_MINE_ARM_CHANCE
+            {
+                mine_state::arm(w, p, MINE_ARM_FUSE);
+                w.sounds.emit_at(crate::audio::Sfx::MineArm, 1.0, p.x, w.w);
             }
         }
     }
