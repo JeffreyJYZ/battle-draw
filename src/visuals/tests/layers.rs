@@ -56,6 +56,10 @@ mod layers_paint;
 mod layers_shade;
 #[path = "layers_walk.rs"]
 mod layers_walk;
+#[path = "mood_face.rs"]
+mod mood_face;
+#[path = "mood_marks.rs"]
+mod mood_marks;
 #[path = "motion.rs"]
 mod motion;
 #[path = "necromancer_skull.rs"]

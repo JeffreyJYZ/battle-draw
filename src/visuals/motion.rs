@@ -77,6 +77,9 @@ pub struct Motion {
     /// The aim channel, `v_pose.x` radians (+ down), clamped to +-1.1: the look
     /// angle the weapon and face branches turn by (`c3e6031.pretty.js:26024-26028`).
     pub aim: f32,
+    /// The mood channel, `v_walk.w` (`:26296`): > 0 frightened, < 0 angry, smoothed at 7/s
+    /// (`:24198-24200`). A frightened face sweats and a pupil shrinks; an angry one fumes.
+    pub mood: f32,
     /// `max(-mood, 0)`: the weight a face gives an angry eye and brow.
     pub angry: f32,
     /// A Giant's meal, 0..1.
@@ -140,6 +143,7 @@ impl Motion {
         limp: 0.0,
         attack: 0.0,
         aim: 0.0,
+        mood: 0.0,
         angry: 0.0,
         eating: 0.0,
         eat: 0.0,
