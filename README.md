@@ -174,9 +174,9 @@ cargo test
 ```
 
 `scripts/gate.sh` runs what CI runs: `cargo fmt --check`, `cargo clippy`,
-`cargo test` and `cargo build --release`. Rune is a pinned git dependency and
-its patched crates are vendored under `vendor/`, so a clean checkout builds
-without a local Rune checkout.
+`cargo test` and `cargo build --release`. Rune is a pinned git dependency
+pulled straight from upstream, so a clean checkout builds without a local Rune
+checkout.
 
 ## Where it differs from the reference, and why
 
@@ -237,4 +237,3 @@ differences:
 - `src/ui`: palette, top bar, pills, result screen and report card, theme.
 - `src/data.rs` and `assets/data/`: the brush catalogue and extracted tables.
 - `tools/geom`: SDF, mask and pose generation from the reference.
-- `vendor/`: patched crates Rune builds against.

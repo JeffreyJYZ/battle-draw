@@ -68,10 +68,10 @@ fn the_face_ramp_reaches_foot_dark_over_wall_height() {
 fn the_drawn_wall_carries_the_face_gradient() {
     let sh = rendered();
     let grad = sh.ops.iter().find_map(|op| match op {
-        Op::FillCompoundGradient { gradient, .. } => Some(gradient),
+        Op::FillCompoundGradient { gradient, .. } => Some(*gradient),
         _ => None,
     });
-    let grad = grad.expect("the wall drew no face gradient");
+    let grad = sh.gradient(grad.expect("the wall drew no face gradient"));
     let stops = grad.stops();
     assert_eq!(stops.len(), 2, "the face ramp has {} stops", stops.len());
     let head = face_colour(0.0, 0.5);

@@ -29,18 +29,6 @@ cpal = "0.18.2"
 # Deterministic f32 transcendentals: musl's libm in pure Rust, so the simulation
 # produces the same bits on every platform (see `src/sim/fmath.rs`).
 libm = "0.2.16"
-rune = { git = "https://github.com/anomalyco/rune", rev = "a990f2b9ad5f2644a9b69ee7c245f4829a0343c5" }
+rune = { git = "https://github.com/anomalyco/rune", rev = "da9b4341d95dfff533f4285511b92c9caa18160b" }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
-
-# Rune's crates expect patched builds of these dependencies (an extra feature on
-# `parley_engine`, and upstream fixes elsewhere). They are vendored under `vendor/` so a
-# clean checkout builds on any machine and in CI without a local Rune checkout.
-[patch.crates-io]
-winit = { path = "vendor/winit" }
-sctk-adwaita = { path = "vendor/sctk-adwaita" }
-parley_engine = { path = "vendor/parley_engine" }
-accesskit_macos = { path = "vendor/accesskit_macos" }
-accesskit_windows = { path = "vendor/accesskit_windows" }
-accesskit_atspi_common = { path = "vendor/accesskit_atspi_common" }
-accesskit_unix = { path = "vendor/accesskit_unix" }

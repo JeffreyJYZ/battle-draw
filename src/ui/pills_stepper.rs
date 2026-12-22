@@ -112,7 +112,7 @@ fn step_button(grow: bool, size: f32) -> El {
         );
     if enabled {
         let dy = if grow { -BRUSH_STEP_DY } else { BRUSH_STEP_DY };
-        b = b.on_press_tx(move |s: &mut EditorState, tx| {
+        b = b.on_press(move |s: &mut EditorState, tx: &mut rune::Tx| {
             crate::editor::on_wheel(s, dy, tx);
         });
     }

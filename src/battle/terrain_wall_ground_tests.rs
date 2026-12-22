@@ -42,7 +42,7 @@ fn fill_bbox(sh: &Shape, hit: impl Fn(rune::Color) -> bool) -> (f32, f32, f32, f
                 contours, gradient, ..
             } => (
                 contours,
-                gradient
+                sh.gradient(*gradient)
                     .stops()
                     .first()
                     .map_or(rune::Color::TRANSPARENT, |s| s.1),
