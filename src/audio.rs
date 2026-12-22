@@ -408,6 +408,10 @@ mod tests;
 mod beds_test;
 
 #[cfg(test)]
+#[path = "audio/tests/march_bed.rs"]
+mod march_bed;
+
+#[cfg(test)]
 #[path = "audio/tests/caps.rs"]
 mod caps;
 

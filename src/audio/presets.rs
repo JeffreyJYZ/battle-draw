@@ -260,6 +260,8 @@ pub(super) struct BedSpec {
     pub(super) noise: f32,
     pub(super) seconds: f32,
     pub(super) crossfade: f32,
+    /// Extracted `rate`, the loop's playback rate; a bed with none plays at 1.
+    pub(super) rate: f32,
 }
 
 pub(super) const FLAME_LOOP: BedSpec = BedSpec {
@@ -269,4 +271,30 @@ pub(super) const FLAME_LOOP: BedSpec = BedSpec {
     noise: 0.85,
     seconds: 2.0,
     crossfade: 0.060,
+    rate: 1.0,
+};
+
+/// The `amb-march` bed (`c3e6031.pretty.js:7341`): `v(0.191, 1, 0, 0)` with
+/// `loop: !0`. Waveform, length and seam are ours, the same audio-synthesis
+/// divergence as every reconstructed voice.
+pub(super) const MARCH_LOOP: BedSpec = BedSpec {
+    volume: 0.191,
+    hz_lo: 55.0,
+    hz_hi: 110.0,
+    noise: 0.55,
+    seconds: 4.0,
+    crossfade: 0.080,
+    rate: 1.0,
+};
+
+/// The `amb-march-crowd` bed (`c3e6031.pretty.js:7348`): `v(0.166, 1, 0, 0)`
+/// with `loop: !0` and `rate: 0.94`.
+pub(super) const MARCH_CROWD_LOOP: BedSpec = BedSpec {
+    volume: 0.166,
+    hz_lo: 44.0,
+    hz_hi: 88.0,
+    noise: 0.75,
+    seconds: 4.0,
+    crossfade: 0.080,
+    rate: 0.94,
 };

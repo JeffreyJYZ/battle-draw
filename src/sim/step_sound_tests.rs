@@ -99,3 +99,44 @@ fn non_slime_never_emits_hop() {
     assert!(all.iter().any(|n| n == "Step"), "soldier should still step");
     assert!(all.iter().all(|n| n != "Hop"), "a soldier hopped");
 }
+
+/// `n` bodies of `brush` in cohort 0, with the cohort's march flags set.
+fn marching_world(brush: &str, n: usize, charging: bool) -> World {
+    let mut w = world_with(brush);
+    w.cohorts.resize(1, Default::default());
+    w.cohorts[0].marching = true;
+    w.cohorts[0].charging = charging;
+    w.units[0].cohort = 0;
+    for i in 1..n {
+        let mut u = world::mk_unit(i as u32, 0, index_of(brush), Vec2 { x: 50.0, y: 50.0 });
+        u.cohort = 0;
+        w.units.push(u);
+    }
+    w
+}
+
+/// The Roman footstep skip (`c3e6031.pretty.js:8417-8424`): four marching Romans
+/// make the march heard, and every Roman step is dropped.
+#[test]
+fn a_marching_roman_cohort_is_skipped_while_march_heard() {
+    let mut w = marching_world("Roman", 4, false);
+    assert_eq!(run(&mut w, 120.0, 600), 0, "a skipped Roman still stepped");
+}
+
+#[test]
+fn three_marching_romans_below_the_threshold_still_step() {
+    let mut w = marching_world("Roman", 3, false);
+    assert!(run(&mut w, 120.0, 600) > 0, "three Romans went silent");
+}
+
+#[test]
+fn a_charging_roman_cohort_still_steps() {
+    let mut w = marching_world("Roman", 4, true);
+    assert!(run(&mut w, 120.0, 600) > 0, "a charging cohort was skipped");
+}
+
+#[test]
+fn a_marching_soldier_cohort_still_steps() {
+    let mut w = marching_world("Soldier", 4, false);
+    assert!(run(&mut w, 120.0, 600) > 0, "a non-Roman was skipped");
+}

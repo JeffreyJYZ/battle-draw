@@ -8,11 +8,13 @@
 //! `Advance` while a member is engaged), while a marching one walks along its
 //! front, or toward the wheel's object when a wall or a mine lies between.
 //!
-//! Two consumers the bundle also has are not representable here and stay in
-//! PARITY section 9: the heard-march beds (production audio has no `amb-march`
-//! voice). The stamp size-bob is ported: [`track_stamp`] keeps the animation
-//! system's per-cohort `marching` copy and stamps the clock a march stops at,
-//! and [`stamp_dip_at`] publishes the 0.22 s bob the renderer shrinks by.
+//! The heard-march beds are ported: [`super::voices::March`] counts the marching
+//! Roman bodies and `src/audio` holds the `amb-march`/`amb-march-crowd` loops
+//! (`docs/reports/2026-12-23-heard-march.md`); [`super::step_sound`] drops a
+//! marching Roman's footstep while the march is heard. The stamp size-bob is
+//! ported: [`track_stamp`] keeps the animation system's per-cohort `marching`
+//! copy and stamps the clock a march stops at, and [`stamp_dip_at`] publishes
+//! the 0.22 s bob the renderer shrinks by.
 
 use super::defs::UNIT_DEFS;
 use super::fmath::Det;
