@@ -1,0 +1,78 @@
+//! Pins for the bundle's contact rule: `reportContact` runs for every alive
+//! member holding a live target, at any range (`c3e6031.pretty.js:6085-6088`),
+//! so a distant held target keeps `contact_age` fresh and a lost one ages out.
+
+use crate::sim::defs::index_of;
+use crate::sim::formation::formation_sync::sync_cohort_formations;
+use crate::sim::world::{Cohort, World, mk_unit};
+use crate::types::Vec2;
+
+fn charging_world() -> (World, usize) {
+    let mut w = World::new(800.0, 600.0, 1);
+    w.units.push(mk_unit(
+        0,
+        0,
+        index_of("Roman"),
+        Vec2 { x: 100.0, y: 100.0 },
+    ));
+    w.units[0].cohort = 0;
+    w.cohorts.push(Cohort {
+        joined: 1,
+        size: 1,
+        faction: 0,
+        charging: true,
+        front: 0.0,
+        files: 1,
+        laid_out: 1,
+        contact_age: f32::INFINITY,
+        ..Cohort::default()
+    });
+    let foe = w.units.len();
+    w.units.push(mk_unit(
+        1,
+        1,
+        index_of("Soldier"),
+        Vec2 { x: 400.0, y: 100.0 },
+    ));
+    w.units[0].target = Some(foe);
+    (w, foe)
+}
+
+#[test]
+fn distant_held_target_keeps_contact_fresh_and_charge() {
+    let (mut w, _foe) = charging_world();
+    for _ in 0..10 {
+        sync_cohort_formations(&mut w, 1.0);
+    }
+    assert!(!w.cohorts[0].in_contact, "300 px is outside the ring");
+    assert!(
+        w.cohorts[0].contact_age < 0.5,
+        "a held target let contact age: {}",
+        w.cohorts[0].contact_age
+    );
+    assert!(w.cohorts[0].charging, "a held distant target released");
+}
+
+#[test]
+fn losing_the_target_ages_contact_and_releases() {
+    let (mut w, _foe) = charging_world();
+    sync_cohort_formations(&mut w, 1.0);
+    w.units[0].target = None;
+    for _ in 0..4 {
+        sync_cohort_formations(&mut w, 1.0);
+    }
+    assert!(w.cohorts[0].contact_age > 3.0);
+    assert!(!w.cohorts[0].charging);
+}
+
+#[test]
+fn target_death_ages_contact_and_releases() {
+    let (mut w, foe) = charging_world();
+    sync_cohort_formations(&mut w, 1.0);
+    w.units[foe].alive = false;
+    for _ in 0..4 {
+        sync_cohort_formations(&mut w, 1.0);
+    }
+    assert!(w.cohorts[0].contact_age > 3.0);
+    assert!(!w.cohorts[0].charging);
+}
