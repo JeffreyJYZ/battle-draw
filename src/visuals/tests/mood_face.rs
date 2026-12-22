@@ -15,11 +15,12 @@ fn the_eye_and_pupil_take_the_bundle_sizes() {
     let pupil = find("pupil");
     let (_, r0) = mm::disc(pupil).expect("pupil geometry");
     assert_eq!(
-        mm::face_part(pupil, &Motion::REST),
+        mm::face_part(BrushId(0), pupil, &Motion::REST),
         None,
         "the rest face moved"
     );
     let aim = mm::face_part(
+        BrushId(0),
         pupil,
         &Motion {
             aim: 0.5,
@@ -33,6 +34,7 @@ fn the_eye_and_pupil_take_the_bundle_sizes() {
     );
     assert_eq!(aim.shift.0, 0.0, "a level gaze shifted across");
     let scared = mm::face_part(
+        BrushId(0),
         pupil,
         &Motion {
             mood: 1.0,
@@ -47,6 +49,7 @@ fn the_eye_and_pupil_take_the_bundle_sizes() {
         "frightened pupil {k:?}"
     );
     let angry = mm::face_part(
+        BrushId(0),
         pupil,
         &Motion {
             mood: -1.0,
@@ -59,6 +62,7 @@ fn the_eye_and_pupil_take_the_bundle_sizes() {
     let eye = find("eye");
     let k = |mood| {
         mm::face_part(
+            BrushId(0),
             eye,
             &Motion {
                 mood,

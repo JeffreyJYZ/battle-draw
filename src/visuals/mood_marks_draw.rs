@@ -1,8 +1,9 @@
 //! The `moodMarks` overlay itself: the sweat drop and the throbbing anger mark.
 //!
 //! Every position, colour, threshold and rate is the shader's own (`c3e6031.pretty.js:22213`):
-//! `moodMarks(acc, g, at, mood, daze, aa)` with the bean's `at = vec2(0.0)`. The daze branch
-//! (`daze > 0.2`, three circling stars) is not drawn because the port publishes no daze channel.
+//! `moodMarks(acc, g, at, mood, daze, aa)`, where `at` is [`super::head_offset`] (zero for a bean).
+//! The daze branch (`daze > 0.2`, three circling stars) is not drawn because the port publishes
+//! no daze channel.
 
 use super::super::frame::{Frame, MIN_INK_PX};
 use super::super::motion::Motion;
@@ -11,6 +12,7 @@ use super::{
     ANGER_AT, ANGER_COLOR, ANGER_INNER, ANGER_OUTER, ANGER_RATE, ANGER_SWELL, ANGER_THICK, MARK_AT,
     MARK_INK, SWEAT_AT, SWEAT_COLOR, SWEAT_FALL, SWEAT_RATE,
 };
+use crate::types::BrushId;
 use rune::Color;
 use rune::shape::{FillRule, LineCap, Path};
 use std::sync::OnceLock;
@@ -100,14 +102,15 @@ fn capsule(a: [f32; 2], b: [f32; 2], r: f32, n: usize) -> Vec<[f32; 2]> {
     out
 }
 
-/// The mood overlay, drawn after the body: the shader's `moodMarks` for a bean (`:22213`). The
-/// `at` head offset is the bean's zero; a beast's own offset is a known gap.
-pub fn draw(shape: &mut rune::Shape, f: &Frame, m: &Motion) {
+/// The mood overlay, drawn after the body: the shader's `moodMarks` for a bean (`:22213`), at the
+/// brush's own `at` head offset.
+pub fn draw(shape: &mut rune::Shape, f: &Frame, m: &Motion, brush: BrushId) {
+    let at = super::head_offset(brush);
     if m.mood > MARK_AT {
         let y = SWEAT_AT[1] + fract(m.time * SWEAT_RATE) * SWEAT_FALL;
         let pts: Vec<[f32; 2]> = drop_contour()
             .iter()
-            .map(|p| f.at(SWEAT_AT[0] + p[0], y + p[1]))
+            .map(|p| f.at(at[0] + SWEAT_AT[0] + p[0], at[1] + y + p[1]))
             .collect();
         let rim = rim_points(MARK_INK, f.body_radius());
         if rim >= MIN_INK_PX {
@@ -125,12 +128,12 @@ pub fn draw(shape: &mut rune::Shape, f: &Frame, m: &Motion) {
         for sx in [-1.0, 1.0] {
             for sy in [-1.0, 1.0] {
                 let a = [
-                    ANGER_AT[0] + sx * ANGER_INNER[0] * s,
-                    ANGER_AT[1] + sy * ANGER_INNER[1] * s,
+                    at[0] + ANGER_AT[0] + sx * ANGER_INNER[0] * s,
+                    at[1] + ANGER_AT[1] + sy * ANGER_INNER[1] * s,
                 ];
                 let b = [
-                    ANGER_AT[0] + sx * ANGER_OUTER[0] * s,
-                    ANGER_AT[1] + sy * ANGER_OUTER[1] * s,
+                    at[0] + ANGER_AT[0] + sx * ANGER_OUTER[0] * s,
+                    at[1] + ANGER_AT[1] + sy * ANGER_OUTER[1] * s,
                 ];
                 let pts: Vec<[f32; 2]> = capsule(a, b, ANGER_THICK, 8)
                     .into_iter()

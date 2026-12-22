@@ -163,7 +163,7 @@ pub fn draw_layers(
     super::dragon::front(shape, brush, &f, &m, body);
     // The face's mood marks come after the whole unit, as the shader's `moodMarks` does at the
     // end of `bean()` (`c3e6031.pretty.js:22213`), and before the Giant extras drawn outside it.
-    super::mood_marks::draw(shape, &f, &m);
+    super::mood_marks::draw(shape, &f, &m, brush);
     // The eating maw is a Giant extra drawn over its layers (`:2435-2443`), then the arm its
     // hoist/throw pose moves (`more.z`) and the tree club it carries (`more.w`).
     if brush.0 == giant::BRUSH_GIANT {
