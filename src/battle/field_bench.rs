@@ -77,6 +77,7 @@ fn motion(i: usize) -> SnapMotion {
         attack: (i % 6) as f32 / 6.0,
         aim: ((i % 5) as f32 - 2.0) * 0.3,
         time: i as f32 * 0.01,
+        index: i as f32,
         dart_seed: (0.618034 * i as f32) % 1.0,
         hop_lift: if i.is_multiple_of(19) { 4.0 } else { 0.0 },
         march_dip: (i % 3) as f32 * 0.05,

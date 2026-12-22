@@ -68,6 +68,9 @@ pub struct SnapMotion {
     /// World time in seconds, the shader's `u_time`: the clock `eyeDart` reads
     /// (`:22213`, `EYE_DART_RATE` beats a second).
     pub time: f32,
+    /// The unit's world index, the bundle's loop index `i` (`c3e6031.pretty.js:25913`): the
+    /// phase the daze wobble is offset by, `sin(9 * V + i)` (`:26170`). Exact, not a seed.
+    pub index: f32,
     /// The eye-dart seed, `(0.618034 * index) % 1` (`:26375`): each Giant's pupil
     /// is on its own beat.
     pub dart_seed: f32,

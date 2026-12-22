@@ -104,3 +104,7 @@ mod sniper_prone;
 mod standing_feet;
 #[path = "undead.rs"]
 mod undead;
+#[path = "unit_turn.rs"]
+mod unit_turn;
+#[path = "unit_turn_exact.rs"]
+mod unit_turn_exact;

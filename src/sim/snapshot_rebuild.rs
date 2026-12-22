@@ -86,6 +86,7 @@ impl Snapshot {
                 daze: super::motion_rows::daze(u.stun),
                 flinch_at: u.flinch_at,
                 time: w.time,
+                index: i as f32,
                 dart_seed: (DART_SPREAD * i as f32).det_fmod(1.0),
                 hop_lift: u.slime.lift,
                 march_dip: crate::sim::roman_march::stamp_dip_at(w, i),
@@ -170,7 +171,6 @@ impl Snapshot {
                 time: h.time,
             });
         }
-        self.peels.clear();
         for i in 0..w.peels.high {
             if w.peels.alive[i] == 0 {
                 continue;

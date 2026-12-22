@@ -174,7 +174,7 @@ impl Snapshot {
 
 #[path = "snapshot_motion.rs"]
 mod motion_rows;
-pub use motion_rows::{SnapHillGrowth, SnapMotion, aim_angle};
+pub use motion_rows::{SnapHillGrowth, SnapMotion, aim_angle, daze};
 
 #[path = "snapshot_rebuild.rs"]
 mod rebuild;
