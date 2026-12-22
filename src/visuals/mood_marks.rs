@@ -2,9 +2,8 @@
 //!
 //! `moodMarks(acc, g, at, mood, daze, aa)` (`c3e6031.pretty.js:22213`) draws a sweat drop while
 //! frightened (`mood > 0.5`), a throbbing anger mark while angry (`mood < -0.5`) and three
-//! circling stars while dazed (`daze > 0.2`). This port publishes no daze channel (`v_pose.z` is
-//! absent from `SnapMotion`), so the stars are not drawn; the other two are exact
-//! (`mood_marks_draw.rs`).
+//! circling stars while dazed (`daze > 0.2`, [`super::daze_star`]); the stars take precedence
+//! over the sweat, as the shader's `if/else` does, while the anger mark is a separate `if`.
 //!
 //! `beanFace` (`:22213`) sizes a face's eye white `(rr, h)` and pupil `(pr, min(pr, h*0.8))`:
 //! `rr = 0.3*s*(1 + 0.25*scared)`, `h = rr*(1 - min(0.7, squint*(1 - scared) + 0.4*angry))`,
@@ -12,7 +11,8 @@
 //! extracted geometry is the rest branch (all zero), where the pupil is a circle of radius `rr/2`,
 //! so every ratio below is read from the layer's own drawn radius and no `rr` is published.
 //! `squint` is a per-brush constant, read by [`squint`]: the Sniper 0.4, the Roman 0.25, a masked
-//! Ninja 0.3 and the Cavalry rider 0.15, else 0.
+//! Ninja 0.3 and the Cavalry rider 0.15, else 0. A daze above 0.2 overrides a shut eye open and
+//! swaps the pupil for spinning rings ([`super::daze_face`]).
 
 use super::LayerDesc;
 use super::PartKind;

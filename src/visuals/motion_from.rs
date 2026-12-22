@@ -26,6 +26,7 @@ impl Motion {
             aim: s.aim.clamp(-1.1, 1.1),
             mood: s.mood,
             angry: s.angry,
+            daze: s.daze,
             eating: s.eating,
             eat: s.eat,
             undead: s.undead,

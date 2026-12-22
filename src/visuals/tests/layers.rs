@@ -14,6 +14,12 @@ mod attack_pose;
 mod cavalry_coat;
 #[path = "cavalry_rider.rs"]
 mod cavalry_rider;
+#[path = "daze.rs"]
+mod daze;
+#[path = "daze_face.rs"]
+mod daze_face;
+#[path = "daze_fixture.rs"]
+mod daze_fixture;
 #[path = "dragon_pose_gap.rs"]
 mod dragon_pose_gap;
 #[path = "duck_eye.rs"]

@@ -1,9 +1,10 @@
-//! The `moodMarks` overlay itself: the sweat drop and the throbbing anger mark.
+//! The `moodMarks` overlay itself: the sweat drop, the throbbing anger mark and the circling
+//! stars.
 //!
 //! Every position, colour, threshold and rate is the shader's own (`c3e6031.pretty.js:22213`):
 //! `moodMarks(acc, g, at, mood, daze, aa)`, where `at` is [`super::head_offset`] (zero for a bean).
-//! The daze branch (`daze > 0.2`, three circling stars) is not drawn because the port publishes
-//! no daze channel.
+//! A daze above 0.2 draws the stars *instead of* the sweat drop (the shader's `if/else`); the
+//! anger mark is a separate `if`, so a dazed unit that is also angry draws both.
 
 use super::super::frame::{Frame, MIN_INK_PX};
 use super::super::motion::Motion;
@@ -106,7 +107,9 @@ fn capsule(a: [f32; 2], b: [f32; 2], r: f32, n: usize) -> Vec<[f32; 2]> {
 /// brush's own `at` head offset.
 pub fn draw(shape: &mut rune::Shape, f: &Frame, m: &Motion, brush: BrushId) {
     let at = super::head_offset(brush);
-    if m.mood > MARK_AT {
+    if m.daze > super::super::daze_face::DAZE_AT {
+        super::super::daze_star::stars(shape, f, m, at);
+    } else if m.mood > MARK_AT {
         let y = SWEAT_AT[1] + fract(m.time * SWEAT_RATE) * SWEAT_FALL;
         let pts: Vec<[f32; 2]> = drop_contour()
             .iter()
