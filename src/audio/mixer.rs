@@ -5,9 +5,10 @@ use super::beds::MAX_FLAME_BEDS;
 use super::gates::Gates;
 use super::master::Bus;
 use super::names::{GATES, Row};
-use super::presets::{COUNT, FLAME_LOOP, PRESETS as SPECS};
+use super::presets::{COUNT, FLAME_LOOP, MARCH_CROWD_LOOP, MARCH_LOOP, PRESETS as SPECS};
 use super::route::Layer;
 use super::synth::{VARIANTS, synth, synth_loop, variant};
+use ambience::Ambience;
 use bed::Bed;
 use fades::{RELEASE_CAP, Ramp, Release};
 use frame::{MAX_STAGED, Staged};
@@ -45,6 +46,10 @@ pub struct Mixer {
     voices: [Voice; VOICES],
     /// The looping flame bed clip, synthesised once beside the one-shots.
     flame: Box<[f32]>,
+    /// The two global ambience loops (`amb-march`, `amb-march-crowd`) and their
+    /// always-running sources, separate from both the voice pool and the beds.
+    amb_clips: [Box<[f32]>; 2],
+    amb: [Ambience; 2],
     /// Held beds, separate from the one-shot pool as the reference's `roars` is.
     beds: [Bed; MAX_FLAME_BEDS],
     /// Beds ever started, for the no-retrigger test.
@@ -95,6 +100,11 @@ impl Mixer {
             }),
             voices: [Voice::default(); VOICES],
             flame: synth_loop(&FLAME_LOOP),
+            amb_clips: [synth_loop(&MARCH_LOOP), synth_loop(&MARCH_CROWD_LOOP)],
+            amb: [
+                Ambience::new(MARCH_LOOP.rate),
+                Ambience::new(MARCH_CROWD_LOOP.rate),
+            ],
             beds: [Bed::default(); MAX_FLAME_BEDS],
             bed_starts: 0,
             gates: Gates::new(),
@@ -149,6 +159,7 @@ impl Mixer {
         }
         self.drain_releases(dt.max(0.0));
         self.advance_beds();
+        self.advance_ambience(dt.max(0.0));
     }
 }
 
@@ -165,6 +176,7 @@ pub(super) fn thins(recent: u8, demand: f32, random: f32, burst: bool) -> bool {
     !burst && recent > 0 && random * (1.0 + 0.6 * recent as f32 * demand) >= 1.0
 }
 
+mod ambience;
 mod bed;
 mod fades;
 mod frame;

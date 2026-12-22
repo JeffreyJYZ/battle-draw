@@ -8,6 +8,11 @@
 //!
 //! The Slime's `Hop` is not a footstep: it is the landing of its leap, emitted by
 //! [`super::slime`] (`:18760-18766`).
+//!
+//! The Roman footstep skip (`:8417-8424`) drops the step of a Roman in a
+//! marching, non-charging cohort while the heard-march count is at least four
+//! ([`super::voices::March`]); a skipped unit also leaves the smoothed rate, as
+//! the bundle increments `w` only after the skip.
 
 use super::defs::UNIT_DEFS;
 use super::world::{Unit, World};
@@ -26,9 +31,10 @@ const STEP_RATE_MAX: f32 = 24.0;
 /// perturb the battle stream (the same reason [`super::stance`] hashes).
 pub fn tick(w: &mut World, dt: f32) {
     let dt = dt.max(0.001);
+    let march = super::voices::March::read(w);
     let mut heard = 0u32;
-    for u in &w.units {
-        if u.anim.footfall && eligible(u) {
+    for i in 0..w.units.len() {
+        if w.units[i].anim.footfall && eligible(&w.units[i]) && !march.skips_step(w, i) {
             heard += 1;
         }
     }
@@ -42,7 +48,7 @@ pub fn tick(w: &mut World, dt: f32) {
         1.0
     };
     for i in 0..w.units.len() {
-        if !w.units[i].anim.footfall || !eligible(&w.units[i]) {
+        if !w.units[i].anim.footfall || !eligible(&w.units[i]) || march.skips_step(w, i) {
             continue;
         }
         if super::stance::hash01(i, w.tick) >= chance {

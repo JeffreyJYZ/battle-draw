@@ -99,3 +99,72 @@ pub fn flame_beds(w: &World) -> ([FlameBed; MAX_FLAME_BEDS], usize) {
     }
     (out, n)
 }
+
+/// Bodies needed for the `amb-march` bed, `A >= 4` (`c3e6031.pretty.js:8630`).
+pub const MARCH_MIN: u32 = 4;
+/// Bodies needed for `amb-march-crowd`, `A >= 11` (`:8639`).
+pub const MARCH_CROWD_MIN: u32 = 11;
+
+/// The heard-march read of one tick: the count `A` and what it switches on.
+///
+/// Extracted `A` (`:8613-8627`) counts every alive unit whose type is Roman, whose
+/// cohort is real (`group >= 0`), and whose cohort is marching but not charging.
+/// `marchHeard` (`:8628-8639`) is `A >= 4` and a decoded `amb-march` buffer; this
+/// port always synthesises that loop, so the buffer term is constant true. The
+/// bundle samples it every 0.25 s from the audio clock (`:7758`, `:8246`); this
+/// read is immediate, the only divergence, and it only moves the on/off edge by
+/// up to that sampling interval under a 0.6 s fade.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct March {
+    /// Extracted `A`.
+    pub count: u32,
+}
+
+impl March {
+    /// Count the marching Roman bodies once; a pure read of the world.
+    pub fn read(w: &World) -> Self {
+        let count = w
+            .units
+            .iter()
+            .filter(|u| u.alive && is_roman(u) && in_marching_cohort(w, u))
+            .count() as u32;
+        Self { count }
+    }
+
+    /// Extracted `marchHeard`: the `amb-march` bed is wanted (`:8629-8637`).
+    pub fn heard(self) -> bool {
+        self.count >= MARCH_MIN
+    }
+
+    /// The two bed targets: `amb-march` at `A >= 4`, `amb-march-crowd` at `A >= 11`
+    /// (`:8638-8639`).
+    pub fn beds(self) -> (bool, bool) {
+        (self.heard(), self.count >= MARCH_CROWD_MIN)
+    }
+
+    /// Extracted Roman footstep skip (`:8417-8424`): while the march is heard, a
+    /// Roman in a marching, non-charging cohort asks for no step voice at all.
+    pub fn skips_step(self, w: &World, i: usize) -> bool {
+        self.heard()
+            && w.units
+                .get(i)
+                .is_some_and(|u| is_roman(u) && in_marching_cohort(w, u))
+    }
+}
+
+/// The bundle's `u.type[i] === Roman` test, on this port's own definition.
+fn is_roman(u: &Unit) -> bool {
+    Brush::from_name(&UNIT_DEFS[u.def].name) == Brush::Roman
+}
+
+/// Extracted `g >= 0 && marching[g] === 1 && charging[g] === 0` (`:8621-8623`).
+fn in_marching_cohort(w: &World, u: &Unit) -> bool {
+    u.cohort >= 0
+        && w.cohorts
+            .get(u.cohort as usize)
+            .is_some_and(|c| c.marching && !c.charging)
+}
+
+#[cfg(test)]
+#[path = "voices_tests.rs"]
+mod tests;

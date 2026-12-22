@@ -111,8 +111,9 @@ pub struct Cohort {
     /// Extracted `groups.wheeling/marching[g]` (`:5937-5953`): the wheel
     /// hysteresis latch, and whether the cohort is aligned enough to march.
     /// `marching` drives the Roman drilled branch and its stride phase
-    /// (`:5683`, `:23938`); heard-march audio (`:8421`) is not ported
-    /// (PARITY section 9), while the stamp it times is `march_stamp`.
+    /// (`:5683`, `:23938`); heard-march audio (`:8421`) is ported
+    /// (`docs/reports/2026-12-23-heard-march.md`), while the stamp it times is
+    /// `march_stamp`.
     pub wheeling: bool,
     pub marching: bool,
     /// The animation system's own `marching[g]` copy (`:23836-23846`):

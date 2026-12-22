@@ -82,6 +82,7 @@ impl Mixer {
             }
         }
         self.mix_beds(out, frames);
+        self.mix_ambience(out, frames);
         self.clock += frames as f32 / SAMPLE_RATE as f32;
     }
 

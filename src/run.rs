@@ -23,6 +23,12 @@ fn pump_audio(audio: &mut crate::audio::Engine, b: &mut Battle, dt: f32, live: b
         )
     };
     audio.set_flame_beds(&beds[..n], b.world.w);
+    let (march, crowd) = if live {
+        crate::sim::voices::March::read(&b.world).beds()
+    } else {
+        (false, false)
+    };
+    audio.set_march_beds(march, crowd);
     audio.pump(&mut b.world.sounds, dt);
 }
 
