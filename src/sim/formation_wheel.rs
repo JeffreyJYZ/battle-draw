@@ -47,7 +47,8 @@ fn turn_toward(a: f32, b: f32, step: f32) -> f32 {
 
 /// Extracted `reportContact` (`:2850-2862`). While the age is fresh (<= 0.5 s) a
 /// farther point is refused, so the stored point stays the nearest; an older age
-/// accepts anything.
+/// accepts anything. `:2851`'s `contactSince` is not ported: no group-contact
+/// reaction consumer exists here (PARITY section 9), so it stays a divergence.
 pub(super) fn report_contact(c: &mut Cohort, x: f32, y: f32) -> bool {
     if c.contact_age <= 0.5 {
         let nx = x - c.cx;
