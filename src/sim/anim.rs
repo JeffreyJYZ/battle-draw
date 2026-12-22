@@ -22,6 +22,9 @@ use super::unit_kind::UnitKind;
 use super::world::Unit;
 use std::f32::consts::TAU;
 
+#[path = "anim_gait.rs"]
+mod gait;
+
 /// Extracted mood smoothing rate, `7 * frameDt` clamped to 1
 /// (`c3e6031.pretty.js:24199`).
 pub const MOOD_RATE: f32 = 7.0;
@@ -53,6 +56,18 @@ pub struct Anim {
     pub last_vx: f32,
     /// The walk cycle phase in radians, `v_walk.x`.
     pub walk_phase: f32,
+    /// The stride size, `v_walk.y`: the smoothed gait amplitude, up to `1.3` and
+    /// `1.6x` while fleeing. `beanFeet` clamps it to 0..1; a held weapon reads
+    /// `min(stride, 1)`.
+    pub stride_size: f32,
+    /// The stride amplitude before the flee multiplier, the bundle's `st`
+    /// (`c3e6031.pretty.js:24187`): kept so the multiplier lands after smoothing,
+    /// as the bundle applies it.
+    pub stride_amp: f32,
+    /// The limp channel, `v_walk.z`: rises as HP falls, and an undead body may
+    /// carry a fixed limp. `beanFeet` shortens the second foot's lift and shifts
+    /// the first foot by `-0.2 * limp`.
+    pub limp: f32,
     /// This tick crossed a footfall (`:23962-23968`): the step-sound pass reads it.
     pub footfall: bool,
     /// Seconds of Giant meal left; 0 for every other body.
@@ -77,6 +92,7 @@ impl Anim {
 
 /// Step one unit's animation channels by `dt`.
 pub fn step(u: &mut Unit, dt: f32) {
+    gait::step(u, dt);
     mood_step(u, dt);
     windup_step(u, dt);
     u.anim.eat = (u.anim.eat - dt).max(0.0);
@@ -151,3 +167,7 @@ pub fn eating(u: &Unit) -> f32 {
 #[cfg(test)]
 #[path = "anim_tests.rs"]
 mod tests;
+
+#[cfg(test)]
+#[path = "anim_gait_tests.rs"]
+mod gait_tests;

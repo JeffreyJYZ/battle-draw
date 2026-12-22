@@ -25,6 +25,13 @@ pub struct SnapMotion {
     pub sway: f32,
     /// The extracted stride phase, `v_walk.x` (`:26293`), radians.
     pub walk_phase: f32,
+    /// The extracted stride size, `v_walk.y` (`:26294`): the bundle's eased gait
+    /// amplitude `st * A`, up to 1.3 and 1.6x while fleeing (`:23871-23961`,
+    /// `:24187`). `beanFeet` clamps it to 0..1 and a held weapon reads `min(., 1)`.
+    pub stride_size: f32,
+    /// The extracted limp, `v_walk.z` (`:26295`): 0 above 45% HP, rising to 1 at
+    /// 15%, with a fixed 0.7 for some undead bodies (`:23873-23881`).
+    pub limp: f32,
     /// A Giant's meal, 0..1: the shader's `eating` (`:22213`) drives its face.
     pub eating: f32,
     /// The same meal before the smoothstep, 0..1: the bundle's `eat` (`:22213`),

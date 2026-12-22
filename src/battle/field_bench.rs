@@ -67,6 +67,8 @@ fn motion(i: usize) -> SnapMotion {
         angry: if i.is_multiple_of(5) { 1.0 } else { 0.0 },
         sway: ((i % 7) as f32 - 3.0) * 0.1,
         walk_phase: i as f32 * 0.37,
+        stride_size: (i % 4) as f32 * 0.3,
+        limp: if i.is_multiple_of(7) { 0.6 } else { 0.0 },
         eating: if i.is_multiple_of(13) { 0.5 } else { 0.0 },
         eat: if i.is_multiple_of(13) { 0.35 } else { 0.0 },
         undead: i.is_multiple_of(11),

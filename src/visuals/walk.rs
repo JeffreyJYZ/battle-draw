@@ -38,6 +38,10 @@ pub fn foot_step(ph: f32) -> (f32, f32) {
 /// rather than from the two tabulated extremes: `footStep(ph + parity*PI) * (reach, lift) * amp`,
 /// with `amp` the stride weight `clamp(walk.y, 0, 1)`. A unit standing still has `amp` 0 and draws
 /// its feet where the geometry put them.
+///
+/// The limp (`walk.z`, `beanFeet` `:22213`) rides on top: the second foot's lift is scaled by
+/// `1 - limp`, and the first foot shifts `-0.2 * limp` across. Both apply even at `amp` 0, as the
+/// shader's foot centres do.
 pub(crate) fn limb_shift(layer: &LayerDesc, walk: &WalkDesc, step: Step, m: &Motion) -> (f32, f32) {
     if !walk.has || layer.limb < 0 {
         return (0.0, 0.0);
@@ -45,7 +49,10 @@ pub(crate) fn limb_shift(layer: &LayerDesc, walk: &WalkDesc, step: Step, m: &Mot
     let ph = step.phase() + layer.limb as f32 * std::f32::consts::PI;
     let (sx, sy) = foot_step(ph);
     let amp = m.stride.clamp(0.0, 1.0);
-    (sx * walk.reach * amp, -sy * walk.lift * amp)
+    let limp = m.limp.clamp(0.0, 1.0);
+    let lift = if layer.limb == 1 { 1.0 - limp } else { 1.0 };
+    let across = if layer.limb == 0 { -0.2 * limp } else { 0.0 };
+    (sx * walk.reach * amp + across, -sy * walk.lift * amp * lift)
 }
 
 /// A unit's stride phase, in radians: the shader's `v_walk.x`, wrapped to one cycle.
@@ -133,5 +140,57 @@ mod tests {
             Step::of_phase(std::f32::consts::TAU + 0.5),
             Step::of_phase(0.5)
         );
+    }
+
+    /// The two feet of a bean brush, limb 0 and limb 1.
+    fn bean_feet() -> (WalkDesc, &'static LayerDesc, &'static LayerDesc) {
+        let brush = super::super::BrushId(0);
+        let walk = super::super::walk_of(brush);
+        assert!(walk.has, "the first brush has no walk");
+        let layers = super::super::layers_pose(brush, super::super::Pose::Rest);
+        let foot = |limb: i8| {
+            layers
+                .iter()
+                .find(|l| l.limb == limb)
+                .unwrap_or_else(|| panic!("no limb {limb}"))
+        };
+        (walk, foot(0), foot(1))
+    }
+
+    #[test]
+    fn stride_size_scales_the_foot_offset() {
+        let (walk, f0, _) = bean_feet();
+        let full = Motion {
+            stride: 1.0,
+            ..Motion::REST
+        };
+        let half = Motion {
+            stride: 0.5,
+            ..full
+        };
+        let a = limb_shift(f0, &walk, Step::of_phase(0.0), &full);
+        let b = limb_shift(f0, &walk, Step::of_phase(0.0), &half);
+        assert!((b.0 - a.0 * 0.5).abs() < 1e-6, "{b:?} is not half of {a:?}");
+    }
+
+    #[test]
+    fn limp_shifts_the_first_foot_and_shortens_the_second() {
+        let (walk, f0, f1) = bean_feet();
+        let flat = Motion {
+            stride: 1.0,
+            ..Motion::REST
+        };
+        let limping = Motion { limp: 1.0, ..flat };
+        // Limb 0 shifts -0.2 across at any phase; its lift is untouched.
+        let a = limb_shift(f0, &walk, Step::of_phase(0.0), &flat);
+        let b = limb_shift(f0, &walk, Step::of_phase(0.0), &limping);
+        assert!((b.0 - a.0 + 0.2).abs() < 1e-6, "first foot {a:?} -> {b:?}");
+        assert_eq!(a.1, b.1);
+        // Limb 1 at the top of its swing loses its whole lift.
+        let p = std::f32::consts::TAU * 0.25;
+        let a = limb_shift(f1, &walk, Step::of_phase(p), &flat);
+        let b = limb_shift(f1, &walk, Step::of_phase(p), &limping);
+        assert!(a.1 < 0.0, "limb 1 is not lifted at the top: {a:?}");
+        assert_eq!(b.1, 0.0, "a full limp still lifts {b:?}");
     }
 }

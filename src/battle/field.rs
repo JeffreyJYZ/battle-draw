@@ -14,7 +14,6 @@ use crate::battle::effects;
 use crate::battle::ground;
 use crate::battle::terrain_layer;
 use crate::sim::snapshot::Snapshot;
-use crate::sim::{pose, state};
 use crate::ui::theme as t;
 use crate::visuals;
 use rune::{Color, Shape};
@@ -155,15 +154,11 @@ pub fn shape(snap: &Snapshot, order: &[usize], w: f32, h: f32) -> Shape {
                 // The same `v_walk.x` the motion row carries, read from the unit row so the gait
                 // still steps when no motion row was built.
                 walk_phase: u.phase,
-                // `walk.y` (stride size) is not published: the gait's weight is the unit's own
-                // motion signal, the walk pose or a state that moves it.
-                stride: if u.pose == pose::POSE_WALK
-                    || matches!(u.state, state::ADVANCE | state::CHARGE | state::FLEE)
-                {
-                    1.0
-                } else {
-                    0.0
-                },
+                // `walk.y` (stride size) as the sim integrates it: a speed ramp, not a
+                // pose test. `beanFeet` clamps it to 0..1; a held weapon reads
+                // `min(stride, 1)`.
+                stride: m.stride_size.clamp(0.0, 1.0),
+                limp: m.limp.clamp(0.0, 1.0),
                 angry: m.angry,
                 eating: m.eating,
                 eat: m.eat,
