@@ -40,6 +40,7 @@ pub mod colony_pour;
 pub mod colony_reserve;
 pub mod colony_seed;
 pub mod combat;
+pub mod contact_reaction;
 pub mod corpse;
 pub mod damage;
 pub mod defs;
@@ -57,7 +58,6 @@ pub mod formation;
 pub mod giant_attack;
 pub mod giant_swing;
 #[cfg(test)]
-#[path = "grenade_bounce_sound_tests.rs"]
 mod grenade_bounce_sound_tests;
 pub mod grid;
 pub mod hat_pool;

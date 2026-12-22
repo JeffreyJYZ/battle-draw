@@ -90,7 +90,14 @@ const SEED: u64 = 0x5eed;
 // unchanged), so strokes after the first draw a different stream. The digest
 // moved to `148fa57c4e25376f`; drawing, seed, 1200 ticks, 40 units, done=false
 // and winner=None are unchanged and no assertion was relaxed.
-const GOLDEN: u64 = 0x148f_a57c_4e25_376f;
+/// Re-recorded 2026-12-23 for the per-brush contact reaction: the bundle's
+/// movement helper `m` now runs at the no-target branch of the brushes whose
+/// brains call it (`contact_reaction`), so this drawing's Soldier, Archer and
+/// Giant can follow a fresh contact or intel after their own `reactTime`. The
+/// Boar's brain never calls `m`, so its movement is unchanged. The digest is
+/// `4b4ea29397e8e066`; drawing, seed, 1200 ticks, 40 units, done=false and
+/// winner=None are unchanged and no assertion was relaxed.
+const GOLDEN: u64 = 0x4b4e_a293_97e8_e066;
 
 fn brush(name: &str) -> u32 {
     let i = index_of(name);
