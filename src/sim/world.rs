@@ -96,6 +96,14 @@ pub struct Cohort {
     /// `reportContact` `:2862`): seconds since a member last had a target.
     /// A cohort is created at infinity (`:2822`).
     pub contact_age: f32,
+    /// Extracted `groups.contactSince[g]` (`c3e6031.pretty.js:2778`): the clock
+    /// the current contact streak began, written by `reportContact` only once
+    /// the previous contact had aged past 2 s (`:2851`). A Float32Array slot
+    /// starts at 0 (`:2732`), and `create` never resets it (`:2820-2837`).
+    pub contact_since: f32,
+    /// Extracted `groups.intelSince[g]` (`c3e6031.pretty.js:2779`): the clock
+    /// the Hunt pass first found intel, set on the 0 -> 1 edge only (`:5868`).
+    pub intel_since: f32,
     /// Extracted `groups.inContact[g]` (`:2920`, `markEngaged` `:2865`): a member
     /// is engaged inside the charge ring.
     pub in_contact: bool,

@@ -45,11 +45,18 @@ fn turn_toward(a: f32, b: f32, step: f32) -> f32 {
     })
 }
 
-/// Extracted `reportContact` (`:2850-2862`). While the age is fresh (<= 0.5 s) a
-/// farther point is refused, so the stored point stays the nearest; an older age
-/// accepts anything. `:2851`'s `contactSince` is not ported: no group-contact
-/// reaction consumer exists here (PARITY section 9), so it stays a divergence.
-pub(super) fn report_contact(c: &mut Cohort, x: f32, y: f32) -> bool {
+/// Extracted `:2851`: a contact older than this restarts the streak clock.
+const CONTACT_RESTART: f32 = 2.0;
+
+/// Extracted `reportContact` (`:2850-2862`). A contact older than 2 s stamps
+/// `contactSince = now` (`:2851`). While the age is fresh (<= 0.5 s) a farther
+/// point is refused, so the stored point stays the nearest; an older age accepts
+/// anything. The two tests are disjoint: the clock restarts only above 2 s, the
+/// refusal only at or below 0.5 s.
+pub(super) fn report_contact(c: &mut Cohort, x: f32, y: f32, now: f32) -> bool {
+    if c.contact_age > CONTACT_RESTART {
+        c.contact_since = now;
+    }
     if c.contact_age <= 0.5 {
         let nx = x - c.cx;
         let ny = y - c.cy;

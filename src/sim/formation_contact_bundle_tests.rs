@@ -85,6 +85,39 @@ fn losing_the_target_ages_contact_and_releases() {
 }
 
 #[test]
+fn contact_since_stamps_only_after_two_seconds() {
+    let (mut w, _foe) = charging_world();
+    w.time = 7.0;
+    sync_cohort_formations(&mut w, 0.0);
+    assert_eq!(w.cohorts[0].contact_since, 7.0, "first contact stamped");
+    // A live contact keeps the age at 0, so a later tick never re-stamps.
+    w.time = 9.0;
+    sync_cohort_formations(&mut w, 0.0);
+    assert_eq!(w.cohorts[0].contact_since, 7.0, "fresh contact re-stamped");
+    // Aged past 2 s, the next report restarts the streak clock.
+    w.cohorts[0].contact_age = 2.5;
+    w.time = 20.0;
+    sync_cohort_formations(&mut w, 0.0);
+    assert_eq!(
+        w.cohorts[0].contact_since, 20.0,
+        "aged contact not re-stamped"
+    );
+}
+
+#[test]
+fn contact_since_holds_between_half_and_two_seconds() {
+    let (mut w, _foe) = charging_world();
+    w.time = 5.0;
+    w.cohorts[0].contact_age = 1.0;
+    w.cohorts[0].contact_since = 3.0;
+    sync_cohort_formations(&mut w, 0.0);
+    assert_eq!(
+        w.cohorts[0].contact_since, 3.0,
+        "1 s is inside the hold band"
+    );
+}
+
+#[test]
 fn target_death_ages_contact_and_releases() {
     let (mut w, foe) = charging_world();
     sync_cohort_formations(&mut w, 1.0);

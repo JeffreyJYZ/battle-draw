@@ -58,6 +58,34 @@ fn a_necromancer_cohort_never_acquires_intel() {
 }
 
 #[test]
+fn intel_since_stamps_only_on_the_acquisition_edge() {
+    // `1 === hasIntel[g] && 0 === r && (intelSince[g] = time)` (`:5868`).
+    let mut w = pair("Soldier", "Soldier", 2000.0);
+    w.time = 5.0;
+    pass(&mut w);
+    assert!(w.cohorts[0].has_intel);
+    assert_eq!(
+        w.cohorts[0].intel_since, 5.0,
+        "acquisition edge not stamped"
+    );
+    // Still in sight: hasIntel stays 1, so the clock is not re-armed.
+    w.time = 7.0;
+    pass(&mut w);
+    assert_eq!(w.cohorts[0].intel_since, 5.0, "held intel re-stamped");
+    // Lost the foe: hasIntel 0, no write.
+    w.units[1].alive = false;
+    w.time = 9.0;
+    pass(&mut w);
+    assert!(!w.cohorts[0].has_intel);
+    assert_eq!(w.cohorts[0].intel_since, 5.0, "lost intel wrote the clock");
+    // Reacquired: a new 0 -> 1 edge stamps again.
+    w.units[1].alive = true;
+    w.time = 11.0;
+    pass(&mut w);
+    assert_eq!(w.cohorts[0].intel_since, 11.0, "reacquisition not stamped");
+}
+
+#[test]
 fn an_unlimited_cohort_acquires_intel_at_any_distance() {
     let mut w = pair("Soldier", "Soldier", 2000.0);
     pass(&mut w);
