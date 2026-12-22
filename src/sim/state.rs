@@ -30,8 +30,9 @@ pub const ALERT_HOLD: f32 = 0.4;
 /// which widens every member's sight (`n.alert[g] > 0`, `:6055`).
 pub const BOAR_COHORT_ALERT: f32 = 6.0;
 
-/// Reconstructed: Charge hold after a strike. The extract shows
-/// `u.timer[i] = t.time + 0.95` next to `subState = 2`, so 0.95 is taken.
+/// Reconstructed: Charge's entry hold for the generic machine and the ant
+/// strike's hold (`melee::strike`). It is not the Cavalry hold, which reads its
+/// own `sub_state`/`timer` (`c3e6031.pretty.js:15701-15720`, `:15898-15899`).
 pub const CHARGE_HOLD: f32 = 0.95;
 
 /// Port-only: the factor a target re-acquisition uses while Engaging to keep a

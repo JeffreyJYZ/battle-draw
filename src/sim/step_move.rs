@@ -123,17 +123,22 @@ pub(super) fn move_by_state(
                 // A live trample hold wins over the wet Engage walk: the hold
                 // branch (`c3e6031.pretty.js:15701-15720`) returns before the
                 // water branch and sets the heading goal at full speed `N`.
-                let holding = w.units[i].kind == UnitKind::Cavalry
-                    && st == state::ENGAGE
-                    && w.units[i].sub_state != 0
-                    && w.time < w.units[i].timer;
+                let cavalry_engage = w.units[i].kind == UnitKind::Cavalry && st == state::ENGAGE;
+                let holding =
+                    cavalry_engage && w.units[i].sub_state != 0 && w.time < w.units[i].timer;
                 let want = if holding {
                     super::cavalry::charge_goal(w, i, t)
+                } else if cavalry_engage && within_melee(w, i, t) {
+                    // Extracted wet Engage (`:15733-15742`): only outside
+                    // `radius + radius + 8` does it call the movement helper;
+                    // inside it leaves the cleared goal at zero and just
+                    // strikes, so it never pushes into its target.
+                    Vec2 { x: 0.0, y: 0.0 }
                 } else {
                     let p = w.units[t].pos;
                     // Wet Engage walks at the brush's `walkSpeed`, not the
                     // generic run speed (`c3e6031.pretty.js:15739`).
-                    let speed = if w.units[i].kind == UnitKind::Cavalry && st == state::ENGAGE {
+                    let speed = if cavalry_engage {
                         UNIT_DEFS[w.units[i].def]
                             .walk_speed
                             .unwrap_or_else(|| step_speed(&w.units[i]))
@@ -377,6 +382,15 @@ fn nearest_wet(w: &World, p: Vec2, reach: f32) -> Option<Vec2> {
         }
     }
     None
+}
+
+/// Extracted `d <= u.radius[i] + u.radius[n] + 8` (`c3e6031.pretty.js:15733`):
+/// the wet Engage is inside its melee reach.
+fn within_melee(w: &World, i: usize, t: usize) -> bool {
+    let p = w.units[t].pos;
+    let dx = p.x - w.units[i].pos.x;
+    let dy = p.y - w.units[i].pos.y;
+    dx.det_hypot(dy) <= w.units[i].radius + w.units[t].radius + super::cavalry::ENGAGE_PAD
 }
 
 /// A velocity of `speed` toward `p`, or away from it when `sign` is `-1`.

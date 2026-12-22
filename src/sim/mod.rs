@@ -19,13 +19,13 @@ mod bullet_frozen_aquatic_tests;
 pub mod bullet_hat_knock;
 pub mod bullet_near_miss;
 #[cfg(test)]
-#[path = "bullet_near_miss_tests.rs"]
 mod bullet_near_miss_tests;
 #[cfg(test)]
 mod bullet_push_tests;
 #[cfg(test)]
 mod bullet_submerged_tests;
 pub mod cavalry;
+mod cavalry_x;
 pub mod charge;
 pub mod clock;
 pub mod cohort_intel;
