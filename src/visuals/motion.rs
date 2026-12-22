@@ -16,8 +16,13 @@
 //!   tip travels `(-EAR_FLOP*sway, 0.4*EAR_FLOP*|sway|)`; the gut's middle shifts with the sway and
 //!   wobbles with the stride, `GUT_JIGGLE * sin(2*walk.x - 0.6) * min(walk.y, 1)`.
 
+#[path = "attack_pose.rs"]
+mod attack_pose;
 #[path = "motion_part.rs"]
 mod motion_part;
+pub use attack_pose::*;
+#[path = "motion_from.rs"]
+mod motion_from;
 
 /// How far a held weapon lags behind the body, in radians (`WEAPON_LAG`, `:22213`).
 pub const WEAPON_LAG: f32 = 0.3;
@@ -66,6 +71,12 @@ pub struct Motion {
     /// The limp channel, `walk.z` (`0..1`): `beanFeet` shortens the second foot's lift
     /// by `1 - limp` and shifts the first foot by `-0.2 * limp` (`:22213`).
     pub limp: f32,
+    /// The generic attack pose, `v_pose.y`: 1 at the strike falling to 0. The weapon
+    /// branches read it through [`jab`], [`recoil`] and [`sword_swing`].
+    pub attack: f32,
+    /// The aim channel, `v_pose.x` radians (+ down), clamped to +-1.1: the look
+    /// angle the weapon and face branches turn by (`c3e6031.pretty.js:26024-26028`).
+    pub aim: f32,
     /// `max(-mood, 0)`: the weight a face gives an angry eye and brow.
     pub angry: f32,
     /// A Giant's meal, 0..1.
@@ -127,6 +138,8 @@ impl Motion {
         walk_phase: 0.0,
         stride: 0.0,
         limp: 0.0,
+        attack: 0.0,
+        aim: 0.0,
         angry: 0.0,
         eating: 0.0,
         eat: 0.0,

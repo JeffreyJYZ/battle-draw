@@ -32,6 +32,13 @@ pub struct SnapMotion {
     /// The extracted limp, `v_walk.z` (`:26295`): 0 above 45% HP, rising to 1 at
     /// 15%, with a fixed 0.7 for some undead bodies (`:23873-23881`).
     pub limp: f32,
+    /// The generic attack pose, `v_pose.y` (`:26290`): `Unit::stance.attack`, 1 at
+    /// the strike falling to 0 over the unit's own `look.attack.time`.
+    pub attack: f32,
+    /// The aim channel, `v_pose.x` (`:26024-26028`): the unit's look angle,
+    /// mirrored by the way it faces and clamped to +-1.1 radians (+ down), which
+    /// the shader's `beanFace` and weapon branches read. [`aim_angle`] derives it.
+    pub aim: f32,
     /// A Giant's meal, 0..1: the shader's `eating` (`:22213`) drives its face.
     pub eating: f32,
     /// The same meal before the smoothstep, 0..1: the bundle's `eat` (`:22213`),
@@ -84,6 +91,24 @@ pub struct SnapMotion {
     pub dragon_jaws: f32,
     pub dragon_tail: f32,
     pub dragon_head: f32,
+}
+
+/// The aim channel from a unit's facing, the bundle's own writer
+/// (`c3e6031.pretty.js:26016-26028`): `kt = wt > 0 ? bt : PI - bt`, wrapped to
+/// (-PI, PI], then clamped to +-1.1, where `bt` is the look angle and `wt` the
+/// way it faces (`cos(bt) >= 0` is right).
+///
+/// The bundle's `bt` is a spring-smoothed look (`this.look`, stiffness 260,
+/// damping 26, `:26006-26015`); this port publishes no such spring, so the
+/// value here is the steady state for a held facing and differs from the
+/// bundle only while the look is still swinging to a new one.
+pub fn aim_angle(facing: f32) -> f32 {
+    let kt = if facing.cos() >= 0.0 {
+        facing
+    } else {
+        std::f32::consts::PI - facing
+    };
+    kt.sin().atan2(kt.cos()).clamp(-1.1, 1.1)
 }
 
 /// How grown one hill is, parallel to `Snapshot::hills`.

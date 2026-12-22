@@ -46,6 +46,7 @@ impl Snapshot {
             }
             let (pose, pose_variant) = super::super::pose::pose_for(u);
             let dragon = super::super::dragon::pose(w, i);
+            let giant = u.kind == super::super::unit_kind::UnitKind::Giant;
             self.units.push(SnapUnit {
                 pos: u.pos,
                 z: u.z,
@@ -76,6 +77,8 @@ impl Snapshot {
                 undead: u.extracted_undead(),
                 skeleton: u.skeleton,
                 hatless: u.hatless,
+                attack: u.stance.attack,
+                aim: super::aim_angle(u.facing),
                 flinch_at: u.flinch_at,
                 time: w.time,
                 dart_seed: (DART_SPREAD * i as f32).det_fmod(1.0),
@@ -85,16 +88,8 @@ impl Snapshot {
                 // The Giant's two pose components: `w` is the 10/s cooldown wind-up and
                 // `y` the 0.6 s strike ramp. Both are integrated by the sim; other brushes
                 // publish zero even when their own `stance.attack` is armed.
-                giant_windup: if u.kind == super::super::unit_kind::UnitKind::Giant {
-                    u.anim.windup
-                } else {
-                    0.0
-                },
-                giant_attack: if u.kind == super::super::unit_kind::UnitKind::Giant {
-                    u.stance.attack
-                } else {
-                    0.0
-                },
+                giant_windup: if giant { u.anim.windup } else { 0.0 },
+                giant_attack: if giant { u.stance.attack } else { 0.0 },
                 dragon_wings: dragon.wings,
                 dragon_flap: dragon.flap,
                 dragon_jaws: dragon.jaws,

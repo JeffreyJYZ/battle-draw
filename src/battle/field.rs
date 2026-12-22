@@ -149,53 +149,10 @@ pub fn shape(snap: &Snapshot, order: &[usize], w: f32, h: f32) -> Shape {
                 .map(|d| d.attack_range.is_none())
                 .unwrap_or(false);
             let duck = crate::sim::bullet_near_miss::duck(m.flinch_at, m.time, melee);
-            let motion = visuals::Motion {
-                sway: m.sway,
-                // The same `v_walk.x` the motion row carries, read from the unit row so the gait
-                // still steps when no motion row was built.
-                walk_phase: u.phase,
-                // `walk.y` (stride size) as the sim integrates it: a speed ramp, not a
-                // pose test. `beanFeet` clamps it to 0..1; a held weapon reads
-                // `min(stride, 1)`.
-                stride: m.stride_size.clamp(0.0, 1.0),
-                limp: m.limp.clamp(0.0, 1.0),
-                angry: m.angry,
-                eating: m.eating,
-                eat: m.eat,
-                undead: m.undead,
-                // The hatless bit (`v_shape & 64`, `:22209`): the blast knock-off is
-                // published by `SnapMotion::hatless`; `naked` stays the separate fur bit.
-                naked: false,
-                hatless: m.hatless,
-                // The skeleton bit (`v_shape & 262144`, `:22213`): a body raised by a
-                // Necromancer draws its rib cage instead of a solid body.
-                skeletal: m.skeleton,
-                time: m.time,
-                dart_seed: m.dart_seed,
-                // The Slime's leap height (`:24300-24305`): the body is drawn this far up.
-                hop_lift: m.hop_lift,
-                // Its whole-body squash from the hop (`:24102-24108`, applied at `:26205-26227`).
-                squash: e.squash_of(i),
-                // The Giant's club bit and its hoist/throw progress (`v_more.w`, `v_more.z`).
-                tree: m.giant_tree,
-                lift: m.giant_lift,
-                // The Giant's two pose channels: `w` raises the club through the last 0.6 s
-                // of cooldown, `y` brings it down through the 0.6 s strike.
-                giant_windup: m.giant_windup,
-                giant_attack: m.giant_attack,
-                // The body tint the shader passes as `base`: the club's front arm fills with it.
-                skin: tint,
-                // The Dragon's leap pose, the five `at()` channels (`:2035-2070`): wings out and
-                // beating, jaws, tail sweep and head turn. Zero for every other brush.
-                dragon: visuals::DragonPose {
-                    wings: m.dragon_wings,
-                    flap: m.dragon_flap,
-                    jaws: m.dragon_jaws,
-                    tail: m.dragon_tail,
-                    head: m.dragon_head,
-                },
-                duck,
-            };
+            // The motion row mapped beside `Motion` itself (`motion_from.rs`), with the three
+            // values only the field computes: the Slime's hop squash, the near-miss duck and
+            // the body tint.
+            let motion = visuals::Motion::from_snap(&m, u.phase, e.squash_of(i), duck, tint);
             // Extracted: a unit's quad spans ±3 body radii across (`UNIT_EXTENT = vec2(3.0, 2.0)`,
             // `c3e6031.pretty.js:22209`), so its drawn width is `6 * radius`. The bundle's
             // `d[$ + 3] = 3 * y * M * D` (`:27693`) is the quad's HALF-width, not its width.
