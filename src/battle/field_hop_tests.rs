@@ -89,3 +89,44 @@ fn the_hop_squash_reaches_the_drawn_slime() {
     assert!(landed.0 > rest.0, "the landing did not widen it");
     assert!(landed.1 < rest.1, "the landing did not flatten it");
 }
+
+fn roman(dip: f32) -> Snapshot {
+    Snapshot {
+        units: vec![SnapUnit {
+            pos: Vec2 { x: 400.0, y: 400.0 },
+            alive: true,
+            brush: BrushId(crate::sim::defs::index_of("Roman") as u32),
+            radius: 8.0,
+            color: (0.5, 0.5, 0.5),
+            ..SnapUnit::default()
+        }],
+        motion: vec![SnapMotion {
+            march_dip: dip,
+            ..SnapMotion::default()
+        }],
+        ..Snapshot::default()
+    }
+}
+
+#[test]
+fn the_stamp_bob_shrinks_the_drawn_roman() {
+    // The bundle subtracts the bob from `gt`, the uniform quad scale, so both axes shrink by
+    // `1 - 0.07` about the body centre and the feet lift by the same complement.
+    let rest = box_of(&roman(0.0));
+    let stamped = box_of(&roman(0.07));
+    let want = 1.0 - 0.07;
+    assert!(
+        (stamped.0 / rest.0 - want).abs() < 1e-3,
+        "width {} is not {} of {}",
+        stamped.0,
+        want,
+        rest.0
+    );
+    assert!(
+        (stamped.1 / rest.1 - want).abs() < 1e-3,
+        "height {} is not {} of {}",
+        stamped.1,
+        want,
+        rest.1
+    );
+}

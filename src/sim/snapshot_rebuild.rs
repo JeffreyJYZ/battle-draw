@@ -88,11 +88,11 @@ impl Snapshot {
                 time: w.time,
                 dart_seed: (DART_SPREAD * i as f32).det_fmod(1.0),
                 hop_lift: u.slime.lift,
+                march_dip: crate::sim::roman_march::stamp_dip_at(w, i),
                 giant_tree: u.giant.role,
                 giant_lift: u.giant.lift(w.time),
-                // The Giant's two pose components: `w` is the 10/s cooldown wind-up and
-                // `y` the 0.6 s strike ramp. Both are integrated by the sim; other brushes
-                // publish zero even when their own `stance.attack` is armed.
+                // The Giant's `w` wind-up and `y` strike ramp, both sim-integrated; other
+                // brushes publish zero even when their own `stance.attack` is armed.
                 giant_windup: if giant { u.anim.windup } else { 0.0 },
                 giant_attack: if giant { u.stance.attack } else { 0.0 },
                 raise: super::motion_rows::mage_raise(u.def, u.sub_state, u.timer, w.time),

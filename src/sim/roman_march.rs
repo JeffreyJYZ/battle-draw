@@ -10,13 +10,15 @@
 //!
 //! Two consumers the bundle also has are not representable here and stay in
 //! PARITY section 9: the heard-march beds (production audio has no `amb-march`
-//! voice) and the stamp size-bob (`stampAt` has no snapshot channel).
+//! voice). The stamp size-bob is ported: [`track_stamp`] keeps the animation
+//! system's per-cohort `marching` copy and stamps the clock a march stops at,
+//! and [`stamp_dip_at`] publishes the 0.22 s bob the renderer shrinks by.
 
 use super::defs::UNIT_DEFS;
 use super::fmath::Det;
 use super::state;
 use super::terrain::TerrainKind;
-use super::world::World;
+use super::world::{Cohort, World};
 use crate::types::Vec2;
 
 /// Extracted `r.a` (`c3e6031.pretty.js:14405`, module 526's `h`): the margin a
@@ -110,6 +112,48 @@ pub fn stride_clock(w: &World, i: usize) -> Option<f32> {
         .map(|_| w.time)
 }
 
+/// The stamp's bob window in seconds, `0.22` (`c3e6031.pretty.js:24174`).
+pub const STAMP_WINDOW: f32 = 0.22;
+/// The size a stamp takes off at its deepest, `0.07` (`:24174`).
+pub const STAMP_DIP: f32 = 0.07;
+
+/// The size a stopped march takes off, the bundle's
+/// `gt -= 0.07 * sin(PI * t / 0.22)` while `0 <= t < 0.22` (`:24172-24175`),
+/// `t` being seconds since the cohort's `stampAt`. Zero outside the window,
+/// including before the stamp.
+pub fn stamp_dip(t: f32) -> f32 {
+    if (0.0..STAMP_WINDOW).contains(&t) {
+        STAMP_DIP * (std::f32::consts::PI * t / STAMP_WINDOW).sin()
+    } else {
+        0.0
+    }
+}
+
+/// Advance the animation system's per-cohort copy (`:23836-23846`): the latch
+/// is `alive && drilled && marching`, and the tick it falls while the cohort is
+/// not charging stamps the clock the size bob counts from.
+pub fn track_stamp(c: &mut Cohort, alive: bool, drilled: bool, now: f32) {
+    let live = alive && drilled && c.marching;
+    if c.march_live && !live && !c.charging {
+        c.march_stamp = Some(now);
+    }
+    c.march_live = live;
+}
+
+/// The stamp size bob for one unit (`:24172-24175`): the bundle gates it on the
+/// brush's gait `inStep` and a cohort (`g >= 0`), and `drilled` is `inStep`'s
+/// exact stand-in (see [`stride_clock`]). Zero for anyone else or before a stamp.
+pub fn stamp_dip_at(w: &World, i: usize) -> f32 {
+    let u = &w.units[i];
+    if !UNIT_DEFS[u.def].drilled || u.cohort < 0 {
+        return 0.0;
+    }
+    match w.cohorts.get(u.cohort as usize).and_then(|c| c.march_stamp) {
+        Some(stamp) => stamp_dip(w.time - stamp),
+        None => 0.0,
+    }
+}
+
 fn set_state(w: &mut World, i: usize, s: u8) {
     if w.units[i].state != s {
         w.units[i].state = s;
@@ -142,3 +186,7 @@ fn mine_blocks(w: &World, a: Vec2, b: Vec2, reach: f32) -> bool {
 #[cfg(test)]
 #[path = "roman_march_tests.rs"]
 mod tests;
+
+#[cfg(test)]
+#[path = "stamp_at_tests.rs"]
+mod stamp_tests;
