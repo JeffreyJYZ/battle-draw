@@ -69,8 +69,13 @@ fn extent_of(sh: &Shape) -> f32 {
                     see(p);
                 }
             }
-            rune::shape::Op::Tris { points, .. } | rune::shape::Op::FillGradient { points, .. } => {
+            rune::shape::Op::FillGradient { points, .. } => {
                 for p in points {
+                    see(p);
+                }
+            }
+            rune::shape::Op::Tris(t) => {
+                for p in &t.points {
                     see(p);
                 }
             }

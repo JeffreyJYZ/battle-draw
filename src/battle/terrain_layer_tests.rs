@@ -32,7 +32,10 @@ fn fills(sh: &Shape) -> Vec<(Color, usize)> {
             Op::FillCompoundGradient {
                 contours, gradient, ..
             } => Some((
-                gradient.stops().first().map_or(Color::TRANSPARENT, |s| s.1),
+                sh.gradient(*gradient)
+                    .stops()
+                    .first()
+                    .map_or(Color::TRANSPARENT, |s| s.1),
                 contours.len(),
             )),
             _ => None,

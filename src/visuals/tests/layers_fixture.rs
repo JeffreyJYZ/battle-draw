@@ -62,7 +62,7 @@ pub fn gradients(sh: &rune::Shape) -> Vec<(Vec<(f32, rune::Color)>, Vec<[f32; 2]
         } = op
         {
             out.push((
-                gradient.stops().to_vec(),
+                sh.gradient(*gradient).stops().to_vec(),
                 contours.iter().flatten().copied().collect(),
             ));
         }

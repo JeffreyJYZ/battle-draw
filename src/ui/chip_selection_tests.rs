@@ -7,10 +7,14 @@ use rune::shape::Op;
 const TILE: (f32, f32) = (crate::ui::theme::CHIP_W, crate::ui::theme::CHIP_H);
 
 /// The first painted field of a chip shape built for `selected`.
-fn field(brush: &Brush, selected: bool) -> ([f32; 4], [f32; 4], rune::Color) {
+fn field(brush: &Brush, selected: bool) -> ([f32; 4], f32, rune::Color) {
     let sh = chip_shape_for(brush, TILE, selected);
     match sh.ops.first() {
-        Some(Op::Rect { rect, radii, color }) => (*rect, *radii, *color),
+        Some(Op::Rect {
+            rect,
+            radius,
+            color,
+        }) => (*rect, *radius, *color),
         other => panic!("chip field is {other:?}, not a rect"),
     }
 }
@@ -19,7 +23,7 @@ fn field(brush: &Brush, selected: bool) -> ([f32; 4], [f32; 4], rune::Color) {
 fn the_selected_chip_paints_a_pale_rounded_field_its_neighbours_do_not() {
     let p = crate::ui::theme::palette();
     let tab = crate::ui::palette::brushes_for_tab(0);
-    let (rect, radii, color) = field(tab[0], true);
+    let (rect, radius, color) = field(tab[0], true);
     assert_eq!(color, p.chip_selected, "selected field fill");
     assert_eq!(
         rect,
@@ -27,9 +31,9 @@ fn the_selected_chip_paints_a_pale_rounded_field_its_neighbours_do_not() {
         "inset by the border"
     );
     let want_radius = crate::ui::theme::CHIP_RADIUS - 2.0;
-    assert_eq!(radii, [want_radius; 4], "concentric with the chip radius");
+    assert_eq!(radius, want_radius, "concentric with the chip radius");
     for neighbour in &tab[1..] {
-        let (nrect, nradii, ncolor) = field(neighbour, false);
+        let (nrect, nradius, ncolor) = field(neighbour, false);
         assert_eq!(ncolor, p.chip, "{} unselected field", neighbour.name);
         assert_eq!(
             nrect,
@@ -37,7 +41,7 @@ fn the_selected_chip_paints_a_pale_rounded_field_its_neighbours_do_not() {
             "{} unselected rect",
             neighbour.name
         );
-        assert_eq!(nradii, [0.0; 4], "{} unselected radii", neighbour.name);
+        assert_eq!(nradius, 0.0, "{} unselected radius", neighbour.name);
         assert_ne!(
             ncolor, color,
             "{} matches the selected fill",
