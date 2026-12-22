@@ -55,6 +55,14 @@ pub const MAX_SUB_STEPS: f32 = 8.0;
 
 /// One sway tick: velocity kick, walk phase, gait target, spring, clamp.
 pub fn step(u: &mut Unit, dt: f32) {
+    step_march(u, dt, None);
+}
+
+/// One sway tick with the bundle's marching stride override
+/// (`c3e6031.pretty.js:23934-23940`): when `march_clock` is `Some`, a marching
+/// drilled body's phase is forced to `clock * walkSpeed / (stride * radius) *
+/// 2PI` instead of advancing by distance travelled.
+pub fn step_march(u: &mut Unit, dt: f32, march_clock: Option<f32>) {
     // Start, stop and turn: the body's x velocity changed since last tick.
     u.anim.sway_v -= TURN_KICK * (u.vel.x - u.anim.last_vx);
     u.anim.last_vx = u.vel.x;
@@ -64,11 +72,14 @@ pub fn step(u: &mut Unit, dt: f32) {
     let speed = u.vel.x.det_hypot(u.vel.y);
     let stride = STRIDE_RADII * u.radius.max(1.0);
     let before = u.anim.walk_phase;
-    u.anim.walk_phase = (before + speed * dt / stride * TAU) % TAU;
+    let walk = UNIT_DEFS[u.def].walk_speed.unwrap_or(60.0).max(1.0);
+    u.anim.walk_phase = match march_clock {
+        Some(clock) => (clock * walk / stride * TAU) % TAU,
+        None => (before + speed * dt / stride * TAU) % TAU,
+    };
 
     // The gait target, `sin(2 * stridePhase) * strideSize * 0.12`: strideSize
     // tracks how fast the body is walking, so a still unit settles to zero.
-    let walk = UNIT_DEFS[u.def].walk_speed.unwrap_or(60.0).max(1.0);
     let amp = (speed / walk).min(1.0);
     // Extracted footfall gate (`:23962-23968`): the phase wrapped past a full
     // cycle, the gait has real amplitude, the body is fast enough, and it is not

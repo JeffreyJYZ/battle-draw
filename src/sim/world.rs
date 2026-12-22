@@ -110,9 +110,9 @@ pub struct Cohort {
     pub obj_y: f32,
     /// Extracted `groups.wheeling/marching[g]` (`:5937-5953`): the wheel
     /// hysteresis latch, and whether the cohort is aligned enough to march.
-    /// `marching` is internal wheel state here: the bundle's consumers (Roman
-    /// Advance/Idle `:5683`, heard-march audio `:8421`/`:8622`, stamp timing
-    /// `:23838-23845`, stride phase `:23938`) are not ported (PARITY section 9).
+    /// `marching` drives the Roman drilled branch and its stride phase
+    /// (`:5683`, `:23938`); heard-march audio (`:8421`) and stamp timing
+    /// (`:23838-23845`) are not ported (PARITY section 9).
     pub wheeling: bool,
     pub marching: bool,
     /// Extracted `groups.pressureX/pressureY/pressureTotal[g]` (`:2887-2900`):
