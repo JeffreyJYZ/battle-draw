@@ -25,6 +25,7 @@ mod bullet_near_miss_tests;
 mod bullet_push_tests;
 #[cfg(test)]
 mod bullet_submerged_tests;
+pub mod cavalry;
 pub mod charge;
 pub mod clock;
 pub mod cohort_intel;
@@ -165,7 +166,6 @@ mod specials_infect_fix_tests;
 #[path = "specials_split_fix_tests.rs"]
 mod specials_split_fix_tests;
 #[cfg(test)]
-#[path = "stats_lines_tests.rs"]
 mod stats_lines_tests;
 
 #[cfg(test)]

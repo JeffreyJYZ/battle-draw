@@ -145,6 +145,21 @@ pub fn step(w: &mut World, i: usize, target: Option<usize>, goal: Option<Vec2>, 
         w.units[i].morale,
         w.units[i].state_time,
     );
+    // Cavalry's own brain (`c3e6031.pretty.js:15664-15769`) has no Alert state:
+    // it Advances outside the charge band, Charges inside it, and only Engages
+    // when wet. The generic machine above is the ranged brain's, so its answer
+    // is mapped here and only for Cavalry.
+    let next = if w.units[i].kind == UnitKind::Cavalry {
+        super::cavalry::next_state(
+            cur,
+            next,
+            dist.unwrap_or(f32::INFINITY),
+            super::damage::wet(w, i),
+            w.units[i].burning > 0.0,
+        )
+    } else {
+        next
+    };
     w.units[i].morale = super::morale::step(w.units[i].morale, target_morale, &block, dt);
     // Extracted panic splat (`c3e6031.pretty.js:6133-6138`): the moment morale
     // breaks, the unit's `panicFear` lands in its own team's layer over 70 px.
@@ -248,6 +263,10 @@ pub fn step(w: &mut World, i: usize, target: Option<usize>, goal: Option<Vec2>, 
     super::step_move::move_by_state(w, i, target, goal, dt);
     if w.units[i].state == state::ENGAGE {
         attack::attack(w, i, target);
+    } else if w.units[i].kind == UnitKind::Cavalry && w.units[i].state == state::CHARGE {
+        // The bundle tramples inside the Charge, not only in Engage
+        // (`:15763-15769`); a slow or wet charger at contact strikes instead.
+        super::cavalry::strike(w, i, target);
     }
 }
 
