@@ -22,6 +22,44 @@ fn inside(p: Vec2, x: f32, y: f32, reach: f32) -> bool {
     dx * dx + dy * dy < reach * reach
 }
 
+fn dist2(p: Vec2, q: Vec2) -> f32 {
+    let (dx, dy) = (p.x - q.x, p.y - q.y);
+    dx * dx + dy * dy
+}
+
+/// Squared distance from `p` to the segment `a..b`.
+fn segment_dist2(a: Vec2, b: Vec2, p: Vec2) -> f32 {
+    let (abx, aby) = (b.x - a.x, b.y - a.y);
+    let len2 = abx * abx + aby * aby;
+    if len2 <= f32::EPSILON {
+        return dist2(a, p);
+    }
+    let t = (((p.x - a.x) * abx + (p.y - a.y) * aby) / len2).clamp(0.0, 1.0);
+    dist2(
+        Vec2 {
+            x: a.x + abx * t,
+            y: a.y + aby * t,
+        },
+        p,
+    )
+}
+
+/// Whether the erase circle can remove any sample of `stroke`.
+///
+/// Conservative: true when the circle is within `reach` of the polyline. `cut` resamples at
+/// most a quarter of `reach` apart, so every sample of a segment farther than `reach` lies
+/// outside the circle and `cut` would only resample the stroke. A caller uses this to skip the
+/// cut (and its clone) entirely for a stroke the drag cannot touch.
+pub fn hits(stroke: &Stroke, x: f32, y: f32, reach: f32) -> bool {
+    let r2 = reach.max(0.5).powi(2);
+    let c = Vec2 { x, y };
+    match stroke.points.as_slice() {
+        [] => false,
+        [p] => dist2(*p, c) <= r2,
+        pts => pts.windows(2).any(|w| segment_dist2(w[0], w[1], c) <= r2),
+    }
+}
+
 /// The stroke's points with every segment subdivided at most `step` apart.
 fn resample(points: &[Vec2], step: f32) -> Vec<Vec2> {
     if points.len() < 2 {
@@ -125,6 +163,27 @@ mod tests {
     #[test]
     fn a_circle_over_the_whole_stroke_leaves_nothing() {
         assert!(cut(&line(0.0, 10.0), 5.0, 0.0, 100.0).is_empty());
+    }
+
+    #[test]
+    fn a_circle_far_from_the_line_hits_nothing() {
+        assert!(!hits(&line(0.0, 300.0), 150.0, 100.0, 20.0));
+        assert!(hits(&line(0.0, 300.0), 150.0, 0.0, 20.0));
+        assert!(
+            hits(&line(0.0, 300.0), -10.0, 0.0, 20.0),
+            "near an end hits"
+        );
+    }
+
+    #[test]
+    fn a_dot_is_hit_only_when_the_circle_covers_it() {
+        let dot = Stroke {
+            points: vec![Vec2 { x: 5.0, y: 5.0 }],
+            width: 4.0,
+            brush: 0,
+        };
+        assert!(hits(&dot, 5.0, 5.0, 10.0));
+        assert!(!hits(&dot, 50.0, 5.0, 10.0));
     }
 
     #[test]

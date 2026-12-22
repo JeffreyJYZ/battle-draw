@@ -12,7 +12,17 @@ use std::cell::RefCell;
 /// Cached canvas geometry and the key it was built for.
 struct Cached {
     key: (u64, u32, u32, u64),
+    /// The strokes the shape was built from, so a hash collision cannot serve stale geometry.
+    strokes: Vec<Stroke>,
     shape: Shape,
+}
+
+impl Cached {
+    /// Whether this entry can serve `strokes`: the key matches and, since a 64-bit hash can
+    /// collide, the content is equal too.
+    fn serves(&self, key: (u64, u32, u32, u64), strokes: &[Stroke]) -> bool {
+        self.key == key && self.strokes.as_slice() == strokes
+    }
 }
 
 thread_local! {
@@ -73,7 +83,7 @@ pub fn canvas_shape(strokes: &[Stroke], current: Option<&Stroke>, w: f32, h: f32
     let committed = COMMITTED.with(|c| {
         let mut c = c.borrow_mut();
         if let Some(cached) = c.as_ref()
-            && cached.key == key
+            && cached.serves(key, strokes)
         {
             return cached.shape.clone();
         }
@@ -83,6 +93,7 @@ pub fn canvas_shape(strokes: &[Stroke], current: Option<&Stroke>, w: f32, h: f32
         }
         *c = Some(Cached {
             key,
+            strokes: strokes.to_vec(),
             shape: sh.clone(),
         });
         sh
@@ -490,3 +501,7 @@ mod tests {
 #[cfg(test)]
 #[path = "terrain_stamp_radius_tests.rs"]
 mod stamp_radius_tests;
+
+#[cfg(test)]
+#[path = "canvas_cache_tests.rs"]
+mod cache_tests;
