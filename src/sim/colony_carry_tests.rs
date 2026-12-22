@@ -71,7 +71,7 @@ fn a_claim_never_takes_a_hill_body() {
     let mut c = Colony::new(0, Vec2 { x: 200.0, y: 300.0 });
     c.workers = 4;
     assert!(
-        colony_pour::claim_target(&mut w, &mut c).is_none(),
+        colony_pour::claim_target(&mut w, &c).is_none(),
         "a dead hill must not be eaten"
     );
 }
@@ -162,6 +162,6 @@ fn a_stale_claim_is_released() {
     w.units[body].corpse.claimed_at = 0.0;
     w.time = super::super::colony_consts::CLAIM_DROP + 1.0;
     // The scan drops the stale claim and re-claims it for this colony.
-    assert!(colony_pour::claim_target(&mut w, &mut c).is_some());
+    assert!(colony_pour::claim_target(&mut w, &c).is_some());
     assert_eq!(w.units[body].corpse.claimed_by, c.spawning);
 }

@@ -245,9 +245,7 @@ fn one_battle(teams: bool) -> bool {
     };
     let points = state.outcome.as_ref().map(|o| o.series.len()).unwrap_or(0);
     let rows = layout_rows(state);
-    let laid_out = rows
-        .as_deref()
-        .is_some_and(|r| crate::demo_rows::has_result(r));
+    let laid_out = rows.as_deref().is_some_and(crate::demo_rows::has_result);
     if let Some(r) = rows.as_deref() {
         crate::demo_rows::print(r);
     }
@@ -308,9 +306,7 @@ fn layout_result(state: AppState) -> bool {
 
 /// The laid-out elements themselves, or `None` when the state draws no result screen.
 fn layout_rows(state: AppState) -> Option<Vec<rune::ElementInfo>> {
-    if state.outcome.is_none() {
-        return None;
-    }
+    state.outcome.as_ref()?;
     let mut rt = rune::Runtime::new(state, app::view, (W, H), rune::Env::default());
     for i in 0..RESULT_FRAMES {
         rt.frame(1.0 / 60.0 * f64::from(i + 1));
@@ -416,6 +412,7 @@ pub const SNAP_STATE_TABLE: &[(&str, SnapState)] = &[
 ];
 
 impl SnapState {
+    #[allow(clippy::should_implement_trait)] // Callers and tests depend on the Option; a FromStr would change every call site.
     pub fn from_str(s: &str) -> Option<Self> {
         SNAP_STATE_TABLE
             .iter()

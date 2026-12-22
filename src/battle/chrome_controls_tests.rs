@@ -1,8 +1,7 @@
 //! Back and step controls on the battle chrome.
 
-use super::*;
 use crate::app::AppState;
-use crate::ui::dump::{dump, rect_of, row_with_key};
+use crate::ui::dump::{dump, row_with_key};
 use crate::ui::theme as t;
 use rune::{Env, Runtime};
 
@@ -91,7 +90,7 @@ fn back_dispatches_escape_path() {
 
 #[test]
 fn step_dispatches_one_tick() {
-    let mut s = paused_battle();
+    let s = paused_battle();
     let before = s.ticks;
     let mut rt = Runtime::new(s, crate::app::view, SIZE, Env::default());
     rt.frame(0.0);
@@ -134,7 +133,7 @@ fn back_press_does_not_reach_canvas() {
 
 #[test]
 fn step_press_does_not_reach_canvas() {
-    let mut s = paused_battle();
+    let s = paused_battle();
     let ticks_before = s.ticks;
     let mut rt = Runtime::new(s, crate::app::view, SIZE, Env::default());
     rt.frame(0.0);

@@ -139,10 +139,10 @@ pub fn standoff_goal(w: &World, i: usize, target: usize, want: Vec2) -> Vec2 {
     // is inside its `range`: `o <= r || goal = ...walkSpeed*0.6`. Removing the
     // old radii-inflated backoff left these units free to walk into contact,
     // where a muzzle-offset projectile spawns past its target and never lands.
-    if let Some(range) = d.attack_range {
-        if dist <= range {
-            return Vec2 { x: 0.0, y: 0.0 };
-        }
+    if let Some(range) = d.attack_range
+        && dist <= range
+    {
+        return Vec2 { x: 0.0, y: 0.0 };
     }
     want
 }

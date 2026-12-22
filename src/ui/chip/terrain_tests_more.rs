@@ -26,7 +26,7 @@ fn chip_grid(name: &str) -> Vec<Option<Rgb>> {
 
 fn count(grid: &[Option<Rgb>], pred: impl Fn(Rgb) -> bool) -> usize {
     grid.iter()
-        .filter(|c| c.map(|c| pred(c)).unwrap_or(false))
+        .filter(|c| c.map(&pred).unwrap_or(false))
         .count()
 }
 #[test]

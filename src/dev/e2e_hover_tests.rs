@@ -8,7 +8,6 @@ use crate::types::Screen;
 use crate::ui::chart;
 use crate::ui::chart_scale;
 use crate::ui::result_card;
-use crate::ui::result_state::Outcome;
 use rune::Key;
 
 fn info<'a>(els: &'a [rune::ElementInfo], key: &str) -> Option<&'a rune::ElementInfo> {
@@ -36,7 +35,7 @@ fn the_hover_readout_tracks_a_real_pointer() {
     // 2026-12-16: teams, because a normal round no longer reaches a result.
     rt.state.editor.team_battle = true;
     press(&mut rt, Key::Enter);
-    step(&mut rt, Screen::Battle, "battle");
+    step(&rt, Screen::Battle, "battle");
     // The team round comes up held; release it as the Start button would.
     press(&mut rt, Key::Enter);
     run_to_result(&mut rt);
@@ -98,7 +97,7 @@ fn the_hover_readout_tracks_a_real_pointer() {
     rt.frame(DT);
     assert!(shown(&rt, "report-tip"), "hover did not re-arm");
     rt.click("result-action-New battle");
-    step(&mut rt, Screen::Battle, "battle");
+    step(&rt, Screen::Battle, "battle");
     // 2026-12-16: the rematch is a team round and comes up held; release it.
     press(&mut rt, Key::Enter);
     run_to_result(&mut rt);

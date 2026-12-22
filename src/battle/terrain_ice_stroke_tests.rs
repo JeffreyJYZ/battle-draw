@@ -92,7 +92,7 @@ fn an_ice_stroke_bridges_without_inner_seams() {
         near(*c, ICE_LAND) && pts.windows(2).any(|s| seg_dist(mid, s[0], s[1]) <= w * 0.5)
     });
     assert!(bridged, "no ice ribbon covers the join at {mid:?}");
-    for (c, _, pts) in strokes(&sh).iter().filter(|(c, _, _)| near(*c, RIM_ICE)) {
+    for (_, _, pts) in strokes(&sh).iter().filter(|(c, _, _)| near(*c, RIM_ICE)) {
         for p in pts {
             assert!(
                 (p[0] - mid[0]).hypot(p[1] - mid[1]) > 3.0,

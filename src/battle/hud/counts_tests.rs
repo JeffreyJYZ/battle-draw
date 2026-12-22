@@ -4,17 +4,20 @@ use crate::sim::snapshot::Snapshot;
 
 #[test]
 fn counts_group_by_brush_and_skip_the_dead() {
-    let mut snap = Snapshot::default();
-    snap.units = vec![unit(0, true), unit(0, true), unit(2, true), unit(2, false)];
+    let snap = Snapshot {
+        units: vec![unit(0, true), unit(0, true), unit(2, true), unit(2, false)],
+        ..Default::default()
+    };
     assert_eq!(counts(&snap), vec![(0, 2), (2, 1)]);
 }
 fn snap_of(spec: &[(u32, bool)]) -> Snapshot {
-    let mut snap = Snapshot::default();
-    snap.units = spec
-        .iter()
-        .map(|&(brush, alive)| unit(brush, alive))
-        .collect();
-    snap
+    Snapshot {
+        units: spec
+            .iter()
+            .map(|&(brush, alive)| unit(brush, alive))
+            .collect(),
+        ..Default::default()
+    }
 }
 /// Brush 2 entered the drawing before brush 0, so its row leads even though its id is
 /// higher, and it keeps leading after its count falls below brush 0's: the order is
@@ -39,17 +42,18 @@ fn counts_rank_comes_from_first_appearance_even_when_that_unit_is_dead() {
     assert_eq!(counts(&snap), vec![(2, 1), (0, 1)]);
 }
 fn team_snap() -> Snapshot {
-    let mut snap = Snapshot::default();
-    snap.units = vec![
-        unit_on(2, true, 0),
-        unit_on(2, true, 0),
-        unit_on(2, true, 0),
-        unit_on(2, true, 1),
-        unit_on(0, false, 0),
-        unit_on(0, true, 1),
-        unit_on(0, true, 1),
-    ];
-    snap
+    Snapshot {
+        units: vec![
+            unit_on(2, true, 0),
+            unit_on(2, true, 0),
+            unit_on(2, true, 0),
+            unit_on(2, true, 1),
+            unit_on(0, false, 0),
+            unit_on(0, true, 1),
+            unit_on(0, true, 1),
+        ],
+        ..Default::default()
+    }
 }
 #[test]
 fn team_counts_split_each_brush_by_team_in_first_appearance_order() {

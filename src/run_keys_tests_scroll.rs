@@ -12,7 +12,7 @@ fn scroll_resizes_the_brush_one_step_each_way() {
     changed_only(&before, &snap(&rt), &["brush"]);
     let shrunk = rt.state.editor.brush_size;
     assert!(
-        (shrunk - start * (0.0015_f32 * -1.0).exp()).abs() < 1e-3,
+        (shrunk - start * (-0.0015_f32).exp()).abs() < 1e-3,
         "scroll up shrinks"
     );
     let shrunk_snap = snap(&rt);

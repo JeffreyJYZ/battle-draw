@@ -50,7 +50,10 @@ fn hard_inputs_keep_their_bits() {
         1.0e9f32.det_tan()
     );
     // Just short of pi/2: the tangent is huge, not wrapped to the small side.
-    assert_eq!(bits(1.5707f32.det_tan()), 0x4622_4a9e);
+    #[allow(clippy::approx_constant)]
+    // 1.5707 is deliberately just short of pi/2, not the constant.
+    let near_half_pi = 1.5707f32;
+    assert_eq!(bits(near_half_pi.det_tan()), 0x4622_4a9e);
     assert_eq!(bits((-3.7f32).det_sin()), 0x3f07_a358);
 }
 

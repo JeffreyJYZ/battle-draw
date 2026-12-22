@@ -37,7 +37,7 @@ fn first_ignition_reaims_wander_to_facing_for_a_non_prop() {
     // The jitter draw is untouched: timer is still seconds * range(0.5, 1).
     let b = w.units[i].burning;
     assert!(
-        b >= IGNITE_SECONDS * KINDLE_MIN - 1e-4 && b <= IGNITE_SECONDS + 1e-4,
+        (IGNITE_SECONDS * KINDLE_MIN - 1e-4..=IGNITE_SECONDS + 1e-4).contains(&b),
         "burning {b}"
     );
 }

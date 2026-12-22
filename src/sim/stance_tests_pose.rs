@@ -4,10 +4,7 @@
 
 use crate::types::Vec2;
 
-#[path = "stance_tests_fixtures.rs"]
-#[allow(dead_code)] // shared fixtures: each includer uses only its subset
-mod fixtures;
-use fixtures::{AT, duel, index, run, tree};
+use super::super::stance_tests_fixtures::{AT, duel, index, run, tree};
 
 #[test]
 fn a_plain_unit_carries_no_stance_at_all() {

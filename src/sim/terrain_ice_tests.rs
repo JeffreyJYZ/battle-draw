@@ -61,7 +61,7 @@ fn a_disturbed_ice_sheet_reports_a_higher_crack_level_than_a_fresh_one() {
 fn the_lake_flag_follows_the_deep_water_mask() {
     let sheet = ice(Vec2 { x: 200.0, y: 200.0 }, ICE_HP);
     assert!(
-        !ice_sheet(&sheet, &[sheet.clone()])
+        !ice_sheet(&sheet, std::slice::from_ref(&sheet))
             .expect("ice must expose a sheet")
             .lake,
         "ice alone is not a lake"

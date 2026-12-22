@@ -1,7 +1,7 @@
 //! Near-miss `flinchAt` stamp and render `duck` (`c3:11228-11235`,
 //! `c3:24198-24207`), 2026-12-18.
 
-use super::super::bullet_near_miss::{DUCK_FALL, DUCK_HOLD, DUCK_RISE, DUCK_WINDOW, duck};
+use super::super::bullet_near_miss::{DUCK_RISE, DUCK_WINDOW, duck};
 use super::super::defs::{UNIT_DEFS, index_of};
 use super::super::projectile::Projectile;
 use super::super::projectile_step::projectile_hits;

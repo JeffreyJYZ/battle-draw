@@ -1,6 +1,5 @@
 #[cfg(test)]
-mod peel_pool_tests {
-    use crate::sim::peel_pool::CAPACITY;
+mod cases {
     use crate::sim::peel_pool::PeelPool;
     use crate::types::Vec2;
 

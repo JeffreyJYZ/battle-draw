@@ -121,10 +121,20 @@ fn chip_previews_are_ascii_on_demand() {
                         note(ch, *color);
                         ch
                     };
-                    for y in rect[1] as usize..(rect[1] + rect[3]) as usize {
-                        for x in rect[0] as usize..(rect[0] + rect[2]) as usize {
+                    for (y, row) in grid
+                        .iter_mut()
+                        .enumerate()
+                        .take((rect[1] + rect[3]) as usize)
+                        .skip(rect[1] as usize)
+                    {
+                        for (x, cell) in row
+                            .iter_mut()
+                            .enumerate()
+                            .take((rect[0] + rect[2]) as usize)
+                            .skip(rect[0] as usize)
+                        {
                             if y < h && x < w {
-                                grid[y][x] = ch;
+                                *cell = ch;
                             }
                         }
                     }

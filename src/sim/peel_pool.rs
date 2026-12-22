@@ -64,7 +64,7 @@ impl PeelPool {
         }
     }
     fn d(v: usize, k: i32, n: i32) -> f32 {
-        let o = 43758.5453 * (127.1 * v as f32 + 311.7 * k as f32 + 74.7 * n as f32).sin();
+        let o = 43_758.547 * (127.1 * v as f32 + 311.7 * k as f32 + 74.7 * n as f32).sin();
         o - o.floor()
     }
     fn seg_dist(px: f32, py: f32, ax: f32, ay: f32, bx: f32, by: f32) -> f32 {

@@ -38,10 +38,8 @@ pub(super) fn stroke(
     c: Srgb,
 ) {
     let mut v = map(b, pts);
-    if closed {
-        if let Some(f) = v.first().copied() {
-            v.push(f);
-        }
+    if closed && let Some(f) = v.first().copied() {
+        v.push(f);
     }
     *sh = std::mem::take(sh).stroke_with(v, closed, w, LineCap::Round, col(c));
 }

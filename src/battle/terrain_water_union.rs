@@ -69,9 +69,14 @@ impl WaterUnion {
                 }
             }
         }
-        bridge(
-            &windows, &mut level, &mut wet, &mut deep, x0, y0, cell, cols, rws,
-        );
+        let lat = Lattice {
+            x0,
+            y0,
+            cell,
+            cols,
+            rows: rws,
+        };
+        bridge(&windows, &mut level, &mut wet, &mut deep, lat);
         Some(Self {
             cells: WaterCells {
                 cols: cols as u16,
@@ -83,13 +88,7 @@ impl WaterUnion {
                 taint,
                 ripple: merge_ripple(&windows),
             },
-            lat: Lattice {
-                x0,
-                y0,
-                cell,
-                cols,
-                rows: rws,
-            },
+            lat,
         })
     }
 }
@@ -103,12 +102,9 @@ fn bridge(
     level: &mut [f32],
     wet: &mut [f32],
     deep: &mut [f32],
-    x0: f32,
-    y0: f32,
-    cell: f32,
-    cols: usize,
-    rows: usize,
+    lat: Lattice,
 ) {
+    let (x0, y0, cell, cols, rows) = (lat.x0, lat.y0, lat.cell, lat.cols, lat.rows);
     let centre =
         |t: &SnapTerrain, ch: &[f32]| ch[cell_at(x0, y0, cell, cols, rows, [t.pos.x, t.pos.y])];
     for pair in windows.windows(2) {

@@ -35,7 +35,8 @@ fn outside_bean(p: [f32; 2]) -> bool {
 }
 
 /// (brush, an arm-centreline point outside the bean, the weapon segment it supports).
-const ARM_PROBES: &[(&str, [f32; 2], [f32; 2], [f32; 2])] = &[
+type ArmProbe = (&'static str, [f32; 2], [f32; 2], [f32; 2]);
+const ARM_PROBES: &[ArmProbe] = &[
     ("Soldier", [0.882, -0.685], [0.3, -0.62], [1.55, -0.78]),
     ("Soldier", [1.016, -0.638], [0.3, -0.62], [1.55, -0.78]),
     ("Sniper", [1.128, -0.638], [-0.6, -0.66], [1.85, -0.74]),

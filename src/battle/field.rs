@@ -75,7 +75,7 @@ pub fn shape(snap: &Snapshot, order: &[usize], w: f32, h: f32) -> Shape {
         } else if proj.blast > 0.0 {
             (16.0, 12.0)
         } else if proj.trail > 0.0 {
-            (proj.trail.min(30.0).max(14.0), 3.0)
+            (proj.trail.clamp(14.0, 30.0), 3.0)
         } else {
             (12.0, 3.0)
         };

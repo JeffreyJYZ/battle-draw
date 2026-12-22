@@ -16,7 +16,7 @@ pub(super) fn tooltip(
     let hb = hovered_brush?;
     let idx = brushes.iter().position(|b| b.id.0 == hb)?;
     let r = chips[idx];
-    let digit = if idx + 1 <= 9 {
+    let digit = if idx < 9 {
         Some((idx + 1).to_string())
     } else {
         None
@@ -62,7 +62,7 @@ pub(super) fn tooltip(
     row_el = row_el.child(text(name).font(t::display(13.0, 600.0)).color(ink));
     if let Some(d) = digit {
         row_el = row_el.child(
-            text(format!("{d}"))
+            text(d.to_string())
                 .font(t::display(12.0, 500.0))
                 .color(muted)
                 .ml(6.0),

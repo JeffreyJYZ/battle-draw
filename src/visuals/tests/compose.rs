@@ -147,10 +147,12 @@ fn parse_is_once_and_returns_static_slices() {
         silhouette(BrushId(999)).is_empty(),
         "an unknown brush must be empty"
     );
-    assert!(
-        VERTEX_BUDGET >= 64,
-        "the quad budget shrank below the old one"
-    );
+    const {
+        assert!(
+            VERTEX_BUDGET >= 64,
+            "the quad budget shrank below the old one"
+        )
+    };
     let rows = rows();
     for (i, b) in crate::data::BRUSHES.iter().enumerate() {
         assert_eq!(b.name, rows[i].name, "brush {i} is out of order");

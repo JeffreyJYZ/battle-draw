@@ -67,7 +67,7 @@ fn alight_kindle_lights_on_a_draw_the_old_arm_rejects() {
     let chance = r.next_f32();
     let jitter = r.range(KINDLE_MIN, 1.0);
     assert!(
-        chance >= OLD_CHANCE * ANT_FLAMMABILITY && chance < ALIGHT_CHANCE * ANT_FLAMMABILITY,
+        (OLD_CHANCE * ANT_FLAMMABILITY..ALIGHT_CHANCE * ANT_FLAMMABILITY).contains(&chance),
         "seed 8 left the two arms"
     );
     assert!(burn > 0.0, "alight flame did not kindle: {burn}");

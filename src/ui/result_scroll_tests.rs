@@ -13,7 +13,7 @@ use rune::ElementInfo;
 use super::layout_tests::{by_key, card_content_height, outcome, rect, report};
 
 /// Every tile, in key order, by its row key `report-highlight-<i>`.
-fn tiles<'a>(rows: &'a [ElementInfo]) -> Vec<&'a ElementInfo> {
+fn tiles(rows: &[ElementInfo]) -> Vec<&ElementInfo> {
     rows.iter()
         .filter(|e| {
             e.key

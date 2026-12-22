@@ -187,7 +187,7 @@ fn the_jaw_cuts_a_hole_at_the_bundles_upper_corner() {
             }
             // Even-odd parity: both contours cover the point, so the fill leaves it clear.
             let covered: usize = contours.iter().map(|c| inside(px, py, c) as usize).sum();
-            if covered >= 2 && covered % 2 == 0 {
+            if covered >= 2 && covered.is_multiple_of(2) {
                 cut = true;
             }
         }
