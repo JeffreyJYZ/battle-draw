@@ -262,7 +262,14 @@ pub fn step(w: &mut World, i: usize, target: Option<usize>, goal: Option<Vec2>, 
     }
     super::step_move::move_by_state(w, i, target, goal, dt);
     if w.units[i].state == state::ENGAGE {
-        attack::attack(w, i, target);
+        if w.units[i].kind == UnitKind::Cavalry {
+            // The bundle's wet Engage is the ordinary targeted melee `X`
+            // (`c3e6031.pretty.js:15729-15743`), not the Toss trample the
+            // generic dispatch would run for every mount.
+            super::cavalry::engage(w, i, target);
+        } else {
+            attack::attack(w, i, target);
+        }
     } else if w.units[i].kind == UnitKind::Cavalry && w.units[i].state == state::CHARGE {
         // The bundle tramples inside the Charge, not only in Engage
         // (`:15763-15769`); a slow or wet charger at contact strikes instead.

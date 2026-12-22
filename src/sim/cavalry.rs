@@ -35,6 +35,9 @@ pub const HOLD_JITTER: (f32, f32) = (0.8, 1.25);
 /// Extracted `u.radius[i] + u.radius[n] + 10` (`:15768`): the close-range
 /// strike reach inside the Charge.
 pub const CONTACT_PAD: f32 = 10.0;
+/// Extracted `u.radius[i] + u.radius[n] + 8` (`:15733`): the wet Engage's
+/// melee reach, two px tighter than the Charge's.
+pub const ENGAGE_PAD: f32 = 8.0;
 
 /// The state Cavalry's brain would set, given the generic machine's answer.
 ///
@@ -117,11 +120,34 @@ pub fn strike(w: &mut World, i: usize, target: Option<usize>) {
     if w.units[i].cooldown > 0.0 {
         return;
     }
+    melee(w, i, target, CONTACT_PAD);
+}
+
+/// The wet Engage (`:15729-15743`): the bundle walks at `walkSpeed` and, at
+/// `radius + radius + 8`, lands the ordinary targeted melee `X` (`:15888`),
+/// never the radial trample. A live hold still wins, because the brain's hold
+/// branch returns before it reaches Engage (`:15701-15720`).
+pub fn engage(w: &mut World, i: usize, target: Option<usize>) {
+    if w.units[i].stun > 0.0 {
+        return;
+    }
+    if w.units[i].sub_state != 0 {
+        if w.time < w.units[i].timer {
+            return;
+        }
+        w.units[i].sub_state = 0;
+    }
+    melee(w, i, target, ENGAGE_PAD);
+}
+
+/// One targeted blow at `radius + radius + pad`, shared by the Charge's slow or
+/// wet fallback and the wet Engage.
+fn melee(w: &mut World, i: usize, target: Option<usize>, pad: f32) {
     let Some(t) = target else { return };
     let dx = w.units[t].pos.x - w.units[i].pos.x;
     let dy = w.units[t].pos.y - w.units[i].pos.y;
     let d = dx.det_hypot(dy);
-    if d > w.units[i].radius + w.units[t].radius + CONTACT_PAD {
+    if d > w.units[i].radius + w.units[t].radius + pad {
         return;
     }
     let def = &UNIT_DEFS[w.units[i].def];

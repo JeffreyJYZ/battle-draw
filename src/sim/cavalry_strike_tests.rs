@@ -7,8 +7,88 @@ use crate::sim::battle::Battle;
 use crate::sim::defs;
 use crate::sim::state;
 use crate::sim::step;
-use crate::sim::world::mk_unit;
+use crate::sim::terrain::TerrainKind;
+use crate::sim::world::{World, mk_terrain, mk_unit};
 use crate::types::{Drawing, Vec2};
+
+/// A water pool centred on `at`, big enough to make a body there wet.
+fn wet_at(w: &mut World, at: Vec2) {
+    w.terrains.push(mk_terrain(TerrainKind::Water, at, 200.0));
+    w.rebuild_water();
+}
+
+fn two_foe_world(me: &str) -> World {
+    let mut w = world_with(
+        me,
+        "Rat",
+        Vec2 { x: 100.0, y: 100.0 },
+        Vec2 { x: 112.0, y: 100.0 },
+    );
+    w.units.push(mk_unit(
+        2,
+        1,
+        defs::index_of("Rat"),
+        Vec2 { x: 112.0, y: 112.0 },
+    ));
+    w.units[2].hp = 1e6;
+    w.units[2].max_hp = 1e6;
+    w
+}
+
+#[test]
+fn wet_engage_lands_one_melee_blow_and_never_tramples() {
+    let mut w = two_foe_world("Cavalry");
+    let at = w.units[0].pos;
+    wet_at(&mut w, at);
+    no_pause(&mut w);
+    w.units[0].state = state::ENGAGE;
+    w.units[0].vel = Vec2 { x: 290.0, y: 0.0 };
+    w.units[0].facing = 0.0;
+    let hp0 = w.units[1].hp;
+    let hp1 = w.units[2].hp;
+    let impacts = w.stats.impacts;
+    step::step(&mut w, 0, Some(1), None, 1.0 / 60.0);
+    assert!(w.units[1].hp < hp0, "wet Engage landed no blow");
+    assert_eq!(w.units[2].hp, hp1, "wet Engage hit a second victim");
+    assert_eq!(w.stats.impacts, impacts, "wet Engage trampled");
+}
+
+#[test]
+fn wet_engage_walks_at_walk_speed_not_run_speed() {
+    let mut w = world_with(
+        "Cavalry",
+        "Rat",
+        Vec2 { x: 100.0, y: 100.0 },
+        Vec2 { x: 400.0, y: 100.0 },
+    );
+    let at = w.units[0].pos;
+    wet_at(&mut w, at);
+    no_pause(&mut w);
+    for _ in 0..60 {
+        step::step(&mut w, 0, Some(1), None, 1.0 / 60.0);
+    }
+    let speed = w.units[0].vel.x.det_hypot(w.units[0].vel.y);
+    assert!((50.0..100.0).contains(&speed), "wet Engage speed {speed}");
+}
+
+#[test]
+fn dry_charge_and_the_boar_still_trample() {
+    let mut w = two_foe_world("Cavalry");
+    w.units[0].state = state::CHARGE;
+    w.units[0].vel = Vec2 { x: 290.0, y: 0.0 };
+    w.units[0].facing = 0.0;
+    let impacts = w.stats.impacts;
+    strike(&mut w, 0, Some(1));
+    assert_eq!(w.stats.impacts, impacts + 2, "dry Charge stopped trampling");
+
+    let mut b = two_foe_world("Boar");
+    b.units[0].state = state::ENGAGE;
+    b.units[0].vel = Vec2 { x: 200.0, y: 0.0 };
+    b.units[0].facing = 0.0;
+    let boar = b.stats.impacts;
+    crate::sim::attack::attack(&mut b, 0, Some(1));
+    assert!(b.stats.impacts > boar, "the Boar's Engage trample changed");
+}
 
 #[test]
 fn a_trample_hit_arms_the_hold_timer() {
