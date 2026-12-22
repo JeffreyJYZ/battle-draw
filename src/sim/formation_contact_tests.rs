@@ -137,3 +137,24 @@ fn formation_weight_zero_still_reads_the_def_block() {
     let f = UNIT_DEFS[index_of("Roman")].flock();
     assert!(f.formation > 0.0);
 }
+
+#[test]
+fn non_drilled_cohort_does_not_wheel() {
+    let mut w = World::new(800.0, 600.0, 1);
+    w.units
+        .push(mk_unit(0, 0, index_of("Soldier"), Vec2 { x: 0.0, y: 0.0 }));
+    w.units[0].cohort = 0;
+    w.cohorts.push(Cohort {
+        joined: 1,
+        size: 1,
+        front: 0.0,
+        files: 1,
+        laid_out: 1,
+        contact_x: 100.0,
+        contact_y: 100.0,
+        ..Cohort::default()
+    });
+    sync_cohort_formations(&mut w, 0.1);
+    assert_eq!(w.cohorts[0].front, 0.0);
+    assert!(!w.cohorts[0].wheeling);
+}

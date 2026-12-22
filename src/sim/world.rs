@@ -99,6 +99,28 @@ pub struct Cohort {
     /// Extracted `groups.inContact[g]` (`:2920`, `markEngaged` `:2865`): a member
     /// is engaged inside the charge ring.
     pub in_contact: bool,
+    /// Extracted `groups.contactX/contactY[g]` (`:2821`, stored by
+    /// `reportContact` `:2860-2862`): the target point of the last reported
+    /// contact, the object the front wheels toward while `contact_age < 5`.
+    pub contact_x: f32,
+    pub contact_y: f32,
+    /// Extracted `groups.objX/objY[g]` (`:5918-5920`): the point this tick's
+    /// wheel aims at, contact point or intel centroid.
+    pub obj_x: f32,
+    pub obj_y: f32,
+    /// Extracted `groups.wheeling/marching[g]` (`:5937-5953`): the wheel
+    /// hysteresis latch, and whether the cohort is aligned enough to march.
+    pub wheeling: bool,
+    pub marching: bool,
+    /// Extracted `groups.pressureX/pressureY/pressureTotal[g]` (`:2887-2900`):
+    /// the member `threatX/threatY/threat` sums, and their `calm*` smooths
+    /// (`:5926-5931`) that drive the wheel.
+    pub pressure_x: f32,
+    pub pressure_y: f32,
+    pub pressure_total: f32,
+    pub calm_pressure_x: f32,
+    pub calm_pressure_y: f32,
+    pub calm_pressure_total: f32,
 }
 impl Cohort {
     /// Extracted `casualtyRatio(g)` (`c3e6031:2867`): `1 - size/joined`.

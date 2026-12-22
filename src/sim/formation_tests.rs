@@ -146,3 +146,40 @@ fn charge_end_clears_charging_and_sync_relayout_runs() {
 
 #[path = "formation_contact_tests.rs"]
 mod contact;
+
+#[path = "formation_contact_bundle_tests.rs"]
+mod contact_bundle;
+
+#[path = "formation_wheel_tests.rs"]
+mod wheel;
+
+/// `layout_cohort` runs its trig through `Det`, so the front is a fixed bit
+/// pattern. The five points are a fixture where the platform's `atan2` and
+/// `libm`'s disagree in the last bit (`1085673148` vs `1085673147`), so a
+/// regression to `f32::atan2` is visible on macOS too.
+#[test]
+fn layout_front_is_the_deterministic_pca_angle() {
+    let mut w = World::new(800.0, 600.0, 1);
+    let pts = [
+        (-97.099495f32, -14.00914f32),
+        (-46.176956, 193.42725),
+        (-190.91446, -169.80765),
+        (-162.42389, -111.83732),
+        (101.627716, -36.011047),
+    ];
+    for (i, (x, y)) in pts.iter().enumerate() {
+        w.units.push(mk_unit(
+            i as u32,
+            0,
+            index_of("Roman"),
+            Vec2 { x: *x, y: *y },
+        ));
+        w.units[i].cohort = 0;
+    }
+    w.join_cohort(0, 0);
+    w.cohorts[0].joined = 5;
+    w.cohorts[0].size = 5;
+    layout_cohort(&mut w, 0, true);
+    assert_eq!(w.cohorts[0].files, 5);
+    assert_eq!(w.cohorts[0].front.to_bits(), 1_085_673_147);
+}

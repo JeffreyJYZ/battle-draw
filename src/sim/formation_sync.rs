@@ -1,32 +1,51 @@
-//! Cohort-level formation bookkeeping moved out of `world.rs`: charge-end
-//! re-layout, the periodic re-layout trigger, and centroid/off refresh.
+//! Cohort-level formation bookkeeping moved out of `world.rs`: contact
+//! reporting, charge-end re-layout, the periodic re-layout trigger, the front
+//! wheel, and centroid/off refresh.
 //!
-//! Mirrors `c3e6031.pretty.js:5912`, `:5915`, `:2871-2922` (`:2915-2916`).
+//! Mirrors `c3e6031.pretty.js:5912`, `:5915-5953`, `:2871-2922` (`:2915-2921`)
+//! and `reportContact` `:2850-2862`.
+
+#[path = "formation_wheel.rs"]
+mod formation_wheel;
 
 use super::layout_cohort;
+use crate::sim::defs::UNIT_DEFS;
+use crate::sim::fmath::Det;
 use crate::sim::world::World;
 
 pub fn sync_cohort_formations(w: &mut World, dt: f32) {
+    // `groups.update` (`:2911`) centres each group before the formation pass
+    // reads `cx/cy` for `reportContact` and the wheel.
+    update_cohort_centroids(w);
     let reach = crate::sim::charge::CHARGE_RANGE * crate::sim::charge::CHARGE_RANGE;
     for g in 0..w.cohorts.len() {
-        // Contact bookkeeping, the port's slice of `groups.update`
-        // (`c3e6031.pretty.js:2917-2921`): a member holding a target reports
-        // contact and resets `contactAge` (`reportContact`, `:2850-2862`),
-        // otherwise it ages by `dt`; `inContact` is the engaged ring
-        // (`markEngaged`, `:2865`), which this port reads as the charge ring the
-        // old charge-end check already used.
+        // The port's slice of `groups.update` (`:2889-2922`): sum the member
+        // threat vectors, report a contact for every member holding a live
+        // target, at any range (`reportContact`, `:2850-2862`, called at
+        // `:6085-6088`), age the contact, and read `inContact` from the
+        // engaged ring (`markEngaged`, `:2865`).
         let mut members = 0u32;
-        let mut has_target = false;
+        let mut drilled = false;
+        let mut px = 0.0f32;
+        let mut py = 0.0f32;
+        let mut pt = 0.0f32;
         let mut in_contact = false;
+        let mut contacts: Vec<(f32, f32)> = Vec::new();
         for u in w.units.iter().filter(|u| u.alive && u.cohort == g as i32) {
             members += 1;
+            if UNIT_DEFS[u.def].drilled {
+                drilled = true;
+            }
+            px += u.threat_x;
+            py += u.threat_y;
+            pt += u.threat;
             let Some(t) = u.target else { continue };
             let Some(v) = w.units.get(t).filter(|v| v.alive) else {
                 continue;
             };
-            has_target = true;
             let dx = v.pos.x - u.pos.x;
             let dy = v.pos.y - u.pos.y;
+            contacts.push((v.pos.x, v.pos.y));
             if dx * dx + dy * dy < reach {
                 in_contact = true;
             }
@@ -34,21 +53,28 @@ pub fn sync_cohort_formations(w: &mut World, dt: f32) {
         {
             let c = &mut w.cohorts[g];
             c.in_contact = in_contact;
-            if has_target {
-                c.contact_age = 0.0;
-            } else if members > 0 {
+            c.pressure_x = px;
+            c.pressure_y = py;
+            c.pressure_total = pt;
+            let mut reported = false;
+            for &(x, y) in &contacts {
+                reported |= formation_wheel::report_contact(c, x, y);
+            }
+            if !reported && members > 0 {
                 c.contact_age += dt;
             }
         }
         if w.cohorts[g].charging {
             // The bundle's charging branch (`:5901-5913`) returns before the
-            // periodic re-layout: only a release after 3 s without contact
-            // clears the flag, turns the front to the intel centroid when one
-            // was recorded, and re-lays the cohort.
+            // periodic re-layout and the wheel: only a release after 3 s
+            // without contact clears the flag, turns the front to the intel
+            // centroid when one was recorded, and re-lays the cohort.
+            w.cohorts[g].marching = false;
+            w.cohorts[g].wheeling = false;
             let c = &w.cohorts[g];
             let release = c.contact_age > 3.0 && !c.in_contact;
             let front = if c.has_intel {
-                (c.intel_y - c.cy).atan2(c.intel_x - c.cx)
+                (c.intel_y - c.cy).det_atan2(c.intel_x - c.cx)
             } else {
                 c.front
             };
@@ -64,8 +90,11 @@ pub fn sync_cohort_formations(w: &mut World, dt: f32) {
         if laid > 0 && size < laid && (w.tick % 12) == (g as u64 % 12) {
             layout_cohort(w, g, false);
         }
+        // `:5899`: only a drilled, non-empty cohort wheels.
+        if drilled && members > 0 {
+            formation_wheel::wheel(&mut w.cohorts[g], dt);
+        }
     }
-    update_cohort_centroids(w);
 }
 
 pub fn update_cohort_centroids(w: &mut World) {

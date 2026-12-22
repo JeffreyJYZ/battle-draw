@@ -1,6 +1,6 @@
 use super::defs::{Flock, UNIT_DEFS};
 use super::world::World;
-use crate::types::Vec2;
+use crate::{sim::fmath::Det, types::Vec2};
 
 #[path = "formation_sync.rs"]
 pub mod formation_sync;
@@ -44,12 +44,12 @@ pub fn layout_cohort(w: &mut World, g: usize, initial: bool) {
             tsum += n * n;
             esum += o * o;
             dsum += n * o;
-            fsum += w.units[i].facing.cos();
-            msum += w.units[i].facing.sin();
+            fsum += w.units[i].facing.det_cos();
+            msum += w.units[i].facing.det_sin();
         }
-        let v = 0.5 * (2.0 * dsum).atan2(tsum - esum);
-        let y = v.cos();
-        let ww = v.sin();
+        let v = 0.5 * (2.0 * dsum).det_atan2(tsum - esum);
+        let y = v.det_cos();
+        let ww = v.det_sin();
         let mut mina = f32::INFINITY;
         let mut maxa = f32::NEG_INFINITY;
         let mut minb = f32::INFINITY;
@@ -66,11 +66,12 @@ pub fn layout_cohort(w: &mut World, g: usize, initial: bool) {
         }
         let m_box = (maxa - mina) + c;
         let _box = (maxb - minb) + c;
-        let mean_heading = msum.atan2(fsum);
+        let mean_heading = msum.det_atan2(fsum);
         let spacing = brush_spacing(w, &members);
         if m_box >= 1.4 * _box {
             let a = v + std::f32::consts::PI / 2.0;
-            let diff = (a - mean_heading + std::f32::consts::PI).rem_euclid(std::f32::consts::TAU)
+            let diff = (a - mean_heading + std::f32::consts::PI)
+                .det_rem_euclid(std::f32::consts::TAU)
                 - std::f32::consts::PI;
             let front = if diff.abs() <= std::f32::consts::PI / 2.0 {
                 a
@@ -103,8 +104,8 @@ pub fn layout_cohort(w: &mut World, g: usize, initial: bool) {
     };
     let d = files.max(1).min(r as u32);
     let f_rows = (r as u32).div_ceil(d);
-    let mcos = front.cos();
-    let msin = front.sin();
+    let mcos = front.det_cos();
+    let msin = front.det_sin();
     let mut rot_x: Vec<(usize, f32)> = Vec::with_capacity(r);
     let mut rot_y_map: std::collections::HashMap<usize, f32> = std::collections::HashMap::new();
     for &i in &members {
@@ -167,8 +168,8 @@ pub fn formation_delta(w: &World, i: usize, me: Vec2, cohort: i32, state: u8, f:
     }
     let (e, nn) = if UNIT_DEFS[w.units[i].def].drilled {
         let co = &w.cohorts[cohort as usize];
-        let o = co.front.cos();
-        let s = co.front.sin();
+        let o = co.front.det_cos();
+        let s = co.front.det_sin();
         let r = w.units[i].slot_x;
         let cslot = w.units[i].slot_y;
         (
