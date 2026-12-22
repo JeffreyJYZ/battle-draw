@@ -101,6 +101,7 @@ pub mod raise_defs;
 pub mod records;
 pub mod result;
 pub mod rng;
+pub mod roman_march;
 pub mod slime;
 pub mod snapshot;
 pub mod spawn;
@@ -151,7 +152,6 @@ mod determinism_tests;
 #[path = "robustness_tests.rs"]
 mod robustness_tests;
 #[cfg(test)]
-#[path = "roman_shield_block_tests.rs"]
 mod roman_shield_block_tests;
 #[cfg(test)]
 #[path = "specials_blast_fix_tests.rs"]

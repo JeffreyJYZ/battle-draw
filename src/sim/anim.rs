@@ -92,11 +92,18 @@ impl Anim {
 
 /// Step one unit's animation channels by `dt`.
 pub fn step(u: &mut Unit, dt: f32) {
+    step_march(u, dt, None);
+}
+
+/// Step one unit's animation channels by `dt`, forcing the walk phase from the
+/// bundle's marching clock when `march_clock` is `Some`
+/// (`c3e6031.pretty.js:23934-23940`).
+pub fn step_march(u: &mut Unit, dt: f32, march_clock: Option<f32>) {
     gait::step(u, dt);
     mood_step(u, dt);
     windup_step(u, dt);
     u.anim.eat = (u.anim.eat - dt).max(0.0);
-    super::sway::step(u, dt);
+    super::sway::step_march(u, dt, march_clock);
 }
 
 /// The Giant wind-up target, the bundle's `t` (`c3:24145-24153`): only while

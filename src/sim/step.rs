@@ -63,7 +63,8 @@ pub fn step(w: &mut World, i: usize, target: Option<usize>, goal: Option<Vec2>, 
     w.units[i].state_time += dt;
     // The render-facing channels (mood, sway, walk phase, meal) step with the
     // body, before any early return, so a stunned or airborne unit still sways.
-    super::anim::step(&mut w.units[i], dt);
+    let march = super::roman_march::stride_clock(w, i);
+    super::anim::step_march(&mut w.units[i], dt, march);
     // The Dragon's own machine (`c3e6031.pretty.js:1555-2069`) owns the body
     // through a leap or a rear kick: its `V` zeroes the goal, the face and the
     // stun, and sets `z` itself, so neither the toss physics nor the stun pause
@@ -258,6 +259,13 @@ pub fn step(w: &mut World, i: usize, target: Option<usize>, goal: Option<Vec2>, 
     // and steers its own body, so it replaces the generic movement and attack.
     if matches!(w.units[i].kind, UnitKind::Necromancer) {
         super::necromancer::brain(w, i, target, goal, dt);
+        return;
+    }
+    // Extracted drilled formation branch (`c3e6031.pretty.js:5679-5710`): a
+    // Roman cohort member that is not in close contact, charging or fleeing
+    // follows its cohort front, standing or marching. It owns the body's
+    // movement, so the generic per-state move is skipped.
+    if super::roman_march::drilled(w, i, next, dt) {
         return;
     }
     super::step_move::move_by_state(w, i, target, goal, dt);
