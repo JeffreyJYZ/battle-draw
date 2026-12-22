@@ -137,6 +137,11 @@ pub fn engage(w: &mut World, i: usize, target: Option<usize>) {
         }
         w.units[i].sub_state = 0;
     }
+    // Extracted `u.cooldown[i] <= 0 && X(...)` (`:15742`): `X` sets the
+    // cooldown at `:15896`, so a wet Engage lands one blow per cooldown.
+    if w.units[i].cooldown > 0.0 {
+        return;
+    }
     melee(w, i, target, ENGAGE_PAD);
 }
 
@@ -171,3 +176,7 @@ mod tests;
 #[cfg(test)]
 #[path = "cavalry_strike_tests.rs"]
 mod strike_tests;
+
+#[cfg(test)]
+#[path = "cavalry_followup_tests.rs"]
+mod followup_tests;

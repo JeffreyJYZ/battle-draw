@@ -120,17 +120,28 @@ pub(super) fn move_by_state(
         },
         state::ADVANCE | state::ENGAGE => match target {
             Some(t) => {
-                let p = w.units[t].pos;
-                // Wet Engage walks at the brush's `walkSpeed`, not the generic
-                // run speed (`c3e6031.pretty.js:15739`).
-                let speed = if w.units[i].kind == UnitKind::Cavalry && st == state::ENGAGE {
-                    UNIT_DEFS[w.units[i].def]
-                        .walk_speed
-                        .unwrap_or_else(|| step_speed(&w.units[i]))
+                // A live trample hold wins over the wet Engage walk: the hold
+                // branch (`c3e6031.pretty.js:15701-15720`) returns before the
+                // water branch and sets the heading goal at full speed `N`.
+                let holding = w.units[i].kind == UnitKind::Cavalry
+                    && st == state::ENGAGE
+                    && w.units[i].sub_state != 0
+                    && w.time < w.units[i].timer;
+                let want = if holding {
+                    super::cavalry::charge_goal(w, i, t)
                 } else {
-                    step_speed(&w.units[i])
+                    let p = w.units[t].pos;
+                    // Wet Engage walks at the brush's `walkSpeed`, not the
+                    // generic run speed (`c3e6031.pretty.js:15739`).
+                    let speed = if w.units[i].kind == UnitKind::Cavalry && st == state::ENGAGE {
+                        UNIT_DEFS[w.units[i].def]
+                            .walk_speed
+                            .unwrap_or_else(|| step_speed(&w.units[i]))
+                    } else {
+                        step_speed(&w.units[i])
+                    };
+                    toward(w, i, p, 1.0, speed)
                 };
-                let want = toward(w, i, p, 1.0, speed);
                 seek(w, want, dt);
             }
             // Nothing local: close on the enemy centroid so two drawn teams
