@@ -80,6 +80,63 @@ fn a_sweep_is_one_undo_step_per_call() {
 }
 
 #[test]
+fn a_sweep_that_misses_the_ink_records_nothing_and_keeps_the_bytes() {
+    let mut s = state_with(line(100.0, 500.0, 100.0));
+    let before = s.drawing.strokes[0].clone();
+    let steps = s.editor.history.undo_len();
+    let circles = erase_drawing(&mut s, 300.0, 400.0);
+    assert!(!circles.is_empty(), "the drag still sweeps its circles");
+    assert_eq!(
+        s.editor.history.undo_len(),
+        steps,
+        "a miss records no history step"
+    );
+    assert_eq!(
+        s.drawing.strokes[0], before,
+        "a miss must not resample or clone the ink away"
+    );
+}
+
+#[test]
+fn only_the_strokes_a_circle_reaches_are_rewritten() {
+    let mut s = EditorState::new();
+    s.brush_size = 12.0;
+    s.editor
+        .history
+        .push(&mut s.editor.drawing, line(100.0, 300.0, 100.0));
+    s.editor
+        .history
+        .push(&mut s.editor.drawing, line(100.0, 300.0, 600.0));
+    let far = s.drawing.strokes[1].clone();
+    erase_drawing(&mut s, 200.0, 100.0);
+    assert_eq!(
+        s.drawing.strokes.len(),
+        3,
+        "one cut, two pieces, one intact"
+    );
+    assert_eq!(
+        s.drawing.strokes[2], far,
+        "the stroke out of reach keeps its exact points"
+    );
+}
+
+#[test]
+fn undo_after_a_cut_restores_the_exact_prior_strokes() {
+    let mut s = state_with(line(100.0, 500.0, 100.0));
+    let before = s.drawing.strokes[0].clone();
+    erase_drawing(&mut s, 300.0, 100.0);
+    assert_eq!(s.drawing.strokes.len(), 2);
+    assert!(s.undo());
+    assert_eq!(s.drawing.strokes.len(), 1);
+    assert_eq!(
+        s.drawing.strokes[0], before,
+        "undo restores the exact pre-cut stroke"
+    );
+    assert!(s.redo());
+    assert_eq!(s.drawing.strokes.len(), 2, "redo reapplies the cut");
+}
+
+#[test]
 fn only_the_units_inside_the_circle_are_freed() {
     use crate::sim::battle::Battle;
     use crate::types::Drawing;

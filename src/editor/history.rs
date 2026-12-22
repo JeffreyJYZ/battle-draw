@@ -90,14 +90,7 @@ impl History {
     /// A no-op (records nothing) when the two lists are identical.
     pub fn replace(&mut self, d: &mut Drawing, after: Vec<Stroke>) {
         let before = std::mem::replace(&mut d.strokes, after);
-        if before.len() == d.strokes.len()
-            && before.iter().zip(&d.strokes).all(|(a, b)| {
-                a.brush == b.brush
-                    && a.width == b.width
-                    && a.points.len() == b.points.len()
-                    && a.points.iter().zip(&b.points).all(|(p, q)| p == q)
-            })
-        {
+        if before == d.strokes {
             return;
         }
         self.record(Change::Replace {

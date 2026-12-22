@@ -9,7 +9,7 @@ pub struct Vec2 {
 
 /// A single freehand stroke. `points` are in canvas (device) pixels; `width` is the brush
 /// radius in the same units (the bundle passes `this.radius` to paint).
-#[derive(Clone, Debug, Default)]
+#[derive(Clone, Debug, Default, PartialEq)]
 pub struct Stroke {
     pub points: Vec<Vec2>,
     pub width: f32,

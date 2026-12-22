@@ -62,8 +62,18 @@ pub fn erase_drawing(s: &mut EditorState, x: f32, y: f32) -> Vec<Vec2> {
     let from = s.last_erase.unwrap_or(to);
     s.last_erase = Some(to);
     let circles = circles(from, to, reach);
+    // A stroke no circle can reach keeps its exact bytes: skipping the cut here means a drag
+    // over empty space neither resamples the ink nor records an undo step.
+    let reaches = |st: &Stroke| circles.iter().any(|c| erase::hits(st, c.x, c.y, reach));
+    if !s.drawing.strokes.iter().any(reaches) {
+        return circles;
+    }
     let mut next: Vec<Stroke> = Vec::with_capacity(s.drawing.strokes.len());
     for stroke in &s.drawing.strokes {
+        if !reaches(stroke) {
+            next.push(stroke.clone());
+            continue;
+        }
         let mut pieces = vec![stroke.clone()];
         for c in &circles {
             pieces = pieces
