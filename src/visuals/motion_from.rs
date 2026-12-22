@@ -39,6 +39,7 @@ impl Motion {
             squash,
             tree: s.giant_tree,
             lift: s.giant_lift,
+            raise: s.raise,
             giant_windup: s.giant_windup,
             giant_attack: s.giant_attack,
             duck,

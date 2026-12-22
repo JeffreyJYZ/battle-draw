@@ -95,6 +95,7 @@ impl Snapshot {
                 // publish zero even when their own `stance.attack` is armed.
                 giant_windup: if giant { u.anim.windup } else { 0.0 },
                 giant_attack: if giant { u.stance.attack } else { 0.0 },
+                raise: super::motion_rows::mage_raise(u.def, u.sub_state, u.timer, w.time),
                 dragon_wings: dragon.wings,
                 dragon_flap: dragon.flap,
                 dragon_jaws: dragon.jaws,

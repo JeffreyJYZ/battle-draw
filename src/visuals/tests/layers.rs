@@ -62,6 +62,8 @@ mod layers_paint;
 mod layers_shade;
 #[path = "layers_walk.rs"]
 mod layers_walk;
+#[path = "mage_staff.rs"]
+mod mage_staff;
 #[path = "mood_face.rs"]
 mod mood_face;
 #[path = "mood_gaps.rs"]

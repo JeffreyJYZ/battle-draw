@@ -6,6 +6,8 @@
 //! [`Snapshot`](super::Snapshot) as rows parallel to `units` and `hills`
 //! (`Snapshot` is always built with `..Snapshot::default()`), index for index.
 
+use super::super::defs::UNIT_DEFS;
+
 /// The render-facing channels of one unit, parallel to `Snapshot::units`.
 ///
 /// Each is the bundle's own per-unit draw value, already integrated by the sim:
@@ -84,6 +86,9 @@ pub struct SnapMotion {
     /// raised over the last 0.6 s of cooldown while engaging with no active attack.
     /// 0 for every other brush and while attacking.
     pub giant_windup: f32,
+    /// The Mage's signature channel, `v_pose.w` (`c3e6031.pretty.js:24092-24093`): its
+    /// cast raise, 0..1, read by the staff branch (`:22213`). Zero for every other brush.
+    pub raise: f32,
     /// The Giant's attack pose, `v_pose.y` (`stance.attack`): 1 at the strike falling
     /// to 0 over 0.6 s. The club's smash arc reads it; 0 for every other brush.
     pub giant_attack: f32,
@@ -126,6 +131,20 @@ pub const DAZE_SPAN: f32 = 0.35;
 /// seconds of stun, one from `0.5`, and clamped either way.
 pub fn daze(stun: f32) -> f32 {
     ((stun - DAZE_FLOOR) / DAZE_SPAN).clamp(0.0, 1.0)
+}
+
+/// The span the Mage's cast raise ramps over, `0.5` s (`c3e6031.pretty.js:24093`).
+pub const MAGE_RAISE_SPAN: f32 = 0.5;
+
+/// The Mage's signature channel, `v_pose.w`: the bundle's `St` Mage branch
+/// (`c3e6031.pretty.js:24092-24093`), `clamp01(1 - (timer - now) / 0.5)` while its
+/// cast sub-state runs, else 0. The staff branch reads it as `raise` (`:22213`).
+/// Every other brush gets 0, so a neutral Mage and all other units are unchanged.
+pub fn mage_raise(def: usize, sub_state: u8, timer: f32, now: f32) -> f32 {
+    if sub_state == 0 || UNIT_DEFS.get(def).map(|d| d.name.as_str()) != Some("Mage") {
+        return 0.0;
+    }
+    (1.0 - (timer - now) / MAGE_RAISE_SPAN).clamp(0.0, 1.0)
 }
 
 /// How grown one hill is, parallel to `Snapshot::hills`.
