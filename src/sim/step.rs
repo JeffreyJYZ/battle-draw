@@ -225,6 +225,16 @@ pub fn step(w: &mut World, i: usize, target: Option<usize>, goal: Option<Vec2>, 
             None => state::entry_timer(next, w.time),
         };
     }
+    // Extracted holds-ground group-contact reaction (`c3e6031.pretty.js:12918-12936`):
+    // with no local target, a remembered cohort contact and an expired reaction,
+    // the unit turns to Alert facing that point and stands instead of idling.
+    if target.is_none()
+        && w.units[i].state != state::FLEE
+        && super::step_move::holds_ground(&w.units[i])
+        && super::step_move::hold_alert(w, i, dt)
+    {
+        return;
+    }
     // Re-recorded 2026-12-16 with the blind arm: with no target the brain
     // charges or advances along `wander` and returns (`c3:21611-21623`).
     if w.units[i].blind && target.is_none() {

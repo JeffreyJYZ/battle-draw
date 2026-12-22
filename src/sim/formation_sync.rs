@@ -55,6 +55,9 @@ pub fn sync_cohort_formations(w: &mut World, dt: f32) {
             }
         }
         {
+            // `reportContact(g, x, y, t.time)` (`:6088`): the streak clock
+            // reads the sim clock, not a per-cohort accumulator.
+            let now = w.time;
             let c = &mut w.cohorts[g];
             c.in_contact = in_contact;
             c.pressure_x = px;
@@ -62,7 +65,7 @@ pub fn sync_cohort_formations(w: &mut World, dt: f32) {
             c.pressure_total = pt;
             let mut reported = false;
             for &(x, y) in &contacts {
-                reported |= formation_wheel::report_contact(c, x, y);
+                reported |= formation_wheel::report_contact(c, x, y, now);
             }
             if !reported && members > 0 {
                 c.contact_age += dt;

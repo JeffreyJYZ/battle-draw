@@ -409,6 +409,42 @@ pub(super) fn holds_ground(u: &Unit) -> bool {
     UNIT_DEFS[u.def].name == "Sniper"
 }
 
+/// Extracted `contactMemory` of the Sniper's weapon block (`c3e6031.pretty.js:20459`):
+/// how long a remembered contact stays actionable. It is a weapon-field value,
+/// not a unit default: the Soldier's block carries 4 too (`:12348`) while the
+/// helper's call sites pass 4, 5 or 6 per brain.
+const HOLD_CONTACT_MEMORY: f32 = 4.0;
+
+/// Extracted holds-ground group-contact reaction (`c3e6031.pretty.js:12918-12936`):
+/// with no local target, a holds-ground unit whose cohort still remembers a
+/// contact (`contactAge < contactMemory`) and has waited out its own reaction
+/// (`time - contactSince >= reactTime`) turns to `Alert`, faces the stored
+/// contact point and stands. Returns true when it took the body.
+pub(super) fn hold_alert(w: &mut World, i: usize, dt: f32) -> bool {
+    let g = w.units[i].cohort;
+    if g < 0 {
+        return false;
+    }
+    let Some(c) = w.cohorts.get(g as usize) else {
+        return false;
+    };
+    if c.contact_age >= HOLD_CONTACT_MEMORY || w.time - c.contact_since < w.units[i].react_time {
+        return false;
+    }
+    let (cx, cy) = (c.contact_x, c.contact_y);
+    if w.units[i].state != state::ALERT {
+        w.units[i].state = state::ALERT;
+        w.units[i].state_time = 0.0;
+        w.units[i].timer = state::entry_timer(state::ALERT, w.time);
+    }
+    let dx = cx - w.units[i].pos.x;
+    let dy = cy - w.units[i].pos.y;
+    w.units[i].facing = dy.det_atan2(dx);
+    brake(w, i, dt);
+    integrate(w, i, dt);
+    true
+}
+
 /// How long a holds-ground unit will stand in `Alert` without getting a shot
 /// off before it walks in.
 ///
@@ -507,3 +543,7 @@ mod flee_threat_tests;
 #[cfg(test)]
 #[path = "blind_wander_tests.rs"]
 mod blind_wander_tests;
+
+#[cfg(test)]
+#[path = "hold_alert_tests.rs"]
+mod hold_alert_tests;
