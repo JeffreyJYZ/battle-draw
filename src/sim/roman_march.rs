@@ -92,9 +92,10 @@ pub fn drilled(w: &mut World, i: usize, next: u8, dt: f32) -> bool {
 /// The bundle's `marching[g]` gate on the stride phase (`:23934-23940`): the
 /// clock the forced phase reads, or `None` for the normal distance-driven walk.
 ///
-/// The bundle also requires the brush's gait `inStep` flag (`:5592`), which only
-/// the Roman declares; this port has no gait table, so the Roman's own
-/// `drilled` trait stands in for it.
+/// The bundle also requires the brush's gait `inStep` flag (`:5592`). Only the
+/// Roman declares it, and only the Roman declares `drilled` (`:5547`), so the
+/// port's `drilled` trait is an exact stand-in for `inStep` on every reachable
+/// brush, not an approximation; the port carries no gait table.
 pub fn stride_clock(w: &World, i: usize) -> Option<f32> {
     if !UNIT_DEFS[w.units[i].def].drilled {
         return None;
