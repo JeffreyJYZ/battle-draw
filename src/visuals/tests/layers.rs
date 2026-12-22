@@ -7,6 +7,8 @@
 
 #[path = "arm_layer.rs"]
 mod arm_layer;
+#[path = "attack_pose.rs"]
+mod attack_pose;
 
 #[path = "cavalry_coat.rs"]
 mod cavalry_coat;

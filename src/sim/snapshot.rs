@@ -161,7 +161,7 @@ pub struct Snapshot {
 
 #[path = "snapshot_motion.rs"]
 mod motion_rows;
-pub use motion_rows::{SnapHillGrowth, SnapMotion};
+pub use motion_rows::{SnapHillGrowth, SnapMotion, aim_angle};
 
 #[path = "snapshot_rebuild.rs"]
 mod rebuild;

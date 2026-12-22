@@ -26,6 +26,9 @@ pub(super) fn part_of(brush: BrushId, layer: &LayerDesc, m: &Motion) -> Part {
             ..Part::STILL
         };
     }
+    if let Some(part) = motion::layer_part(brush, layer.tag, m) {
+        return part;
+    }
     m.part(layer.part, layer.pivot)
 }
 

@@ -135,3 +135,36 @@ fn the_motion_row_carries_undead_and_the_raw_meal() {
         "past the 0.2 ramp the smoothstep is flat"
     );
 }
+
+/// The generic attack pose and the aim channel are published for every brush, not only the
+/// Giant, and the aim is the bundle's clamped, mirrored look angle (`:26016-26028`).
+#[test]
+fn the_motion_row_publishes_attack_and_aim() {
+    use std::f32::consts::PI;
+    let mut w = World::new(200.0, 200.0, 1);
+    let mk = |id: u32, facing: f32| {
+        let mut u = super::super::world::mk_unit(
+            id,
+            0,
+            super::super::defs::index_of("Soldier"),
+            crate::types::Vec2 {
+                x: 10.0 + id as f32,
+                y: 10.0,
+            },
+        );
+        u.facing = facing;
+        u.stance.attack = 0.75;
+        u
+    };
+    w.units.push(mk(0, 0.5));
+    w.units.push(mk(1, PI));
+    w.units.push(mk(2, PI * 0.5));
+    let mut s = Snapshot::default();
+    s.rebuild(&w);
+    assert_eq!(s.motion[0].attack, 0.75, "the attack pose was lost");
+    assert_eq!(s.motion[0].aim, 0.5, "the aim is not the look angle");
+    assert_eq!(s.motion[1].aim, 0.0, "facing left is not mirrored to 0");
+    assert_eq!(s.motion[2].aim, 1.1, "the look angle is not clamped");
+    assert_eq!(super::aim_angle(0.0), 0.0);
+    assert_eq!(super::aim_angle(-PI * 0.5), -1.1);
+}
