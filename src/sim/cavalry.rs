@@ -7,7 +7,6 @@
 //! six-state machine is kept for every other unit; this module maps Cavalry's
 //! answer onto it and owns the Charge goal, hold timer and strike.
 
-use super::defs::UNIT_DEFS;
 use super::state;
 use super::world::{Unit, World};
 use crate::sim::fmath::Det;
@@ -38,6 +37,13 @@ pub const CONTACT_PAD: f32 = 10.0;
 /// Extracted `u.radius[i] + u.radius[n] + 8` (`:15733`): the wet Engage's
 /// melee reach, two px tighter than the Charge's.
 pub const ENGAGE_PAD: f32 = 8.0;
+/// Extracted hold and `X` values: the recoil's away speed `H.runSpeed`
+/// (`:15622`, `:15710-15711`), its cooldown jitter (`:15896`), its chance
+/// (`:15897`) and its hold jitter (`:15899`).
+pub const RUN_SPEED: f32 = 150.0;
+pub const MELEE_COOLDOWN: (f32, f32) = (0.8, 1.25);
+pub const RECOIL_CHANCE: f32 = 0.5;
+pub const RECOIL_HOLD: (f32, f32) = (0.8, 1.25);
 
 /// The state Cavalry's brain would set, given the generic machine's answer.
 ///
@@ -78,11 +84,14 @@ fn heading_of(u: &Unit) -> f32 {
 pub fn charge_goal(w: &World, i: usize, t: usize) -> Vec2 {
     let u = &w.units[i];
     if u.sub_state != 0 && w.time < u.timer {
-        let h = heading_of(u);
-        return Vec2 {
-            x: h.det_cos() * FULL_SPEED,
-            y: h.det_sin() * FULL_SPEED,
-        };
+        if u.sub_state == 1 {
+            let h = heading_of(u);
+            return Vec2 {
+                x: h.det_cos() * FULL_SPEED,
+                y: h.det_sin() * FULL_SPEED,
+            };
+        }
+        return super::step_move::toward(w, i, w.units[t].pos, -1.0, RUN_SPEED);
     }
     let tp = w.units[t].pos;
     let dx = tp.x - u.pos.x;
@@ -120,7 +129,7 @@ pub fn strike(w: &mut World, i: usize, target: Option<usize>) {
     if w.units[i].cooldown > 0.0 {
         return;
     }
-    melee(w, i, target, CONTACT_PAD);
+    super::cavalry_x::melee(w, i, target, CONTACT_PAD);
 }
 
 /// The wet Engage (`:15729-15743`): the bundle walks at `walkSpeed` and, at
@@ -142,31 +151,7 @@ pub fn engage(w: &mut World, i: usize, target: Option<usize>) {
     if w.units[i].cooldown > 0.0 {
         return;
     }
-    melee(w, i, target, ENGAGE_PAD);
-}
-
-/// One targeted blow at `radius + radius + pad`, shared by the Charge's slow or
-/// wet fallback and the wet Engage.
-fn melee(w: &mut World, i: usize, target: Option<usize>, pad: f32) {
-    let Some(t) = target else { return };
-    let dx = w.units[t].pos.x - w.units[i].pos.x;
-    let dy = w.units[t].pos.y - w.units[i].pos.y;
-    let d = dx.det_hypot(dy);
-    if d > w.units[i].radius + w.units[t].radius + pad {
-        return;
-    }
-    let def = &UNIT_DEFS[w.units[i].def];
-    let base = def.damage_per_hit.unwrap_or(0.0);
-    let cd = def.attack_cooldown_s.unwrap_or(1.0);
-    if base <= 0.0 || !w.units[t].alive {
-        return;
-    }
-    w.units[i].stance.attack = 1.0;
-    super::damage::apply(w, t, base, i as i32);
-    w.units[i].cooldown = cd;
-    let who = super::voices::who(&w.units[i]);
-    w.sounds
-        .emit_source(crate::audio::Sfx::MeleeHit, 1.0, w.units[i].pos.x, w.w, who);
+    super::cavalry_x::melee(w, i, target, ENGAGE_PAD);
 }
 
 #[cfg(test)]
@@ -180,3 +165,11 @@ mod strike_tests;
 #[cfg(test)]
 #[path = "cavalry_followup_tests.rs"]
 mod followup_tests;
+
+#[cfg(test)]
+#[path = "cavalry_engage_exact_tests.rs"]
+mod engage_exact_tests;
+
+#[cfg(test)]
+#[path = "cavalry_melee_x_tests.rs"]
+mod melee_x_tests;
