@@ -50,7 +50,6 @@ pub const UNDEAD_EYE: (f32, f32, f32) = (0.95, 0.94, 0.77);
 pub const NAKED_SKIN: (f32, f32, f32) = (0.93, 0.68, 0.64);
 /// The Boar's catalogue index (`src/data.rs` order), the one brush whose pupil reddens.
 pub const BRUSH_BOAR: u32 = 8;
-
 /// The Cheetah's catalogue index: with the Boar, the two brushes the shader passes `naked` to.
 pub const BRUSH_CHEETAH: u32 = 15;
 /// The Boar's pupil centre as drawn, in body radii (`assets/data/unit-geometry.json`).
@@ -121,6 +120,8 @@ pub struct Motion {
     pub tree: u8,
     /// The Giant's pose progress, `more.z` (`:21856-21868`): hoist, throw, hurl, stomp.
     pub lift: f32,
+    /// The Mage's signature move, `v_pose.w` (`SnapMotion::raise`): 0..1 as it casts.
+    pub raise: f32,
     /// The Giant's club wind-up, `v_pose.w` (`SnapMotion::giant_windup`): rest to overhead.
     pub giant_windup: f32,
     /// The Giant's attack pose, `v_pose.y` (`SnapMotion::giant_attack`): overhead to smash.
@@ -162,6 +163,7 @@ impl Motion {
         squash: 1.0,
         tree: 0,
         lift: 0.0,
+        raise: 0.0,
         giant_windup: 0.0,
         giant_attack: 0.0,
         duck: 0.0,

@@ -186,3 +186,7 @@ mod tests;
 #[cfg(test)]
 #[path = "snapshot_daze_tests.rs"]
 mod daze_tests;
+
+#[cfg(test)]
+#[path = "snapshot_raise_tests.rs"]
+mod raise_tests;

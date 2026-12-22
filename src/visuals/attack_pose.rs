@@ -15,6 +15,14 @@ const CURVE_K: f32 = 4.71239;
 /// The Zombie's catalogue index (`src/data.rs` order): its arms are the only `arm.*` layers
 /// the shader swings, so the arm transform is scoped to it.
 const BRUSH_ZOMBIE: u32 = 16;
+/// The Mage's catalogue index (`src/data.rs` order).
+const BRUSH_MAGE: u32 = 18;
+/// The point the Mage's staff turns about, `HAND + vec2(0.25, 0.0)` (`:22213`).
+pub const MAGE_STAFF_PIVOT: [f32; 2] = [HAND[0] + 0.25, HAND[1]];
+/// How far a cast raises the staff, the branch's `0.4 * raise` (`:22213`).
+pub const MAGE_STAFF_RAISE: f32 = 0.4;
+/// How far the spell's release kicks the staff back, `-0.3 * pose.y` (`:22213`).
+pub const MAGE_STAFF_ATTACK: f32 = 0.3;
 
 fn smoothstep(e0: f32, e1: f32, x: f32) -> f32 {
     let t = ((x - e0) / (e1 - e0)).clamp(0.0, 1.0);
@@ -78,6 +86,17 @@ pub fn layer_part(brush: BrushId, tag: &str, m: &Motion) -> Option<Part> {
                 scale: None,
             })
         }
+        // The Mage's staff (shape 21): `rot(g - HAND - vec2(0.25, 0.0),
+        // -1.45 + 0.4 * raise - pose.y * 0.3)`, with no `held.x` lean. The extracted geometry
+        // is that branch at rest (already turned -1.45 about the same pivot), so only the
+        // difference from rest is applied, as one turn about `HAND + (0.25, 0)`.
+        "staff" | "staff.orb" if brush.0 == BRUSH_MAGE => Some(Part {
+            turn: Some((
+                MAGE_STAFF_PIVOT,
+                MAGE_STAFF_RAISE * m.raise - MAGE_STAFF_ATTACK * a,
+            )),
+            ..Part::STILL
+        }),
         // The bow (shape 11): `rot(g - HAND, held.x - 0.12 * draw + shake)`; the draw is a
         // signature channel this port does not publish.
         "bow" => Some(Part {
