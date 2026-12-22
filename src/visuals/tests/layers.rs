@@ -58,6 +58,8 @@ mod layers_shade;
 mod layers_walk;
 #[path = "mood_face.rs"]
 mod mood_face;
+#[path = "mood_gaps.rs"]
+mod mood_gaps;
 #[path = "mood_marks.rs"]
 mod mood_marks;
 #[path = "motion.rs"]

@@ -26,7 +26,7 @@ pub(super) fn part_of(brush: BrushId, layer: &LayerDesc, m: &Motion) -> Part {
             ..Part::STILL
         };
     }
-    if let Some(part) = super::mood_marks::face_part(layer, m) {
+    if let Some(part) = super::mood_marks::face_part(brush, layer, m) {
         return part;
     }
     if let Some(part) = motion::layer_part(brush, layer.tag, m) {

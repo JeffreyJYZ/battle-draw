@@ -11,13 +11,14 @@
 //! `pr = rr*(0.5 - 0.28*scared)`, with `scared = max(mood, 0)` and `angry = max(-mood, 0)`. The
 //! extracted geometry is the rest branch (all zero), where the pupil is a circle of radius `rr/2`,
 //! so every ratio below is read from the layer's own drawn radius and no `rr` is published.
-//! `squint` is a per-call constant this port does not carry, so it is taken as 0 (the default;
-//! a Cavalry rider's 0.15 and a masked Ninja's 0.3 are the two exceptions).
+//! `squint` is a per-brush constant, read by [`squint`]: the Sniper 0.4, the Roman 0.25, a masked
+//! Ninja 0.3 and the Cavalry rider 0.15, else 0.
 
 use super::LayerDesc;
 use super::PartKind;
 use super::frame::Part;
 use super::motion::Motion;
+use crate::types::BrushId;
 
 #[path = "mood_marks_draw.rs"]
 mod marks;
@@ -68,23 +69,60 @@ pub(crate) fn disc(layer: &LayerDesc) -> Option<([f32; 2], f32)> {
     ))
 }
 
+/// The `squint` a brush's `beanFace` call passes (`:22213`), or 0.
+///
+/// The generic bean face reads `shape == 6 ? 0.4 : shape == 7 ? 0.25 : 0.0`, which is the Sniper
+/// and the Roman; a masked Ninja is then set to `0.3` (living only, `shape == 46 && !undead`),
+/// and the Cavalry rider is drawn with `0.15`. The horse's own face is not a bean face.
+pub fn squint(brush: BrushId, undead: bool) -> f32 {
+    match brush.0 {
+        2 => 0.4,            // Sniper, shape 6
+        3 => 0.25,           // Roman, shape 7
+        6 => 0.15,           // Cavalry rider
+        7 if !undead => 0.3, // a masked Ninja, shape 46
+        _ => 0.0,
+    }
+}
+
+/// The `at` head offset a beast's `moodMarks(acc, g, at, ...)` call passes (`:22213`).
+///
+/// The Ape's is `mix(0.25, 1.15, lying)`, and `lying` is `v_spring.y`, a channel this port does
+/// not publish: the standing value is returned. Every other caller's `at` is a constant.
+pub fn head_offset(brush: BrushId) -> [f32; 2] {
+    match brush.0 {
+        8 => [0.0, 0.62],   // Boar
+        9 => [0.3, 0.62],   // Rat
+        10 => [0.2, 0.62],  // Ant
+        11 => [1.0, 0.25],  // Ape, standing
+        12 => [0.85, 0.25], // Alligator
+        15 => [0.9, 0.5],   // Cheetah
+        17 => [0.0, 1.05],  // Slime
+        19 => [0.44, -0.8], // Giant
+        20 => [1.6, -0.2],  // Dragon
+        _ => [0.0, 0.0],
+    }
+}
+
 /// The `beanFace` transform a face layer takes, or `None` when it is the rest draw.
 ///
 /// The eye white grows to `(rr, h)` and the pupil to `(pr, min(pr, h*0.8))`, shifted to
 /// `c + (rr*0.35, sin(aim)*h*0.35)` (`:22213`). With the rest geometry's radius `r0 = rr/2`, the
 /// pupil's x offset from `c` is `0.7*r0` at rest, so the shift and the two scales need only `r0`.
-pub fn face_part(layer: &LayerDesc, m: &Motion) -> Option<Part> {
+/// `h = rr*(1 - min(0.7, squint*(1 - scared) + 0.4*angry))`, so a squinting brush's eye is shorter
+/// even at rest.
+pub fn face_part(brush: BrushId, layer: &LayerDesc, m: &Motion) -> Option<Part> {
     if !matches!(layer.part, PartKind::Still) {
         return None;
     }
     let scared = m.mood.max(0.0);
     let angry = (-m.mood).max(0.0);
-    if scared == 0.0 && angry == 0.0 && m.aim == 0.0 {
+    let squint = squint(brush, m.undead);
+    if scared == 0.0 && angry == 0.0 && m.aim == 0.0 && squint == 0.0 {
         return None;
     }
     let (c, r0) = disc(layer)?;
     let rr = 1.0 + 0.25 * scared;
-    let h = 1.0 - (0.4 * angry).min(0.7);
+    let h = 1.0 - (squint * (1.0 - scared) + 0.4 * angry).min(0.7);
     match layer.tag {
         "eye" | "rider.eye" => Some(Part {
             scale: Some((c, [rr, rr * h])),
