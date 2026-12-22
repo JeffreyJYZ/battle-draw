@@ -7,7 +7,7 @@ use super::motion;
 use super::state;
 use super::terrain_cells::TILE;
 use super::terrain_mask::WET_LEVEL;
-use super::world::{Unit, World};
+use super::world::{Unit, UnitKind, World};
 use crate::sim::fmath::Det;
 use crate::types::Vec2;
 
@@ -142,9 +142,15 @@ pub(super) fn move_by_state(
         },
         state::CHARGE => {
             if let Some(t) = target {
-                let p = w.units[t].pos;
-                let speed = step_speed(&w.units[i]) * 1.5;
-                let want = toward(w, i, p, 1.0, speed);
+                // Cavalry's Charge sets its own goal (`c3e6031.pretty.js:15756-15766`):
+                // a lead pursuit, or the heading while the trample hold runs.
+                let want = if w.units[i].kind == UnitKind::Cavalry {
+                    super::cavalry::charge_goal(w, i, t)
+                } else {
+                    let p = w.units[t].pos;
+                    let speed = step_speed(&w.units[i]) * 1.5;
+                    toward(w, i, p, 1.0, speed)
+                };
                 seek(w, want, dt);
             }
         }
