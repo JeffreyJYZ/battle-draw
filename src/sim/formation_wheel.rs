@@ -92,7 +92,10 @@ pub(super) fn wheel(c: &mut Cohort, dt: f32) {
     let mag = (h * h + d * d).sqrt();
     let total = c.calm_pressure_total;
     let pressured = mag > 0.6;
-    if pressured && !(mag >= 0.35 * total) {
+    // The bundle writes `!(f >= 0.35 * m)` (`:5937`), which is true when
+    // either side is NaN; `f < 0.35 * m` is false there, so compare explicitly.
+    let weak = mag.partial_cmp(&(0.35 * total));
+    if pressured && matches!(weak, None | Some(std::cmp::Ordering::Less)) {
         c.wheeling = false;
     } else if pressured || has_obj {
         let toward = if pressured { d.det_atan2(h) } else { obj_angle };
