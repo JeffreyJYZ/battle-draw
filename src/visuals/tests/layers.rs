@@ -62,6 +62,10 @@ mod layers_paint;
 mod layers_shade;
 #[path = "layers_walk.rs"]
 mod layers_walk;
+#[path = "mage_orb.rs"]
+mod mage_orb;
+#[path = "mage_orb_tint.rs"]
+mod mage_orb_tint;
 #[path = "mage_staff.rs"]
 mod mage_staff;
 #[path = "mood_face.rs"]

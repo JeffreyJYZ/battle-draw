@@ -106,6 +106,11 @@ fn capsule(a: [f32; 2], b: [f32; 2], r: f32, n: usize) -> Vec<[f32; 2]> {
 /// The mood overlay, drawn after the body: the shader's `moodMarks` for a bean (`:22213`), at the
 /// brush's own `at` head offset.
 pub fn draw(shape: &mut rune::Shape, f: &Frame, m: &Motion, brush: BrushId) {
+    // The weapon branch paints before `moodMarks`, and `staff.orb` is the Mage's last layer,
+    // so its glow and flare go first. `more.w` (the orb's spell tint) has no producer here: 0.
+    if brush.0 == super::super::mage_orb::BRUSH_MAGE {
+        super::super::mage_orb::draw(shape, f, m, 0);
+    }
     let at = super::head_offset(brush);
     if m.daze > super::super::daze_face::DAZE_AT {
         super::super::daze_star::stars(shape, f, m, at);

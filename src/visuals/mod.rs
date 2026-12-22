@@ -60,6 +60,8 @@ pub use sickly::*;
 
 mod mood_marks;
 
+mod mage_orb;
+
 mod daze_face;
 mod daze_star;
 
