@@ -4,10 +4,27 @@
 
 use crate::sim::defs::{UNIT_DEFS, index_of};
 use crate::sim::flock::steer;
-use crate::sim::formation::formation_sync::sync_cohort_formations;
+use crate::sim::formation::formation_sync::{
+    mark_engaged, sync_cohort_formations, update_cohort_state,
+};
 use crate::sim::formation::layout_cohort;
 use crate::sim::world::{Cohort, World, mk_unit};
 use crate::types::Vec2;
+
+/// One tick's cohort phases in bundle order: `groups.update`, then the
+/// formation system.
+fn step(w: &mut World, dt: f32) {
+    update_cohort_state(w, dt);
+    sync_cohort_formations(w, dt);
+}
+
+/// `step` plus the brain's engagement mark for unit 0's target.
+fn step_engaged(w: &mut World, dt: f32) {
+    if let Some(t) = w.units[0].target {
+        mark_engaged(w, 0, t);
+    }
+    step(w, dt);
+}
 
 fn roman_world(at: Vec2) -> World {
     let mut w = World::new(800.0, 600.0, 1);
@@ -50,10 +67,10 @@ fn charge_release_waits_three_seconds_without_contact() {
     w.cohorts[0].charging = true;
     w.cohorts[0].contact_age = 0.0;
     for _ in 0..3 {
-        sync_cohort_formations(&mut w, 1.0);
+        step(&mut w, 1.0);
         assert!(w.cohorts[0].charging, "released before 3 s");
     }
-    sync_cohort_formations(&mut w, 1.0);
+    step(&mut w, 1.0);
     assert!(!w.cohorts[0].charging, "never released after 3 s");
     assert!(!w.cohorts[0].in_contact);
 }
@@ -71,7 +88,7 @@ fn charge_holds_while_a_member_is_engaged() {
     w.cohorts[0].charging = true;
     w.cohorts[0].contact_age = 0.0;
     for _ in 0..10 {
-        sync_cohort_formations(&mut w, 1.0);
+        step_engaged(&mut w, 1.0);
     }
     assert!(w.cohorts[0].in_contact);
     assert!(w.cohorts[0].charging, "an engaged charge was released");
@@ -87,7 +104,7 @@ fn release_turns_front_to_the_intel_centroid() {
     w.cohorts[0].intel_y = 140.0;
     w.cohorts[0].charging = true;
     w.cohorts[0].contact_age = 4.0;
-    sync_cohort_formations(&mut w, 0.0);
+    step(&mut w, 0.0);
     assert!(!w.cohorts[0].charging);
     let want = (40.0f32).atan2(30.0);
     assert!((w.cohorts[0].front - want).abs() < 1e-5, "front not turned");
@@ -117,14 +134,14 @@ fn relayout_skipped_while_charging_then_runs_on_release() {
     let before: Vec<(f32, f32)> = w.units.iter().map(|u| (u.slot_x, u.slot_y)).collect();
     for _ in 0..24 {
         w.tick += 1;
-        sync_cohort_formations(&mut w, 0.1);
+        step(&mut w, 0.1);
     }
     assert!(w.cohorts[0].charging, "released inside 3 s");
     let during: Vec<(f32, f32)> = w.units.iter().map(|u| (u.slot_x, u.slot_y)).collect();
     assert_eq!(during, before, "slots were re-laid while charging");
     // Past 3 s the release re-lays, and the moved unit's slot must follow.
     w.cohorts[0].contact_age = 4.0;
-    sync_cohort_formations(&mut w, 0.0);
+    step(&mut w, 0.0);
     assert!(!w.cohorts[0].charging);
     let after: Vec<(f32, f32)> = w.units.iter().map(|u| (u.slot_x, u.slot_y)).collect();
     assert_ne!(after, before, "release did not re-lay the cohort");
@@ -154,7 +171,7 @@ fn non_drilled_cohort_does_not_wheel() {
         contact_y: 100.0,
         ..Cohort::default()
     });
-    sync_cohort_formations(&mut w, 0.1);
+    step(&mut w, 0.1);
     assert_eq!(w.cohorts[0].front, 0.0);
     assert!(!w.cohorts[0].wheeling);
 }

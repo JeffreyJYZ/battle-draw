@@ -107,6 +107,10 @@ pub struct Cohort {
     /// Extracted `groups.inContact[g]` (`:2920`, `markEngaged` `:2865`): a member
     /// is engaged inside the charge ring.
     pub in_contact: bool,
+    /// Extracted `groups.contactNow[g]` (`:2782`, `:2865`, `:2920-2921`): the
+    /// engagement marks the brain made this tick. `update_cohorts` turns it into
+    /// `in_contact` next tick and clears it, so the wheel reads last tick's marks.
+    pub contact_now: u16,
     /// Extracted `groups.contactX/contactY[g]` (`:2821`, stored by
     /// `reportContact` `:2860-2862`): the target point of the last reported
     /// contact, the object the front wheels toward while `contact_age < 5`.
@@ -218,7 +222,7 @@ impl World {
     /// Recount every cohort's live members so `casualty_ratio` follows deaths
     /// (`c3e6031.pretty.js:2871`, `groups.update`). `joined` never shrinks; only
     /// `size` tracks survivors.
-    pub fn sync_cohorts(&mut self, dt: f32) {
+    pub fn recount_cohort_sizes(&mut self) {
         for c in &mut self.cohorts {
             c.size = 0;
         }
@@ -230,18 +234,20 @@ impl World {
                 c.size += 1;
             }
         }
-        super::formation::formation_sync::sync_cohort_formations(self, dt);
     }
 
-    /// Extracted `groups.update` alert decay (`c3e6031.pretty.js:2918-2919`):
-    /// `alert[g]` bleeds to zero at one second per second. Decayed once per tick
-    /// from the sim clock, before the perception pass reads it for sight.
-    pub fn decay_cohort_alerts(&mut self, dt: f32) {
-        for c in &mut self.cohorts {
-            if c.alert > 0.0 {
-                c.alert = (c.alert - dt).max(0.0);
-            }
-        }
+    /// Extracted `groups.update` (`c3e6031.pretty.js:2871-2922`), the pass `step`
+    /// runs before every system (`:6841`): sizes, centroids, pressure sums,
+    /// `contactAge += dt`, alert decay, `inContact` from the previous brain's
+    /// `markEngaged`, then `contactNow = 0`.
+    pub fn update_cohorts(&mut self, dt: f32) {
+        super::formation::formation_sync::update_cohort_state(self, dt);
+    }
+
+    /// Extracted `formation` system (`c3e6031.pretty.js:5894-5954`): the charge
+    /// release, the periodic re-layout, the front wheel and the march stamp.
+    pub fn shape_cohorts(&mut self, dt: f32) {
+        super::formation::formation_sync::sync_cohort_formations(self, dt);
     }
 
     pub fn team_centroid(&self, team: u8) -> Option<Vec2> {

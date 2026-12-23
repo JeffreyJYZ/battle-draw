@@ -97,7 +97,13 @@ const SEED: u64 = 0x5eed;
 /// Boar's brain never calls `m`, so its movement is unchanged. The digest is
 /// `4b4ea29397e8e066`; drawing, seed, 1200 ticks, 40 units, done=false and
 /// winner=None are unchanged and no assertion was relaxed.
-const GOLDEN: u64 = 0x4b4e_a293_97e8_e066;
+/// Re-recorded 2026-12-23 for the cohort phase split: one battle tick now runs
+/// `groups.update`, then `strategy`, then `formation` before perception and the
+/// unit loop (`c3e6031.pretty.js:6841-6843`), so the wheel and layout act on
+/// this tick's positions and the brain's contact marks are consumed next tick.
+/// The digest is `ee3634710035aa4f`; drawing, seed, 1200 ticks, 40 units,
+/// done=false and winner=None are unchanged and no assertion was relaxed.
+const GOLDEN: u64 = 0xee36_3471_0035_aa4f;
 
 fn brush(name: &str) -> u32 {
     let i = index_of(name);

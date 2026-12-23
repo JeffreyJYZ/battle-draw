@@ -232,7 +232,7 @@ pub fn erase_field(s: &mut AppState, x: f32, y: f32) {
         freed += editor::sweep::erase_units(&mut b.world.units, *c, reach);
     }
     if freed > 0 {
-        b.world.sync_cohorts(0.0);
+        b.world.recount_cohort_sizes();
     }
 }
 

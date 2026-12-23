@@ -51,10 +51,10 @@ impl Battle {
         w.tick += 1;
         w.time += dt;
         w.rebuild_grid();
-        // Cohort passes before perception: Boar alarm decay (`:2918-2919`)
-        // and the Hunt scan's enemy-centroid intel (`:5844-5868`).
-        w.decay_cohort_alerts(dt);
+        // Bundle order (`:6841-6843`): `groups.update`, `strategy`, `formation` before the unit loop.
+        w.update_cohorts(dt);
         super::cohort_intel::pass(w);
+        w.shape_cohorts(dt);
         // Field decay (`:6844`): fear halves every 4 s.
         w.records.fear.decay(dt);
 
@@ -73,6 +73,7 @@ impl Battle {
                 w.units[i].next_think = tick + wait;
                 *slot = step::acquire(w, i);
                 w.units[i].target = *slot;
+                super::formation::formation_sync::report_target_contact(w, i, *slot);
             } else {
                 // Keep the last sighting; do not re-chase every tick.
                 if let Some(t) = w.units[i].target {
@@ -190,8 +191,6 @@ impl Battle {
                 }
             }
         }
-        // Cohort sizes track living members so `casualtyRatio` moves (`2867`).
-        w.sync_cohorts(dt);
     }
 }
 

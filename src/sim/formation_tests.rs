@@ -140,7 +140,8 @@ fn charge_end_clears_charging_and_sync_relayout_runs() {
     w.cohorts[0].joined = 2;
     w.cohorts[0].size = 2;
     w.cohorts[0].charging = true;
-    w.sync_cohorts(1.0 / 60.0);
+    w.update_cohorts(1.0 / 60.0);
+    w.shape_cohorts(1.0 / 60.0);
     assert!(!w.cohorts[0].charging);
 }
 
@@ -152,6 +153,9 @@ mod contact_bundle;
 
 #[path = "formation_wheel_tests.rs"]
 mod wheel;
+
+#[path = "cohort_order_tests.rs"]
+mod order;
 
 /// `layout_cohort` runs its trig through `Det`, so the front is a fixed bit
 /// pattern. The five points are a fixture where the platform's `atan2` and
