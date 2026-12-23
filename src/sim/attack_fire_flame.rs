@@ -104,7 +104,9 @@ pub(super) fn launch(w: &mut World, i: usize, t: usize, p: &ProjectileDef) {
         trail: 0.0,
         owner: i as i32,
         apex: 0.0,
-        alight: true,
+        // `c3:12708` spawn default 0: this closure (`:4844-4871`) never sets
+        // `alight`. `:1986` is the Dragon's fireball, not the Flamethrower.
+        alight: false,
         shuriken: false,
     });
     w.records

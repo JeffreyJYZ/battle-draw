@@ -74,9 +74,9 @@ fn the_dry_control_fires_the_exact_extracted_flame() {
     assert_eq!(w.projectiles.len(), 1, "the dry control did not fire");
     let p = &w.projectiles[0];
     assert_eq!(p.damage, 2.0, "c3:4860");
-    // The port's flame hit path runs the alight arm; the bundle's spawn
-    // default is 0 (`c3:12708`), and `c3:1986` is the Dragon's fireball.
-    assert!(p.alight);
+    // 2026-12-23: the spawn default is 0 (`c3:12708`) and this closure never
+    // sets it; `c3:1986` belongs to the Dragon's fireball.
+    assert!(!p.alight, "the dry flame spawned alight");
     assert_eq!(p.owner, a as i32);
     let speed = (p.vel.x * p.vel.x + p.vel.y * p.vel.y).sqrt();
     assert!((255.0..330.0).contains(&speed), "flame speed {speed}");

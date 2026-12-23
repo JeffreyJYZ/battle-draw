@@ -1,13 +1,11 @@
 //! The Flamethrower's `ct` travel path (`c3:3565-3661`), split from
 //! `projectile_step.rs` so each path stays under the repo's per-file cap.
 //!
-//! ```text
 //! vx *= max(0, 1 - 2.5*dt)                        // 3570-3571
 //! live ice: harm(age*scale, 0.9*scale*dt), chance-3 Steam // 3587-3595
 //! deep water: life -= 4*dt, chance-0.08 Steam     // 3596-3603
 //! hit reach = radius + age*scale (+5 only grid T) // 3612, 3619-3626, 3642
-//! each flammable hit: damage, kindle, alight push; one halving // 3644-3661
-//! ```
+//! hit arms by `alight`, then halve or zero damage // 3644-3661
 
 use super::damage;
 use super::defs::UNIT_DEFS;
@@ -127,18 +125,20 @@ pub(super) fn step(w: &mut World, i: usize, dt: f32) {
             for (j, at) in hits {
                 let blocked = damage::apply_cause(w, j, p.damage, owner, CAUSE_BLOW);
                 let def = &UNIT_DEFS[w.units[j].def];
-                // Every flame is spawned alight (`c3:1986`), so each hit takes
-                // the alight `B.j` arm (`c3:3645`): chance `2.5 * flammability`,
-                // base `1.6 * W.a = 6.4 s`. The non-alight arm (`c3:3656`,
-                // chance `1`, `W.a = 4 s`) is unreachable here.
-                if w.rng.next_f32() < ALIGHT_KINDLE_CHANCE * def.flammability {
-                    fire::kindle(w, j, ALIGHT_KINDLE_SECONDS);
-                }
-                // Push gate (`c3:3644`, `:3647`): the flame's own alight flag is
-                // always true (`c3:1986`) and a lethal hit leaves hp 0, so only
-                // a survivor is pushed with unscaled `0.35 * damage` (`:3653`).
-                if w.units[j].hp > 0.0 {
-                    apply_alight_push(w, j, p.vel, p.damage, blocked);
+                // `c3:3644-3656`: the projectile's own `alight` picks the arm.
+                if p.alight {
+                    // `c3:3645`: chance `2.5 * flammability`, base `1.6 * W.a`.
+                    if w.rng.next_f32() < ALIGHT_KINDLE_CHANCE * def.flammability {
+                        fire::kindle(w, j, ALIGHT_KINDLE_SECONDS);
+                    }
+                    // `c3:3647-3655`: only a survivor is pushed, unscaled.
+                    if w.units[j].hp > 0.0 {
+                        apply_alight_push(w, j, p.vel, p.damage, blocked);
+                    }
+                } else if w.rng.next_f32() < def.flammability {
+                    // `c3:3656`: `B.j(t,n,W.a,1)`, chance `1 * flammability`,
+                    // base `W.a = 4 s`, and no push.
+                    fire::kindle(w, j, fire::IGNITE_SECONDS);
                 }
                 w.stats.hits += 1;
                 w.sounds.emit_source(
@@ -153,9 +153,9 @@ pub(super) fn step(w: &mut World, i: usize, dt: f32) {
                     crate::audio::Who::NONE,
                 );
             }
-            // `c3:3661`: one halving after the loop, not a zero; every body in
-            // this tick takes full pre-loop damage (`p` is a snapshot).
-            w.projectiles[i].damage *= 0.5;
+            // `c3:3661`: one spend after the loop. Alight halves; non-alight
+            // zeroes, so later ticks skip the whole hit loop (`c3:3604`).
+            w.projectiles[i].damage = if p.alight { p.damage * 0.5 } else { 0.0 };
         }
     }
     w.projectiles[i].pos = to;
@@ -192,3 +192,7 @@ mod steam_tests;
 #[cfg(test)]
 #[path = "projectile_flame_ice_tests.rs"]
 mod ice_tests;
+
+#[cfg(test)]
+#[path = "projectile_flame_non_alight_tests.rs"]
+mod non_alight_tests;

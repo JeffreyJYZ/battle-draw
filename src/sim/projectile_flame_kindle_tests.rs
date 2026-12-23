@@ -1,10 +1,12 @@
-//! Deterministic proof of the alight kindle arm (`c3:3644-3655`).
+//! Deterministic proof of the alight kindle arm (`c3:3645`).
 //!
-//! Every port flame is spawned alight (`c3:1986`), so a hit takes the alight
-//! `B.j` arm at `c3:3645`: chance `2.5 * flammability`, base `1.6 * W.a = 6.4 s`.
-//! The non-alight arm at `c3:3656` (`1 * flammability`, `W.a = 4 s`) is
-//! unreachable here. Expected values are local constants, not production ones,
-//! so these tests compile and go red against the pre-fix branch.
+//! The fixture is a synthetic alight flame: the bundle's alight projectiles are
+//! the Dragon's fireball (`c3:1986`) and a kindled Archer's arrow (`:22397`),
+//! while the Flamethrower closure never sets it (`:12708`). A hit takes the
+//! alight `B.j` arm: chance `2.5 * flammability`, base `1.6 * W.a = 6.4 s`. The
+//! non-alight arm (`1 * flammability`, `W.a = 4 s`) is proven in
+//! `projectile_flame_non_alight_tests.rs`. Expected values are local
+//! constants, not production ones, so these tests go red on a wrong arm.
 
 use super::step;
 use crate::sim::defs::index_of;
@@ -42,7 +44,7 @@ fn shot() -> Projectile {
         plasma: false,
         trail: 0.0,
         owner: -1,
-        alight: false,
+        alight: true,
         apex: 0.0,
         shuriken: false,
     }
