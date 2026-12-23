@@ -67,6 +67,7 @@ fn a_projectile_kill_credits_the_shooter_and_stamps_blow() {
         trail: 0.0,
         owner: 0,
         alight: false,
+        apex: 0.0,
     });
     tick_until_first_kill(&mut b);
     let k = b.world.records.kills.iter_records().next().expect("a kill");
@@ -113,6 +114,7 @@ fn a_blast_kill_is_tagged_blast() {
         trail: 0.0,
         owner: 0,
         alight: false,
+        apex: 0.0,
     });
     tick_until_first_kill(&mut b);
     let k = b.world.records.kills.iter_records().next().expect("a kill");

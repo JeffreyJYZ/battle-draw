@@ -33,6 +33,7 @@ fn shot(pos: Vec2, vel: Vec2, owner: i32) -> Projectile {
         trail: 0.0,
         owner,
         alight: false,
+        apex: 0.0,
     }
 }
 

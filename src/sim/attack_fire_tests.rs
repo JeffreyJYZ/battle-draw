@@ -93,3 +93,25 @@ fn a_soldier_launch_stays_shot_not_throw() {
     assert!((shot[0] - 1.0).abs() < 1e-6, "Shot size {}", shot[0]);
     assert!(sizes_named(&w, "Throw").is_empty(), "Soldier queued Throw");
 }
+
+/// `c3:22396`: the Archer's arrow carries `0.35 * w` of arc; a flat shot carries
+/// none.
+#[test]
+fn an_arrow_carries_its_arc_and_a_rifle_round_none() {
+    let (mut w, i, t) = world_with("Archer");
+    let d = (w.units[t].pos.x - w.units[i].pos.x).hypot(w.units[t].pos.y - w.units[i].pos.y);
+    let p = UNIT_DEFS[w.units[i].def].projectile.clone().expect("block");
+    fire(&mut w, i, t, &p, 1.0);
+    let arrow = *w.projectiles.last().expect("no arrow");
+    assert!(
+        (arrow.apex - 0.35 * d).abs() < 1e-5,
+        "apex {} want {}",
+        arrow.apex,
+        0.35 * d
+    );
+
+    let (mut w, i, t) = world_with("Soldier");
+    let p = UNIT_DEFS[w.units[i].def].projectile.clone().expect("block");
+    fire(&mut w, i, t, &p, 1.0);
+    assert_eq!(w.projectiles.last().unwrap().apex, 0.0, "a bullet arced");
+}

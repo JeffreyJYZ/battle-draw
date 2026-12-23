@@ -32,6 +32,7 @@ pub(super) fn shot(pos: Vec2, vel: Vec2) -> Projectile {
         trail: 0.0,
         owner: -1,
         alight: false,
+        apex: 0.0,
     }
 }
 

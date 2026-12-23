@@ -5,8 +5,8 @@
 use super::explosion::{self, Blast};
 use super::fmath::Det;
 use super::projectile::{
-    BOUNCE_LIFE_FRACTION, BOUNCE_MIN_LIFE, BOUNCE_SCALE, BOUNCE_SCATTER, ICE_BOUNCE_SCALE,
-    ICE_BOUNCE_SCATTER,
+    APEX_BOUNCE_SCALE, BOUNCE_LIFE_FRACTION, BOUNCE_MIN_LIFE, BOUNCE_SCALE, BOUNCE_SCATTER,
+    ICE_APEX_BOUNCE_SCALE, ICE_BOUNCE_SCALE, ICE_BOUNCE_SCATTER,
 };
 use super::projectile_owner::{arrow, at_kind, owner_of};
 use super::terrain::TerrainKind;
@@ -68,6 +68,12 @@ pub(super) fn expire(w: &mut World, i: usize) {
         };
         p.life = (BOUNCE_LIFE_FRACTION * p.max_life).max(BOUNCE_MIN_LIFE);
         p.max_life = p.life;
+        // `c3:3797`: the relit arc loses most of its height, less on ice.
+        p.apex *= if ice {
+            ICE_APEX_BOUNCE_SCALE
+        } else {
+            APEX_BOUNCE_SCALE
+        };
         p.trail = -1.0;
         w.projectiles[i] = p;
         return;

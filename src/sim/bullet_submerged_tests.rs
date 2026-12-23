@@ -68,6 +68,7 @@ fn bullet(team: u8) -> Projectile {
         trail: 0.0,
         owner: -1,
         alight: false,
+        apex: 0.0,
     }
 }
 

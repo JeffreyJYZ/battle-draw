@@ -7,7 +7,7 @@
 
 use super::damage;
 use super::kill_log::CAUSE_BLOW;
-use super::projectile::WALL_RESTITUTION;
+use super::projectile::{WALL_CLEAR_HEIGHT, WALL_RESTITUTION};
 use super::projectile_arrow as arrow_path;
 use super::projectile_expire::bounce;
 use super::projectile_flame as flame_path;
@@ -53,8 +53,8 @@ fn step_one(w: &mut World, i: usize, dt: f32) {
         y: from.y + p.vel.y * dt,
     };
     // A solid wall stops a shot, bursts a plasma bolt, and turns a lobbed
-    // grenade back at half speed (`c3:3663`, `:6341`, `:3712-3722`).
-    if wall_at(w, to) {
+    // grenade back at half speed; `:3712` gates it on `4*apex*r*(1-r) < 10`.
+    if p.arc_height() < WALL_CLEAR_HEIGHT && wall_at(w, to) {
         if p.plasma {
             super::projectile_expire::burst(w, i, to);
         } else if p.lobbed() {

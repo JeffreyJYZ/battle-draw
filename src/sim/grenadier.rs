@@ -159,6 +159,8 @@ fn launch(w: &mut World, i: usize, p: &ProjectileDef, aim: Vec2, heading: f32) {
         trail: p.tracer(),
         owner: i as i32,
         alight: false,
+        // `c3:5076`: the lob is `0.3 * dist(muzzle, post-spread aim)`.
+        apex: 0.3 * (h - y).det_hypot(d - q),
     });
     crate::sim::specials_blast::warn_dodge(w, Vec2 { x: h, y: d }, blast, x);
     let who = crate::sim::voices::who(&w.units[i]);
