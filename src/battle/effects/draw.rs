@@ -149,8 +149,8 @@ fn paint_death(sh: &mut Shape, pop: &crate::battle::effects::Pop, now: f32) {
         let loops = visuals::silhouette(BrushId(pop.brush));
         body::draw(sh, &b, loops, facing, tint, body::fade(pop.age, pop.meat));
     }
-    // The ghost from `0.35 s`, carrying the hat and the hatless bit (`:27220-27226`). A snake is
-    // skipped upstream: `d.shape[s] !== j.c.Snake` (`:27212`).
+    // The ghost from `0.35 s`, carrying the hat and the hatless bit (`:27220-27226`). The
+    // bundle's Snake check at `:27212` gates only `writeBody`, not this ghost sprite.
     if !ghost::is_ghostable(pop.brush) {
         return;
     }

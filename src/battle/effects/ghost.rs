@@ -134,8 +134,9 @@ pub fn draw(
     headgear::draw(sh, &p.frame.shifted(0.0, -1.27), hat, facing, a);
 }
 
-/// Whether `brush`'s ghost is drawn at all: the bundle skips a snake upstream
-/// (`d.shape[s] !== j.c.Snake`, `:27212`), and a shape id past the table's 64-bit mask never is.
+/// Whether `brush`'s ghost is drawn at all: only a shape id past the table's 64-bit mask never
+/// is. `d.shape[s] !== j.c.Snake` (`c3e6031.pretty.js:27211-27212`) gates only the corpse body
+/// (`writeBody`), not the ghost sprite written after it (`:27220-27246`).
 pub fn is_ghostable(brush: u32) -> bool {
-    brush != 14 && brush < 64
+    brush < 64
 }
