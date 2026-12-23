@@ -4,6 +4,7 @@
 
 use super::defs::UNIT_DEFS;
 use super::motion;
+use super::roman_march::reaction;
 use super::state;
 use super::terrain_cells::TILE;
 use super::terrain_mask::WET_LEVEL;
@@ -75,6 +76,37 @@ pub(super) fn move_by_state(
         let goal = super::ai::steer(w, i, hold);
         motion::apply(w, i, goal, dt);
     };
+    // Roman drilled charging branch with no target (`c3e6031.pretty.js:5663-5677`):
+    // it sets `Charge`, follows `y` at `runSpeed` (straight here; no nav grid),
+    // or stops with no goal when `y` declines. Flee keeps its own branch.
+    if target.is_none() && st != state::FLEE && reaction::charging(w, i) {
+        reaction::set_state(w, i, state::CHARGE);
+        match reaction::charge_goal(w, i) {
+            Some(want) => seek(w, want, dt),
+            None => brake(w, i, dt),
+        }
+        integrate(w, i, dt);
+        return;
+    }
+    // Ungrouped Roman fallback (`:5711-5726`): `!y` or a point inside 24 px is
+    // `Idle`; otherwise `Advance`, face the point and walk at `walkSpeed`.
+    // Grouped Romans and Engage targets keep the generic branches.
+    if reaction::ungrouped(w, i) && st != state::FLEE && !(st == state::ENGAGE && target.is_some())
+    {
+        match reaction::fallback(w, i, target) {
+            reaction::Fallback::Idle => {
+                reaction::set_state(w, i, state::IDLE);
+                brake(w, i, dt);
+            }
+            reaction::Fallback::Advance { face, want } => {
+                reaction::set_state(w, i, state::ADVANCE);
+                w.units[i].facing = face;
+                seek(w, want, dt);
+            }
+        }
+        integrate(w, i, dt);
+        return;
+    }
     match st {
         // A hold that has outlived [`HOLD_PATIENCE`] closes on its target
         // instead of standing forever. This is the port's one divergence here:

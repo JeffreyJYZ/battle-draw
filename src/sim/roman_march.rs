@@ -185,6 +185,9 @@ fn mine_blocks(w: &World, a: Vec2, b: Vec2, reach: f32) -> bool {
         })
 }
 
+#[path = "roman_reaction.rs"]
+pub mod reaction;
+
 #[cfg(test)]
 #[path = "roman_march_tests.rs"]
 mod tests;
