@@ -82,6 +82,12 @@ impl Battle {
         for i in 0..w.units.len() {
             super::ape::init(&mut w, i);
         }
+        // Extracted `Rat.init` (`c3e6031.pretty.js:13900-13904`), appended after
+        // every existing brush's draws so no other stream moves: per Rat in
+        // spawn order, `cooldown = 0.5*rng.next()` then `wander = rng.signed()`.
+        for i in 0..w.units.len() {
+            super::rat::init(&mut w, i);
+        }
         // The water and ice fields are the union of that paint: build them once
         // it has landed, before any tick reads them.
         w.rebuild_water();
