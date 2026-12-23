@@ -144,6 +144,14 @@ pub struct Cohort {
     pub calm_pressure_x: f32,
     pub calm_pressure_y: f32,
     pub calm_pressure_total: f32,
+    /// Extracted `groups.volleyAt[g]` (`c3e6031.pretty.js:2836`, `:22408-22412`):
+    /// the clock the Archer volley currently scheduled for this cohort will
+    /// loose at. A new group starts at `-Infinity` so the first member takes the
+    /// "no volley yet" branch.
+    pub volley_at: f32,
+    /// Extracted `groups.volleyReady[g]` (`:2837`, `:22409-22411`): the clock
+    /// the next volley may start, one cadence after the last.
+    pub volley_ready: f32,
 }
 impl Cohort {
     /// Extracted `casualtyRatio(g)` (`c3e6031:2867`): `1 - size/joined`.
@@ -203,6 +211,11 @@ impl World {
             self.cohorts[c].faction = faction;
             // A new group starts with no contact (`c3:2822`).
             self.cohorts[c].contact_age = f32::INFINITY;
+            // Extracted `create` initialises both volley clocks (`:2836-2837`):
+            // no volley scheduled yet, and the ready gate at 0. No later group
+            // pass resets them (`volleyAt` is read only at `:22407-22412`).
+            self.cohorts[c].volley_at = f32::NEG_INFINITY;
+            self.cohorts[c].volley_ready = 0.0;
         }
         self.cohorts[c].joined += 1;
         self.cohorts[c].size += 1;

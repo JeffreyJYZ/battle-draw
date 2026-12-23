@@ -123,7 +123,15 @@ const SEED: u64 = 0x5eed;
 /// splat also lost its non-bundle HP guard. Digest `999828a35a9edaed`; drawing,
 /// seed, 1200 ticks, 40 units, done=false and winner=None unchanged, nothing
 /// relaxed.
-const GOLDEN: u64 = 0x9998_28a3_5a9e_daed;
+/// Re-recorded 2026-12-23 for the Archer brain (`archer.rs`,
+/// `c3e6031.pretty.js:22308-22416`): the Archer runs its own aim lead and
+/// smoothing, draw timer, cohort volley clocks, scatter, `1.3*radius` muzzle,
+/// fixed `1.7*0.85` cooldown with no ammo or noise path, plus one appended
+/// spawn `init` draw (`:22305-22307`) per Archer. This drawing contains
+/// Archers, so movement, shots and the RNG stream move. Digest
+/// `e844a4a87d904471`; drawing, seed, ticks, 40 units, done=false and
+/// winner=None unchanged, nothing relaxed.
+const GOLDEN: u64 = 0xe844_a4a8_7d90_4471;
 
 fn brush(name: &str) -> u32 {
     let i = index_of(name);

@@ -172,7 +172,18 @@ fn death_level_scales_with_the_body_radius() {
 #[test]
 fn an_archer_fires_the_arrow_preset_not_the_shot() {
     let mut w = arena(vec![unit("Archer", 0, 100.0), unit("Soldier", 1, 400.0)]);
-    attack::attack(&mut w, 0, Some(1));
+    w.units[0].react_target = Some(1);
+    w.units[0].react = 0.0;
+    // The Archer's own brain is its launch path; step until the arrow exists.
+    for _ in 0..240 {
+        w.tick += 1;
+        w.time += 1.0 / 60.0;
+        crate::sim::step::step(&mut w, 0, Some(1), None, 1.0 / 60.0);
+        if !w.projectiles.is_empty() {
+            break;
+        }
+    }
+    assert!(!w.projectiles.is_empty(), "the Archer never fired");
     let m = drain(&mut w);
     let started = m.started_voices();
     assert_eq!(started.last().expect("no voice").preset, Preset::Arrow);

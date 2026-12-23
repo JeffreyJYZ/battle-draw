@@ -129,6 +129,7 @@ fn every_sfx_the_sim_can_emit_plays() {
         Sfx::Death,
         Sfx::Launch,
         Sfx::Bow,
+        Sfx::BowDraw,
         Sfx::Ricochet,
         Sfx::ArrowHit,
         Sfx::Step,
@@ -181,21 +182,23 @@ fn the_step_voice_follows_the_brush() {
     );
 }
 
-/// Three family choices recorded as inert in PARITY row 80 have no ring entry.
+/// Two family choices recorded as inert in PARITY row 80 have no ring entry.
 /// Re-recorded 2026-12-16 with the hat knock-off arm: `Sfx::HatOff` now bridges
 /// the existing `Event::HatOff`, which already routes to the Arrow preset, so
 /// the sound is no longer unreachable. `Sfx::Throw` now bridges `Event::Throw`
-/// for the Grenadier and the Giant, so it is not inert either. Listing every
-/// variant pins the claim.
+/// for the Grenadier and the Giant, so it is not inert either. Re-recorded
+/// 2026-12-23 with the Archer brain: `Sfx::BowDraw` bridges `Event::BowDraw` for
+/// the bow-draw timer (`c3:22414-22415`). Listing every variant pins the claim.
 #[test]
-fn no_sfx_reaches_the_three_inert_family_choices() {
-    let inert = [Event::ChestBeat, Event::Descend, Event::BowDraw];
+fn no_sfx_reaches_the_remaining_inert_family_choices() {
+    let inert = [Event::ChestBeat, Event::Descend];
     let mapped = [
         Sfx::MeleeHit,
         Sfx::Death,
         Sfx::Launch,
         Sfx::Throw,
         Sfx::Bow,
+        Sfx::BowDraw,
         Sfx::Ricochet,
         Sfx::Block,
         Sfx::ArrowHit,

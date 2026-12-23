@@ -104,6 +104,11 @@ pub fn step(w: &mut World, i: usize, target: Option<usize>, goal: Option<Vec2>, 
         if w.units[i].kind == UnitKind::Cheetah {
             super::cheetah::stunned(w, i);
         }
+        // The Archer's stun arm (`c3e6031.pretty.js:22314-22316`) clears its
+        // bow draw; the heading is already `facing`.
+        if UNIT_DEFS[w.units[i].def].name == "Archer" {
+            super::archer::stunned(w, i);
+        }
         // A stunned unit keeps its velocity but is not steered or allowed to act.
         super::step_move::integrate(w, i, dt);
         return;
@@ -214,6 +219,14 @@ pub fn step(w: &mut World, i: usize, target: Option<usize>, goal: Option<Vec2>, 
     // bundle's brain point and nothing after this line runs for it.
     if w.units[i].kind == UnitKind::Cheetah {
         super::cheetah::brain(w, i, target, goal, dt);
+        return;
+    }
+    // The Archer's own brain (`c3e6031.pretty.js:22308-22416`) replaces the
+    // shared ranged machine and shot: it writes its own state, faces its
+    // smoothed aim, runs the group helpers and launches the arrow, so nothing
+    // after this line runs for it.
+    if UNIT_DEFS[w.units[i].def].name == "Archer" {
+        super::archer::brain(w, i, target, dt);
         return;
     }
     if next != cur {

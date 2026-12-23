@@ -20,6 +20,9 @@ pub enum Sfx {
     /// `Bow` (`:7463-7464`): an Archer's own shot, `bow` rather than `shot-rifle`
     /// (`:22398`). Distinct preset so a bow never plays the rifle row.
     Bow,
+    /// `BowDraw` (`:7463-7464`): the bow being drawn, emitted when the draw
+    /// timer is armed (`c3:22414-22415`). Same Arrow preset as `Bow`.
+    BowDraw,
     /// `Ricochet` (`:7459-7462`): a shot turned by a shield, a wall or a solid.
     Ricochet,
     /// `Bounce` (`c3:7497-7498`): a lobbed grenade's wall or ground rebound,

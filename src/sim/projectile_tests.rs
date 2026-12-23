@@ -31,6 +31,22 @@ fn shot(w: &mut World, i: usize) -> &Projectile {
     w.projectiles.last().expect("no projectile was fired")
 }
 
+/// Drive the Archer's own brain, its production launch path, until an arrow
+/// exists. The shared shot no longer runs for an Archer.
+fn archer_shot(w: &mut World, i: usize) -> Projectile {
+    w.units[i].react_target = Some(1);
+    w.units[i].react = 0.0;
+    for _ in 0..240 {
+        w.tick += 1;
+        w.time += 1.0 / 60.0;
+        crate::sim::step::step(w, i, Some(1), None, 1.0 / 60.0);
+        if let Some(p) = w.projectiles.last() {
+            return *p;
+        }
+    }
+    panic!("the Archer brain fired no arrow");
+}
+
 fn speed_of(p: &Projectile) -> f32 {
     (p.vel.x * p.vel.x + p.vel.y * p.vel.y).sqrt()
 }
@@ -72,15 +88,9 @@ fn spread_comes_from_the_block() {
     }
     assert!(deviated, "Soldier spread 0.16 never moved the angle");
 
-    let (mut w, i) = world_with("Archer");
-    let aim = aim_angle(&w);
-    for _ in 0..20 {
-        let angle = {
-            let v = shot(&mut w, i);
-            v.vel.y.det_atan2(v.vel.x)
-        };
-        assert!((angle - aim).abs() < 1e-6, "Archer has no spread");
-    }
+    // The Archer no longer takes the shared shot: its own brain scatters
+    // around its aim (`archer_shot::fire`), pinned by
+    // `archer::shot_tests::the_launch_reproduces_the_bundle_exactly`.
 }
 
 /// The Archer's arrow damage is a bundle code constant, not a JSON field: it
@@ -88,7 +98,7 @@ fn spread_comes_from_the_block() {
 #[test]
 fn the_archers_code_constant_damage_survives() {
     let (mut w, i) = world_with("Archer");
-    let d = shot(&mut w, i).damage;
+    let d = archer_shot(&mut w, i).damage;
     assert!(
         (45.0 - 6.0..=45.0 + 6.0).contains(&d),
         "archer arrow damage {d}"
@@ -119,10 +129,11 @@ fn the_archers_speed_is_the_extracted_arrow_line() {
             p.speed_at(d)
         );
     }
-    // And the shot itself carries the speed for the real target distance.
-    let dist = w.units[1].pos.x - w.units[0].pos.x;
-    let v = shot(&mut w, i);
-    assert!((speed_of(v) - p.speed_at(dist)).abs() < 1e-3);
+    // And the launched arrow's speed is the same line at its own flown
+    // distance: `k = A + dist*S` is the life, so `speed * life` is `dist`.
+    let v = archer_shot(&mut w, i);
+    let speed = speed_of(&v);
+    assert!((speed - p.speed_at(speed * v.life)).abs() < 1e-3);
 }
 
 /// A shot raises the noise layer at the shooter (`c3:11493`), and the noise
