@@ -47,6 +47,17 @@ pub const ANGER_SWELL: f32 = 0.12;
 /// How fast the sweat drop slides, `fract(u_time*1.5)*0.4` (`:22213`).
 pub const SWEAT_RATE: f32 = 1.5;
 pub const SWEAT_FALL: f32 = 0.4;
+/// `const float SNAKE_SLIM = 0.551;` (`:22213`).
+pub const SNAKE_SLIM: f32 = 0.551;
+/// `const float SNAKE_HEAD_SCALE = 2.3;` (`:22213`).
+pub const SNAKE_HEAD_SCALE: f32 = 2.3;
+/// The Snake `moodMarks` layer scale, `1 / (SNAKE_SLIM * SNAKE_HEAD_SCALE)` (`:22213`).
+pub const SNAKE_MARK_SCALE: f32 = 1.0 / (SNAKE_SLIM * SNAKE_HEAD_SCALE);
+/// The Snake `moodMarks` `at` in drawn layer coordinates (`:22213`); see [`head_offset`].
+pub const SNAKE_MARK_AT: [f32; 2] = [
+    super::snake_eye::SNAKE_HEAD_AT[0],
+    super::snake_eye::SNAKE_HEAD_AT[1] - 0.5 + 2.45 * SNAKE_MARK_SCALE,
+];
 
 /// The centre and mean radius of a layer's drawn loops.
 pub(crate) fn disc(layer: &LayerDesc) -> Option<([f32; 2], f32)> {
@@ -89,6 +100,13 @@ pub fn squint(brush: BrushId, undead: bool) -> f32 {
 /// The Ape's is `vec2(1.0, mix(0.25, 1.15, lying))`, and `lying` is `v_spring.y`, which the
 /// bundle writes `0` for every unit (`c3e6031.pretty.js:26412`, `Y[he + 21] = 0`): the standing
 /// value `0.25` is exact, not an approximation. Every other caller's `at` is a constant.
+///
+/// The Snake's head branch (`:22213`) computes `g = q * SNAKE_SLIM` and `at = (SNAKE_HEAD_AT +
+/// vec2(0.0, -0.5) * SNAKE_HEAD_SCALE) * SNAKE_SLIM + vec2(0.0, 2.45)`, calling `moodMarks` only
+/// inside `dazed > 0.2` with mood `0.0`. The port draws the Snake head in the shader's `hq` frame
+/// shifted by `SNAKE_HEAD_AT` (`snake_eye.rs`): `q = g / SNAKE_SLIM`,
+/// `hq = (q - SNAKE_HEAD_AT) / SNAKE_HEAD_SCALE`, `p = hq + SNAKE_HEAD_AT`, giving
+/// [`SNAKE_MARK_AT`] and the [`SNAKE_MARK_SCALE`] that scales every `moodMarks` offset and radius.
 pub fn head_offset(brush: BrushId) -> [f32; 2] {
     match brush.0 {
         8 => [0.0, 0.62],   // Boar
@@ -96,6 +114,7 @@ pub fn head_offset(brush: BrushId) -> [f32; 2] {
         10 => [0.2, 0.62],  // Ant
         11 => [1.0, 0.25],  // Ape, standing
         12 => [0.85, 0.25], // Alligator
+        14 => SNAKE_MARK_AT,
         15 => [0.9, 0.5],   // Cheetah
         17 => [0.0, 1.05],  // Slime
         19 => [0.44, -0.8], // Giant

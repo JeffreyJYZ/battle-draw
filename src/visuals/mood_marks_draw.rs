@@ -112,9 +112,18 @@ pub fn draw(shape: &mut rune::Shape, f: &Frame, m: &Motion, brush: BrushId) {
         super::super::mage_orb::draw(shape, f, m, 0);
     }
     let at = super::head_offset(brush);
+    // The Snake head branch calls `moodMarks` only inside `dazed > 0.2`, with mood `0.0`
+    // (`:22213`), so it never draws the sweat drop or the anger mark and its stars take the
+    // hq-frame scale.
+    let snake = brush.0 == super::super::snake_eye::BRUSH_SNAKE;
+    let mood = if snake { 0.0 } else { m.mood };
     if m.daze > super::super::daze_face::DAZE_AT {
-        super::super::daze_star::stars(shape, f, m, at);
-    } else if m.mood > MARK_AT {
+        if snake {
+            super::super::daze_star::stars_scaled(shape, f, m, at, super::SNAKE_MARK_SCALE);
+        } else {
+            super::super::daze_star::stars(shape, f, m, at);
+        }
+    } else if mood > MARK_AT {
         let y = SWEAT_AT[1] + fract(m.time * SWEAT_RATE) * SWEAT_FALL;
         let pts: Vec<[f32; 2]> = drop_contour()
             .iter()
@@ -131,7 +140,7 @@ pub fn draw(shape: &mut rune::Shape, f: &Frame, m: &Motion, brush: BrushId) {
         }
         fill(shape, pts, SWEAT_COLOR);
     }
-    if m.mood < -MARK_AT {
+    if mood < -MARK_AT {
         let s = 1.0 + ANGER_SWELL * (m.time * ANGER_RATE).sin();
         for sx in [-1.0, 1.0] {
             for sy in [-1.0, 1.0] {

@@ -106,3 +106,92 @@ fn a_beasts_mood_marks_sit_at_its_own_head_offset() {
         );
     }
 }
+
+const SNAKE: u32 = 14;
+const STAR: (f32, f32, f32) = (1.0, 0.82, 0.25);
+const ANGER: (f32, f32, f32) = (0.88, 0.19, 0.16);
+
+fn marks(brush: u32, m: Motion, c: (f32, f32, f32)) -> Vec<Vec<[f32; 2]>> {
+    fills(&draw_moved(brush, AT, 26.0, Step::Left, m))
+        .into_iter()
+        .filter(|(x, _)| same((x.r, x.g, x.b), c))
+        .map(|(_, p)| p)
+        .collect()
+}
+
+#[test]
+fn dazed_snake_stars_sit_at_its_exact_head_offset_and_scale() {
+    // `:22213`: SNAKE_SLIM 0.551, SNAKE_HEAD_SCALE 2.3, SNAKE_HEAD_AT (-1.5, 0). The port draws the
+    // Snake head in hq shifted by SNAKE_HEAD_AT: q = g/SNAKE_SLIM, hq = (q-HEAD_AT)/SCALE.
+    let (slim, scale) = (0.551f32, 2.3f32);
+    let at = [-1.5f32, -0.5 + 2.45 / (slim * scale)];
+    let k = 1.0 / (slim * scale);
+    for time in [0.0f32, std::f32::consts::PI / 9.0] {
+        let mut m = Motion::REST;
+        m.daze = 0.3;
+        m.time = time;
+        let bean = marks(0, m, STAR);
+        let snake = marks(SNAKE, m, STAR);
+        assert_eq!(bean.len(), 3, "bean control stars");
+        assert_eq!(snake.len(), 3, "snake stars at time {time}");
+        for i in 0..3 {
+            let cb = centre(&bean[i]);
+            let cs = centre(&snake[i]);
+            let want = [
+                AT.x + (at[0] + k * (cb[0] - AT.x) / R) * R,
+                AT.y + (at[1] + k * (cb[1] - AT.y) / R) * R,
+            ];
+            assert!(
+                (cs[0] - want[0]).abs() < 1e-3 * R && (cs[1] - want[1]).abs() < 1e-3 * R,
+                "star {i} at time {time}: {cs:?}, want {want:?}"
+            );
+        }
+        let (sb, ss) = (height(&bean[0]), height(&snake[0]));
+        assert!(
+            (ss - k * sb).abs() < 1e-3 * R,
+            "star scale {ss} vs {sb} * {k}"
+        );
+    }
+}
+
+#[test]
+fn snake_never_sweats_or_fumes_but_dazed_snake_stars() {
+    for mood in [1.0f32, -1.0, 0.0] {
+        let mut m = Motion::REST;
+        m.mood = mood;
+        assert!(marks(SNAKE, m, SWEAT).is_empty(), "mood {mood} sweated");
+        assert!(marks(SNAKE, m, ANGER).is_empty(), "mood {mood} fumed");
+        assert!(
+            marks(SNAKE, m, STAR).is_empty(),
+            "mood {mood} starred undazed"
+        );
+    }
+    for mood in [1.0f32, -1.0, 0.0] {
+        let m = Motion {
+            daze: 0.3,
+            mood,
+            ..Motion::REST
+        };
+        assert_eq!(marks(SNAKE, m, STAR).len(), 3, "mood {mood} dazed stars");
+        assert!(marks(SNAKE, m, SWEAT).is_empty(), "mood {mood} dazed sweat");
+        assert!(marks(SNAKE, m, ANGER).is_empty(), "mood {mood} dazed anger");
+    }
+    let mut scared = Motion::REST;
+    scared.mood = 1.0;
+    assert_eq!(marks(0, scared, SWEAT).len(), 1, "bean control sweat");
+}
+
+#[test]
+fn calm_snake_is_byte_identical_with_and_without_mood() {
+    let calm = draw_moved(SNAKE, AT, 26.0, Step::Left, Motion::REST);
+    for mood in [1.0f32, -1.0] {
+        let mut m = Motion::REST;
+        m.mood = mood;
+        let sh = draw_moved(SNAKE, AT, 26.0, Step::Left, m);
+        assert!(calm.ops == sh.ops, "mood {mood} changed the calm snake");
+        assert!(
+            format!("{:?}", calm.ops) == format!("{:?}", sh.ops),
+            "mood {mood} debug bytes differ"
+        );
+    }
+}
