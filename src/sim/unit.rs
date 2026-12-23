@@ -67,6 +67,14 @@ pub struct Unit {
     /// the body burns (`:11513`), so a burning unit staggers and seeks water
     /// instead of marching in a straight line.
     pub wander: f32,
+    /// Extracted `roamUntil[i]` and `roaming[i]` (module 510, `:13741-13789`):
+    /// the per-body idle-roam timer and whether it is walking its wander angle.
+    pub roam_until: f32,
+    pub roaming: bool,
+    /// Extracted Snake body `travelled` and `weave` (`:21038-21047`), advanced
+    /// by `O(t,i,dt)` on the targetless branch and read by the next `O` call.
+    pub snake_travelled: f32,
+    pub snake_weave: f32,
     pub flash: f32,
     pub hit_at: f32,
     /// The unit that dealt the last blow, `-1` for a hazard or none yet. The

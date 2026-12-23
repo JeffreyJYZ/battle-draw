@@ -103,7 +103,12 @@ const SEED: u64 = 0x5eed;
 /// this tick's positions and the brain's contact marks are consumed next tick.
 /// The digest is `ee3634710035aa4f`; drawing, seed, 1200 ticks, 40 units,
 /// done=false and winner=None are unchanged and no assertion was relaxed.
-const GOLDEN: u64 = 0xee36_3471_0035_aa4f;
+/// Re-recorded 2026-12-23 for the `m` false branch: each calling brush's
+/// no-target branch now writes Idle plus its bundle wander/reload gate instead
+/// of the centroid fallback; this drawing's Soldier, Archer and Giant changed
+/// path and Giant's wander draws RNG. Digest `e6fa44fa82807eb9`; drawing, seed,
+/// 1200 ticks, 40 units, done=false and winner=None unchanged, nothing relaxed.
+const GOLDEN: u64 = 0xe6fa_44fa_8280_7eb9;
 
 fn brush(name: &str) -> u32 {
     let i = index_of(name);
