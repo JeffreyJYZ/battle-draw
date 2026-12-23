@@ -190,26 +190,6 @@ pub fn step(w: &mut World, i: usize, target: Option<usize>, goal: Option<Vec2>, 
         next
     };
 
-    // Extracted Boar brain (`c3e6031.pretty.js:22582`): a heard shot can snap it
-    // to Alert before it walks on.
-    let (next, alert_timer) = state::boar_alert(
-        next,
-        w.units[i].kind == UnitKind::Boar,
-        w.units[i].noise,
-        w.units[i].bravery,
-        &mut w.rng,
-    );
-    // The Boar's alarm is cohort-wide (`P(t, i, 6)`, `c3e6031.pretty.js:22742`),
-    // so an Idle member of its group sees at alertSightRange too (`:6055`).
-    if next == state::ALERT && alert_timer.is_some() {
-        let cohort = w.units[i].cohort;
-        if cohort >= 0
-            && let Some(c) = w.cohorts.get_mut(cohort as usize)
-        {
-            c.alert = c.alert.max(state::BOAR_COHORT_ALERT);
-        }
-    }
-
     // The brain's reaction pause (`c3e6031.pretty.js:6178-6184`) sits before
     // `o.brain()` and so skips the brain's state write as well as movement and
     // attack. Running it after `decide_full` left the state label changing while
@@ -243,13 +223,17 @@ pub fn step(w: &mut World, i: usize, target: Option<usize>, goal: Option<Vec2>, 
         super::ninja::brain(w, i, target, dt);
         return;
     }
+    // The Boar's own brain (`c3e6031.pretty.js:22548-22716`) replaces the
+    // generic machine: it owns its state, its role pivot, its water seek, its
+    // trample and its gore, so nothing after this line runs for it.
+    if w.units[i].kind == UnitKind::Boar {
+        super::boar::brain(w, i, target, dt);
+        return;
+    }
     if next != cur {
         w.units[i].state = next;
         w.units[i].state_time = 0.0;
-        w.units[i].timer = match alert_timer {
-            Some(t) => w.time + t,
-            None => state::entry_timer(next, w.time),
-        };
+        w.units[i].timer = state::entry_timer(next, w.time);
     }
     // Extracted Grenadier target branch (`c3e6031.pretty.js:4960`): a present
     // target drops a running reload while the magazine is not empty. The

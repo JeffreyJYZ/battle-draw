@@ -15,6 +15,7 @@ pub mod battle_setup;
 pub mod battle_watch;
 pub mod blast_ring;
 pub mod blasts;
+pub mod boar;
 #[cfg(test)]
 mod bullet_frozen_aquatic_tests;
 pub mod bullet_hat_knock;

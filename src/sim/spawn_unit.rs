@@ -101,6 +101,7 @@ pub fn push_unit(
         cheetah: super::cheetah::Cheetah::default(),
         ninja: super::ninja::Ninja::default(),
         archer: super::archer::Archer::default(),
+        boar: super::boar::Boar::default(),
         skeleton: false,
         anim: super::anim::Anim::seeded(*id),
         generation: 0,

@@ -154,9 +154,11 @@ fn the_contact_brake_is_cavalry_wet_engage_only() {
         "the wet brake leaked onto a dry Charge: vel.x {}",
         c.units[0].vel.x
     );
-    // A Boar's Engage still walks in.
+    // A generic-brush Engage still walks in. 2026-12-23: this control used a
+    // Boar, but the Boar now runs its own bundle brain (`src/sim/boar.rs`), so
+    // it no longer exercises the generic Engage path. Rat has no custom brain.
     let mut b = world_with(
-        "Boar",
+        "Rat",
         "Rat",
         Vec2 { x: 300.0, y: 300.0 },
         Vec2 { x: 312.0, y: 300.0 },
@@ -166,7 +168,7 @@ fn the_contact_brake_is_cavalry_wet_engage_only() {
     step::step(&mut b, 0, Some(1), None, DT);
     assert!(
         b.units[0].vel.x > 0.0,
-        "the wet brake leaked onto a Boar: vel.x {}",
+        "the wet brake leaked onto a generic Engage: vel.x {}",
         b.units[0].vel.x
     );
 }

@@ -17,7 +17,13 @@ fn engaged_at(attacker: &str, victim: &str, speed: f32, dx: f32) -> (battle::Bat
     let mut b = battle::Battle::new_normal(&empty, &empty, 3);
     b.started = true;
     let mut a = mk_unit(0, 0, defs::index_of(attacker), Vec2 { x: 300.0, y: 300.0 });
-    a.state = state::ENGAGE;
+    // The Boar's own brain never Engages: its Charge arm is where it tramples
+    // (`c3e6031.pretty.js:22649-22711`). Every other brush here keeps Engage.
+    a.state = if attacker == "Boar" {
+        state::CHARGE
+    } else {
+        state::ENGAGE
+    };
     a.state_time = 1.0;
     a.next_think = u64::MAX;
     a.vel = Vec2 { x: speed, y: 0.0 };
@@ -100,7 +106,7 @@ fn sweep(speed: f32) -> battle::Battle {
     let mut b = battle::Battle::new_normal(&empty, &empty, 3);
     b.started = true;
     let mut a = mk_unit(0, 0, defs::index_of("Boar"), Vec2 { x: 300.0, y: 300.0 });
-    a.state = state::ENGAGE;
+    a.state = state::CHARGE;
     a.state_time = 1.0;
     a.next_think = u64::MAX;
     a.vel = Vec2 { x: speed, y: 0.0 };
@@ -167,7 +173,7 @@ fn trampler_loss(victim: &str) -> f32 {
     let mut b = battle::Battle::new_normal(&empty, &empty, 3);
     b.started = true;
     let mut a = mk_unit(0, 0, defs::index_of("Boar"), Vec2 { x: 300.0, y: 300.0 });
-    a.state = state::ENGAGE;
+    a.state = state::CHARGE;
     a.state_time = 1.0;
     a.next_think = u64::MAX;
     a.vel = Vec2 { x: 200.0, y: 0.0 };
