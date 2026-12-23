@@ -35,6 +35,9 @@ pub const HILL_SPLASH_SIZE: f32 = 0.7;
 /// Extracted `x = 26`, `k = 3.5` (`:799-800`) and `w.c = 60` (`:11646`) give the
 /// steam sound's magnitude `(x + radius) / 26` (`:868`).
 const STEAM_SPEED: f32 = 26.0;
+/// Extracted `k = 3.5` (`:800`): the steam puff's life when a burning body is
+/// quenched (`:867`).
+const STEAM_LIFE: f32 = 3.5;
 /// Extracted burn-hiss puff size `1 + radius / 12` (`:863`).
 const BURN_PUFF_BASE: f32 = 1.0;
 const BURN_PUFF_DIV: f32 = 12.0;
@@ -85,6 +88,10 @@ pub fn tick(w: &mut World, dt: f32) {
                 BURN_PUFF_BASE + radius / BURN_PUFF_DIV,
                 DustKind::Steam,
             );
+            // `:867`: the quench also raises a steam puff over the body, radius
+            // `26 + radius` and life 3.5, drawn from no RNG.
+            w.steam
+                .add(p.x, p.y - radius, STEAM_SPEED + radius, STEAM_LIFE, w.time);
             let who = voices::who(&u);
             w.sounds.emit_source(
                 Sfx::Steam,

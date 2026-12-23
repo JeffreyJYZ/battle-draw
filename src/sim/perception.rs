@@ -35,6 +35,7 @@ pub fn pass(w: &mut World) -> Vec<Option<usize>> {
         w.units[i].next_think = tick + wait;
         let target = super::acquire(w, i);
         w.units[i].target = target;
+        w.units[i].conceal.target_gen = target.map_or(0, |t| w.units[t].generation);
         *slot = target;
         formation_sync::report_target_contact(w, i, target);
         // Extracted `zt` (`:4340-4386`) runs on the same think tick, before the

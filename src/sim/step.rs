@@ -330,7 +330,19 @@ pub fn acquire(w: &World, i: usize) -> Option<usize> {
         1.0
     };
     let range = super::ai::sight_for(w, i) * factor;
-    combat::nearest_enemy(w, i, range)
+    let best = combat::nearest_enemy_seen(w, i, range)?;
+    // Extracted `:6074-6079`: a target farther than 50 px behind dense steam is
+    // lost. `boss` is never set in the bundle's tables, so the `!boss` guard is
+    // always true here.
+    if w.steam.count() > 0 {
+        let a = w.units[i].pos;
+        let b = w.units[best].pos;
+        let d2 = (b.x - a.x).det_powi(2) + (b.y - a.y).det_powi(2);
+        if d2 > 2500.0 && w.steam.blocks(a.x, a.y, b.x, b.y, w.time) {
+            return None;
+        }
+    }
+    Some(best)
 }
 
 #[cfg(test)]

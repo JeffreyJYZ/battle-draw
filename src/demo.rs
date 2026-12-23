@@ -1014,15 +1014,19 @@ pub fn scene_kit_field(s: &mut AppState) {
     s.paused = true;
 }
 
-/// Necromancers on both sides, a Rat, a Boar and a Giant on the right, Giants on the left, and a
-/// live Boar lane along the bottom edge for comparison. A held team round is released with
-/// [`AppState::start_round`], then ticked up to sixty seconds: the left Giants kill the right
-/// bodies, and a Necromancer raises those corpses as undead skeletal bodies, clustered round the
-/// middle. Nothing sets `undead` by hand; the raise comes from the sim's own brain. Boars keep
-/// their own brushes on the raise (`He(..., !0)`) and the Giant takes the Zombie brush, both at
-/// the corpse's radius, so the scene shows the sim's real mapping, not a painted stand-in. Since
-/// the 2026-12-16 colony/flock/wetAt/alarm-foe fix this round ends at 32.55 s with the Rat alive,
-/// so no Rat corpse is raised here; the keep-body proof is the Boar.
+/// Necromancers on both sides, a Rat, a Boar and a Giant on the right, Giants on the left, a
+/// Mage on the left, and a live Boar lane along the bottom edge for comparison. A held team
+/// round is released with [`AppState::start_round`], then ticked up to sixty seconds: the left
+/// Giants kill the right bodies, and a Necromancer raises those corpses as undead skeletal
+/// bodies, clustered round the middle. Nothing sets `undead` by hand; the raise comes from the
+/// sim's own brain. Boars keep their own brushes on the raise (`He(..., !0)`) and the Giant takes
+/// the Zombie brush, both at the corpse's radius, so the scene shows the sim's real mapping, not
+/// a painted stand-in. Since the 2026-12-16 colony/flock/wetAt/alarm-foe fix the Rat stays
+/// alive, so no Rat corpse is raised here; the keep-body proof is the Boar. Added 2026-12-23: a
+/// left Mage, because the exact Necromancer lurk conceal (`lurk: 60`, `c3:18344`) kept both
+/// teams' Necromancers unseen forever and no side could finish the other; the Mage declares
+/// `seesLurkers` (`:19169`), so it finds and kills the hidden Necromancers and the real round
+/// reaches its result with the raises intact.
 pub fn scene_risen_beasts(s: &mut AppState) {
     crate::battle::hud::set_expanded(false);
     s.editor.team_battle = true;
@@ -1032,6 +1036,7 @@ pub fn scene_risen_beasts(s: &mut AppState) {
         (19, 430.0, 470.0, 300.0),
         (19, 430.0, 470.0, 320.0),
         (8, 100.0, 140.0, 660.0),
+        (18, 200.0, 240.0, 500.0),
         (9, 610.0, 630.0, 300.0),
         (8, 660.0, 690.0, 310.0),
         (19, 640.0, 660.0, 300.0),
@@ -1046,8 +1051,10 @@ pub fn scene_risen_beasts(s: &mut AppState) {
         // reach and the `F()` stop gate changed the exchange, so no Boar corpse
         // was raised by the old 30 s cut. 60 s keeps the same real team round
         // and the documented keep-its-body raise on screen. The later
-        // colony/flock/wetAt/alarm-foe fix ends this round at 32.55 s, so the
-        // cut is not what decides the raise now; no number was fudged.
+        // colony/flock/wetAt/alarm-foe fix changed the exchange again, so the
+        // cut is not what decides the raise; no number was fudged. 2026-12-23:
+        // with the Mage in the field the round now finishes on its own at 2725
+        // ticks, after both the Boar and the Giant raise.
         for _ in 0..60 * 60 {
             if b.done {
                 break;

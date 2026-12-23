@@ -59,6 +59,9 @@ pub struct World {
     pub cohorts: Vec<Cohort>,
     pub records: super::records::Records,
     pub stats: super::stats_counters::StatsCounters,
+    /// The steam field (`Rt`, `c3e6031.pretty.js:4119-4211`): puffs that conceal
+    /// bodies and block sight lines. Stepped by [`super::conceal::pass`].
+    pub steam: super::steam::SteamField,
 }
 
 /// One extracted cohort (`groups`). `size` is the live count, `joined` the total
@@ -194,6 +197,7 @@ impl World {
             cohorts: Vec::new(),
             records: super::records::Records::new(w, h),
             stats: super::stats_counters::StatsCounters::new(),
+            steam: super::steam::SteamField::new(),
         }
     }
 

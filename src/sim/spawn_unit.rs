@@ -85,6 +85,7 @@ pub fn push_unit(
         next_think: 0,
         last_think: 0,
         target: None,
+        conceal: super::conceal_state::ConcealState::default(),
         stance: super::stance::Stance::default(),
         dodge_x: 0.0,
         dodge_y: 0.0,
