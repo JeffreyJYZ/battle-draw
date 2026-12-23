@@ -1,0 +1,9 @@
+# Fix Boar-control fixture in Cavalry contact-brake test
+
+Follow-up to `docs/reports/2026-12-23-boar-brain.md` on branch `fix/boar-brain`. The coordinator full gate failed one test: `sim::cavalry::engage_exact_tests::the_contact_brake_is_cavalry_wet_engage_only` panicked at `src/sim/cavalry_engage_exact_tests.rs:167:5` with `the wet brake leaked onto a Boar: vel.x 0`. The test's second control uses a Boar in Engage to prove the Cavalry wet-contact brake is Cavalry-only; under the new exact Boar brain, a Boar in Engage does not walk in on that fixture, so the test's assumption about Boar is stale. The Boar brain behavior is from the bundle and must not be weakened.
+
+## Required work
+
+On branch `fix/boar-brain` (working tree has the Boar changes; one tree, no worktree):
+1. Read the test at `src/sim/cavalry_engage_exact_tests.rs:140-172` and the Boar bundle brain. Change only the generic control fixture to a brush whose generic Engage walk-in behavior is still the tested property (for example Rat; verify it walks with vel.x > 0 and is not a custom-brain brush), with a dated comment explaining that Boar now runs its own bundle brain. Keep both assertions and the Cavalry dry Charge arm intact; do not relax any assertion or alter production Boar/Cavalry code.
+2. Run raw `cargo test --lib the_contact_brake_is_cavalry_wet_engage_only`, `cargo test --lib cavalry`, `cargo test --lib boar`, `cargo fmt --check`, `cargo clippy --all-targets` zero warnings (raw/redirected, never piped). Write a new addendum report `docs/reports/2026-12-23-boar-test-fixture-fix.md`; do not edit existing reports/briefs. No commits/pushes, no full gate, no banned tools (`sed`/`read` shell/`rg -rn`/`|| true`/bare `true`/echo separators), no piped test output, no background shells, foreground only. Finish in one turn with summary.
