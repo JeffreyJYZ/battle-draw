@@ -124,6 +124,15 @@ pub fn sync_cohort_formations(w: &mut World, dt: f32) {
                 drilled = true;
             }
         }
+        let now = w.time;
+        let size = w.cohorts[g].size;
+        // `:5899-5900`: `alive == 0 || drilled == 0 || size == 0` skips the whole
+        // formation system. The animation system's own stamp copy still loops
+        // every cohort (`:23836-23846`), so `track_stamp` stays outside the skip.
+        if members == 0 || !drilled || size == 0 {
+            roman_march::track_stamp(&mut w.cohorts[g], members > 0, drilled, now);
+            continue;
+        }
         if w.cohorts[g].charging {
             // The bundle's charging branch (`:5901-5913`) returns before the
             // periodic re-layout and the wheel: only a release after 3 s
@@ -131,8 +140,6 @@ pub fn sync_cohort_formations(w: &mut World, dt: f32) {
             // centroid when one was recorded, and re-lays the cohort.
             w.cohorts[g].marching = false;
             w.cohorts[g].wheeling = false;
-            let now = w.time;
-            roman_march::track_stamp(&mut w.cohorts[g], members > 0, drilled, now);
             let c = &w.cohorts[g];
             let release = c.contact_age > 3.0 && !c.in_contact;
             let front = if c.has_intel {
@@ -140,6 +147,7 @@ pub fn sync_cohort_formations(w: &mut World, dt: f32) {
             } else {
                 c.front
             };
+            roman_march::track_stamp(&mut w.cohorts[g], members > 0, drilled, now);
             if release {
                 w.cohorts[g].charging = false;
                 w.cohorts[g].front = front;
@@ -148,15 +156,10 @@ pub fn sync_cohort_formations(w: &mut World, dt: f32) {
             continue;
         }
         let laid = w.cohorts[g].laid_out;
-        let size = w.cohorts[g].size;
         if laid > 0 && size < laid && (w.tick % 12) == (g as u64 % 12) {
             layout_cohort(w, g, false);
         }
-        // `:5899`: only a drilled, non-empty cohort wheels.
-        if drilled && members > 0 {
-            formation_wheel::wheel(&mut w.cohorts[g], dt);
-        }
-        let now = w.time;
+        formation_wheel::wheel(&mut w.cohorts[g], dt);
         roman_march::track_stamp(&mut w.cohorts[g], members > 0, drilled, now);
     }
 }

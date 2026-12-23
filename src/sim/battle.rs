@@ -55,8 +55,6 @@ impl Battle {
         w.update_cohorts(dt);
         super::cohort_intel::pass(w);
         w.shape_cohorts(dt);
-        // Field decay (`:6844`): fear halves every 4 s.
-        w.records.fear.decay(dt);
 
         // Perception cadence (`:6040-6043`): re-scan only on `nextThink`, then
         // wait `4 + rng.int(5)` ticks (`:10859-10860`).
@@ -140,6 +138,8 @@ impl Battle {
         w.water.step_ripple(dt);
         super::projectile_step::projectile_hits(w, dt);
         self.lifecycle(dt);
+        // Field decay (`:6844`): after all systems, fear halves every 4 s.
+        self.world.records.fear.decay(dt);
         self.sample(dt);
         // `watchRound` is team-only (`c3e6031.pretty.js:10446`); `check_win`
         // carries the same gate for direct callers.

@@ -159,17 +159,18 @@ pub fn step(w: &mut World, i: usize, target: Option<usize>, goal: Option<Vec2>, 
         next
     };
     w.units[i].morale = super::morale::step(w.units[i].morale, target_morale, &block, dt);
-    // Extracted panic splat (`c3e6031.pretty.js:6133-6138`): the moment morale
-    // breaks, the unit's `panicFear` lands in its own team's layer over 70 px.
+    // Extracted panic splat (`c3e6031.pretty.js:6133-6138`, `c.panicFear` at
+    // `:6137`): the moment morale breaks, the unit's panic fear lands in its own
+    // team's layer over 70 px. `fear_weights` returns `(death_fear, panic_fear)`.
     if next == state::FLEE
         && cur != state::FLEE
         && hp_ratio >= super::morale::FLEE_HP_RATIO
         && super::morale::breaks(&block, w.units[i].morale)
     {
-        let (panic, _) = super::morale_table::fear_weights(&UNIT_DEFS[w.units[i].def].name);
+        let (_, panic_fear) = super::morale_table::fear_weights(&UNIT_DEFS[w.units[i].def].name);
         w.records
             .fear
-            .splat(team, at.x, at.y, panic, super::fear::PANIC_RADIUS);
+            .splat(team, at.x, at.y, panic_fear, super::fear::PANIC_RADIUS);
     }
     // Extracted `:12898-12901`: a holds-ground unit with a target outside its weapon range goes to
     // `Alert` and holds there — it does not walk its target down. It still needs `Advance` to reach

@@ -154,6 +154,9 @@ mod contact_bundle;
 #[path = "formation_wheel_tests.rs"]
 mod wheel;
 
+#[path = "formation_guard_tests.rs"]
+mod guard;
+
 #[path = "cohort_order_tests.rs"]
 mod order;
 
