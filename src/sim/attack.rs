@@ -140,6 +140,24 @@ pub fn tick_reload(w: &mut World, i: usize, dt: f32) {
     }
 }
 
+/// Extracted Grenadier target-branch reload cancel
+/// (`c3e6031.pretty.js:4960`): once a target is present the Grenadier drops a
+/// running reload while its magazine is not empty, so the next grenade can go
+/// out. An empty magazine is never cancelled, the Flee branch returns before
+/// this line in the bundle, and the shared ranged brain (`:12873-12943`) has no
+/// such line, so only the Grenadier is affected.
+pub fn cancel_partial_reload_on_target(w: &mut World, i: usize, target: Option<usize>) {
+    if target.is_none()
+        || w.units[i].state == super::state::FLEE
+        || UNIT_DEFS[w.units[i].def].name != "Grenadier"
+    {
+        return;
+    }
+    if w.units[i].reload > 0.0 && w.units[i].ammo > 0.0 {
+        w.units[i].reload = 0.0;
+    }
+}
+
 #[cfg(test)]
 #[path = "projectile_tests.rs"]
 mod projectile_tests;

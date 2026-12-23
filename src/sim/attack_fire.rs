@@ -14,7 +14,7 @@ use crate::types::Vec2;
 ///
 /// ```text
 /// if reload > 0: hold
-/// if ammo == 0: reload = reloadTime * rng.range(0.9, 1.15)
+/// if ammo == 0: reload = empty_shot_reload (per gun, see below)
 /// if |angleDiff(heading, aim)| > aimTolerance: hold
 /// angle = aim + rng.tri() * spread * (1 + 1.2*(1-morale) + speed/walk*movingPenalty)
 /// spawn at the drawn muzzle (see `muzzle_offset`), speed along dir,
@@ -27,11 +27,8 @@ pub fn fire(w: &mut World, i: usize, t: usize, p: &ProjectileDef, cd: f32) {
         return;
     }
     if w.units[i].ammo <= 0.0 {
-        let reload = p.reload();
-        if reload > 0.0 {
-            w.units[i].reload = reload * w.rng.range(0.9, 1.15);
-        } else {
-            w.units[i].ammo = p.magazine();
+        if let Some(reload) = empty_shot_reload(w, i, p) {
+            w.units[i].reload = reload;
         }
         return;
     }
@@ -167,6 +164,24 @@ pub fn fire(w: &mut World, i: usize, t: usize, p: &ProjectileDef, cd: f32) {
     w.units[i].cooldown = cd + w.rng.next_f32() * def.attack_cooldown_jitter.unwrap_or(0.0);
 }
 
+/// Empty-magazine reload, per gun (`c3e6031.pretty.js`). The Flamethrower's
+/// own brain fixes it at 2.2 s with no RNG draw (`:4847`); the shared ranged
+/// brain draws `reloadTime * rng.range(0.9, 1.15)` (`:12948`) and the
+/// Grenadier draws `4 * rng.range(0.9, 1.15)` (`:5032`), which is its block's
+/// `reloadS` 4. A block with no reload refills at once instead.
+fn empty_shot_reload(w: &mut World, i: usize, p: &ProjectileDef) -> Option<f32> {
+    if UNIT_DEFS[w.units[i].def].name == "Flamethrower" {
+        return Some(flame_roll::EMPTY_RELOAD);
+    }
+    let reload = p.reload();
+    if reload > 0.0 {
+        Some(reload * w.rng.range(0.9, 1.15))
+    } else {
+        w.units[i].ammo = p.magazine();
+        None
+    }
+}
+
 #[cfg(test)]
 #[path = "attack_fire_tests.rs"]
 mod tests;
@@ -178,3 +193,7 @@ mod muzzle_tests;
 #[cfg(test)]
 #[path = "magazine_reload_tests.rs"]
 mod magazine_reload_tests;
+
+#[cfg(test)]
+#[path = "empty_shot_tests.rs"]
+mod empty_shot_tests;
