@@ -53,6 +53,7 @@ pub fn grenadier_death_drop(w: &mut World, i: usize) {
         owner: i as i32,
         alight: false,
         apex: 5.0,
+        shuriken: false,
     });
     // Bundle `B.A` (`c3:5118-5124`, definition `:11206-11227`): warn bodies
     // whose reaction is shorter than the fuse at the predicted landing point.

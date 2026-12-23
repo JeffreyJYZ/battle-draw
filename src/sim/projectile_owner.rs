@@ -2,8 +2,9 @@
 //! the travel step stays under the repo's per-file cap.
 //!
 //! The bundle dispatches by the projectile's own kind (`P.a.Flame`, `P.a.Arrow`,
-//! `c3:6280-6291`); this port carries no kind field, so a live owner's brush is
-//! the identity, as the existing arrow helper did.
+//! `c3:6280-6291`); this port mirrors that with explicit per-shot markers
+//! ([`Projectile::shuriken`]) where one exists, and a live owner's brush for the
+//! flame and arrow, which carry none.
 
 use super::defs::UNIT_DEFS;
 use super::projectile::Projectile;
@@ -17,12 +18,26 @@ pub(super) fn flame(w: &World, p: &Projectile) -> bool {
     owner >= 0 && UNIT_DEFS[w.units[owner as usize].def].name == "Flamethrower"
 }
 
-/// Does this shot come from the Archer? The reference uses
-/// `p.kind[e] === P.a.Shuriken` (`:6399`); the Archer is this port's only bow
-/// (`:22392`, `:22398`).
+/// Does this shot come from the Archer? The reference dispatches by the
+/// projectile's own kind (`P.a.Arrow`); this port stores no kind field, so a
+/// live owner's brush is the identity. (`:6399` is the *Shuriken* hit-sound
+/// test, not the arrow's: see [`shuriken`].)
 pub(super) fn arrow(w: &World, p: &Projectile) -> bool {
     let owner = owner_of(w, p);
     owner >= 0 && UNIT_DEFS[w.units[owner as usize].def].name == "Archer"
+}
+
+/// Is this shot a Ninja shuriken?
+///
+/// The bundle dispatches by the projectile's own `kind` enum (`P.a`,
+/// `:12581-12588`); this port mirrors it with the explicit [`Projectile::shuriken`]
+/// flag, set only by the shuriken spawn (`:23037-23051`). Never infer it from
+/// `penetration`: that is mutable flight state, spent on every hit and halved by
+/// deflection, and a fresh default shot starts at 0 too, so a grenade would read
+/// as a shuriken. The owner is not the identity either: a shuriken outlives its
+/// thrower, so a dead owner must not untag it.
+pub fn shuriken(_w: &World, p: &Projectile) -> bool {
+    p.shuriken
 }
 
 pub(super) fn at_kind(w: &World, p: Vec2, kind: TerrainKind) -> bool {

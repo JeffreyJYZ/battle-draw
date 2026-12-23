@@ -43,6 +43,7 @@ fn shot() -> Projectile {
         owner: -1,
         alight: false,
         apex: 0.0,
+        shuriken: false,
     }
 }
 

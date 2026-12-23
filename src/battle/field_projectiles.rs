@@ -12,6 +12,8 @@ use rune::{Color, Shape};
 
 /// `SnapProjectile::kind` of an Archer arrow (`c3:28122-28145`).
 const ARROW: u8 = 1;
+/// `SnapProjectile::kind` of a Ninja shuriken (`c3:28147-28158`).
+const SHURIKEN: u8 = 2;
 
 /// The bundle's `On` (`c3:28205`) without its interpolation term `(1-e)*h.a`:
 /// flight progress `r = 1 - min(maxLife, life) / maxLife`.
@@ -55,6 +57,10 @@ pub fn is_arrow(p: &SnapProjectile) -> bool {
     p.kind == ARROW
 }
 
+pub fn is_shuriken(p: &SnapProjectile) -> bool {
+    p.kind == SHURIKEN
+}
+
 /// How far above the ground this shot's body is drawn right now.
 pub fn lift(p: &SnapProjectile) -> f32 {
     if is_grenade(p) {
@@ -96,8 +102,50 @@ fn shadow(sh: &mut Shape, at: Vec2) {
     *sh = std::mem::take(sh).fill(pts, col);
 }
 
+/// A shuriken's ground shadow and spinning star (`c3:28147-28158`): the shadow
+/// quad at the body's ground point, the star 8 px up, its spin `28 * elapsed`
+/// (`28 * (time + e*dt) + n`, the ring-slot phase `n` not carried in the
+/// snapshot). The simplified star keeps the exact position, height and spin.
+fn shuriken(sh: &mut Shape, p: &SnapProjectile) {
+    let at = p.pos;
+    let mut ring: Vec<[f32; 2]> = Vec::with_capacity(10);
+    for k in 0..10 {
+        let a = std::f32::consts::TAU * (k as f32) / 10.0;
+        ring.push([at.x + a.cos() * 4.2, at.y + a.sin() * 1.5]);
+    }
+    *sh = std::mem::take(sh).fill(
+        ring,
+        Color {
+            r: 0.0,
+            g: 0.0,
+            b: 0.0,
+            a: 0.28,
+        },
+    );
+    let spin = 28.0 * (p.max_life - p.life);
+    let mut star: Vec<[f32; 2]> = Vec::with_capacity(8);
+    for k in 0..8 {
+        let a = spin + std::f32::consts::FRAC_PI_4 * k as f32;
+        let r = if k % 2 == 0 { 4.2 } else { 1.4 };
+        star.push([at.x + a.cos() * r, at.y - 8.0 + a.sin() * r]);
+    }
+    *sh = std::mem::take(sh).fill(
+        star,
+        Color {
+            r: 178.0 / 255.0,
+            g: 186.0 / 255.0,
+            b: 198.0 / 255.0,
+            a: 1.0,
+        },
+    );
+}
+
 pub fn draw(sh: &mut Shape, snap: &Snapshot) {
     for proj in &snap.projectiles {
+        if is_shuriken(proj) {
+            shuriken(sh, proj);
+            continue;
+        }
         if is_grenade(proj) {
             shadow(sh, proj.pos);
         }

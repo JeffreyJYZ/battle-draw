@@ -33,6 +33,7 @@ pub(super) fn shot(pos: Vec2, vel: Vec2) -> Projectile {
         owner: -1,
         alight: false,
         apex: 0.0,
+        shuriken: false,
     }
 }
 

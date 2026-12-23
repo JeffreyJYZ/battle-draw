@@ -106,6 +106,15 @@ fn puff_quads(sh: &mut Shape, e: &Effects) {
                 &mut quads[..puffs::SPRAY_QUADS],
             ),
             Puff::Trail => puffs::trail(p.x, p.y, p.angle, p.size, p.age, &mut quads),
+            Puff::Smoke => puffs::smoke_quads(
+                p.x,
+                p.y,
+                p.angle,
+                p.size,
+                p.age,
+                p.seed,
+                &mut quads[..puffs::SMOKE_QUADS],
+            ),
         };
         for q in &quads[..n] {
             let a = a0 * q.alpha;

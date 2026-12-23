@@ -99,6 +99,7 @@ pub fn push_unit(
         giant: super::giant_attack::Giant::default(),
         dragon: super::dragon::Dragon::default(),
         cheetah: super::cheetah::Cheetah::default(),
+        ninja: super::ninja::Ninja::default(),
         archer: super::archer::Archer::default(),
         skeleton: false,
         anim: super::anim::Anim::seeded(*id),

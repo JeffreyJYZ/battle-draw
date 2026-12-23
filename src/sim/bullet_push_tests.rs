@@ -47,6 +47,7 @@ fn shot(damage: f32) -> Projectile {
         owner: 1,
         alight: false,
         apex: 0.0,
+        shuriken: false,
     }
 }
 

@@ -1,8 +1,8 @@
 //! Puff geometry against the bundle's own formulas: position, size and alpha at three ages.
 
 use super::puffs::{
-    DUST_QUADS, PHASE_RATE, Quad, SPRAY_QUADS, TRAIL_MAX, dust, smoke_alpha, smoke_radius, spray,
-    trail,
+    DUST_QUADS, PHASE_RATE, Quad, SMOKE_QUADS, SPRAY_QUADS, TRAIL_MAX, dust, smoke_alpha,
+    smoke_quads, smoke_radius, spray, trail,
 };
 
 fn close(got: f32, want: f32) {
@@ -158,4 +158,31 @@ fn the_smoke_sprite_is_a_lobed_disc() {
     // `smoke_alpha` is its own alpha function: full at the middle, zero outside the quad.
     assert!(smoke_alpha(0.0, 0.0, 0.0) > 0.5, "the sprite is hollow");
     assert_eq!(smoke_alpha(1.5, 1.5, 0.0), 0.0, "the sprite leaked outside");
+}
+
+/// The generic smoke arm (`:27053-27077`) at ages `0`, `0.5` and past its
+/// window: three sub-quads, each delayed by `0.07` and normalised over `0.9`.
+#[test]
+fn the_smoke_arm_matches_the_bundle() {
+    let mut q = [Quad::default(); SMOKE_QUADS];
+    assert_eq!(
+        smoke_quads(0.0, 0.0, 0.0, 1.0, 0.0, 0, &mut q),
+        1,
+        "only the first sub-quad is inside the age window at 0"
+    );
+    close(q[0].x, 3.0);
+    close(q[0].y, -8.0);
+    close(q[0].size, 3.0);
+    close(q[0].alpha, 0.0);
+    assert_eq!(smoke_quads(0.0, 0.0, 0.0, 1.0, 0.5, 0, &mut q), 3);
+    close(q[0].x, 9.708204);
+    close(q[0].y, -15.777779);
+    close(q[0].size, 6.3333335);
+    close(q[0].alpha, 0.4444444);
+    assert_eq!(q[0].phase, 0.0);
+    assert_eq!(
+        smoke_quads(0.0, 0.0, 0.0, 1.0, 1.2, 0, &mut q),
+        0,
+        "drawn past its 1.1 window"
+    );
 }

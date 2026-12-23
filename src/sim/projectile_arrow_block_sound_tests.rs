@@ -54,6 +54,7 @@ fn shot(pos: Vec2, vel: Vec2, life: f32, owner: i32) -> Projectile {
         owner,
         alight: false,
         apex: 0.0,
+        shuriken: false,
     }
 }
 
@@ -168,5 +169,43 @@ fn an_unblocked_bullet_keeps_bullet_hit() {
         heard(&w, from, "Ricochet"),
         0,
         "unblocked bullet named Ricochet"
+    );
+}
+
+#[test]
+fn a_zero_penetration_shot_from_a_ninja_keeps_the_bullet_sound() {
+    let mut w = field();
+    w.units.push(mk_unit(
+        0,
+        0,
+        index_of("Ninja"),
+        Vec2 { x: 150.0, y: 100.0 },
+    ));
+    w.units.push(mk_unit(
+        1,
+        1,
+        index_of("Soldier"),
+        Vec2 { x: 100.0, y: 100.0 },
+    ));
+    let from = w.sounds.written();
+    let mut p = shot(
+        Vec2 { x: 150.0, y: 100.0 },
+        Vec2 { x: -300.0, y: 0.0 },
+        10.0,
+        0,
+    );
+    // Both non-identities at once: zero penetration and a live Ninja owner.
+    p.penetration = 0.0;
+    w.projectiles.push(p);
+    projectile_hits(&mut w, 0.2);
+    assert_eq!(
+        heard(&w, from, "ArrowHit"),
+        0,
+        "a plain shot rang as a shuriken"
+    );
+    assert_eq!(
+        heard(&w, from, "BulletHit"),
+        1,
+        "a plain shot lost its bullet hit"
     );
 }

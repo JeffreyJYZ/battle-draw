@@ -52,6 +52,12 @@ impl Battle {
                 w.units[i].cooldown = 0.5 * w.rng.next_f32();
             }
         }
+        // Extracted `Ninja.init` (`c3e6031.pretty.js:22835-22842`), appended
+        // after every existing brush's draws so no other stream moves. Per
+        // Ninja in spawn order: cooldown, then the two aim clocks.
+        for i in 0..w.units.len() {
+            super::ninja::init(&mut w, i);
+        }
         // The water and ice fields are the union of that paint: build them once
         // it has landed, before any tick reads them.
         w.rebuild_water();

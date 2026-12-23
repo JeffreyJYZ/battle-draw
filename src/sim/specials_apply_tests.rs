@@ -180,6 +180,7 @@ fn a_grenade_blasts_on_expiry_not_before() {
         owner: 0,
         alight: false,
         apex: 0.0,
+        shuriken: false,
     });
     let hp0 = w.units[1].hp;
     // One small step: not yet expired, so no damage.

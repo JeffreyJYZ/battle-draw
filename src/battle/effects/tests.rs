@@ -55,15 +55,16 @@ fn effects_expire_after_their_lifetime() {
     assert_eq!(e.pops.len(), 0);
 }
 
-/// The set of puff kinds is exactly the extracted set: the four the bundle's own code emits
-/// that this sim can produce. `Smoke`, `Spray`, `Goo`, `RotGoo`, `Spark` and `Leaf` are in
-/// the bundle's ten-entry table (`c3e6031.pretty.js:11753-11762`) but need systems this sim
-/// does not model, so they must not appear here.
+/// The set of puff kinds is exactly the extracted set this sim can produce.
+/// `Spray`, `Goo`, `RotGoo` and `Leaf` are in the bundle's ten-entry table
+/// (`c3e6031.pretty.js:11753-11762`) but need systems this sim does not model,
+/// so they must not appear here. `Smoke` joined the set with the Ninja's smoke
+/// bomb (`:22936-22945`), drawn by the bundle's generic smoke arm (`:27053-27077`).
 #[test]
 fn the_puff_kinds_equal_the_extracted_set() {
     let mut got: Vec<&str> = Puff::ALL.iter().map(|p| puff_name(*p)).collect();
     got.sort_unstable();
-    let want = ["Dust", "Spark", "Splash", "Steam", "Trail"];
+    let want = ["Dust", "Smoke", "Spark", "Splash", "Steam", "Trail"];
     assert_eq!(got, want, "puff kinds drifted from the extracted set");
 }
 
@@ -74,6 +75,7 @@ fn puff_name(p: Puff) -> &'static str {
         Puff::Steam => "Steam",
         Puff::Trail => "Trail",
         Puff::Spark => "Spark",
+        Puff::Smoke => "Smoke",
     }
 }
 

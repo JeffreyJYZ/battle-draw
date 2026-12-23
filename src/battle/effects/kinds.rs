@@ -20,17 +20,21 @@ pub enum Puff {
     Trail,
     /// Wall-ricochet exit spray (c3e6031.pretty.js:6410-6420, :27034-27041).
     Spark,
+    /// The Ninja's smoke (`c3e6031.pretty.js:22936-22945`): the bundle's
+    /// `Smoke` kind, drawn by its generic arm (`:27053-27077`).
+    Smoke,
 }
 
 impl Puff {
     /// Every kind this app models, for the set test.
     #[cfg(test)]
-    pub const ALL: [Puff; 5] = [
+    pub const ALL: [Puff; 6] = [
         Puff::Dust,
         Puff::Splash,
         Puff::Steam,
         Puff::Trail,
         Puff::Spark,
+        Puff::Smoke,
     ];
 
     /// How long one of this kind is drawn for, in seconds.
@@ -44,6 +48,9 @@ impl Puff {
             Puff::Steam => 0.7,
             Puff::Trail => 1.4,
             Puff::Spark => 0.22,
+            // The generic smoke arm keeps an entry while `0 <= age <= 1.1`
+            // (`c3e6031.pretty.js:27053`).
+            Puff::Smoke => 1.1,
         }
     }
 
@@ -56,6 +63,8 @@ impl Puff {
             Puff::Steam => (246u8, 247u8, 250u8, 210u8),
             Puff::Trail => (208u8, 209u8, 215u8, 60u8),
             Puff::Spark => (255u8, 214u8, 90u8, 255u8),
+            // `sn` (`:25198`), the colour the generic smoke arm pushes.
+            Puff::Smoke => (214u8, 214u8, 218u8, 215u8),
         };
         (
             f32::from(r) / 255.0,

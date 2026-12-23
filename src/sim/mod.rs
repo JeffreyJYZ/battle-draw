@@ -84,6 +84,7 @@ pub mod motion;
 pub mod necromancer;
 pub mod necromancer_consts;
 pub mod necromancer_state;
+pub mod ninja;
 pub mod peel_pool;
 pub mod plague;
 mod plague_cough;

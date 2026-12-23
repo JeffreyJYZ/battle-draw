@@ -77,6 +77,7 @@ fn a_blast_breaks_the_sheet_and_the_grip_and_wading_follow() {
         owner: -1,
         alight: false,
         apex: 0.0,
+        shuriken: false,
     });
     for _ in 0..30 {
         b.tick(DT);

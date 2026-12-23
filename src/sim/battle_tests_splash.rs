@@ -84,6 +84,7 @@ fn a_bursting_bolt_ripples_the_surface() {
         owner: -1,
         alight: false,
         apex: 0.0,
+        shuriken: false,
     });
     assert!(b.world.projectiles.len() == 1);
     assert!(
@@ -191,6 +192,7 @@ fn a_dry_burst_raises_no_ripple() {
         owner: -1,
         alight: false,
         apex: 0.0,
+        shuriken: false,
     });
     assert_eq!(peak_after(&mut b, 3), 0.0);
 }

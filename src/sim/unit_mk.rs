@@ -94,6 +94,7 @@ pub fn mk_unit(id: u32, team: u8, def: usize, pos: Vec2) -> Unit {
         giant: crate::sim::giant_attack::Giant::default(),
         dragon: crate::sim::dragon::Dragon::default(),
         cheetah: crate::sim::cheetah::Cheetah::default(),
+        ninja: crate::sim::ninja::Ninja::default(),
         archer: crate::sim::archer::Archer::default(),
         skeleton: false,
         anim: crate::sim::anim::Anim::seeded(id),

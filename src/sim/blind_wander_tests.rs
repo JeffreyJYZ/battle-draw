@@ -82,6 +82,7 @@ fn an_eye_shot_arrow_blinds_a_giant_that_already_has_a_target() {
         owner: archer as i32,
         alight: false,
         apex: 0.0,
+        shuriken: false,
     };
     w.projectiles.push(p);
     projectile_hits(&mut w, 0.25);

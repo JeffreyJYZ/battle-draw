@@ -159,6 +159,9 @@ fn step_one(w: &mut World, i: usize, dt: f32) {
         // The magnitude here is the shot's own `damage / 30` (capped at 1.5).
         let (impact, size) = if blocked < 0.5 {
             (crate::audio::Sfx::Ricochet, (p.damage / 30.0).min(1.5))
+        } else if super::projectile_owner::shuriken(w, &p) {
+            // Extracted `:6399-6404`: a Shuriken rings `ArrowHit` at 0.5.
+            (crate::audio::Sfx::ArrowHit, 0.5)
         } else if arrow(w, &p) {
             (crate::audio::Sfx::ArrowHit, 1.0)
         } else {
