@@ -69,3 +69,59 @@ fn flame_speed_and_life_roll_independently_per_shot() {
         "life never rolled"
     );
 }
+
+#[test]
+fn the_json_row_pins_the_exact_closure_values() {
+    let d = &UNIT_DEFS[index_of("Flamethrower")];
+    assert_eq!(d.attack_cooldown_s, Some(1.0 / 30.0), "Ae = 1/30");
+    assert_eq!(d.attack_cooldown_jitter, None, "no jitter value");
+    assert_eq!(d.damage_per_hit, Some(2.0), "c3:4860");
+    let p = d.projectile.as_ref().expect("block");
+    assert_eq!(p.speed, Some(300.0), "c3:4850");
+    assert_eq!(p.flame_life, Some(0.5), "c3:4859");
+    assert_eq!(p.spread, Some(0.22), "c3:4849");
+    assert_eq!(p.aim_tolerance, Some(0.3), "c3:4848");
+    assert_eq!(p.ammo, Some(90.0), "c3:4810");
+    assert_eq!(p.reload_s, Some(2.2), "c3:4847");
+}
+
+/// The shared gun control: `fire` keeps its jitter draw, its 0.4 noise splat and
+/// its launch pose (`c3:11493-11496`, `N` `:12956`).
+#[test]
+fn a_soldier_shot_keeps_its_jitter_draw_noise_and_pose() {
+    let mut w = World::new(800.0, 800.0, 21);
+    w.units.push(mk_unit(
+        0,
+        0,
+        index_of("Soldier"),
+        Vec2 { x: 100.0, y: 100.0 },
+    ));
+    w.units.push(mk_unit(
+        1,
+        1,
+        index_of("Giant"),
+        Vec2 { x: 300.0, y: 100.0 },
+    ));
+    let p = UNIT_DEFS[w.units[0].def].projectile.clone().expect("block");
+    let cd = UNIT_DEFS[w.units[0].def].attack_cooldown_s.unwrap();
+    let jitter = UNIT_DEFS[w.units[0].def].attack_cooldown_jitter.unwrap();
+    let mut expect = w.rng.clone();
+    expect.tri();
+    expect.signed();
+    let cooldown_draw = expect.next_f32();
+    fire(&mut w, 0, 1, &p, cd);
+    assert_eq!(w.units[0].stance.attack, 1.0, "a shared shot takes no pose");
+    assert!(
+        (w.units[0].cooldown - (cd + cooldown_draw * jitter)).abs() < 1e-5,
+        "shared cooldown jitter draw lost: {}",
+        w.units[0].cooldown
+    );
+    assert_eq!(w.rng.next_f32(), expect.next_f32(), "shared draw order");
+    let mut c = World::new(800.0, 800.0, 21);
+    // The Soldier's own block noise radius, read off `unit-stats.json`.
+    c.records.fear.splat_noise(100.0, 100.0, 0.4, 260.0);
+    assert_eq!(
+        w.records.fear.sample_noise(100.0, 100.0),
+        c.records.fear.sample_noise(100.0, 100.0)
+    );
+}

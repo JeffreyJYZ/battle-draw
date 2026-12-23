@@ -23,6 +23,13 @@ use crate::types::Vec2;
 /// ammo--; cooldown += rng.next() * cooldownJitter
 /// ```
 pub fn fire(w: &mut World, i: usize, t: usize, p: &ProjectileDef, cd: f32) {
+    // The Flamethrower's launch is its own closure (`c3:4844-4871`), not
+    // `Lt`: capped lead, `1.7*radius` muzzle with no height, fixed damage 2,
+    // its own noise splat, no `Shot`, no jitter draw, no shots/firedAt.
+    if UNIT_DEFS[w.units[i].def].name == "Flamethrower" {
+        flame_roll::launch(w, i, t, p);
+        return;
+    }
     if w.units[i].reload > 0.0 {
         return;
     }
@@ -53,34 +60,11 @@ pub fn fire(w: &mut World, i: usize, t: usize, p: &ProjectileDef, cd: f32) {
     let moving = (w.units[i].vel.x * w.units[i].vel.x + w.units[i].vel.y * w.units[i].vel.y).sqrt();
     let def = &UNIT_DEFS[w.units[i].def];
     let walk = def.walk_speed.unwrap_or(0.0);
-    // Extracted `Flame` (`c3:4868`, `:1639`, `:1855`): the flame weapon's own
-    // breath event rides beside the shot every projectile also emits
-    // (`:11496`). The magnitude is per brush: the Flamethrower's nozzle is 1,
-    // the Dragon's breath 3.
-    let flame = match def.name.as_str() {
-        "Flamethrower" => Some(1.0),
-        "Dragon" => Some(3.0),
-        _ => None,
-    };
-    let is_flame = def.name == "Flamethrower";
-    // The bundle's flame weapon uses its own raw 0.22 scatter, not the `N`
-    // morale/movement scale a bullet pays (`c3:4849` against `:12954`).
-    let scale = if is_flame {
-        1.0
-    } else {
-        p.spread_scale(morale, moving, walk)
-    };
+    let scale = p.spread_scale(morale, moving, walk);
     let angle = aim + w.rng.tri() * p.spread() * scale;
     let dist = (to.x - from.x).det_hypot(to.y - from.y);
-    // Roll order matters: angle, speed, life (`c3:4849`, `:4850`, `:4859`).
-    let (speed, life) = if is_flame {
-        flame_roll::roll(w, p)
-    } else {
-        (
-            p.speed_at(dist),
-            p.life_for(def.attack_range.unwrap_or(200.0), dist),
-        )
-    };
+    let speed = p.speed_at(dist);
+    let life = p.life_for(def.attack_range.unwrap_or(200.0), dist);
     let dir = Vec2 {
         x: angle.det_cos(),
         y: angle.det_sin(),
@@ -93,12 +77,7 @@ pub fn fire(w: &mut World, i: usize, t: usize, p: &ProjectileDef, cd: f32) {
     };
     let (shot, jitter) =
         super::projectile_def::shot_damage(&def.name, p, def.damage_per_hit, def.damage_jitter);
-    // The flame's damage is the fixed 2 of `c3:4860`; it rolls no jitter.
-    let damage = if is_flame {
-        shot
-    } else {
-        shot + w.rng.signed() * jitter
-    };
+    let damage = shot + w.rng.signed() * jitter;
     let blast = p.blast();
     let plasma = p.plasma();
     let bounces = if blast > 0.0 && !plasma {
@@ -131,13 +110,7 @@ pub fn fire(w: &mut World, i: usize, t: usize, p: &ProjectileDef, cd: f32) {
         trail: p.tracer(),
         owner: i as i32,
         apex: super::projectile::shot_apex(&def.name, dist),
-        alight: if def.name == "Flamethrower" {
-            true
-        } else if def.name == "Archer" {
-            w.units[i].kindled
-        } else {
-            false
-        },
+        alight: def.name == "Archer" && w.units[i].kindled,
         shuriken: false,
     });
     // Extracted shot noise (`c3:11493`): 0.4 into the noise layer at the shooter.
@@ -152,13 +125,9 @@ pub fn fire(w: &mut World, i: usize, t: usize, p: &ProjectileDef, cd: f32) {
         _ => crate::audio::Sfx::Launch,
     };
     w.sounds.emit_source(launch, 1.0, from.x, w.w, who);
-    if let Some(size) = flame {
-        // Extracted `Flame` magnitude is per brush (`c3:4868` Flamethrower 1,
-        // `c3:1639`/`:1855` Dragon 3); the ring keeps it raw and the mixer
-        // clamps the gain.
-        w.sounds
-            .emit_source(crate::audio::Sfx::Flame, size, from.x, w.w, who);
-    }
+    // Extracted `u.attack[i] = 1` (`c3:11494`): the pose starts on a real
+    // launch only, never on an empty magazine, a running reload or a held aim.
+    w.units[i].stance.attack = 1.0;
     w.stats.shots += 1;
     w.units[i].ammo -= 1.0;
     // Extracted `u.firedAt[i] = t.time` (`c3e6031.pretty.js:11492`).
@@ -166,15 +135,13 @@ pub fn fire(w: &mut World, i: usize, t: usize, p: &ProjectileDef, cd: f32) {
     w.units[i].cooldown = cd + w.rng.next_f32() * def.attack_cooldown_jitter.unwrap_or(0.0);
 }
 
-/// Empty-magazine reload, per gun (`c3e6031.pretty.js`). The Flamethrower's
-/// own brain fixes it at 2.2 s with no RNG draw (`:4847`); the shared ranged
+/// Empty-magazine reload, per gun (`c3e6031.pretty.js`). The shared ranged
 /// brain draws `reloadTime * rng.range(0.9, 1.15)` (`:12948`) and the
 /// Grenadier draws `4 * rng.range(0.9, 1.15)` (`:5032`), which is its block's
-/// `reloadS` 4. A block with no reload refills at once instead.
+/// `reloadS` 4. A block with no reload refills at once instead. The
+/// Flamethrower never reaches here: its own closure fixes 2.2 with no draw
+/// (`:4847`, `attack_fire_flame::launch`).
 fn empty_shot_reload(w: &mut World, i: usize, p: &ProjectileDef) -> Option<f32> {
-    if UNIT_DEFS[w.units[i].def].name == "Flamethrower" {
-        return Some(flame_roll::EMPTY_RELOAD);
-    }
     let reload = p.reload();
     if reload > 0.0 {
         Some(reload * w.rng.range(0.9, 1.15))
