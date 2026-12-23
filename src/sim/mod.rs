@@ -37,6 +37,7 @@ pub mod colony;
 pub mod colony_carry;
 pub mod colony_consts;
 pub mod colony_defend;
+pub mod colony_dig;
 pub mod colony_forage;
 pub mod colony_hatch;
 pub mod colony_hill;

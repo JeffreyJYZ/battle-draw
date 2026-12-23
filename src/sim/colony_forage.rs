@@ -103,12 +103,17 @@ fn walk_home(w: &mut World, i: usize, hill: Vec2, dt: f32) -> Done {
 /// Extracted `R.walkSpeed` out and `1.3 * R.walkSpeed` home
 /// (`module527.txt:354`), read off the ant's own definition.
 fn walk_speed(u: &Unit) -> f32 {
-    let d = &super::defs::UNIT_DEFS[u.def];
-    let walk = d.walk_speed.unwrap_or(d.run_speed.unwrap_or(60.0) * 0.6);
     match u.sub_state {
-        state::ANT_FORAGING => walk,
-        _ => 1.3 * walk,
+        state::ANT_FORAGING => base_walk_speed(u),
+        _ => 1.3 * base_walk_speed(u),
     }
+}
+
+/// `R.walkSpeed` for the ant's own brush, the speed the Digging arm and a
+/// forager's outward walk both read (`module527.txt:287`, `:309`).
+pub(super) fn base_walk_speed(u: &Unit) -> f32 {
+    let d = &super::defs::UNIT_DEFS[u.def];
+    d.walk_speed.unwrap_or(d.run_speed.unwrap_or(60.0) * 0.6)
 }
 
 /// Pick a forage point, the extracted `c = 60 + 240 * sqrt(rng.next())` around
@@ -133,13 +138,22 @@ pub fn pick_point(w: &mut World, hill: Vec2) -> Vec2 {
 pub(super) fn step_ants(w: &mut World, colony: &mut Colony) {
     let mut banked = 0.0;
     let mut home: Vec<(usize, bool)> = Vec::new();
+    let hill = colony.hill;
     // Indexed on purpose: `step` takes `&mut World`, so no borrow of the unit
     // list may be held across it.
     for i in 0..w.units.len() {
         if !w.units[i].alive || !super::ant::owns(&w.units[i], colony) {
             continue;
         }
-        if let Done::Home { food } = step(w, i, colony.hill, 1.0 / 60.0) {
+        // A Digging ant runs its own arm (`module527.txt:303-330`) and feeds
+        // `col.dug`; on timer expiry it drops to Home and is walked home in the
+        // same tick, the bundle's fallthrough at `:331-354`.
+        if w.units[i].sub_state == state::ANT_DIGGING
+            && super::colony_dig::step(w, i, hill, &mut colony.dug, 1.0 / 60.0)
+        {
+            continue;
+        }
+        if let Done::Home { food } = step(w, i, hill, 1.0 / 60.0) {
             banked += food;
             home.push((i, w.units[i].kind == super::world::UnitKind::SoldierAnt));
         }

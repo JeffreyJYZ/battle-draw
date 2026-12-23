@@ -98,35 +98,31 @@ fn death_releases_the_reserve_and_the_ants() {
 }
 
 #[test]
-fn the_hill_grows_with_its_colony() {
+fn the_hill_grows_only_from_dug_and_never_shrinks() {
     let mut w = world();
     let i = spawn_hill(&mut w, Vec2 { x: 100.0, y: 100.0 }, 0, 1);
     let mut c = super::super::colony::Colony::new(0, Vec2 { x: 100.0, y: 100.0 });
     c.hill_unit = Some(i);
-    c.workers = 8;
-    c.soldiers = 8;
-    tick(&mut w, &mut c);
-    // `l = 16`, `size = min(3, 16/8) = 2`, `aimY = min(4, 1 + floor(2)) = 3`
-    // (`c3e6031.pretty.js:4568-4578`).
-    assert_eq!(w.units[i].aim.x, 2.0);
-    assert_eq!(w.units[i].aim.y, 3.0);
-    let mut s = super::super::snapshot::Snapshot::default();
-    s.rebuild(&w);
-    // The shader reads `more.x = aimX / 3` and `more.y = aimY` (`:26339`, `:26369`).
-    assert!((s.hill_growth[0].size - 2.0 / 3.0).abs() < 1e-6);
-    assert_eq!(s.hill_growth[0].entrances, 3);
-    // `more.z` is the hill unit's own wander (`module527.txt:437`), published beside its size
-    // and never changed after birth.
-    assert_eq!(s.hill_growth[0].wander, w.units[i].forage_timer);
-    assert!(s.hill_growth[0].wander.abs() <= 0.3);
-    // More ants grow it to the cap and never shrink it back.
     c.workers = 40;
-    tick(&mut w, &mut c);
-    assert_eq!(w.units[i].aim.x, MAX_SIZE);
-    assert_eq!(w.units[i].aim.y, MAX_ENTRANCES);
+    // `d = sqrt(0 / 16) = 0`, so `min(h, d) = 0`: ants alone never grow it
+    // (`c3e6031.pretty.js:4568-4570`).
+    grow(&mut w, i, &c);
+    assert_eq!(w.units[i].aim.x, 0.0, "grew with no excavation");
+    // `h = min(3, 40 / 8) = 3`, `dug 64 -> d = 2`: size 2, entrances 3.
+    c.dug = 64.0;
+    grow(&mut w, i, &c);
+    assert_eq!((w.units[i].aim.x, w.units[i].aim.y), (2.0, 3.0));
+    // `dug 256 -> d = 4`, capped by `h = 3`: the full mound.
+    c.dug = 256.0;
+    grow(&mut w, i, &c);
+    assert_eq!(
+        (w.units[i].aim.x, w.units[i].aim.y),
+        (MAX_SIZE, MAX_ENTRANCES)
+    );
+    // Fewer ants lower `h` but never the stored size.
     c.workers = 0;
-    c.soldiers = 0;
-    tick(&mut w, &mut c);
+    c.dug = 0.0;
+    grow(&mut w, i, &c);
     assert_eq!(w.units[i].aim.x, MAX_SIZE, "the mound shrank");
 }
 

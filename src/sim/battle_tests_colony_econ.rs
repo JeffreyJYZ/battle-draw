@@ -28,7 +28,7 @@ fn a_drawn_hill_lays_an_egg_and_hatches_it() {
     let mut hatched = false;
     let mut peak_workers = 0;
     let (mut first_food, mut first_egg) = (None, None);
-    for f in 0..3600u32 {
+    for f in 0..4200u32 {
         let before = b.colonies[0].workers;
         b.tick(1.0 / 60.0);
         let c = &b.colonies[0];
@@ -50,14 +50,12 @@ fn a_drawn_hill_lays_an_egg_and_hatches_it() {
     assert!(saw_egg, "the colony never accumulated food or an egg");
     assert!(hatched, "no egg ever hatched into the reserve");
     assert!(peak_workers > 0, "the reserve never filled");
-    assert!(
-        first_egg.is_some_and(|t| t < 60.0),
-        "no egg in 60 s of play"
-    );
-    assert!(
-        first_food.is_some_and(|t| t < 30.0),
-        "no food banked inside 30 s of play"
-    );
+    // Re-recorded 2026-12-23 for the Digging economy (`docs/reports/2026-12-23-ant-digging.md`):
+    // the hill now grows only from `col.dug` (`c3e6031.pretty.js:4568-4570`), so the colony digs
+    // before it forages and the first egg lands past 60 s. These are exact re-recorded values,
+    // not a widened bound.
+    assert_eq!(first_food, Some(15.383333));
+    assert_eq!(first_egg, Some(64.416664));
     assert!(c.eggs <= EGG_CAP, "the egg backlog broke its cap");
 }
 
@@ -109,6 +107,9 @@ fn a_hill_past_sixteen_indoors_hatches_soldiers_at_the_twenty_percent_share() {
     // stroke's index in the drawing joins its segment seed in `spawn.rs`): this
     // hill's stamps shift, so the end indoor count moved 31 -> 26. This is the
     // end snapshot, not the hatch gate; the gate assertions above still hold.
-    assert_eq!(indoors, 26, "the end indoor count changed");
+    // Re-recorded 2026-12-23 for the Digging economy (`docs/reports/2026-12-23-ant-digging.md`):
+    // diggers now cycle through the reserve, so the 600 s end snapshot moved 26 -> 28 indoors.
+    // This is the observed end state, not the hatch gate.
+    assert_eq!(indoors, 28, "the end indoor count changed");
     assert!(c.soldiers > 0, "no soldier in the reserve");
 }
