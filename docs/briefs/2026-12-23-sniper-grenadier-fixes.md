@@ -1,0 +1,13 @@
+# Fix Sniper hold fallthrough and Grenadier magazine/reload data mismatch
+
+Implement the two concrete defects flagged in `docs/reports/2026-12-23-m-false-branch.md` on branch `fix/sniper-grenadier`, cut from current main content after the m-false-branch PR (one tree, no worktree). Bundle `docs/research/assets/c3e6031.pretty.js`; verify exact lines yourself with `read` ranges; flag factual errors.
+
+## Items
+
+1. **Sniper post-`hold_alert` fallthrough** (`:12918-12942`): a holds-ground Sniper whose `hold_alert` contact reaction declines must fall through to `O(t,i)` (verify helper), `state = Idle`, and reload gate `ammo < magazine && reload <= 0 -> reload = reloadTime` (`:12938-12942`). Production currently keeps an advancing-hold divergence (`m-false-branch` report §4). Inspect `step.rs`/`step_move.rs`/`ai.rs`/`hold_alert` interaction and port exact Sniper no-target Idle/reload behavior (including facing/velocity/brake/reload timing) with tests; preserve other holds-ground/unit behavior.
+2. **Grenadier magazine/reload mismatch**: `assets/data/unit-stats.json` declares Grenadier `projectile.ammo: 90`, `reloadS: 2.2`, but bundle Grenadier false-branch reload gate is `ammo < 6 -> reload = 4` (`:5088-5090`); verify the actual bundle Grenadier projectile config (`magazine`, `reloadS`, etc) and the production projectile/reload path (`projectile_def.rs`, `attack_fire.rs`, `step.rs`, data tables/tests). Update the tracked data and any affected derived tables/notes/tests to exact bundle values, documenting corrections. Ensure Flamethrower `90/2.2` and Soldier `8/2.4` remain exact and no other unit data changes unintentionally.
+3. Run targeted tests including Sniper hold/reload, projectile/Grenadier/Flamethrower/Soldier magazine/reload, battle/determinism; golden reconcile if behavior changes with dated attribution; update PARITY/report `docs/reports/2026-12-23-sniper-grenadier-fixes.md`.
+
+## Constraints and rules
+
+Keep changed/new files <=200 lines where possible (existing over-cap files minimal edits); no unrelated module reorder; do not touch HUD report, `crops/`, Cargo/vendor, existing reports/briefs, unrelated visuals. Fail-on-old sequentially per behavior with byte-identical restore sha256 before/after and exact red output. Foreground targeted tests raw output (never pipe through a filter), `cargo fmt --check`, `cargo clippy --all-targets` zero warnings. Do NOT run full gate/scripts/gate.sh; no background shells/commits/pushes. No banned tools (`sed`/`read` shell/`rg -rn`/`|| true`/bare `true`/echo separators); do not prefix shell commands with cd into repo root. Batch independent calls; finish in one turn with report and summary.

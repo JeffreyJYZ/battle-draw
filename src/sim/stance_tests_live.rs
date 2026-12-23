@@ -71,6 +71,14 @@ fn run(b: &mut Battle, ticks: usize) -> Seen {
 #[test]
 fn a_live_battle_stops_a_sniper_and_lets_it_go_prone() {
     let mut b = live_battle(index_of("Sniper"), 12, 1);
+    // 2026-12-23: targetless Snipers now take the bundle's post-hold_alert
+    // Idle fallthrough instead of advancing into sight, so pull the right rank
+    // inside the 500 px sight range this test needs to reach the hold.
+    for u in &mut b.world.units {
+        if u.team == 1 {
+            u.pos.x = 700.0;
+        }
+    }
     let seen = run(&mut b, 900);
     println!(
         "SNIPERS prone={:.3} units_prone_max={} perch={} climb={:.3} still_max={}",

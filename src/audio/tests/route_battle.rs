@@ -19,11 +19,15 @@ fn demo_state() -> AppState {
     let mut state = AppState::headless();
     // 2026-12-16: teams, because a normal round no longer reaches a result.
     state.editor.team_battle = true;
+    // 2026-12-23: Snipers now follow the bundle's targetless Idle fallthrough
+    // and no longer advance on the enemy centroid, so keep both Sniper rows
+    // within sight range (so they re-acquire after their first targets fall);
+    // each row stays on its own side of the midline.
     for (brush, x0, x1, y) in [
         (0u32, 200.0f32, 420.0f32, 320.0f32),
         (0, 860.0, 1080.0, 320.0),
-        (2, 240.0, 380.0, 430.0),
-        (2, 900.0, 1040.0, 430.0),
+        (2, 360.0, 500.0, 430.0),
+        (2, 700.0, 840.0, 430.0),
         (22, 380.0, 560.0, 200.0),
         (28, 40.0, 160.0, 620.0),
     ] {

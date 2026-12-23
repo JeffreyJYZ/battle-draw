@@ -125,6 +125,14 @@ pub fn fallback(w: &mut World, i: usize, dt: f32) -> bool {
     false_branch::fallback(w, i, dt)
 }
 
+/// Shared ranged holds-ground fallthrough when `hold_alert` declines
+/// (`c3e6031.pretty.js:12918-12942`): `O(t,i)` clear cover, `Idle` and the
+/// `ammo < magazine && reload <= 0 -> reloadTime` gate. Normal Idle movement
+/// then brakes and integrates without changing facing.
+pub fn hold_fallthrough(w: &mut World, i: usize) {
+    false_branch::hold_fallthrough(w, i);
+}
+
 #[cfg(test)]
 #[path = "contact_reaction_tests.rs"]
 mod tests;
