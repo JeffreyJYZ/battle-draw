@@ -115,7 +115,15 @@ const SEED: u64 = 0x5eed;
 /// Grenadier fixes do not touch this drawing. Digest `106da3fa2e348d2e`;
 /// drawing, seed, 1200 ticks, 40 units, done=false and winner=None unchanged,
 /// nothing relaxed.
-const GOLDEN: u64 = 0x106d_a3fa_2e34_8d2e;
+/// Re-recorded 2026-12-23 for the morale-before-brain split: perception now
+/// caches `fear`, `noise`, the threat vector and `odds` only on a unit's think
+/// tick (`c3e6031.pretty.js:6089-6093`), and a whole-unit morale pass runs
+/// between perception and the brain (`:6098-6146`), so breaks and rallies land
+/// before movement and a rally reads the previous tick's `stateTime`. The panic
+/// splat also lost its non-bundle HP guard. Digest `999828a35a9edaed`; drawing,
+/// seed, 1200 ticks, 40 units, done=false and winner=None unchanged, nothing
+/// relaxed.
+const GOLDEN: u64 = 0x9998_28a3_5a9e_daed;
 
 fn brush(name: &str) -> u32 {
     let i = index_of(name);

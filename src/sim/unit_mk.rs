@@ -39,6 +39,7 @@ pub fn mk_unit(id: u32, team: u8, def: usize, pos: Vec2) -> Unit {
         threat_x: 0.0,
         threat_y: 0.0,
         threat: 0.0,
+        odds: 0.0,
         wander: 0.0,
         roam_until: 0.0,
         roaming: false,

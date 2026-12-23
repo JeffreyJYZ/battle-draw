@@ -8,6 +8,11 @@ use super::world::{Unit, UnitKind, World};
 use crate::sim::fmath::Det;
 use crate::types::Vec2;
 
+#[path = "morale_pass.rs"]
+pub mod morale_pass;
+#[path = "perception.rs"]
+pub mod perception;
+
 /// Centre-to-centre reach at which Engage is entered.
 ///
 /// A ranged brain compares centre distance against `range` alone
@@ -106,11 +111,10 @@ pub fn step(w: &mut World, i: usize, target: Option<usize>, goal: Option<Vec2>, 
     if super::giant_attack::tick(w, i, target, dt) {
         return;
     }
-    // Extracted ordering. The sim registers its systems as `strategy`, `morale`,
-    // `brain` (`c3e6031.pretty.js:5817`, `6098`, `6146`), so morale breaks a unit
-    // that has lost its nerve **before** the brain runs. The reaction pause is a
-    // brain-level gate, so it belongs inside the brain step and must never
-    // pre-empt a flee.
+    // Perception and morale are their own whole-unit passes before this brain
+    // (`c3e6031.pretty.js:6008-6146`): the think-tick scan caches `fear`,
+    // `noise`, the threat vector and `odds`, and morale has already written any
+    // Flee or rally. The brain only decides for a unit that is not routing.
     let engage = engage_range(&w.units[i]);
     // Extracted sight, not a multiple of the attack reach: a unit notices at
     // `sightRange`, or `alertSightRange` once its cohort is already alert
@@ -120,43 +124,21 @@ pub fn step(w: &mut World, i: usize, target: Option<usize>, goal: Option<Vec2>, 
         let tp = w.units[t].pos;
         (tp.x - w.units[i].pos.x).det_hypot(tp.y - w.units[i].pos.y)
     });
-    let hp_ratio = w.units[i].hp_ratio();
     let cur = w.units[i].state;
     let timer = w.units[i].timer;
     let ctx = state::Ctx {
-        hp_ratio,
+        hp_ratio: w.units[i].hp_ratio(),
         // No local target reads as a distant goal, never as Alert range.
         dist: Some(dist.unwrap_or(f32::INFINITY)),
         engage_range: engage,
         alert_range: alert,
     };
-    let block = super::morale::for_unit(&UNIT_DEFS[w.units[i].def].name);
-    let casualty = w.casualty_ratio(w.units[i].cohort);
-    // Extracted perception sample (`c3e6031.pretty.js:6092`): the fear field at
-    // the unit's feet, in its own team's layer, feeds the morale target.
-    let team = w.units[i].team;
-    let at = w.units[i].pos;
-    let fear = w.records.fear.sample(team, at.x, at.y);
-    w.units[i].fear = fear;
-    w.units[i].noise = w.records.fear.sample_noise(at.x, at.y);
-    let bravery = w.units[i].bravery;
-    // Extracted `zt` (`c3e6031.pretty.js:4340-4386`): one 110 px walk fills both
-    // the morale ratio and the threat vector the flee goal starts from.
-    let threat = super::ai::threat(w, i);
-    w.units[i].threat_x = threat.x;
-    w.units[i].threat_y = threat.y;
-    w.units[i].threat = threat.total;
-    let target_morale =
-        super::morale::target(&block, bravery, hp_ratio, threat.odds, fear, casualty);
-    let next = state::decide_full(
-        cur,
-        &ctx,
-        w.time,
-        timer,
-        &block,
-        w.units[i].morale,
-        w.units[i].state_time,
-    );
+    // A routing unit keeps Flee; the morale pass owns the exit (`:6141-6143`).
+    let next = if cur == state::FLEE {
+        state::FLEE
+    } else {
+        state::decide(cur, &ctx, w.time, timer)
+    };
     // Cavalry's own brain (`c3e6031.pretty.js:15664-15769`) has no Alert state:
     // it Advances outside the charge band, Charges inside it, and only Engages
     // when wet. The generic machine above is the ranged brain's, so its answer
@@ -172,20 +154,6 @@ pub fn step(w: &mut World, i: usize, target: Option<usize>, goal: Option<Vec2>, 
     } else {
         next
     };
-    w.units[i].morale = super::morale::step(w.units[i].morale, target_morale, &block, dt);
-    // Extracted panic splat (`c3e6031.pretty.js:6133-6138`, `c.panicFear` at
-    // `:6137`): the moment morale breaks, the unit's panic fear lands in its own
-    // team's layer over 70 px. `fear_weights` returns `(death_fear, panic_fear)`.
-    if next == state::FLEE
-        && cur != state::FLEE
-        && hp_ratio >= super::morale::FLEE_HP_RATIO
-        && super::morale::breaks(&block, w.units[i].morale)
-    {
-        let (_, panic_fear) = super::morale_table::fear_weights(&UNIT_DEFS[w.units[i].def].name);
-        w.records
-            .fear
-            .splat(team, at.x, at.y, panic_fear, super::fear::PANIC_RADIUS);
-    }
     // Extracted `:12898-12901`: a holds-ground unit with a target outside its weapon range goes to
     // `Alert` and holds there — it does not walk its target down. It still needs `Advance` to reach
     // its own `sightRange` in the first place, which is the `targetless` arm of `move_by_state`;

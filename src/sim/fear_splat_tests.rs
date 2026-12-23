@@ -26,6 +26,7 @@ fn a_breaking_soldier_splats_its_panic_fear() {
     w.units[0].morale = 0.0;
     w.units[0].bravery = 1.0;
     w.units[0].state = state::IDLE;
+    crate::sim::step::morale_pass::pass(&mut w, 1.0 / 60.0);
     step::step(&mut w, 0, None, None, 1.0 / 60.0);
     assert_eq!(w.units[0].state, state::FLEE, "Soldier did not break");
     let got = w.records.fear.sample(0, at.x, at.y);

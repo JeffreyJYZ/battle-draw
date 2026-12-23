@@ -43,6 +43,7 @@ pub fn push_unit(
         threat_x: 0.0,
         threat_y: 0.0,
         threat: 0.0,
+        odds: 0.0,
         wander: facing,
         roam_until: 0.0,
         roaming: false,

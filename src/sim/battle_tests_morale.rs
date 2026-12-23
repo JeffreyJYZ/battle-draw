@@ -22,8 +22,10 @@ fn a_unit_below_half_hp_keeps_fighting_until_its_nerve_breaks() {
     let goal = Some(Vec2 { x: 260.0, y: 300.0 });
     step::step(&mut w, 0, Some(1), goal, 1.0 / 60.0);
     assert_ne!(w.units[0].state, state::FLEE, "HP alone must not flee");
-    // Broken nerve still does, at the Soldier's breakAt (0.22).
+    // Broken nerve still does, at the Soldier's breakAt (0.22). Morale is its own
+    // pass before the brain (`c3e6031.pretty.js:6098-6146`).
     w.units[0].morale = 0.1;
+    crate::sim::step::morale_pass::pass(&mut w, 1.0 / 60.0);
     step::step(&mut w, 0, Some(1), goal, 1.0 / 60.0);
     assert_eq!(w.units[0].state, state::FLEE, "broken nerve must flee");
 }

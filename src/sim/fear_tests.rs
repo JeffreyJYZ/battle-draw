@@ -126,9 +126,9 @@ fn the_step_samples_the_field_into_the_unit() {
     ));
     w.records.fear.splat(0, 200.0, 300.0, 0.8, 90.0);
     let expect = w.records.fear.sample(0, 200.0, 300.0);
+    crate::sim::step::perception::pass(&mut w);
     crate::sim::step::step(&mut w, 0, None, None, 1.0 / 60.0);
-    assert!((w.units[0].fear - expect).abs() < 1e-6);
-    assert!(w.units[0].fear > 0.0);
+    assert!(w.units[0].fear > 0.0 && (w.units[0].fear - expect).abs() < 1e-6);
 }
 
 /// One nearby death leaves fear at the unit's feet, but a steady unit (full
