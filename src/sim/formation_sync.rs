@@ -183,9 +183,20 @@ pub fn update_cohort_centroids(w: &mut World) {
             hy += w.units[i].home_y;
         }
         let n = members.len() as f32;
+        // Extracted `groups.radius[g]` (`c3e6031.pretty.js:2912-2914`):
+        // `1.5 * sqrt(max(0, sum(x*x + y*y)/n - cx*cx - cy*cy))`. The Boar
+        // Advance brain is its one reader (`:22635`).
+        let (mx, my) = (cx / n, cy / n);
+        let mut spread = 0.0f32;
+        for &i in &members {
+            let (dx, dy) = (w.units[i].pos.x, w.units[i].pos.y);
+            spread += dx * dx + dy * dy;
+        }
+        let radius = 1.5 * (spread / n - mx * mx - my * my).max(0.0).sqrt();
         if let Some(c) = w.cohorts.get_mut(g) {
-            c.cx = cx / n;
-            c.cy = cy / n;
+            c.cx = mx;
+            c.cy = my;
+            c.radius = radius;
             c.off_x = cx / n - hx / n;
             c.off_y = cy / n - hy / n;
         }

@@ -390,7 +390,7 @@ fn seeks_water(u: &Unit) -> bool {
 /// Extracted `nearestWet(p, reach, out)` (`c3e6031.pretty.js:12264-12300`): the
 /// closest wet cell within `reach` px, searched in growing cell rings and
 /// skipping cells a live ice sheet still covers. Returns the cell's centre.
-fn nearest_wet(w: &World, p: Vec2, reach: f32) -> Option<Vec2> {
+pub(super) fn nearest_wet(w: &World, p: Vec2, reach: f32) -> Option<Vec2> {
     let g = w.water.grid();
     if g.cells() == 0 {
         return None;

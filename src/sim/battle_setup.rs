@@ -59,6 +59,12 @@ impl Battle {
             super::ninja::init(&mut w, i);
         }
         flame_init(&mut w);
+        // Extracted `Boar.init` (`c3e6031.pretty.js:22538-22547`), appended after
+        // every existing brush's draws so no other stream moves. Per Boar in spawn
+        // order: subState, timer, wander, role.
+        for i in 0..w.units.len() {
+            super::boar::init(&mut w, i);
+        }
         // The water and ice fields are the union of that paint: build them once
         // it has landed, before any tick reads them.
         w.rebuild_water();

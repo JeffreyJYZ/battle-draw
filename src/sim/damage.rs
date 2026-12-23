@@ -192,5 +192,11 @@ fn apply_cause_with(
     if w.units[target].kind == super::world::UnitKind::Cheetah {
         super::cheetah::on_damaged(w, target, dmg);
     }
+    // Extracted `onDamaged` Boar hook (`c3e6031.pretty.js:22717-22727`): it
+    // remembers a live enemy attacker, alarms the cohort and Charges out of
+    // Idle or Alert. Its signature reads the attacker, not the damage.
+    if w.units[target].kind == super::world::UnitKind::Boar {
+        super::boar::on_damaged(w, target, attacker);
+    }
     m
 }

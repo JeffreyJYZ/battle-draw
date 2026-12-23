@@ -95,6 +95,10 @@ pub struct Cohort {
     /// Cohort offset from home (`offX/offY`).
     pub off_x: f32,
     pub off_y: f32,
+    /// Extracted `groups.radius[g]` (`c3e6031.pretty.js:2912-2914`): `1.5 *
+    /// sqrt` of the members' centroid variance. The Boar Advance brain reads it
+    /// (`:22635`).
+    pub radius: f32,
     /// Extracted `groups.contactAge[g]` (`c3e6031.pretty.js:2917`, reset by
     /// `reportContact` `:2862`): seconds since a member last had a target.
     /// A cohort is created at infinity (`:2822`).

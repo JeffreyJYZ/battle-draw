@@ -131,7 +131,17 @@ const SEED: u64 = 0x5eed;
 /// Archers, so movement, shots and the RNG stream move. Digest
 /// `e844a4a87d904471`; drawing, seed, ticks, 40 units, done=false and
 /// winner=None unchanged, nothing relaxed.
-const GOLDEN: u64 = 0xe844_a4a8_7d90_4471;
+/// Re-recorded 2026-12-23 for the Boar brain (`boar.rs`,
+/// `c3e6031.pretty.js:22467-22760`): the Boar now runs its own brain - burn
+/// flee with trample, Idle water seek and roam, role pivot and flank Advance,
+/// Charge lead pursuit with the 14-damage gore - plus `init` draws
+/// (`int(2)`, `range(0,3)`, the 0.35 role) and an `onDamaged` cohort alarm and
+/// Charge. This drawing contains Boars, so their paths and the RNG stream move.
+/// The skittish startle helper `m.a` is not ported (its `startle` is always 0
+/// here, so it is a no-op), and the cohort `radius` field it reads is now
+/// computed. Digest `0bd3b94406565cbc`; drawing, seed, ticks, 40 units,
+/// done=false and winner=None unchanged, nothing relaxed.
+const GOLDEN: u64 = 0x0bd3_b944_0656_5cbc;
 
 fn brush(name: &str) -> u32 {
     let i = index_of(name);
