@@ -2,7 +2,7 @@
 //!
 //! A hit on a colony ant inside `M + L = 170` px of the colony centre, or on an
 //! ant already defending, arms the 5 s alarm and records the attacker. The hill
-//! need not be hit, and the extracted retreat trigger still fires.
+//! need not be hit.
 
 use super::super::{colony, damage, hill};
 use super::*;
@@ -23,7 +23,7 @@ fn settled_colony() -> (World, Colony) {
 #[test]
 fn an_ant_hit_near_the_hill_records_its_foe_and_arms_the_alarm() {
     let (mut w, mut c) = settled_colony();
-    let a = ant::spawn_ant(&mut w, &mut c, false, state::CARRY_HOLD).expect("ant");
+    let a = ant::spawn_ant(&mut w, &mut c, false, state::ANT_HOME).expect("ant");
     w.units[a].pos = Vec2 { x: 450.0, y: 400.0 };
     let attacker = w.units.len();
     w.units.push(mk_unit(
@@ -36,11 +36,6 @@ fn an_ant_hit_near_the_hill_records_its_foe_and_arms_the_alarm() {
     let hp0 = w.units[a].hp;
     damage::apply(&mut w, a, 10.0, attacker as i32);
     assert!(hp0 - w.units[a].hp > 0.0, "the ant was not hit");
-    assert_eq!(
-        w.units[a].sub_state,
-        state::ANT_HOME,
-        "the extracted retreat-on-damage no longer runs"
-    );
 
     colony::tick(&mut w, &mut c);
     assert_eq!(

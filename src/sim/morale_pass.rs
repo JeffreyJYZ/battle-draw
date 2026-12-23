@@ -35,7 +35,9 @@ pub fn pass(w: &mut World, dt: f32) {
         let next = morale::step(w.units[i].morale, target, &block, dt);
         w.units[i].morale = next;
         if w.units[i].state != state::FLEE {
-            if morale::breaks(&block, next) {
+            // The break guard asks the brush's dynamic `holdsNerve` (`:6123-6131`);
+            // only the Cheetah declares one (`:23349-23352`).
+            if morale::breaks(&block, next) && !crate::sim::cheetah::holds_nerve(&w.units[i]) {
                 set_state(w, i, state::FLEE);
                 let team = w.units[i].team;
                 let at = w.units[i].pos;

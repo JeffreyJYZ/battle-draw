@@ -26,9 +26,6 @@ pub struct Morale {
     /// Extracted `panicFear` (`e.g. 12405`): the fear splatted when this unit's
     /// morale breaks and it flees (`c3e6031.pretty.js:6133-6138`), times [`SCALE`].
     pub panic_fear: f32,
-    /// Extracted `holdsNerve(t, i)` (`c3:23349-23352`): declared by the Giant
-    /// while it winds up or carries, so a morale break waits for that state.
-    pub holds_nerve: bool,
 }
 
 /// Never breaks and never rallies: the extracted default for a unit with no
@@ -50,7 +47,6 @@ pub const STEADY: Morale = Morale {
     // unlisted body splats nothing.
     death_fear: 0.0,
     panic_fear: 0.0,
-    holds_nerve: false,
 };
 
 /// Per-unit morale block. A table row, not a twelve-argument call site.
@@ -87,7 +83,6 @@ const fn m(
         recover_rate: recover,
         death_fear: death_fear * SCALE,
         panic_fear: panic_fear * SCALE,
-        holds_nerve: false,
     }
 }
 
@@ -110,15 +105,14 @@ pub fn for_unit(name: &str) -> Morale {
         "Soldier" | "Flamethrower" | "Grenadier" | "Sniper" | "Archer" | "Mage" | "Necromancer" => {
             SOLDIER
         }
-        // The Giant spreads that block with its own baseline, odds, hitShock
-        // and breakAt, and holds its nerve through wind-up/carry (`:21396-21402`,
-        // `:23349-23352`).
+        // The Giant spreads that block with its own baseline, odds and hitShock
+        // (`:21396-21402`). It declares no `holdsNerve`: that hook is the
+        // Cheetah's (`:23349-23352`), read dynamically in `morale_pass`.
         "Giant" => Morale {
             baseline: 1.0,
             odds_weight: 0.1,
             hit_shock: 0.0,
             break_at: 0.08,
-            holds_nerve: true,
             ..SOLDIER
         },
         // c3e6031.pretty.js:5564

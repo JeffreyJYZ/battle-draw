@@ -15,7 +15,7 @@ use crate::types::Vec2;
 
 /// Extracted `m(t, i, dt, speed, reach)` from module 510 (`:13741-13790`).
 /// Returns the goal while roaming; `None` when the body is resting.
-pub(super) fn wander(w: &mut World, i: usize, dt: f32, speed: f32, reach: f32) -> Option<Vec2> {
+pub(crate) fn wander(w: &mut World, i: usize, dt: f32, speed: f32, reach: f32) -> Option<Vec2> {
     let time = w.time;
     let until = w.units[i].roam_until;
     if time >= until {

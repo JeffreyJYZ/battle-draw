@@ -27,6 +27,7 @@ mod bullet_submerged_tests;
 pub mod cavalry;
 mod cavalry_x;
 pub mod charge;
+pub mod cheetah;
 pub mod clock;
 pub mod cohort_intel;
 pub mod colony;

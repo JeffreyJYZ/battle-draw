@@ -61,17 +61,8 @@ pub const ANT_DEFENDING: u8 = 2;
 pub const ANT_FORAGING: u8 = 3;
 /// `O.Returning` — home with something.
 pub const ANT_RETURNING: u8 = 4;
-/// `O.Carrying` — the retreat-on-damage state (`module527.txt:537`, `23353`).
+/// `O.Carrying` — hauling a corpse to the hill (`module527.txt:537`).
 pub const ANT_CARRYING: u8 = 5;
-
-/// Extracted carry retreat: `2 === u.subState[i] && n >= 0.3 * u.maxHp[i]`
-/// triggers `L` (a retreat to Home for 2.5 s). The mid-strike sub-state value
-/// the ant sets is `2` (`c3e6031.pretty.js:23433`).
-pub const CARRY_HOLD: u8 = 2;
-/// Extracted retreat fraction of max HP (`23355`).
-pub const RETREAT_DAMAGE_FRACTION: f32 = 0.3;
-/// Extracted retreat hold `2.5` s (`23445`, `L`).
-pub const RETREAT_HOLD: f32 = 2.5;
 
 pub struct Ctx {
     pub hp_ratio: f32,
@@ -143,6 +134,7 @@ pub fn decide(current: u8, ctx: &Ctx, now: f32, timer: f32) -> u8 {
 /// straight to Engage. HP enters only through the morale target, so a unit
 /// that escapes to safety rallies and fights again instead of fleeing at the
 /// edge for the rest of the round.
+#[allow(clippy::too_many_arguments)]
 pub fn decide_full(
     current: u8,
     ctx: &Ctx,
@@ -151,8 +143,9 @@ pub fn decide_full(
     block: &super::morale::Morale,
     morale: f32,
     state_time: f32,
+    holds_nerve: bool,
 ) -> u8 {
-    if super::morale::breaks(block, morale) {
+    if !holds_nerve && super::morale::breaks(block, morale) {
         return FLEE;
     }
     if current == FLEE {

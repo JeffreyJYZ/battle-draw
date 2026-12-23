@@ -211,6 +211,9 @@ pub struct Unit {
     /// `subState`/`timer` slice its own brain runs on
     /// (`c3e6031.pretty.js:1555-2069`).
     pub dragon: super::dragon::Dragon,
+    /// The Cheetah's pounce/bite/leap sub-state, timer, victim and leap aim
+    /// (`c3e6031.pretty.js:23186-23448`).
+    pub cheetah: super::cheetah::Cheetah,
     /// Extracted `skeleton[i] = 1` (`c3e6031.pretty.js:18439`): a body a
     /// Necromancer raised from a corpse, which draws as a rib cage rather than
     /// a whole brush. Only the raise sets it.

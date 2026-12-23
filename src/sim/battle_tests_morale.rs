@@ -83,12 +83,12 @@ fn a_fleeing_unit_rallies_back_to_idle_after_min_flee_time() {
     };
     // Inside minFleeTime (2.5 s) it is still Flee.
     assert_eq!(
-        state::decide_full(state::FLEE, &ctx, 0.0, 0.0, &block, 0.9, 1.0),
+        state::decide_full(state::FLEE, &ctx, 0.0, 0.0, &block, 0.9, 1.0, false),
         state::FLEE
     );
     // Past 2.5 s with morale over rallyAt (0.55): regains control to Idle.
     assert_eq!(
-        state::decide_full(state::FLEE, &ctx, 0.0, 0.0, &block, 0.9, 3.0),
+        state::decide_full(state::FLEE, &ctx, 0.0, 0.0, &block, 0.9, 3.0, false),
         state::IDLE
     );
 }
@@ -104,7 +104,7 @@ fn a_unit_that_cannot_break_never_flees_from_morale() {
         alert_range: 90.0,
     };
     assert_eq!(
-        state::decide_full(state::ENGAGE, &ctx, 0.0, 0.0, &block, 0.0, 0.0),
+        state::decide_full(state::ENGAGE, &ctx, 0.0, 0.0, &block, 0.0, 0.0, false),
         state::ENGAGE
     );
 }
