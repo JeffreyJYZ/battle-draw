@@ -71,6 +71,12 @@ impl Battle {
         for i in 0..w.units.len() {
             super::alligator::init(&mut w, i);
         }
+        // Extracted `Piranha.init` (`c3e6031.pretty.js:5251-5254`), appended
+        // after every existing brush's draws so no other stream moves. Per
+        // Piranha in spawn order: one wander angle, then `lastVictim = -1`.
+        for i in 0..w.units.len() {
+            super::piranha::init(&mut w, i);
+        }
         // The water and ice fields are the union of that paint: build them once
         // it has landed, before any tick reads them.
         w.rebuild_water();

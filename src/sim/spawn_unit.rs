@@ -103,6 +103,7 @@ pub fn push_unit(
         archer: super::archer::Archer::default(),
         boar: super::boar::Boar::default(),
         alligator: super::alligator::Alligator::default(),
+        piranha: super::piranha::Piranha::default(),
         skeleton: false,
         anim: super::anim::Anim::seeded(*id),
         generation: 0,

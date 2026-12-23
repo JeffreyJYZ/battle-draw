@@ -123,28 +123,8 @@ pub fn attack_ctx(w: &mut World, i: usize, target: Option<usize>, dt: f32, engag
     // arm in `route::arms_combat` finally runs. The Giant's swing emits its own
     // size 2 (`giant_swing.rs`) and its dispatch never reaches here.
     strike_sound(w, i);
-    // A Piranha's bite splashes (`c3e6031.pretty.js:5352-5364`): on half its
-    // bites a Splash puff lands between the two bodies, jittered off the
-    // midpoint, and feeds the water's ripple through the same request.
-    if name == "Piranha" && w.rng.next_f32() < PIRANHA_SPLASH_CHANCE {
-        let (ax, ay) = (w.units[i].pos.x, w.units[i].pos.y);
-        let (tx, ty) = (w.units[t].pos.x, w.units[t].pos.y);
-        let x = (ax + tx) * 0.5 + 4.0 * w.rng.signed();
-        let y = (ay + ty) * 0.5;
-        let angle = -std::f32::consts::FRAC_PI_2 + 0.6 * w.rng.signed();
-        let size = PIRANHA_SPLASH_SIZE * w.rng.range(0.7, 1.3);
-        super::water_fx::splash_puff(w, crate::types::Vec2 { x, y }, angle, size);
-        let who = super::voices::who(&w.units[i]);
-        w.sounds
-            .emit_source(crate::audio::Sfx::Splash, PIRANHA_SPLASH_SIZE, x, w.w, who);
-    }
     w.units[i].cooldown = cd;
 }
-
-/// Extracted `Ue = 0.5` and `Ve = 0.6` (`c3e6031.pretty.js:5512-5513`): the
-/// Piranha's bite splash chance and its base puff size.
-pub const PIRANHA_SPLASH_CHANCE: f32 = 0.5;
-pub const PIRANHA_SPLASH_SIZE: f32 = 0.6;
 
 /// The attacker's own melee sound: `Strike` at the reference's size 1
 /// (`:2264`, `:5351`, `:14075`, `:15197`, `:15894`, `:16021`). The brush in

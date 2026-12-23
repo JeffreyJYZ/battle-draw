@@ -88,6 +88,7 @@ pub mod necromancer_consts;
 pub mod necromancer_state;
 pub mod ninja;
 pub mod peel_pool;
+pub mod piranha;
 pub mod plague;
 mod plague_cough;
 #[cfg(test)]

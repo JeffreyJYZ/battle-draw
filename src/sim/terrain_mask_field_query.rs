@@ -64,6 +64,52 @@ impl WaterField {
         self.grid.index(p).map_or(0.0, |i| self.wet[i])
     }
 
+    /// `pondAt` (`:12218-12224`): the connected water body a point belongs to,
+    /// -1 off the grid or dry. Ids are arbitrary but equal exactly for one body.
+    pub fn pond_at(&self, p: Vec2) -> i32 {
+        if self.cells == 0 {
+            return -1;
+        }
+        self.grid.index(p).map_or(-1, |i| self.pond[i])
+    }
+
+    /// `label()` (`:12226-12249`): flood-fill wet cells (4-neighbour) into pond
+    /// ids. Run from `recount` after the level ramp exists.
+    pub(super) fn label_ponds(&mut self) {
+        let (cols, cells) = (self.grid.cols.max(1), self.grid.cells());
+        self.pond = vec![-1; cells];
+        let mut queue: Vec<usize> = Vec::with_capacity(cells);
+        let mut id = 0i32;
+        for start in 0..cells {
+            if self.level[start] < crate::sim::terrain_mask::WET_LEVEL || self.pond[start] >= 0 {
+                continue;
+            }
+            queue.clear();
+            queue.push(start);
+            self.pond[start] = id;
+            let mut head = 0;
+            while head < queue.len() {
+                let cur = queue[head];
+                head += 1;
+                let c = cur % cols;
+                let r = cur / cols;
+                for (dc, dr) in [(1i32, 0i32), (0, 1), (-1, 0), (0, -1)] {
+                    let (nc, nr) = (c as i32 + dc, r as i32 + dr);
+                    if nc < 0 || nr < 0 || nc >= cols as i32 || nr >= self.grid.rows as i32 {
+                        continue;
+                    }
+                    let k = nr as usize * cols + nc as usize;
+                    if self.level[k] < crate::sim::terrain_mask::WET_LEVEL || self.pond[k] >= 0 {
+                        continue;
+                    }
+                    self.pond[k] = id;
+                    queue.push(k);
+                }
+            }
+            id += 1;
+        }
+    }
+
     /// The highest deep reading over the cells a footprint covers: the ice
     /// sheet's lake tint, taken where it actually lies.
     pub fn deepest_under(&self, t: &Terrain) -> f32 {
