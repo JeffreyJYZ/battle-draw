@@ -60,9 +60,13 @@ pub(super) fn move_by_state(
             st,
             state::IDLE | state::ADVANCE | state::ENGAGE | state::ALERT
         )
-        && super::contact_reaction::apply(w, i, dt)
     {
-        return;
+        if super::contact_reaction::apply(w, i, dt) {
+            return;
+        }
+        if super::contact_reaction::fallback(w, i, dt) {
+            return;
+        }
     }
     // A goal produced by the state, before flock and standoff are layered on.
     let seek = |w: &mut World, want: Vec2, dt: f32| {

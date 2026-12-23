@@ -168,20 +168,18 @@ fn two_cavalry_lines_close_and_trample() {
     let empty = Drawing::default();
     let mut b = Battle::new_normal(&empty, &empty, 7);
     b.started = true;
+    // 2026-12-23: join each line to its team cohort so hunt intel feeds `m`; an
+    // ungrouped targetless Cavalry now follows the bundle's Idle false branch.
+    b.world.join_cohort(0, 0);
+    b.world.join_cohort(1, 1);
     for k in 0..3u32 {
         let y = 300.0 + k as f32 * 30.0;
-        b.world.units.push(mk_unit(
-            k,
-            0,
-            defs::index_of("Cavalry"),
-            Vec2 { x: 300.0, y },
-        ));
-        b.world.units.push(mk_unit(
-            k + 3,
-            1,
-            defs::index_of("Cavalry"),
-            Vec2 { x: 700.0, y },
-        ));
+        let mut a = mk_unit(k, 0, defs::index_of("Cavalry"), Vec2 { x: 300.0, y });
+        a.cohort = 0;
+        b.world.units.push(a);
+        let mut c = mk_unit(k + 3, 1, defs::index_of("Cavalry"), Vec2 { x: 700.0, y });
+        c.cohort = 1;
+        b.world.units.push(c);
     }
     b.start_counts = [3, 3];
     let x0: Vec<f32> = b.world.units.iter().map(|u| u.pos.x).collect();

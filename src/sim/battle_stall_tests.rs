@@ -42,6 +42,13 @@ fn wounded_remnants_at_opposite_edges_end_the_round() {
     );
     a.hp = a.max_hp * 0.4;
     c.hp = c.max_hp * 0.4;
+    // 2026-12-23: give each remnant its team cohort so the bundle's hunt-intel
+    // branch can feed `m`; an ungrouped targetless Soldier now follows the
+    // bundle's Idle+reload false branch and never advances.
+    b.world.join_cohort(0, 0);
+    b.world.join_cohort(1, 1);
+    a.cohort = 0;
+    c.cohort = 1;
     b.world.units.push(a);
     b.world.units.push(c);
     b.start_counts = [1, 1];

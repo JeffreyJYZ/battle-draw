@@ -11,31 +11,35 @@ const SIZE: (f32, f32) = (t::CANVAS_W, t::CANVAS_H);
 /// Two squads facing each other across the midline, built held. Only a team round is
 /// held (`setTeams` → `setHolding(true)`, `c3e6031.pretty.js:10414`), so this is one.
 fn held() -> AppState {
+    // 2026-12-23: the brush is a wander caller (Dragon): a targetless Soldier now
+    // follows the bundle's Idle+reload false branch and stays put for these frames.
+    let dragon = crate::sim::defs::index_of("Dragon") as u32;
     let mut s = AppState::headless();
     s.editor.team_battle = true;
     s.editor
         .drawing
         .strokes
-        .push(stroke(0, 200.0, 420.0, 320.0));
+        .push(stroke(dragon, 200.0, 420.0, 320.0));
     s.editor
         .drawing
         .strokes
-        .push(stroke(0, 860.0, 1080.0, 320.0));
+        .push(stroke(dragon, 860.0, 1080.0, 320.0));
     s.start_battle();
     s
 }
 
 /// The same two squads in normal mode, which is never held.
 fn unheld() -> AppState {
+    let dragon = crate::sim::defs::index_of("Dragon") as u32;
     let mut s = AppState::headless();
     s.editor
         .drawing
         .strokes
-        .push(stroke(0, 200.0, 420.0, 320.0));
+        .push(stroke(dragon, 200.0, 420.0, 320.0));
     s.editor
         .drawing
         .strokes
-        .push(stroke(0, 860.0, 1080.0, 320.0));
+        .push(stroke(dragon, 860.0, 1080.0, 320.0));
     s.start_battle();
     s
 }
