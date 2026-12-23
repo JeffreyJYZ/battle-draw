@@ -518,8 +518,8 @@ pub const HOLD_PATIENCE: f32 = 6.0;
 
 /// Extracted `:12893-12903`: with a target a holds-ground unit holds in `Alert` until the target is
 /// inside its weapon range, then `Engage`. It never walks a target down (`Advance`), which is what
-/// the bundle's `holdsGround` arm skips. Without a target it keeps the state machine's answer,
-/// the `Advance` that brings it into sight range in the first place.
+/// the bundle's `holdsGround` arm skips. Without a target the shared ranged brain falls through to
+/// `Idle` and its reload gate (`:12938-12942`), handled by the fallthrough before `move_by_state`.
 ///
 pub(super) fn ground_state(next: u8, has_target: bool, in_range: bool) -> u8 {
     if has_target && !in_range && next == state::ADVANCE {

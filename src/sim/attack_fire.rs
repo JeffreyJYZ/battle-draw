@@ -174,3 +174,7 @@ mod tests;
 #[cfg(test)]
 #[path = "attack_fire_muzzle_tests.rs"]
 mod muzzle_tests;
+
+#[cfg(test)]
+#[path = "magazine_reload_tests.rs"]
+mod magazine_reload_tests;

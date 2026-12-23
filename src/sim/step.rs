@@ -177,7 +177,9 @@ pub fn step(w: &mut World, i: usize, target: Option<usize>, goal: Option<Vec2>, 
     }
     // Extracted `:12898-12901`: a holds-ground unit with a target outside its weapon range goes to
     // `Alert` and holds there — it does not walk its target down. It still needs `Advance` to reach
-    // its own `sightRange` in the first place, which is the `targetless` arm of `move_by_state`.
+    // its own `sightRange` in the first place, which is the `targetless` arm of `move_by_state`;
+    // once the shared ranged no-target fallthrough runs (`:12938-12942`) that arm is overridden
+    // to Idle below.
     let next = if super::step_move::holds_ground(&w.units[i]) {
         super::step_move::ground_state(
             next,
@@ -237,12 +239,16 @@ pub fn step(w: &mut World, i: usize, target: Option<usize>, goal: Option<Vec2>, 
     // Extracted holds-ground group-contact reaction (`c3e6031.pretty.js:12918-12936`):
     // with no local target, a remembered cohort contact and an expired reaction,
     // the unit turns to Alert facing that point and stands instead of idling.
+    // When the reaction declines, the shared ranged brain falls through to
+    // `Idle` and its magazine reload gate (`:12938-12942`).
     if target.is_none()
         && w.units[i].state != state::FLEE
         && super::step_move::holds_ground(&w.units[i])
-        && super::step_move::hold_alert(w, i, dt)
     {
-        return;
+        if super::step_move::hold_alert(w, i, dt) {
+            return;
+        }
+        super::contact_reaction::hold_fallthrough(w, i);
     }
     // Re-recorded 2026-12-16 with the blind arm: with no target the brain
     // charges or advances along `wander` and returns (`c3:21611-21623`).

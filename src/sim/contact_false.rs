@@ -1,7 +1,8 @@
-//! False-branch behaviour of the per-brush `m` call sites
-//! (`c3e6031.pretty.js`): state becomes `Idle`, then the brush's own idle
-//! wander, heading wander or reload gate runs. Every brain clears its goal
-//! before the branch, so pure Idle bodies brake and stop.
+//! False-branch behaviour of the per-brush `m` call sites and the shared
+//! ranged brain's post-`hold_alert` fallthrough (`c3e6031.pretty.js`): state
+//! becomes `Idle`, then the brush's own idle wander, heading wander or reload
+//! gate runs. Every brain clears its goal before the branch, so pure Idle
+//! bodies brake and stop.
 
 use super::wander;
 use crate::sim::defs::UNIT_DEFS;
@@ -55,12 +56,7 @@ pub(super) fn fallback(w: &mut World, i: usize, dt: f32) -> bool {
         }
         // Shared ranged `:12937-12942` (`O` clears cover, absent here).
         "Soldier" => {
-            if let Some(p) = UNIT_DEFS[w.units[i].def].projectile.as_ref()
-                && w.units[i].ammo < p.magazine()
-                && w.units[i].reload <= 0.0
-            {
-                w.units[i].reload = p.reload();
-            }
+            ranged_idle_reload(w, i);
             brake_and_integrate(w, i, dt);
         }
         // Dragon `:1781-1785`: wander 0.5 * walkSpeed, reach 120, dt param.
@@ -109,6 +105,25 @@ pub(super) fn fallback(w: &mut World, i: usize, dt: f32) -> bool {
         _ => brake_and_integrate(w, i, dt),
     }
     true
+}
+
+/// Shared ranged reload gate (`c3e6031.pretty.js:12940-12942`): an idle
+/// ranged body below its magazine starts its block's reload timer.
+pub(super) fn ranged_idle_reload(w: &mut World, i: usize) {
+    if let Some(p) = UNIT_DEFS[w.units[i].def].projectile.as_ref()
+        && w.units[i].ammo < p.magazine()
+        && w.units[i].reload <= 0.0
+    {
+        w.units[i].reload = p.reload();
+    }
+}
+
+/// Shared ranged brain's holds-ground fallthrough after `hold_alert` declines
+/// (`c3e6031.pretty.js:12918-12942`): clear cover (not carried here), write
+/// `Idle`, then run the magazine reload gate. The caller's Idle movement brakes.
+pub(super) fn hold_fallthrough(w: &mut World, i: usize) {
+    set_idle(w, i);
+    ranged_idle_reload(w, i);
 }
 
 fn walk(w: &World, i: usize) -> f32 {

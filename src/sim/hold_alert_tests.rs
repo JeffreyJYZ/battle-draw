@@ -70,3 +70,95 @@ fn an_ungrouped_holds_ground_unit_does_not_react() {
     step::step(&mut w, 0, None, None, 0.1);
     assert_ne!(w.units[0].state, state::ALERT, "an ungrouped unit reacted");
 }
+
+fn stale_sniper() -> World {
+    let mut w = held("Sniper");
+    w.cohorts[0].contact_age = 4.5;
+    w
+}
+
+#[test]
+fn a_declined_hold_contact_falls_through_to_idle_reload_brake_and_keeps_facing() {
+    let mut w = stale_sniper();
+    w.units[0].state = state::ADVANCE;
+    w.units[0].state_time = 1.0;
+    w.units[0].ammo = 4.0;
+    w.units[0].vel = Vec2 { x: 20.0, y: 0.0 };
+    w.units[0].facing = 1.25;
+    let goal = Some(Vec2 { x: 700.0, y: 100.0 });
+    step::step(&mut w, 0, None, goal, 0.1);
+    assert_eq!(w.units[0].state, state::IDLE, "not Idle");
+    assert_eq!(w.units[0].state_time, 0.0, "state_time not reset");
+    assert_eq!(w.units[0].reload, 3.6, "magazine reload gate missed");
+    assert_eq!(w.units[0].vel, Vec2 { x: 0.0, y: 0.0 }, "not braked");
+    assert_eq!(w.units[0].pos, Vec2 { x: 100.0, y: 100.0 }, "advanced");
+    assert!(
+        (w.units[0].facing - 1.25).abs() < 1e-6,
+        "facing {}",
+        w.units[0].facing
+    );
+}
+
+#[test]
+fn every_declined_hold_reason_falls_through_to_idle_and_reload() {
+    for (age, time, cohort) in [(4.5, 2.0, 0), (1.0, 0.2, 0), (1.0, 2.0, -1)] {
+        let mut w = held("Sniper");
+        w.cohorts[0].contact_age = age;
+        w.time = time;
+        w.units[0].cohort = cohort;
+        w.units[0].ammo = 4.0;
+        step::step(&mut w, 0, None, None, 0.1);
+        assert_eq!(w.units[0].state, state::IDLE, "case {age}/{time}/{cohort}");
+        assert_eq!(w.units[0].reload, 3.6, "case {age}/{time}/{cohort}");
+    }
+}
+
+#[test]
+fn the_hold_fallthrough_reload_gate_only_starts_below_five_with_no_reload_running() {
+    let mut w = stale_sniper();
+    w.units[0].ammo = 5.0;
+    step::step(&mut w, 0, None, None, 0.1);
+    assert_eq!(w.units[0].state, state::IDLE);
+    assert_eq!(w.units[0].reload, 0.0, "full magazine started reload");
+
+    let mut w = stale_sniper();
+    w.units[0].ammo = 4.0;
+    w.units[0].reload = 1.0;
+    step::step(&mut w, 0, None, None, 0.1);
+    assert_eq!(w.units[0].state, state::IDLE);
+    assert!(
+        (w.units[0].reload - 0.9).abs() < 1e-4,
+        "running reload was restarted: {}",
+        w.units[0].reload
+    );
+}
+
+#[test]
+fn the_hold_fallthrough_reload_timer_runs_three_point_six_seconds_and_refills_five() {
+    const DT: f32 = 1.0 / 64.0;
+    let mut w = stale_sniper();
+    w.units[0].ammo = 4.0;
+    step::step(&mut w, 0, None, None, DT);
+    assert_eq!(w.units[0].reload, 3.6);
+    // 3.6 s * 64 = 230.4 ticks: 230 decrements leave it running, the 231st ends it.
+    for _ in 0..230 {
+        step::step(&mut w, 0, None, None, DT);
+    }
+    assert!(w.units[0].reload > 0.0, "reload ended early");
+    assert_eq!(w.units[0].ammo, 4.0, "ammo refilled early");
+    assert_eq!(w.units[0].state, state::IDLE);
+    step::step(&mut w, 0, None, None, DT);
+    assert_eq!(w.units[0].reload, 0.0, "reload did not finish at 3.6 s");
+    assert_eq!(w.units[0].ammo, 5.0, "magazine did not refill to five");
+    assert_eq!(w.units[0].state, state::IDLE);
+}
+
+#[test]
+fn a_hold_alert_that_fires_does_not_reload() {
+    let mut w = held("Sniper");
+    w.units[0].ammo = 2.0;
+    step::step(&mut w, 0, None, None, 0.1);
+    assert_eq!(w.units[0].state, state::ALERT);
+    assert_eq!(w.units[0].reload, 0.0);
+    assert!(w.units[0].facing.abs() < 1e-6);
+}
