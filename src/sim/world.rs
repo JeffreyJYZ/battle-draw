@@ -62,6 +62,10 @@ pub struct World {
     /// The steam field (`Rt`, `c3e6031.pretty.js:4119-4211`): puffs that conceal
     /// bodies and block sight lines. Stepped by [`super::conceal::pass`].
     pub steam: super::steam::SteamField,
+    /// The Snake trail registry and dead FIFO (`t.snakes`,
+    /// `c3e6031.pretty.js:21256-21309`), cleared with the rest of the field
+    /// state (`:7089`).
+    pub snakes: super::snake_bodies::SnakeBodies,
 }
 
 /// One extracted cohort (`groups`). `size` is the live count, `joined` the total
@@ -202,6 +206,7 @@ impl World {
             records: super::records::Records::new(w, h),
             stats: super::stats_counters::StatsCounters::new(),
             steam: super::steam::SteamField::new(),
+            snakes: super::snake_bodies::SnakeBodies::default(),
         }
     }
 

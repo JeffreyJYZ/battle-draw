@@ -209,5 +209,11 @@ fn apply_cause_with(
     if UNIT_DEFS[w.units[target].def].name == "Ape" {
         super::ape::on_damaged(w, target, base * m);
     }
+    // Extracted `onDamaged` Snake hook (`c3e6031.pretty.js:20864-20872`): a live
+    // hostile attacker is remembered and aimed at for 6 s. It reads the
+    // attacker and the target's generation, never the amount.
+    if UNIT_DEFS[w.units[target].def].name == "Snake" {
+        super::snake::on_damaged(w, target, attacker);
+    }
     m
 }

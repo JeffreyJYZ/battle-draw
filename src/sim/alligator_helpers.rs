@@ -151,7 +151,7 @@ pub(super) fn charge_sound(w: &mut World, i: usize) {
 }
 
 /// Extracted `untossable: !0` declarations (`:1442` Dragon, `:2103` Alligator).
-pub(super) fn untossable(name: &str) -> bool {
+pub(crate) fn untossable(name: &str) -> bool {
     matches!(name, "Alligator" | "Dragon")
 }
 

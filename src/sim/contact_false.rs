@@ -62,27 +62,22 @@ pub(super) fn fallback(w: &mut World, i: usize, dt: f32) -> bool {
         // Dragon `:1781-1785`: wander 0.5 * walkSpeed, reach 120, dt param.
         "Dragon" => {
             let speed = 0.5 * walk(w, i);
-            wander_then_move(w, i, dt, speed, 120.0, false);
+            wander_then_move(w, i, dt, speed, 120.0);
         }
         // Rat `:13975-13979`: wander 0.5 * walkSpeed, reach 7, fixed 1/60.
         "Rat" => {
             let speed = 0.5 * walk(w, i);
-            wander_then_move(w, i, BUNDLE_DT, speed, 7.0, false);
+            wander_then_move(w, i, BUNDLE_DT, speed, 7.0);
         }
         // Ape `:17583-17587`: wander 0.6 * walkSpeed, reach 38, dt param.
         "Ape" => {
             let speed = 0.6 * walk(w, i);
-            wander_then_move(w, i, dt, speed, 38.0, false);
-        }
-        // Snake `:20895-20902`: Idle + wander 0.6 * walkSpeed, reach 40, then O.
-        "Snake" => {
-            let speed = 0.6 * walk(w, i);
-            wander_then_move(w, i, dt, speed, 40.0, true);
+            wander_then_move(w, i, dt, speed, 38.0);
         }
         // Giant `:21624-21628`: wander walkSpeed * J (0.5), reach Q (45), 1/60.
         "Giant" => {
             let speed = walk(w, i) * 0.5;
-            wander_then_move(w, i, BUNDLE_DT, speed, 45.0, false);
+            wander_then_move(w, i, BUNDLE_DT, speed, 45.0);
         }
         // Zombie `:15344-15353`: inline heading wander, no RNG.
         "Zombie" => {
@@ -130,22 +125,10 @@ fn walk(w: &World, i: usize) -> f32 {
     UNIT_DEFS[w.units[i].def].walk_speed.unwrap_or(60.0)
 }
 
-fn wander_then_move(w: &mut World, i: usize, dt: f32, speed: f32, reach: f32, snake: bool) {
+fn wander_then_move(w: &mut World, i: usize, dt: f32, speed: f32, reach: f32) {
     match wander::wander(w, i, dt, speed, reach) {
-        Some(goal) => {
-            let goal = if snake {
-                wander::snake_o(w, i, dt, goal)
-            } else {
-                goal
-            };
-            motion::apply(w, i, goal, dt);
-        }
-        None => {
-            if snake {
-                wander::snake_o(w, i, dt, Vec2 { x: 0.0, y: 0.0 });
-            }
-            brake(w, i, dt);
-        }
+        Some(goal) => motion::apply(w, i, goal, dt),
+        None => brake(w, i, dt),
     }
     integrate(w, i, dt);
 }

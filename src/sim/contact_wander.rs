@@ -1,5 +1,5 @@
 //! The shared idle-roam helper `A.a` (`c3e6031.pretty.js:13729-13790`,
-//! module 510) and Snake's weave helper `O` (`:21038-21053`, module 619).
+//! module 510).
 //!
 //! The bundle helper has no wall, water or mine check: it queries same-faction
 //! bodies within `reach + own radius`, keeps only the same exact type (and same
@@ -119,28 +119,4 @@ fn candidates(w: &World, i: usize, reach: f32) -> Vec<usize> {
         }
     }
     out
-}
-
-/// Extracted Snake `O(t,i,dt)` (`:21038-21047`) plus its `_` rotation
-/// (`:21048-21053`): advance the body's travelled distance by current speed,
-/// rotate velocity by the clamped weave delta, record the new weave and rotate
-/// the goal by it. `h.a` is module 376's `2 * PI` (`:10776`).
-pub(super) fn snake_o(w: &mut World, i: usize, dt: f32, mut goal: Vec2) -> Vec2 {
-    let u = &mut w.units[i];
-    let speed = (u.vel.x * u.vel.x + u.vel.y * u.vel.y).sqrt();
-    u.snake_travelled += speed * dt;
-    let angle = 0.7
-        * ((u.snake_travelled / (12.0 * u.radius)) * std::f32::consts::TAU + 1.7 * i as f32)
-            .det_sin();
-    let delta = (angle - u.snake_weave).clamp(-0.7, 0.7);
-    let (dc, ds) = (delta.det_cos(), delta.det_sin());
-    let (vx, vy) = (u.vel.x, u.vel.y);
-    u.vel.x = vx * dc - vy * ds;
-    u.vel.y = vx * ds + vy * dc;
-    u.snake_weave = angle;
-    let (gc, gs) = (angle.det_cos(), angle.det_sin());
-    let (gx, gy) = (goal.x, goal.y);
-    goal.x = gx * gc - gy * gs;
-    goal.y = gx * gs + gy * gc;
-    goal
 }

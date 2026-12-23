@@ -130,11 +130,12 @@ fn neighbour_reach_is_inclusive_at_reach_plus_own_radius() {
 
 #[test]
 fn every_wander_brush_uses_its_own_speed_and_dt_source() {
+    // Snake is not here: its Idle wander now runs inside `snake::brain`
+    // (`:20895-20902`), tested in `snake_brain_tests`.
     for (name, speed, fixed_dt) in [
         ("Dragon", 19.0f32, false),
         ("Rat", 30.0, true),
         ("Ape", 54.0, false),
-        ("Snake", 37.8, false),
         ("Giant", 23.0, true),
     ] {
         let (mut w, i) = unit_world(name, 17);
