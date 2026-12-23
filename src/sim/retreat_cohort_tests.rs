@@ -78,7 +78,7 @@ fn cohort_casualties_move_morale() {
     assert_eq!(w.casualty_ratio(0), 0.0);
     w.units[0].alive = false;
     w.units[1].alive = false;
-    w.sync_cohorts(0.0);
+    w.update_cohorts(0.0);
     assert!((w.casualty_ratio(0) - 0.5).abs() < 1e-6);
     // The Ape's target drops by casualtyWeight 0.15 * 0.5 = 0.075.
     let block = morale::for_unit("Ape");

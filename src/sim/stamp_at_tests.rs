@@ -9,6 +9,12 @@ use crate::sim::snapshot::Snapshot;
 use crate::sim::world::{Cohort, World, mk_unit};
 use crate::types::Vec2;
 
+/// One tick's cohort phases: `groups.update`, then formation.
+fn step(w: &mut World, dt: f32) {
+    w.update_cohorts(dt);
+    w.shape_cohorts(dt);
+}
+
 /// One Roman in cohort 0, with an intel object 400 px ahead so the wheel can march.
 fn roman(w: &mut World) -> usize {
     w.units.push(mk_unit(
@@ -48,14 +54,14 @@ fn a_cohort_that_stops_marching_stamps_the_clock_and_bobs() {
     let mut w = World::new(800.0, 600.0, 1);
     let i = roman(&mut w);
     w.time = 1.0;
-    w.sync_cohorts(1.0 / 60.0);
+    step(&mut w, 1.0 / 60.0);
     assert!(w.cohorts[0].marching, "the wheel did not march");
     assert!(w.cohorts[0].march_live);
     assert_eq!(w.cohorts[0].march_stamp, None);
     // Bring the object inside the wheel's 24 px standoff: marching drops.
     w.cohorts[0].intel_x = 110.0;
     w.time = 5.0;
-    w.sync_cohorts(1.0 / 60.0);
+    step(&mut w, 1.0 / 60.0);
     assert!(!w.cohorts[0].marching);
     assert!(!w.cohorts[0].march_live);
     assert_eq!(w.cohorts[0].march_stamp, Some(5.0));
@@ -77,11 +83,11 @@ fn charging_does_not_stamp() {
     let mut w = World::new(800.0, 600.0, 1);
     roman(&mut w);
     w.time = 1.0;
-    w.sync_cohorts(1.0 / 60.0);
+    step(&mut w, 1.0 / 60.0);
     assert!(w.cohorts[0].march_live);
     w.cohorts[0].charging = true;
     w.time = 5.0;
-    w.sync_cohorts(1.0 / 60.0);
+    step(&mut w, 1.0 / 60.0);
     assert!(!w.cohorts[0].marching, "charging kept marching");
     assert_eq!(w.cohorts[0].march_stamp, None, "charging stamped");
     assert!(!w.cohorts[0].march_live);

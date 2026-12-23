@@ -11,8 +11,8 @@ use super::defs::UNIT_DEFS;
 use super::world::World;
 
 /// Extracted `d < 90` (`c3e6031.pretty.js:5621`): the range at which a drilled
-/// cohort starts its charge. [`super::world::World::sync_cohorts`] reads the
-/// same ring to drop the flag once the cohort is out of contact.
+/// cohort starts its charge. The formation system reads the same ring to drop
+/// the flag once the cohort is out of contact.
 pub const CHARGE_RANGE: f32 = 90.0;
 
 /// Extracted drilled charge (`c3e6031.pretty.js:5615-5630`): a drilled body
@@ -44,17 +44,11 @@ pub fn drilled(w: &mut World, i: usize, dist: Option<f32>) {
         .emit_source(crate::audio::Sfx::Charge, size, cx, w.w, who);
 }
 
-/// The live cohort centroid's x, the reference's `groups.cx` (`:5626`). The sound
-/// queue carries only x for pan (`audio::Events` stores no y), so the centroid's y
-/// has no consumer; computing it was the unused `cy`.
+/// The live cohort centroid's x, the reference's `groups.cx` (`:5626`). The
+/// sound queue carries only x for pan (`audio::Events` stores no y), so the
+/// centroid's y has no consumer; `groups.update` stored the current-tick value.
 fn centre_x(w: &World, g: usize) -> f32 {
-    let mut sx = 0.0;
-    let mut n = 0u32;
-    for u in w.units.iter().filter(|u| u.alive && u.cohort == g as i32) {
-        sx += u.pos.x;
-        n += 1;
-    }
-    if n == 0 { w.w * 0.5 } else { sx / n as f32 }
+    w.cohorts.get(g).map(|c| c.cx).unwrap_or(w.w * 0.5)
 }
 
 #[cfg(test)]

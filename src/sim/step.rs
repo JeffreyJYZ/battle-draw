@@ -106,9 +106,6 @@ pub fn step(w: &mut World, i: usize, target: Option<usize>, goal: Option<Vec2>, 
         let tp = w.units[t].pos;
         (tp.x - w.units[i].pos.x).det_hypot(tp.y - w.units[i].pos.y)
     });
-    // Extracted drilled cohort charge (`c3e6031.pretty.js:5615-5630`): the
-    // first body inside 90 px makes the cohort emit `Charge` at its own size.
-    super::charge::drilled(w, i, dist);
     let hp_ratio = w.units[i].hp_ratio();
     let cur = w.units[i].state;
     let timer = w.units[i].timer;
@@ -224,6 +221,14 @@ pub fn step(w: &mut World, i: usize, target: Option<usize>, goal: Option<Vec2>, 
             Some(t) => w.time + t,
             None => state::entry_timer(next, w.time),
         };
+    }
+    // Extracted Roman brain target branch (`c3e6031.pretty.js:5616-5633`):
+    // Charge emit and `markEngaged` are brain-side, after the stun/Flee and
+    // reaction gates and before movement. `markEngaged` is consumed by the
+    // next tick's `groups.update`.
+    if w.units[i].state != state::FLEE {
+        super::charge::drilled(w, i, dist);
+        super::formation::formation_sync::mark_target_engaged(w, i, target);
     }
     // Extracted holds-ground group-contact reaction (`c3e6031.pretty.js:12918-12936`):
     // with no local target, a remembered cohort contact and an expired reaction,
