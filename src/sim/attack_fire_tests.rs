@@ -70,8 +70,9 @@ fn sizes_named(w: &World, name: &str) -> Vec<f32> {
 #[test]
 fn a_grenadier_launch_queues_throw_at_size_one() {
     let (mut w, i, t) = world_with("Grenadier");
-    let p = UNIT_DEFS[w.units[i].def].projectile.clone().expect("block");
-    fire(&mut w, i, t, &p, 1.0);
+    w.units[i].cooldown = 0.0;
+    w.units[t].pos.x = 260.0;
+    crate::sim::attack::attack(&mut w, i, Some(t));
     let thrown = sizes_named(&w, "Throw");
     assert_eq!(thrown.len(), 1, "expected one Throw, got {thrown:?}");
     assert!((thrown[0] - 1.0).abs() < 1e-6, "Throw size {}", thrown[0]);

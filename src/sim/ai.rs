@@ -243,6 +243,13 @@ pub fn odds(w: &World, i: usize, _target: Option<usize>) -> f32 {
 /// before a shot, `c3e6031.pretty.js:12900`).
 pub fn face_enemy(w: &mut World, i: usize, target: Option<usize>) {
     let Some(t) = target else { return };
+    // The Grenadier brain writes its own face from the smoothed cluster aim
+    // (`c3e6031.pretty.js:5024`), and its launch gate and muzzle read the body's
+    // heading before that write (`:5038`, `:5054-5058`). A generic lead-at-target
+    // write here would overwrite the heading the gate is meant to measure.
+    if UNIT_DEFS[w.units[i].def].name == "Grenadier" {
+        return;
+    }
     let dx = w.units[t].pos.x - w.units[i].pos.x;
     let dy = w.units[t].pos.y - w.units[i].pos.y;
     // Unconditional, as the bundle writes it (`u.face[i] = Math.atan2(c, o)`):

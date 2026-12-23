@@ -2,8 +2,7 @@
 //! position sits at the weapon layer's foremost point, and the velocity keeps
 //! the aim the sim computed before the offset existed.
 
-use super::fire;
-use crate::sim::defs::{UNIT_DEFS, index_of};
+use crate::sim::defs::index_of;
 use crate::sim::world::{World, mk_unit};
 use crate::types::{BrushId, Vec2};
 use crate::visuals::Pose;
@@ -18,8 +17,8 @@ fn world_with(shooter: &str, target: Vec2) -> (World, usize, usize) {
 }
 
 fn fire_one(w: &mut World, i: usize, t: usize) -> crate::sim::world::Projectile {
-    let p = UNIT_DEFS[w.units[i].def].projectile.clone().expect("block");
-    fire(w, i, t, &p, 1.0);
+    w.units[i].cooldown = 0.0;
+    crate::sim::attack::attack(w, i, Some(t));
     *w.projectiles.last().expect("no projectile was fired")
 }
 
@@ -105,49 +104,32 @@ fn a_soldiers_shot_starts_at_its_rifle_tip_within_spread() {
 }
 
 #[test]
-fn the_offset_does_not_rotate_the_shot() {
-    // The Grenadier declares no spread, so its velocity direction is the aim
-    // itself: feet to feet, before the muzzle offset existed.
+fn the_grenadiers_muzzle_is_one_radius_along_the_heading() {
+    // Extracted `:5054-5058`: `f = radius[i]`, `m = cos(heading)`,
+    // `v = sin(heading)`, spawn at `x + m*f, y + v*f` with no height term.
+    // The heading is the facing before the brain's own face write (`:5024`),
+    // which `mk_unit` leaves at 0.
     let (mut w, i, t) = world_with("Grenadier", Vec2 { x: 380.0, y: 340.0 });
     let from = w.units[i].pos;
-    let to = w.units[t].pos;
+    let r = w.units[i].radius;
     let shot = fire_one(&mut w, i, t);
-    let dx = to.x - from.x;
-    let dy = to.y - from.y;
-    let len = (dx * dx + dy * dy).sqrt();
-    let speed = (shot.vel.x * shot.vel.x + shot.vel.y * shot.vel.y).sqrt();
+    assert!((shot.pos.x - (from.x + r)).abs() < 1e-6, "{:?}", shot.pos);
+    assert!((shot.pos.y - from.y).abs() < 1e-6, "{:?}", shot.pos);
+    // The lob still travels toward the target.
     assert!(
-        (shot.vel.x / speed - dx / len).abs() < 1e-6,
-        "vel x {} off aim {}",
-        shot.vel.x / speed,
-        dx / len
+        shot.vel.x > 0.0 && shot.vel.y.abs() < shot.vel.x,
+        "off target"
     );
-    assert!(
-        (shot.vel.y / speed - dy / len).abs() < 1e-6,
-        "vel y {} off aim {}",
-        shot.vel.y / speed,
-        dy / len
-    );
-    // And the spawn moved: forward of the feet and above them.
-    assert!(shot.pos.x > from.x, "spawn not forward of the feet");
-    assert!(
-        shot.pos.y < from.y + dy / len * 20.0,
-        "spawn not at weapon height"
-    );
+    assert!(shot.life >= 0.45, "life {} below the intercept", shot.life);
 }
 
 #[test]
 fn every_ranged_brush_spawns_above_the_feet_inside_hit_reach() {
     // A flat shot's path must stay within one body radius of the feet-centred
     // hit circles it crosses, or no shot from that brush could ever land.
-    for name in [
-        "Soldier",
-        "Flamethrower",
-        "Sniper",
-        "Grenadier",
-        "Archer",
-        "Mage",
-    ] {
+    // The Grenadier is out of this list on purpose: its extracted muzzle is at
+    // feet height (`:5054-5058`), covered by the test above.
+    for name in ["Soldier", "Flamethrower", "Sniper", "Archer", "Mage"] {
         let (mut w, i, t) = world_with(name, Vec2 { x: 380.0, y: 300.0 });
         let feet = w.units[i].pos;
         let r = w.units[i].radius;

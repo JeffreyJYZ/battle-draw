@@ -46,13 +46,12 @@ fn each_brush_fires_its_own_json_speed() {
     let soldier = speed_of(shot(&mut w, i));
     let (mut w, i) = world_with("Sniper");
     let sniper = speed_of(shot(&mut w, i));
-    let (mut w, i) = world_with("Grenadier");
-    let grenadier = speed_of(shot(&mut w, i));
     let json = |name: &str| UNIT_DEFS[index_of(name)].projectile.as_ref().unwrap().speed;
     assert_eq!(soldier, json("Soldier").unwrap());
     assert_eq!(sniper, json("Sniper").unwrap());
-    assert_eq!(grenadier, json("Grenadier").unwrap());
-    assert!(sniper > soldier && soldier > grenadier, "one speed for all");
+    // The Grenadier declares no launch speed: 190 is the blast's tossSpeed.
+    assert_eq!(json("Grenadier"), None);
+    assert!(sniper > soldier, "one speed for all");
 }
 
 /// Spread is read too: a block that declares it scatters the angle, one that
@@ -73,17 +72,14 @@ fn spread_comes_from_the_block() {
     }
     assert!(deviated, "Soldier spread 0.16 never moved the angle");
 
-    let (mut w, i) = world_with("Grenadier");
+    let (mut w, i) = world_with("Archer");
     let aim = aim_angle(&w);
     for _ in 0..20 {
         let angle = {
             let v = shot(&mut w, i);
             v.vel.y.det_atan2(v.vel.x)
         };
-        assert!(
-            (angle - aim).abs() < 1e-6,
-            "Grenadier has no spread in the JSON"
-        );
+        assert!((angle - aim).abs() < 1e-6, "Archer has no spread");
     }
 }
 

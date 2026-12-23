@@ -50,7 +50,7 @@ fn grenadier_empty_shot_reloads_four_times_range_with_one_draw() {
     let mut w = world_with("Grenadier", 16);
     let mut control = World::new(800.0, 800.0, 16);
     let expected = 4.0 * control.rng.range(0.9, 1.15);
-    fire(&mut w, 0, 1, block("Grenadier"), 1.7);
+    crate::sim::attack::attack(&mut w, 0, Some(1));
     assert_eq!(w.units[0].reload, expected, "c3:5032 4*rng.range(0.9,1.15)");
     assert_eq!(w.rng.next_f32(), control.rng.next_f32(), "exactly one draw");
 }
