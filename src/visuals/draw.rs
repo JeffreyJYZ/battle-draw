@@ -177,6 +177,11 @@ pub fn draw_layers(
             super::snake_eye::draw_eye(shape, &f, &m, layer);
         }
     }
+    // The heavy eye lid is the last paint of the Snake head's eye block (`:22213`), over
+    // the pupil/glint or the daze ring/dot and under `moodMarks` below.
+    if brush.0 == super::snake_eye::BRUSH_SNAKE {
+        super::snake_lid::draw(shape, &f, body);
+    }
     super::dragon::front(shape, brush, &f, &m, body);
     // The face's mood marks come after the whole unit, as the shader's `moodMarks` does at the
     // end of `bean()` (`c3e6031.pretty.js:22213`), and before the Giant extras drawn outside it.

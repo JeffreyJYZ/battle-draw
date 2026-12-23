@@ -65,6 +65,7 @@ mod mage_orb;
 mod daze_face;
 mod daze_star;
 mod snake_eye;
+mod snake_lid;
 
 mod silhouette;
 pub use silhouette::*;

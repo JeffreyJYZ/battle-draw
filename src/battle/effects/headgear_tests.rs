@@ -100,12 +100,17 @@ fn a_burning_or_knocked_off_corpse_is_hatless_and_a_quiet_one_is_not() {
     assert!(Hat::of_kind(kind_of(2, 0.0, false)).gear.is_none());
 }
 
-/// A ghost only exists for shapes the bundle draws it for: a snake is skipped (`:27212`).
+/// A snake gets its ghost too: `d.shape[s] !== j.c.Snake` (`:27212`) gates only the corpse
+/// body (`writeBody`), not the ghost sprite written after it (`:27220-27246`).
 #[test]
-fn a_snake_leaves_no_ghost() {
-    assert!(!ghost::is_ghostable(14), "a snake left a ghost");
+fn a_snake_leaves_its_ghost_like_any_other_shape() {
+    assert!(ghost::is_ghostable(14), "a snake lost its ghost");
     assert!(ghost::is_ghostable(0), "a soldier left no ghost");
     assert!(ghost::is_ghostable(45), "a necromancer left no ghost");
+    assert!(
+        !ghost::is_ghostable(64),
+        "a shape past the 64-bit mask got a ghost"
+    );
 }
 
 /// The state the reference reads for a hat's rock and a Roman's look is fixed, because a corpse
