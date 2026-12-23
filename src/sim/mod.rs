@@ -1,4 +1,5 @@
 pub mod ai;
+pub mod alligator;
 pub mod anim;
 pub mod ant;
 pub mod archer;

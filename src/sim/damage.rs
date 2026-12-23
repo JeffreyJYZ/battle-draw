@@ -130,7 +130,6 @@ fn apply_cause_with(
     if lethal || dmg >= HURT_SOUND_THRESHOLD {
         super::voices::hit(w, target, lethal, dmg / max_hp);
     }
-    super::voices::damaged(w, target, attacker, dmg);
     if lethal {
         // Extracted lifecycle splat on death (`c3e6031.pretty.js:6613`): the
         // victim's own faction layer gains its `deathFear` over 90 px.
@@ -197,6 +196,12 @@ fn apply_cause_with(
     // Idle or Alert. Its signature reads the attacker, not the damage.
     if w.units[target].kind == super::world::UnitKind::Boar {
         super::boar::on_damaged(w, target, attacker);
+    }
+    // Extracted `onDamaged` Alligator hook (`c3e6031.pretty.js:2170-2184`): it
+    // locks the attacker as its jaws victim, recruits the herd and raises a
+    // Charge, reading the post-damage HP and the attacker, never the amount.
+    if UNIT_DEFS[w.units[target].def].name == "Alligator" {
+        super::alligator::on_damaged(w, target, attacker);
     }
     m
 }

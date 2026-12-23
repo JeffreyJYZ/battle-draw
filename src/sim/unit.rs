@@ -227,6 +227,10 @@ pub struct Unit {
     /// The Boar's `role[i]` (`c3e6031.pretty.js:22546`). Its brain owns it; the
     /// `subState`/`timer` slice stays on the shared fields like Cavalry's.
     pub boar: super::boar::Boar,
+    /// The Alligator's `jaws`/`jawsGen`/`jawsUntil`/`lastVictim`/`aimX` slice
+    /// (`c3e6031.pretty.js:2094-2218`, `:2366-2369`). Its brain and damage hook
+    /// own it; `subState`/`timer` stay on the shared fields.
+    pub alligator: super::alligator::Alligator,
     /// Extracted `skeleton[i] = 1` (`c3e6031.pretty.js:18439`): a body a
     /// Necromancer raised from a corpse, which draws as a rib cage rather than
     /// a whole brush. Only the raise sets it.

@@ -100,6 +100,9 @@ pub fn step(w: &mut World, i: usize, target: Option<usize>, goal: Option<Vec2>, 
     // (`c3e6031.pretty.js:6166-6168`): the dash corridor resolves even when a
     // stun lands mid-leap.
     super::ninja::carry(w, i);
+    // The Alligator's jaw hold is the same pre-stun call (`:6166-6168`,
+    // `:2186-2217`): a grabbed body is pinned and mauled before any stun arm.
+    super::alligator::carry(w, i);
     if w.units[i].stun > 0.0 {
         w.units[i].stun -= dt;
         w.units[i].anim.fx.goal_vel = Vec2 { x: 0.0, y: 0.0 };
@@ -228,6 +231,13 @@ pub fn step(w: &mut World, i: usize, target: Option<usize>, goal: Option<Vec2>, 
     // trample and its gore, so nothing after this line runs for it.
     if w.units[i].kind == UnitKind::Boar {
         super::boar::brain(w, i, target, dt);
+        return;
+    }
+    // The Alligator's shared brain `A` (`c3e6031.pretty.js:2219-2359`) replaces
+    // the generic machine: it owns its sub-states, its herd recruit, its Charge
+    // entry, its water seek and its bite, so nothing after this line runs for it.
+    if UNIT_DEFS[w.units[i].def].name == "Alligator" {
+        super::alligator::brain(w, i, target, dt);
         return;
     }
     if next != cur {
