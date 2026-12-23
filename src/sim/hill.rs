@@ -16,6 +16,7 @@
 //! target and never counts toward a side's living strength.
 
 use super::colony::Colony;
+use super::colony_consts::DUG_PER_SIZE;
 use super::defs::{HILL, index_of};
 use super::state;
 use super::world::{Unit, UnitKind, World, mk_unit};
@@ -111,16 +112,15 @@ pub fn tick(w: &mut World, colony: &mut Colony) {
 /// Extracted colony-size update (`c3e6031.pretty.js:4566-4578`): the hill's
 /// `aimX` is the colony's size and `aimY` its entrance count.
 ///
-/// `l = indoors + poured`, `h = min(Yt.j, l / 8)` and `size = max(size, min(h, sqrt(dug/16)))`.
-/// This port tracks no excavation (`col.dug` is only fed by digging ants, which it
-/// does not have), so the dug floor has no source and `h` is the growth term. The
-/// size never shrinks, exactly as the bundle's `max(col.size, ...)`.
+/// `l = c + Qt`, `h = min(Yt.j, l / 8)`, `d = sqrt(dug / 16)` and
+/// `size = max(size, min(h, d))`: ants raise `h`, but only excavation raises the
+/// floor `d`, so a colony that never digs never grows. The size never shrinks,
+/// exactly as the bundle's `max(col.size, ...)`.
 fn grow(w: &mut World, hill: usize, colony: &Colony) {
     let ants = colony.workers + colony.soldiers + super::ant::live_ants(w, colony);
-    let size = w.units[hill]
-        .aim
-        .x
-        .max((ants as f32 / ANTS_PER_SIZE).min(MAX_SIZE));
+    let h = (ants as f32 / ANTS_PER_SIZE).min(MAX_SIZE);
+    let d = (colony.dug / DUG_PER_SIZE).sqrt();
+    let size = w.units[hill].aim.x.max(h.min(d));
     if size != w.units[hill].aim.x {
         let u = &mut w.units[hill];
         u.aim.x = size;
