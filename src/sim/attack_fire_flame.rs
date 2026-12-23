@@ -21,6 +21,10 @@ pub(super) const FLAME_SPEED_BASE: f32 = 300.0;
 pub(super) const FLAME_LIFE_BASE: f32 = 0.5;
 pub(super) const FLAME_ROLL_LO: f32 = 0.85;
 pub(super) const FLAME_ROLL_HI: f32 = 1.1;
+/// The Flamethrower's empty-magazine reload is a fixed literal, not the block's
+/// `reloadTime` jittered: `u.reload[i] = 2.2` with no RNG draw (`c3:4847`). Its
+/// idle gate uses the same 2.2 (`:4877`).
+pub(super) const EMPTY_RELOAD: f32 = 2.2;
 
 /// The two rolls, called after the angle roll so the battle RNG advances in
 /// the bundle's order (`c3:4849`, `:4850`, `:4859`).

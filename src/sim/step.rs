@@ -59,7 +59,18 @@ pub fn step(w: &mut World, i: usize, target: Option<usize>, goal: Option<Vec2>, 
         return;
     }
     blind_reaim(w, i);
-    attack::tick_reload(w, i, dt);
+    // The bundle ticks reload at the top of the gun brain
+    // (`c3e6031.pretty.js:12876-12878`, Grenadier `:4946-4948`, Flamethrower
+    // `:4814-4816`), which the outer reaction-pause gate (`:6178-6181`) reaches
+    // only after `react` has run out. The gate is read here, before
+    // `tick_reaction` decrements `react`, so the transition tick (`react > 0`,
+    // decremented to `<= 0`) still skips the tick exactly as the bundle's
+    // `continue` does. A stunned gun keeps reloading because the bundle brain
+    // ticks reload before its own stun return (`:12876-12882`), so this gate is
+    // deliberately not moved past the stun arm.
+    if w.units[i].react <= 0.0 {
+        attack::tick_reload(w, i, dt);
+    }
     w.units[i].state_time += dt;
     // The render-facing channels (mood, sway, walk phase, meal) step with the
     // body, before any early return, so a stunned or airborne unit still sways.
@@ -228,6 +239,10 @@ pub fn step(w: &mut World, i: usize, target: Option<usize>, goal: Option<Vec2>, 
             None => state::entry_timer(next, w.time),
         };
     }
+    // Extracted Grenadier target branch (`c3e6031.pretty.js:4960`): a present
+    // target drops a running reload while the magazine is not empty. The
+    // shared ranged brain has no such line, so the helper is Grenadier-only.
+    super::attack::cancel_partial_reload_on_target(w, i, target);
     // Extracted Roman brain target branch (`c3e6031.pretty.js:5616-5633`):
     // Charge emit and `markEngaged` are brain-side, after the stun/Flee and
     // reaction gates and before movement. `markEngaged` is consumed by the
@@ -319,3 +334,7 @@ pub fn acquire(w: &World, i: usize) -> Option<usize> {
     let range = super::ai::sight_for(w, i) * factor;
     combat::nearest_enemy(w, i, range)
 }
+
+#[cfg(test)]
+#[path = "reload_exactness_tests.rs"]
+mod reload_exactness_tests;
