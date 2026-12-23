@@ -110,7 +110,11 @@ impl Snapshot {
                 self.projectiles.push(SnapProjectile {
                     pos: p.pos,
                     vel: p.vel,
-                    kind: u8::from(super::super::projectile_owner::arrow(w, p)),
+                    kind: if super::super::projectile_owner::shuriken(p) {
+                        2
+                    } else {
+                        u8::from(super::super::projectile_owner::arrow(w, p))
+                    },
                     blast: p.blast,
                     damage: p.damage,
                     plasma: p.plasma,

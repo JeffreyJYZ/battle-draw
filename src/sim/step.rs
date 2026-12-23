@@ -96,6 +96,10 @@ pub fn step(w: &mut World, i: usize, target: Option<usize>, goal: Option<Vec2>, 
     // (`c3e6031.pretty.js:6166-6168`): a leap that lands while stunned still
     // resolves.
     super::cheetah::carry(w, i);
+    // The Ninja's carry hook is the same extracted pre-stun call
+    // (`c3e6031.pretty.js:6166-6168`): the dash corridor resolves even when a
+    // stun lands mid-leap.
+    super::ninja::carry(w, i);
     if w.units[i].stun > 0.0 {
         w.units[i].stun -= dt;
         w.units[i].anim.fx.goal_vel = Vec2 { x: 0.0, y: 0.0 };
@@ -108,6 +112,9 @@ pub fn step(w: &mut World, i: usize, target: Option<usize>, goal: Option<Vec2>, 
         // bow draw; the heading is already `facing`.
         if UNIT_DEFS[w.units[i].def].name == "Archer" {
             super::archer::stunned(w, i);
+        }
+        if w.units[i].kind == UnitKind::Ninja {
+            super::ninja::stunned(w, i);
         }
         // A stunned unit keeps its velocity but is not steered or allowed to act.
         super::step_move::integrate(w, i, dt);
@@ -227,6 +234,13 @@ pub fn step(w: &mut World, i: usize, target: Option<usize>, goal: Option<Vec2>, 
     // after this line runs for it.
     if UNIT_DEFS[w.units[i].def].name == "Archer" {
         super::archer::brain(w, i, target, dt);
+        return;
+    }
+    // The Ninja's own brain (`c3e6031.pretty.js:22910-23080`) replaces the
+    // generic machine: it writes its own state, sweeps its dash and throws its
+    // shuriken fan, so nothing after this line runs for it.
+    if w.units[i].kind == UnitKind::Ninja {
+        super::ninja::brain(w, i, target, dt);
         return;
     }
     if next != cur {

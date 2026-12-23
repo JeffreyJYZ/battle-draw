@@ -42,6 +42,8 @@ pub const SPRAY_QUADS: usize = 6;
 pub const TRAIL_MAX: usize = 16;
 /// Trail length per sub-puff (`:27108`).
 pub const TRAIL_SPACING: f32 = 2.5;
+/// Sub-quads the generic smoke arm draws per entry (`:27057`).
+pub const SMOKE_QUADS: usize = 3;
 /// The sprite's lumpiness, `0.08` in the shader (`:25013`).
 pub const LUMP: f32 = 0.08;
 /// The sprite's lobe count, `5.0` in the shader (`:25013`).
@@ -148,8 +150,7 @@ pub fn spray(
     SPRAY_QUADS
 }
 
-/// Smoke trail at `age` seconds: `writeSmokeTrail` (`:27106-27134`).
-///
+/// Smoke trail at `age` seconds: `writeSmokeTrail` (`:27106-27134`).///
 /// Count `min(16, max(1, round(size/2.5)))` (`:27108`); sub-puff `n = ((q+0.5)/count)*size`
 /// along the stored angle (`:27119-27121`); lateral `w = 3*sin(0.09x + 0.07y)*sqrt(r)`
 /// (`:27122`); drop `-8 - 8*sqrt(r)` (`:27125`); size `1.6*(1+1.2*sqrt(r))` (`:27112`);
@@ -181,4 +182,43 @@ pub fn trail(x: f32, y: f32, angle: f32, size: f32, age: f32, out: &mut [Quad]) 
         };
     }
     count
+}
+
+/// The generic smoke arm at `age` seconds (`c3e6031.pretty.js:27053-27077`):
+/// three sub-quads fanning out along the stored angle, each delayed by `0.07`
+/// and normalised over `0.9`, alpha `(1-t) * min(1, 12t)` and depth key
+/// `0.37*seed + q`. Unlike the exit spray it has no ttl argument: the arm's own
+/// window is the literal `1.1`.
+pub fn smoke_quads(
+    x: f32,
+    y: f32,
+    angle: f32,
+    size: f32,
+    age: f32,
+    seed: u32,
+    out: &mut [Quad],
+) -> usize {
+    if !(0.0..=1.1).contains(&age) {
+        return 0;
+    }
+    let (sn, cs) = angle.sin_cos();
+    let mut n = 0;
+    for q in 0..SMOKE_QUADS {
+        let qf = q as f32;
+        let t = (age - 0.07 * qf) / 0.9;
+        if !(0.0..=1.0).contains(&t) {
+            continue;
+        }
+        let along = (3.0 + 3.0 * qf + 9.0 * t.sqrt()) * size;
+        let across = 2.0 * (qf - 1.0) * size * t;
+        out[n] = Quad {
+            x: x + cs * along - sn * across,
+            y: y + sn * along + cs * across - 8.0 - 12.0 * t * size,
+            size: (3.0 + 6.0 * t) * size * (1.0 - 0.15 * qf),
+            alpha: (1.0 - t) * (12.0 * t).min(1.0),
+            phase: 0.37 * seed as f32 + qf,
+        };
+        n += 1;
+    }
+    n
 }

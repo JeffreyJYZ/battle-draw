@@ -28,6 +28,9 @@ pub enum DustKind {
     Steam,
     /// Wall-ricochet exit spray (`c3e6031.pretty.js:6410-6420`, `:27034-27041`).
     Spark,
+    /// The Ninja's smoke puff (`c3e6031.pretty.js:22936-22945`, kind `Smoke`),
+    /// drawn by the effects layer's generic smoke arm (`:27053-27077`).
+    Smoke,
 }
 
 /// One recorded request: anchor, fan direction, size and kind. There is no

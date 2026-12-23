@@ -218,6 +218,9 @@ pub struct Unit {
     /// The Cheetah's pounce/bite/leap sub-state, timer, victim and leap aim
     /// (`c3e6031.pretty.js:23186-23448`).
     pub cheetah: super::cheetah::Cheetah,
+    /// The Ninja's `subState` bitfield, aim clocks, hop clock and dash state
+    /// (`c3e6031.pretty.js:22786-23080`).
+    pub ninja: super::ninja::Ninja,
     /// The Archer's own aim and bow-draw deadline (`c3e6031.pretty.js:22350`,
     /// `:22357`). Its brain owns them; no other brush reads them.
     pub archer: super::archer::Archer,

@@ -25,6 +25,9 @@ pub enum UnitKind {
     /// (`c3e6031.pretty.js:23193-23333`).
     Cheetah,
     Other,
+    /// Extracted `Y.e.Ninja` (`c3e6031.pretty.js:22791`): its brain runs the
+    /// smoke hop, the dash and the shuriken fan (`:22910-23080`).
+    Ninja,
 }
 
 impl UnitKind {
@@ -49,6 +52,7 @@ pub fn kind_of(name: &str) -> UnitKind {
         "Necromancer" => UnitKind::Necromancer,
         "Dragon" => UnitKind::Dragon,
         "Cheetah" => UnitKind::Cheetah,
+        "Ninja" => UnitKind::Ninja,
         _ => UnitKind::Other,
     }
 }

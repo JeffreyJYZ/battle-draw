@@ -32,6 +32,7 @@ pub(super) fn from_sim(e: &mut Effects, w: &World, emit: bool) {
                 DustKind::Splash => Puff::Splash,
                 DustKind::Steam => Puff::Steam,
                 DustKind::Spark => Puff::Spark,
+                DustKind::Smoke => Puff::Smoke,
             };
             e.particles.spawn(d.x, d.y, d.angle, d.size, kind);
             budget -= 1;
