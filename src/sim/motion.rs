@@ -172,6 +172,7 @@ pub fn shortest_angle(a: f32) -> f32 {
 /// Move a unit one step under its motion constants, using the `goal` velocity
 /// its state produced.
 pub fn apply(w: &mut World, i: usize, goal: Vec2, dt: f32) {
+    w.units[i].anim.fx.goal_vel = goal;
     let mut m = motion_for(w.units[i].def);
     (m.accel_grip, m.decel_grip) = grip_for(w, i);
     if m.vehicle {

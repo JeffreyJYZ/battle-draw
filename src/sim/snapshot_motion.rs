@@ -107,17 +107,19 @@ pub struct SnapMotion {
     pub dragon_jaws: f32,
     pub dragon_tail: f32,
     pub dragon_head: f32,
+    /// The non-daze `Jt` rotation terms from `anim_fx` plus the throw spin at
+    /// `w.time` (`:26154-26204`): gait lean, stun tilt, slipTilt, Bt, jolt,
+    /// cough, throw spin and AntHill zero. The renderer adds `daze_turn`.
+    pub lean: f32,
+    /// The hit squash spring `squashA` (`:26182`, `:26186`), clamped to +-0.35
+    /// by the renderer as the bundle's `oe` (`:26214`).
+    pub squash_a: f32,
 }
 
-/// The aim channel from a unit's facing, the bundle's own writer
-/// (`c3e6031.pretty.js:26016-26028`): `kt = wt > 0 ? bt : PI - bt`, wrapped to
-/// (-PI, PI], then clamped to +-1.1, where `bt` is the look angle and `wt` the
-/// way it faces (`cos(bt) >= 0` is right).
-///
-/// The bundle's `bt` is a spring-smoothed look (`this.look`, stiffness 260,
-/// damping 26, `:26006-26015`); this port publishes no such spring, so the
-/// value here is the steady state for a held facing and differs from the
-/// bundle only while the look is still swinging to a new one.
+/// The steady-state aim channel from a unit's facing (`:26016-26028`):
+/// `kt = wt > 0 ? bt : PI - bt`, wrapped, then clamped to +-1.1. The live
+/// snapshot publishes the spring-smoothed `Fx::aim` (`:26006-26015`); this
+/// fallback is for a hand-built snapshot that never stepped the spring.
 pub fn aim_angle(facing: f32) -> f32 {
     let kt = if facing.cos() >= 0.0 {
         facing

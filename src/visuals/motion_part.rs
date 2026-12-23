@@ -7,6 +7,12 @@ use crate::visuals::PartKind;
 use crate::visuals::frame::Part;
 
 impl Motion {
+    /// The raw meal fraction, clamped: the bundle's `eat = lift - 2.0` (`:22213`), which the
+    /// Giant's chomp, face slide and eye-disc growth read.
+    pub fn meal(&self) -> f32 {
+        self.eat.clamp(0.0, 1.0)
+    }
+
     /// The hat's rock: `sway * HAT_ROCK`, plus the extra a plume, a cone or a pair of tails adds
     /// (`:22213`, inside `beanHeadgear`).
     pub(crate) fn hat_rock(&self, extra: f32) -> f32 {

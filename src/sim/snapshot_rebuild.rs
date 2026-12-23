@@ -1,14 +1,8 @@
 //! [`Snapshot::rebuild`].
 use super::super::world::World;
 use super::TerrainKind;
-use super::{
-    SnapHill, SnapHillGrowth, SnapMotion, SnapProjectile, SnapTerrain, SnapUnit, Snapshot,
-};
-use crate::sim::fmath::Det;
+use super::{SnapHill, SnapHillGrowth, SnapProjectile, SnapTerrain, SnapUnit, Snapshot};
 use crate::types::BrushId;
-/// The extracted eye-dart spread, `0.618034` (`c3e6031.pretty.js:26375`,
-/// `(0.618034 * i) % 1`): each Giant's pupil is on its own beat.
-const DART_SPREAD: f32 = 0.618034;
 impl Snapshot {
     pub fn rebuild(&mut self, w: &World) {
         self.units.clear();
@@ -69,40 +63,8 @@ impl Snapshot {
                 pose,
                 pose_variant,
             });
-            self.motion.push(SnapMotion {
-                mood: u.anim.mood,
-                angry: super::super::anim::angry(u),
-                sway: u.anim.sway,
-                walk_phase: u.anim.walk_phase,
-                stride_size: u.anim.stride_size,
-                limp: u.anim.limp,
-                eating: super::super::anim::eating(u),
-                eat: super::super::anim::eat_fraction(u),
-                undead: u.extracted_undead(),
-                skeleton: u.skeleton,
-                hatless: u.hatless,
-                attack: u.stance.attack,
-                aim: super::aim_angle(u.facing),
-                daze: super::motion_rows::daze(u.stun),
-                flinch_at: u.flinch_at,
-                time: w.time,
-                index: i as f32,
-                dart_seed: (DART_SPREAD * i as f32).det_fmod(1.0),
-                hop_lift: u.slime.lift,
-                march_dip: crate::sim::roman_march::stamp_dip_at(w, i),
-                giant_tree: u.giant.role,
-                giant_lift: u.giant.lift(w.time),
-                // The Giant's `w` wind-up and `y` strike ramp, both sim-integrated; other
-                // brushes publish zero even when their own `stance.attack` is armed.
-                giant_windup: if giant { u.anim.windup } else { 0.0 },
-                giant_attack: if giant { u.stance.attack } else { 0.0 },
-                raise: super::motion_rows::mage_raise(u.def, u.sub_state, u.timer, w.time),
-                dragon_wings: dragon.wings,
-                dragon_flap: dragon.flap,
-                dragon_jaws: dragon.jaws,
-                dragon_tail: dragon.tail,
-                dragon_head: dragon.head,
-            });
+            self.motion
+                .push(super::motion_row::row(w, i, u, giant, dragon));
         }
         let ice_cells = if w.ice.cells() > 0 {
             Some(w.ice.cells_view())

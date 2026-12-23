@@ -92,6 +92,17 @@ fn limp_follows_wounds_and_clamps() {
 }
 
 #[test]
+fn slip_and_stagger_raise_the_stride_target() {
+    let mut u = unit("Soldier");
+    u.stun = 1.0;
+    u.anim.fx.slip = 0.5;
+    assert!((stride_target(&u) - 0.45).abs() < 1e-6);
+    u.anim.fx.slip = 0.0;
+    u.anim.fx.stagger = 1.0;
+    assert!((stride_target(&u) - 0.9).abs() < 1e-6);
+}
+
+#[test]
 fn an_undead_body_may_carry_a_fixed_limp() {
     let mut u = unit("Zombie");
     u.hp = u.max_hp;

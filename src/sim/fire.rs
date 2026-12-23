@@ -65,6 +65,9 @@ pub fn tick(w: &mut World, dt: f32) {
         w.units[i].burning = (w.units[i].burning - dt).max(0.0);
         w.units[i].hp -= BURN_HP_PER_SEC * dt;
         w.units[i].hit_at = w.time;
+        // Burn drain is not a `T` hit: no jolt impulse (`:11012-11015`).
+        w.units[i].anim.fx.hit_pow = 0.0;
+        w.units[i].anim.fx.hit_dx = 0.0;
         let block = morale::for_unit(&UNIT_DEFS[w.units[i].def].name);
         if block.can_break {
             w.units[i].morale = (w.units[i].morale - BURN_MORALE_PER_SEC * dt).max(0.0);

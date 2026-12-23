@@ -160,17 +160,15 @@ fn apply_cause_with(
     if attacker >= 0 && dmg > 0.0 {
         w.records.last_blow = w.time;
     }
-    // Sway kick along the blow, scaled by its share of the victim's life
-    // (`c3:26178-26183`); a hazard with no attacker kicks nothing.
-    let dir_x = if attacker >= 0 {
-        let a = &w.units[attacker as usize];
-        let dx = w.units[target].pos.x - a.pos.x;
-        let d = dx.det_hypot(w.units[target].pos.y - a.pos.y);
-        if d > 0.001 { dx / d } else { 0.0 }
+    // Hit direction and power (`hitPow`/`hitDx`, `:11012-11015`): the source is
+    // the explicit blast origin, else the attacker, else the victim itself.
+    let src = if let Some(o) = origin {
+        o
+    } else if attacker >= 0 {
+        w.units[attacker as usize].pos
     } else {
-        0.0
+        w.units[target].pos
     };
-    let pow = (dmg / w.units[target].max_hp.max(1.0)).clamp(0.0, 1.0);
     let u = &mut w.units[target];
     // The extracted `onDamaged(t, target, attacker)` hook reads this: the hill
     // remembers who hit it (`module527.txt:445-452`). A hazard (-1) leaves the
@@ -185,8 +183,8 @@ fn apply_cause_with(
     }
     u.flash = if m < 1.0 { 0.4 } else { 1.0 };
     u.hit_at = w.time;
+    super::anim::fx::hit_stamp(u, src, dmg);
     u.morale = (u.morale - hit_shock * m).max(0.0);
-    super::sway::kick_hit(u, dir_x, pow);
     // Extracted `onDamaged` ant retreat (`c3e6031.pretty.js:23353-23356`): an ant
     // carrying a hit past 30% of maxHp retreats. Only ants carry the hook.
     if matches!(

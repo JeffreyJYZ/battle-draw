@@ -134,6 +134,10 @@ pub struct Motion {
     pub skin: (f32, f32, f32),
     /// The Dragon's leap pose, from `SnapMotion::dragon_*` (`:2035-2070`).
     pub dragon: super::dragon::DragonPose,
+    /// The non-daze `Jt` rotation terms (`SnapMotion::lean`): `:26154-26204`.
+    pub lean: f32,
+    /// The hit squash spring `squashA` (`:26182`, `:26186`), clamped as `oe`.
+    pub squash_a: f32,
 }
 impl Default for Motion {
     fn default() -> Self {
@@ -172,12 +176,9 @@ impl Motion {
         duck: 0.0,
         skin: (0.5, 0.5, 0.5),
         dragon: super::dragon::DragonPose::REST,
+        lean: 0.0,
+        squash_a: 0.0,
     };
-    /// The raw meal fraction, clamped: the bundle's `eat = lift - 2.0` (`:22213`), which the
-    /// Giant's chomp, face slide and eye-disc growth read.
-    pub fn meal(&self) -> f32 {
-        self.eat.clamp(0.0, 1.0)
-    }
 
     /// The angle a held weapon lags by: the shader's `held.x` addition (`:2787`).
     pub fn weapon_lean(&self) -> f32 {

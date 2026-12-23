@@ -11,10 +11,10 @@
 //!   15%. An undead body (a Zombie brush, or a risen look that is not a Boar,
 //!   Slime, Alligator or Cheetah) gets a fixed `0.7` limp on a per-unit roll.
 //!
-//! The bundle adds two further `at` terms here, `0.9 * slip` and `0.9 * stagger`.
-//! This port carries neither spring, so both are zero and are named rather than
-//! invented. The per-unit roll uses the stable [`Unit::id`] where the bundle
-//! uses the slot index: the same distribution, not the same body.
+//! The stride target's two extra terms, `0.9 * slip` and `0.9 * stagger`
+//! (`:23957-23958`), read the springs in `anim_fx`. The per-unit roll uses the
+//! stable [`Unit::id`] where the bundle uses the slot index: the same
+//! distribution, not the same body.
 
 use super::super::defs::UNIT_DEFS;
 use super::super::state;
@@ -41,7 +41,8 @@ pub const UNDEAD_LIMP: f32 = 0.7;
 /// The per-unit spread, `0.618034` (`:23881`).
 const SPREAD: f32 = 0.618034;
 
-/// The stride target, the bundle's `at`: a speed ramp with an 8 px/s dead zone.
+/// The stride target, the bundle's `at`: a speed ramp with an 8 px/s dead zone,
+/// raised by `0.9 * slip` and `0.9 * stagger` (`:23951-23959`).
 pub fn stride_target(u: &Unit) -> f32 {
     let speed = if u.stun > 0.0 {
         0.0
@@ -49,7 +50,8 @@ pub fn stride_target(u: &Unit) -> f32 {
         u.vel.x.det_hypot(u.vel.y)
     };
     let walk = UNIT_DEFS[u.def].walk_speed.unwrap_or(60.0).max(1.0);
-    ((speed - STRIDE_DEAD).max(0.0) / (STRIDE_GAIN * walk)).min(STRIDE_MAX)
+    let base = ((speed - STRIDE_DEAD).max(0.0) / (STRIDE_GAIN * walk)).min(STRIDE_MAX);
+    base.max(0.9 * u.anim.fx.slip).max(0.9 * u.anim.fx.stagger)
 }
 
 /// The limp target, the bundle's `S`: wound-driven, with the undead floor.

@@ -104,6 +104,8 @@ mod snake_neck;
 mod sniper_prone;
 #[path = "standing_feet.rs"]
 mod standing_feet;
+#[path = "turn_lean.rs"]
+mod turn_lean;
 #[path = "undead.rs"]
 mod undead;
 #[path = "unit_turn.rs"]
