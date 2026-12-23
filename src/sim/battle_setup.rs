@@ -58,6 +58,7 @@ impl Battle {
         for i in 0..w.units.len() {
             super::ninja::init(&mut w, i);
         }
+        flame_init(&mut w);
         // The water and ice fields are the union of that paint: build them once
         // it has landed, before any tick reads them.
         w.rebuild_water();
@@ -143,3 +144,19 @@ impl Battle {
         s
     }
 }
+
+/// Extracted `Flamethrower.init` (`c3e6031.pretty.js:4808-4811`): `ammo = 90`
+/// (already the block's magazine at spawn) and `cooldown = 0.3 * rng.next()`.
+/// Appended after every existing brush's draws, in spawn order, so no other
+/// brush's stream moves.
+pub(super) fn flame_init(w: &mut World) {
+    for i in 0..w.units.len() {
+        if super::defs::UNIT_DEFS[w.units[i].def].name == "Flamethrower" {
+            w.units[i].cooldown = 0.3 * w.rng.next_f32();
+        }
+    }
+}
+
+#[cfg(test)]
+#[path = "flame_init_tests.rs"]
+mod flame_init_tests;

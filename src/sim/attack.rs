@@ -61,12 +61,15 @@ pub fn attack_ctx(w: &mut World, i: usize, target: Option<usize>, dt: f32, engag
         super::giant_attack::start(w, i, t);
         return;
     }
+    // Extracted wet launch gate (`c3:4843`): wet keeps Engage, face and move
+    // but skips the closure: no pose, ammo, cooldown, Flame, field or RNG.
+    let flame_wet = name == "Flamethrower" && damage::wet(w, i);
     // Extracted `u.attack[i] = 1` at the strike (`c3e6031.pretty.js:356`, `11494`): the attack pose
     // starts when a blow actually lands and [`super::stance`] decays it over the unit's own
     // `look.attack.time`. Set here rather than in `damage::apply` because an ant's `strike` carries
     // no HP loss and still animates. The Grenadier sets it only on a successful launch
     // (`:5082`), so its own closure owns the write.
-    if name != "Grenadier" {
+    if name != "Grenadier" && !flame_wet {
         w.units[i].stance.attack = 1.0;
     }
 
@@ -94,7 +97,7 @@ pub fn attack_ctx(w: &mut World, i: usize, target: Option<usize>, dt: f32, engag
     if let Some(p) = UNIT_DEFS[def_idx].projectile.as_ref() {
         if name == "Grenadier" {
             grenadier::engage(w, i, t, p, dt, engaged_before);
-        } else {
+        } else if !flame_wet {
             fire(w, i, t, p, cd);
         }
         return;
@@ -191,3 +194,7 @@ pub fn cancel_partial_reload_on_target(w: &mut World, i: usize, target: Option<u
 #[cfg(test)]
 #[path = "projectile_tests.rs"]
 mod projectile_tests;
+
+#[cfg(test)]
+#[path = "flame_wet_tests.rs"]
+mod flame_wet_tests;
