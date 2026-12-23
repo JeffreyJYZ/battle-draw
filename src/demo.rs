@@ -259,15 +259,17 @@ fn one_battle(teams: bool) -> bool {
 /// The battle `--demo` fights and `--demo-window` shows: two blocks a side, soldiers in
 /// front, snipers behind, where a player would draw, seeded by the app's own seed. A wall
 /// and a tree sit in the same field off the unit lanes (brushes 22 and 28), so a capture
-/// checks their scale as well as the units'.
+/// checks their scale as well as the units'. The Sniper rows sit within sight range of
+/// each other (2026-12-23): the bundle's targetless Idle fallthrough no longer advances
+/// them on the enemy centroid, so the two ranks must see each other to finish the team round.
 fn demo_state(teams: bool) -> AppState {
     let mut state = AppState::headless();
     state.editor.team_battle = teams;
     for (brush, x0, x1, y) in [
         (0u32, 200.0f32, 420.0f32, 320.0f32),
         (0, 860.0, 1080.0, 320.0),
-        (2, 240.0, 380.0, 430.0),
-        (2, 900.0, 1040.0, 430.0),
+        (2, 360.0, 500.0, 430.0),
+        (2, 700.0, 840.0, 430.0),
         (22, 380.0, 560.0, 200.0),
         (28, 40.0, 160.0, 620.0),
     ] {
@@ -808,14 +810,14 @@ pub fn scene_team_paused(s: &mut AppState) {
     s.paused = true;
 }
 
-/// The seeded two-block drawing the demo fights: soldiers in front, snipers behind, a wall
-/// and a tree off the lanes.
+/// The seeded two-block drawing the demo fights: soldiers in front, snipers behind (within
+/// sight range so targetless Idle Snipers still meet, 2026-12-23), a wall and a tree off the lanes.
 fn push_demo_drawing(s: &mut AppState) {
     for (brush, x0, x1, y) in [
         (0u32, 200.0f32, 420.0f32, 320.0f32),
         (0, 860.0, 1080.0, 320.0),
-        (2, 240.0, 380.0, 430.0),
-        (2, 900.0, 1040.0, 430.0),
+        (2, 360.0, 500.0, 430.0),
+        (2, 700.0, 840.0, 430.0),
         (22, 380.0, 560.0, 200.0),
         (28, 40.0, 160.0, 620.0),
     ] {
