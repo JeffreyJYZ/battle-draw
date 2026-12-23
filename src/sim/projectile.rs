@@ -24,6 +24,13 @@ pub const BOUNCE_LIFE_FRACTION: f32 = 0.4;
 /// 0 to 3 times; the JSON block's `bounces: 4` is this argument, not a config
 /// field, so the struct no longer carries it.
 pub const GRENADE_BOUNCES: i32 = 4;
+/// Extracted wall-clear threshold (`c3:3712`): a projectile meets a wall only
+/// while `4*apex*r*(1-r) < 10`, so an arcing grenade passes over one mid-arc.
+pub const WALL_CLEAR_HEIGHT: f32 = 10.0;
+/// Extracted apex loss on a ground relight (`c3:3797`): `apex *= 0.3`, and
+/// `0.12` on ice.
+pub const APEX_BOUNCE_SCALE: f32 = 0.3;
+pub const ICE_APEX_BOUNCE_SCALE: f32 = 0.12;
 
 #[derive(Clone, Copy, Debug, Default)]
 pub struct Projectile {
@@ -39,6 +46,10 @@ pub struct Projectile {
     /// Blast radius on expiry or contact (0 = no blast). A grenade's is
     /// `Ee.radius` 50, a plasma bolt's `F.radius` 30.
     pub blast: f32,
+    /// Arc height in px (`apex`, `c3:12641`): a launched grenade carries
+    /// `0.3 * distance` (`:5076`), a death-dropped one 5 (`:5115`), an arrow
+    /// `0.35 * distance` (`:22396`). 0 for a flat shot.
+    pub apex: f32,
     /// Extracted `minFalloff` floor: 0.2 on a grenade blast (`c3:4884`),
     /// 0.4 on a magic missile (`c3:19130`).
     pub min_falloff: f32,
@@ -75,11 +86,45 @@ pub struct Projectile {
     pub alight: bool,
 }
 
+/// The arc a shared ranged shot spawns with: an Archer's arrow is
+/// `0.35 * w` (`c3:22396`), where the bundle's `w` is the distance from the
+/// muzzle to the post-spread aim point, and this port's `speed * life` is
+/// exactly `distance`; every other shared shot is flat. The bundle's
+/// post-spread aim point is not modelled here (the port spreads by angle),
+/// which is the recorded gap.
+pub fn shot_apex(name: &str, distance: f32) -> f32 {
+    if name == "Archer" {
+        0.35 * distance
+    } else {
+        0.0
+    }
+}
+
 #[cfg(test)]
 #[path = "alight_tests.rs"]
 mod alight_tests;
 
+#[cfg(test)]
+#[path = "projectile_apex_tests.rs"]
+mod apex_tests;
+
 impl Projectile {
+    /// Flight progress `r = 1 - life/maxLife` (`c3:3710`). A shot with no
+    /// recorded life reads as fully flown, so a fixture's default draws flat.
+    pub fn flight(&self) -> f32 {
+        if self.max_life <= 0.0 {
+            return 1.0;
+        }
+        (1.0 - self.life / self.max_life).clamp(0.0, 1.0)
+    }
+
+    /// Arc height above the ground right now: `4*apex*r*(1-r)` (`c3:3712`,
+    /// `:28116`). Zero at launch and at landing, `apex` at mid-flight.
+    pub fn arc_height(&self) -> f32 {
+        let r = self.flight();
+        4.0 * self.apex * r * (1.0 - r)
+    }
+
     /// A lobbed projectile (a grenade): it has a blast but is not a plasma
     /// bolt, so it flies over bodies and bounces off walls (`c3:3721`).
     pub fn lobbed(&self) -> bool {

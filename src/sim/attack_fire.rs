@@ -130,6 +130,7 @@ pub fn fire(w: &mut World, i: usize, t: usize, p: &ProjectileDef, cd: f32) {
         plasma,
         trail: p.tracer(),
         owner: i as i32,
+        apex: super::projectile::shot_apex(&def.name, dist),
         alight: if def.name == "Flamethrower" {
             true
         } else if def.name == "Archer" {

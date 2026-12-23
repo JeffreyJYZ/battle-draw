@@ -94,6 +94,23 @@ fn a_dropped_grenade_damage_is_125_plus_12_signed() {
 }
 
 #[test]
+fn a_dropped_grenade_carries_apex_five_and_no_relights() {
+    // `c3:5115-5117`: `apex = 5`, `bounces = 0`.
+    let mut seen = 0;
+    for seed in 0..100 {
+        let mut w = World::new(400.0, 400.0, seed);
+        grenadier(&mut w);
+        grenadier_death_drop(&mut w, 0);
+        if let Some(p) = w.projectiles.first() {
+            assert_eq!(p.apex, 5.0, "death drop apex");
+            assert_eq!(p.bounces, 0, "death drop relights");
+            seen += 1;
+        }
+    }
+    assert!(seen > 10, "too few drops to prove the values");
+}
+
+#[test]
 fn a_grenade_warns_bodies_that_react_before_it_lands() {
     // The warning uses the predicted landing point; a body at the drop point is
     // inside the radius for every yaw the seeded throw can pick.

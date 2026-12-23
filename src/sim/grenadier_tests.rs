@@ -53,6 +53,14 @@ fn flown(seed: u64, target_x: f32) -> crate::sim::world::Projectile {
     assert!((p.vel.y - (d - q) / x).abs() < 1e-6, "vy {}", p.vel.y);
     assert_eq!(p.damage, damage);
     assert_eq!(p.bounces, bounces);
+    // `c3:5076`: the lob is `0.3 * dist(muzzle, post-spread aim)`.
+    let arc = (h - y).det_hypot(d - q);
+    assert!(
+        (p.apex - 0.3 * arc).abs() < 1e-5,
+        "apex {} want {}",
+        p.apex,
+        0.3 * arc
+    );
     assert!((p.pos.x - y).abs() < 1e-6 && (p.pos.y - q).abs() < 1e-6);
     p
 }

@@ -16,7 +16,7 @@ use crate::battle::terrain_layer;
 use crate::sim::snapshot::Snapshot;
 use crate::ui::theme as t;
 use crate::visuals;
-use rune::{Color, Shape};
+use rune::Shape;
 
 pub fn shape(snap: &Snapshot, order: &[usize], w: f32, h: f32) -> Shape {
     let p = t::palette();
@@ -51,85 +51,8 @@ pub fn shape(snap: &Snapshot, order: &[usize], w: f32, h: f32) -> Shape {
     }
     // Puffs and death ghosts sit over the ground and under the living.
     effects::frame(|e| effects::draw::behind_units(&mut sh, e));
-    for proj in &snap.projectiles {
-        // A shot reads as a streak along its velocity, not a stray pixel. Size and
-        // colour come from the projectile's own fields (blast/damage/plasma/trail);
-        // a zero-velocity shot falls back to a circle so it still shows direction.
-        let col = if proj.plasma || proj.blast > 0.0 {
-            Color {
-                r: 0.75,
-                g: 0.2,
-                b: 0.8,
-                a: 1.0,
-            }
-        } else {
-            Color {
-                r: 0.95,
-                g: 0.55,
-                b: 0.15,
-                a: 1.0,
-            }
-        };
-        let (len, wid): (f32, f32) = if proj.plasma {
-            (18.0, 8.0)
-        } else if proj.blast > 0.0 {
-            (16.0, 12.0)
-        } else if proj.trail > 0.0 {
-            (proj.trail.clamp(14.0, 30.0), 3.0)
-        } else {
-            (12.0, 3.0)
-        };
-        let vx = proj.vel.x;
-        let vy = proj.vel.y;
-        let speed = (vx * vx + vy * vy).sqrt();
-        if speed < 1e-3 {
-            // Circle fallback: approximate with a polygon.
-            let r = wid.max(3.0);
-            let mut pts: Vec<[f32; 2]> = Vec::with_capacity(12);
-            for k in 0..12 {
-                let a = std::f32::consts::TAU * (k as f32) / 12.0;
-                pts.push([proj.pos.x + a.cos() * r, proj.pos.y + a.sin() * r]);
-            }
-            sh = sh.fill(pts, col);
-            continue;
-        }
-        let dx = vx / speed;
-        let dy = vy / speed;
-        let px = -dy;
-        let py = dx;
-        let half_l = len * 0.5;
-        let half_w = wid * 0.5;
-        // Streak body: a rotated rectangle from tail to head.
-        let tail_x = proj.pos.x - dx * half_l;
-        let tail_y = proj.pos.y - dy * half_l;
-        let head_x = proj.pos.x + dx * half_l;
-        let head_y = proj.pos.y + dy * half_l;
-        let poly = vec![
-            [tail_x + px * half_w, tail_y + py * half_w],
-            [head_x + px * half_w, head_y + py * half_w],
-            [head_x - px * half_w, head_y - py * half_w],
-            [tail_x - px * half_w, tail_y - py * half_w],
-        ];
-        sh = sh.fill(poly, col);
-        // Rounded tip at the head.
-        let r = half_w;
-        let mut cap: Vec<[f32; 2]> = Vec::with_capacity(8);
-        for k in 0..8 {
-            let a = std::f32::consts::PI * (k as f32) / 7.0 - std::f32::consts::FRAC_PI_2;
-            // semicircle pointing along velocity
-            let ca = a.cos();
-            let sa = a.sin();
-            // rotate: local x along dir, y across
-            let lx = ca * r;
-            let ly = sa * r;
-            let wx = head_x + dx * (lx.max(0.0)) + px * ly;
-            let wy = head_y + dy * (lx.max(0.0)) + py * ly;
-            cap.push([wx, wy]);
-        }
-        if cap.len() >= 3 {
-            sh = sh.fill(cap, col);
-        }
-    }
+    // Projectile streaks, lifted by the bundle's arc height (`:28113-28145`).
+    projectiles::draw(&mut sh, snap);
     // One borrow for the whole unit pass: a flash lookup is an array read, not a lock.
     effects::frame(|e| {
         for &i in order {
@@ -189,6 +112,9 @@ pub fn shape(snap: &Snapshot, order: &[usize], w: f32, h: f32) -> Shape {
 #[cfg(test)]
 #[path = "field_hop_tests.rs"]
 mod hop_tests;
+
+#[path = "field_projectiles.rs"]
+mod projectiles;
 
 #[cfg(test)]
 #[path = "field_held_tests.rs"]

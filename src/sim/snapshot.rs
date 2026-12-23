@@ -90,6 +90,11 @@ pub struct SnapProjectile {
     /// Extracted tracer trail length in px (`c3e6031.pretty.js:11466`, Sniper
     /// 140), 0 when untraced. The renderer owns the drawing.
     pub trail: f32,
+    /// Arc height in px (`Projectile::apex`) and the flight clock it is
+    /// normalised against: the body draws `4*apex*r*(1-r)` up, `r = 1 - life/max_life`.
+    pub apex: f32,
+    pub life: f32,
+    pub max_life: f32,
 }
 
 /// One ant hill, the extracted `Y.e.AntHill` body (`module527.txt:407-467`).

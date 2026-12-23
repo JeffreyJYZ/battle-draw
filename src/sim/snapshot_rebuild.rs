@@ -110,11 +110,14 @@ impl Snapshot {
                 self.projectiles.push(SnapProjectile {
                     pos: p.pos,
                     vel: p.vel,
-                    kind: 0,
+                    kind: u8::from(super::super::projectile_owner::arrow(w, p)),
                     blast: p.blast,
                     damage: p.damage,
                     plasma: p.plasma,
                     trail: p.trail,
+                    apex: p.apex,
+                    life: p.life,
+                    max_life: p.max_life,
                 });
             }
         }
@@ -160,3 +163,7 @@ impl Snapshot {
             .count() as u32;
     }
 }
+
+#[cfg(test)]
+#[path = "snapshot_projectile_apex_tests.rs"]
+mod apex_tests;
