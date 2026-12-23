@@ -203,5 +203,11 @@ fn apply_cause_with(
     if UNIT_DEFS[w.units[target].def].name == "Alligator" {
         super::alligator::on_damaged(w, target, attacker);
     }
+    // Extracted `onDamaged` Ape hook (`c3e6031.pretty.js:17313-17315`): a blow of
+    // 5 or more enrages it. The bundle passes `n * m`, the base times the shield
+    // multiplier, not the water-armour or plague scaled HP loss.
+    if UNIT_DEFS[w.units[target].def].name == "Ape" {
+        super::ape::on_damaged(w, target, base * m);
+    }
     m
 }

@@ -110,6 +110,7 @@ impl Sfx {
             Sfx::Charge => Event::Charge,
             Sfx::Ignite => Event::Ignite,
             Sfx::Trample => Event::Trample,
+            Sfx::ChestBeat => Event::ChestBeat,
             Sfx::Hurt => Event::Hurt,
             Sfx::Flame => Event::Flame,
             Sfx::Hop => Event::Hop,

@@ -74,6 +74,11 @@ pub struct Colony {
     pub hill_hp: f32,
     /// Corpse hauls in flight: `(corpse index, ant index)` pairs.
     pub hauls: Vec<(usize, usize)>,
+    /// Extracted `col.dug[e]` (`c3e6031.pretty.js:4569`, `:22043`): excavation
+    /// fed by `Digging` ants. The hill's size is floored by `sqrt(dug / 16)`,
+    /// so this is the only source of colony growth. Started at zero and never
+    /// reset, exactly as the bundle's colony constructor is its only writer.
+    pub dug: f32,
 }
 
 impl Colony {
@@ -162,7 +167,10 @@ pub fn tick(w: &mut World, colony: &mut Colony) {
         try_spawn(w, colony);
     } else if colony.workers > 0 || ant::live_ants(w, colony) > 0 {
         colony.state = FORAGING;
-        super::colony_pour::pour_forager(w, colony);
+        // `indoors` is the pre-hatch snapshot, the bundle's `c` read at
+        // `:4566` before the egg cycle at `:4580`; the pour's own gates all
+        // read that same `c`.
+        super::colony_pour::pour_forager(w, colony, indoors);
     } else {
         // Nothing left to for with: the hill sits idle rather than vanishing.
         colony.state = HOME;

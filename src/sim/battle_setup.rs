@@ -77,6 +77,11 @@ impl Battle {
         for i in 0..w.units.len() {
             super::piranha::init(&mut w, i);
         }
+        // Extracted `Ape.init` (`c3e6031.pretty.js:17310-17312`), appended after
+        // every existing brush's draws so no other stream moves.
+        for i in 0..w.units.len() {
+            super::ape::init(&mut w, i);
+        }
         // The water and ice fields are the union of that paint: build them once
         // it has landed, before any tick reads them.
         w.rebuild_water();

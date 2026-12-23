@@ -45,6 +45,27 @@ pub fn digger_target(indoors: u32) -> u32 {
     (2 + indoors / 3).min(LIVE_CAP)
 }
 
+/// Extracted digger cap `Zt[e] < 3` (`c3e6031.pretty.js:4680`): at most three
+/// ants are in the `Digging` sub-state at once (`Zt` counts them at `:6749`).
+pub const DIGGER_CAP: u32 = 3;
+
+/// Extracted digging timer `Yt.f`, resolved as `E = 3` (`module527.txt:64`,
+/// used at `c3e6031.pretty.js:4752`): a digger works for
+/// `3 * rng.range(0.6, 1.4)` seconds before it walks home.
+pub const DIG_TIMER: f32 = 3.0;
+
+/// Extracted re-arm after a digging pour,
+/// `col.nextOut[e] = v + 0.6 * t.rng.range(0.6, 1.4)` (`c3e6031.pretty.js:4684`).
+pub const DIG_REARM: f32 = 0.6;
+
+/// Extracted excavation rate, `col.dug[n] += (1/60) * 2` every engaged tick
+/// (`module527.txt:315`): two dug points a second.
+pub const DUG_PER_TICK: f32 = 2.0 / 60.0;
+
+/// Extracted size floor divisor, `Math.sqrt(col.dug[e] / 16)`
+/// (`c3e6031.pretty.js:4569`): sixteen dug points buy one size step.
+pub const DUG_PER_SIZE: f32 = 16.0;
+
 /// Extracted forage gate `Vt[e] < 4` (`c3e6031.pretty.js:4687`): at most four
 /// ants are out foraging or returning at once.
 pub const FORAGE_OUT_CAP: u32 = 4;

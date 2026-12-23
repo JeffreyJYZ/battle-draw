@@ -104,6 +104,7 @@ pub fn push_unit(
         boar: super::boar::Boar::default(),
         alligator: super::alligator::Alligator::default(),
         piranha: super::piranha::Piranha::default(),
+        ape: super::ape::Ape::default(),
         skeleton: false,
         anim: super::anim::Anim::seeded(*id),
         generation: 0,

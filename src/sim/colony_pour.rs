@@ -14,23 +14,31 @@ use super::state;
 use super::world::{UnitKind, World};
 use crate::sim::fmath::Det;
 
-/// The extracted forage pour (`c3e6031.pretty.js:4687-4695`), guarded by
-/// `Vt[e] < 4 && l + eggs < 40 && Qt[e] < 15`: spend a worker on a fresh forager
-/// aimed at a random point 60-300 px out, then wait
-/// `1.6 * rng.range(0.6, 1.4)` before the next.
-pub(super) fn pour_forager(w: &mut World, colony: &mut Colony) {
-    if w.time < colony.next_spawn {
-        return;
-    }
-    if ant::out_foraging(w, colony) >= FORAGE_OUT_CAP
-        || colony.workers + colony.soldiers + colony.eggs >= EGG_CAP
-        || ant::live_ants(w, colony) >= LIVE_CAP
-    {
+/// The extracted pour tail (`c3e6031.pretty.js:4669-4696`), after the alarm and
+/// foe arms: `nextOut`/worker gate, corpse claim, Digging, then forage.
+///
+/// `indoors` is the bundle's `c` snapshot from `:4566`, taken before the egg
+/// cycle; every gate below reads it as `l => c + Qt` does.
+pub(super) fn pour_forager(w: &mut World, colony: &mut Colony, indoors: u32) {
+    // `if (v < col.nextOut[e] || 0 === col.workers[e]) return` (`:4669`).
+    if w.time < colony.next_spawn || colony.workers == 0 {
         return;
     }
     // A corpse on the ground is worth more than a forage run, and the bundle
-    // pours for it before the forage arm (`:4670`).
+    // pours for it before the dig and forage arms (`:4670`).
     if pour_corpse_claim(w, colony) {
+        return;
+    }
+    // Digging comes before foraging (`:4678-4686`): it spends a worker and
+    // re-arms `nextOut` on its own cadence.
+    if super::colony_dig::pour(w, colony, indoors) {
+        return;
+    }
+    // `Vt[e] < 4 && l + eggs < 40 && Qt[e] < 15` (`:4687`).
+    if ant::out_foraging(w, colony) >= FORAGE_OUT_CAP
+        || indoors + colony.eggs >= EGG_CAP
+        || ant::live_ants(w, colony) >= LIVE_CAP
+    {
         return;
     }
     // `le` spends a worker, or returns -1 when there is none (`:4714`).

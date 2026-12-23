@@ -2,6 +2,7 @@ pub mod ai;
 pub mod alligator;
 pub mod anim;
 pub mod ant;
+pub mod ape;
 pub mod archer;
 #[cfg(test)]
 mod at_point_tests;
@@ -37,6 +38,7 @@ pub mod colony;
 pub mod colony_carry;
 pub mod colony_consts;
 pub mod colony_defend;
+pub mod colony_dig;
 pub mod colony_forage;
 pub mod colony_hatch;
 pub mod colony_hill;

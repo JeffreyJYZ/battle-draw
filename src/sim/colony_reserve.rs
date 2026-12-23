@@ -39,6 +39,7 @@ impl Colony {
             foe_gen: 0,
             hill_hp: crate::sim::defs_table::HILL_HP,
             hauls: Vec::new(),
+            dug: 0.0,
         }
     }
 

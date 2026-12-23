@@ -91,7 +91,12 @@ pub fn step(w: &mut World, i: usize, target: Option<usize>, goal: Option<Vec2>, 
     }
     // Integrate the z axis every tick, land, and take the extracted fall damage
     // (`c3e6031.pretty.js:17029-17034`, `11434`). Landing also updates the stun.
-    super::toss::integrate(w, i, dt);
+    let landed = super::toss::integrate(w, i, dt);
+    // The Ape's `onLanded` (`:17316-17372`) is the landing hook: a touchdown out
+    // of the perch leap slams the ground instead of just stunning.
+    if landed > 0.0 {
+        super::ape::on_landed(w, i);
+    }
     // The Cheetah's carry hook runs before the stun gate and the brain
     // (`c3e6031.pretty.js:6166-6168`): a leap that lands while stunned still
     // resolves.
@@ -251,6 +256,13 @@ pub fn step(w: &mut World, i: usize, target: Option<usize>, goal: Option<Vec2>, 
     // runs for it.
     if UNIT_DEFS[w.units[i].def].name == "Piranha" {
         super::piranha::brain(w, i, target, dt);
+        return;
+    }
+    // The Ape's own brain (`c3e6031.pretty.js:17373-17656`) replaces the generic
+    // machine: it owns its perch, chest beat, hurl, smash and Charge decision, so
+    // nothing after this line runs for an Ape.
+    if UNIT_DEFS[w.units[i].def].name == "Ape" {
+        super::ape::brain(w, i, target, dt);
         return;
     }
     if next != cur {
