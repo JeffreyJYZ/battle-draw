@@ -50,6 +50,9 @@ pub enum Sfx {
     Ignite,
     /// `Trample` (`:7622-7632`), brush-specific.
     Trample,
+    /// `ChestBeat` (`:7516-7524` family): the Ape's chest beat and its perch
+    /// leap call. Bridged 2026-12-23 so the already-routed event is audible.
+    ChestBeat,
     /// `Hurt` (`:7499-7515`), brush-specific.
     Hurt,
     /// `Flame` (`:7536-7541`): audible only for a Dragon.

@@ -2,6 +2,7 @@ pub mod ai;
 pub mod alligator;
 pub mod anim;
 pub mod ant;
+pub mod ape;
 pub mod archer;
 #[cfg(test)]
 mod at_point_tests;

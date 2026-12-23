@@ -235,6 +235,10 @@ pub struct Unit {
     /// (`c3e6031.pretty.js:5251-5434`). Its brain owns it; `timer`/`wander` stay
     /// on the shared fields.
     pub piranha: super::piranha::Piranha,
+    /// The Ape's `rage`/`aimY`/`nextThrow`/`lastVictim`/`aimX`/`perchGen` slice
+    /// (`c3e6031.pretty.js:17219-17712`). Its brain and hooks own it;
+    /// `subState`/`timer` stay on the shared fields.
+    pub ape: super::ape::Ape,
     /// Extracted `skeleton[i] = 1` (`c3e6031.pretty.js:18439`): a body a
     /// Necromancer raised from a corpse, which draws as a rib cage rather than
     /// a whole brush. Only the raise sets it.

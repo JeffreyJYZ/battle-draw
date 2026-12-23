@@ -150,6 +150,12 @@ pub(super) fn tick(w: &mut World, i: usize, target: Option<usize>, dt: f32) {
 /// Extracted assignment (`:17409-17423`, `:20681-20695`): on a gated tick, take the nearest live
 /// tree that no one else already holds.
 fn assign(w: &mut World, i: usize, dist: f32, spec: &Spec) {
+    // The Ape's brain assigns a tree only at `subState === 0`
+    // (`c3e6031.pretty.js:17381`); any other sub-state owns the body, e.g. the
+    // landing slam that follows a leap.
+    if !spec.sniper && w.units[i].sub_state != 0 {
+        return;
+    }
     let u = &w.units[i];
     // Extracted `:17386-17392` / `:20655-20661`: nothing to gain while routing, burning, stunned,
     // airborne, or busy going prone.
