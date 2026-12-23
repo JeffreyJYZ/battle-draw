@@ -96,6 +96,8 @@ mod skeleton;
 mod skeleton_bench;
 #[path = "slime.rs"]
 mod slime;
+#[path = "snake_daze.rs"]
+mod snake_daze;
 #[path = "snake_neck.rs"]
 mod snake_neck;
 #[path = "sniper_prone.rs"]

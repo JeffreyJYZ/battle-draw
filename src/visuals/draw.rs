@@ -80,6 +80,7 @@ pub fn draw_layers(
     // A part under half a pixel here is invisible; the body layer is always drawn, never a hole.
     let min_extent = (MIN_PART_PX * 0.5) / f.body_radius();
     let dazed = m.daze > super::daze_face::DAZE_AT;
+    let snake_dazed = super::snake_eye::active(brush, &m);
     // A skeleton's rib cage: read as the body's fill, so the paint under each gap is really gone.
     let cage = m
         .skeletal
@@ -110,6 +111,9 @@ pub fn draw_layers(
         }
         let is_eye =
             layer.tag == "eye" || layer.tag == "rider.eye" || layer.tag.starts_with("eye.");
+        if snake_dazed && super::snake_eye::replaces(layer.tag) {
+            continue;
+        }
         let closed = super::daze_face::closed(layer.tag, dazed, closed);
         if is_eye && closed > 0.75 {
             super::eye_close::shut_segments(shape, layer, &f);
@@ -169,6 +173,9 @@ pub fn draw_layers(
                 Color { r, g, b, a: 1.0 },
             )
         };
+        if snake_dazed && layer.tag == "eye.disc" {
+            super::snake_eye::draw_eye(shape, &f, &m, layer);
+        }
     }
     super::dragon::front(shape, brush, &f, &m, body);
     // The face's mood marks come after the whole unit, as the shader's `moodMarks` does at the
