@@ -108,6 +108,7 @@ mod projectile_owner;
 mod projectile_path_tests;
 pub mod projectile_step;
 pub mod raise_defs;
+pub mod rat;
 pub mod records;
 pub mod result;
 pub mod rng;

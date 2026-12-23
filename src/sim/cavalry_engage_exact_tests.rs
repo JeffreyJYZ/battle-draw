@@ -155,10 +155,11 @@ fn the_contact_brake_is_cavalry_wet_engage_only() {
         c.units[0].vel.x
     );
     // A generic-brush Engage still walks in. 2026-12-23: this control used a
-    // Boar, but the Boar now runs its own bundle brain (`src/sim/boar.rs`), so
-    // it no longer exercises the generic Engage path. Rat has no custom brain.
+    // Boar, then a Rat, but both now run their own bundle brains
+    // (`src/sim/boar.rs`, `src/sim/rat.rs`), so it uses a Zombie, which still
+    // takes the generic Engage path.
     let mut b = world_with(
-        "Rat",
+        "Zombie",
         "Rat",
         Vec2 { x: 300.0, y: 300.0 },
         Vec2 { x: 312.0, y: 300.0 },

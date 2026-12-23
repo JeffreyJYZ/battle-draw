@@ -265,6 +265,14 @@ pub fn step(w: &mut World, i: usize, target: Option<usize>, goal: Option<Vec2>, 
         super::ape::brain(w, i, target, dt);
         return;
     }
+    // The Rat's own brain (`c3e6031.pretty.js:13905-14118`) replaces the generic
+    // machine: it owns carrion search and eating, group wander, idle pause,
+    // Charge and the Engage bite with its plague arm, so nothing after this
+    // line runs for a Rat.
+    if UNIT_DEFS[w.units[i].def].name == "Rat" {
+        super::rat::brain(w, i, target, dt);
+        return;
+    }
     if next != cur {
         w.units[i].state = next;
         w.units[i].state_time = 0.0;
