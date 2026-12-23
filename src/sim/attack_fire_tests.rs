@@ -1,5 +1,5 @@
-//! The shot's own sound: every projectile emits `Shot`, and a flame weapon
-//! emits its `Flame` breath beside it (`c3e6031.pretty.js:11496`, `:4868`).
+//! The shot's own sound: a shared gun emits `Shot` (`c3e6031.pretty.js:11496`),
+//! while the Flamethrower's own closure emits only its `Flame` breath (`:4868`).
 
 use super::fire;
 use crate::sim::defs::{UNIT_DEFS, index_of};
@@ -23,14 +23,13 @@ fn fired_names(w: &World, start: u64) -> Vec<String> {
 }
 
 #[test]
-fn a_flame_shot_queues_shot_and_flame() {
+fn a_flame_shot_queues_only_flame() {
     let (mut w, i, t) = world_with("Flamethrower");
     let p = UNIT_DEFS[w.units[i].def].projectile.clone().expect("block");
     let start = w.sounds.written();
     fire(&mut w, i, t, &p, 1.0);
     let names = fired_names(&w, start);
-    assert!(names.iter().any(|n| n == "Shot"), "{names:?}");
-    assert!(names.iter().any(|n| n == "Flame"), "{names:?}");
+    assert_eq!(names, vec!["Flame".to_string()], "{names:?}");
 }
 
 /// The Sniper's extracted `aimTolerance 0.08` (`c3:20455`) holds fire until

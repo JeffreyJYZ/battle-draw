@@ -64,12 +64,13 @@ pub fn attack_ctx(w: &mut World, i: usize, target: Option<usize>, dt: f32, engag
     // Extracted wet launch gate (`c3:4843`): wet keeps Engage, face and move
     // but skips the closure: no pose, ammo, cooldown, Flame, field or RNG.
     let flame_wet = name == "Flamethrower" && damage::wet(w, i);
-    // Extracted `u.attack[i] = 1` at the strike (`c3e6031.pretty.js:356`, `11494`): the attack pose
-    // starts when a blow actually lands and [`super::stance`] decays it over the unit's own
+    // Extracted `u.attack[i] = 1` at the strike (`c3e6031.pretty.js:356`): the attack pose starts
+    // when a blow actually lands and [`super::stance`] decays it over the unit's own
     // `look.attack.time`. Set here rather than in `damage::apply` because an ant's `strike` carries
-    // no HP loss and still animates. The Grenadier sets it only on a successful launch
-    // (`:5082`), so its own closure owns the write.
-    if name != "Grenadier" && !flame_wet {
+    // no HP loss and still animates. A projectile brush's pose is set by its own launch closure on
+    // a successful shot (`:11494` shared, `:4869` flame, Grenadier `:5082`), so only the melee and
+    // infect paths write it here.
+    if def.projectile.is_none() && name != "Grenadier" {
         w.units[i].stance.attack = 1.0;
     }
 

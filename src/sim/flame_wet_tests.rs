@@ -8,7 +8,7 @@
 
 use super::attack_ctx;
 use super::damage;
-use crate::sim::attack_fire_flame::EMPTY_RELOAD;
+use crate::sim::attack_fire_flame::{EMPTY_RELOAD, FLAME_COOLDOWN};
 use crate::sim::defs::index_of;
 use crate::sim::rng::Rng;
 use crate::sim::state;
@@ -74,14 +74,16 @@ fn the_dry_control_fires_the_exact_extracted_flame() {
     assert_eq!(w.projectiles.len(), 1, "the dry control did not fire");
     let p = &w.projectiles[0];
     assert_eq!(p.damage, 2.0, "c3:4860");
-    assert!(p.alight, "c3:1986");
+    // The port's flame hit path runs the alight arm; the bundle's spawn
+    // default is 0 (`c3:12708`), and `c3:1986` is the Dragon's fireball.
+    assert!(p.alight);
     assert_eq!(p.owner, a as i32);
     let speed = (p.vel.x * p.vel.x + p.vel.y * p.vel.y).sqrt();
     assert!((255.0..330.0).contains(&speed), "flame speed {speed}");
     assert!((0.425..0.55).contains(&p.life), "flame life {}", p.life);
     assert_eq!(w.units[a].ammo, 89.0, "one round spent");
-    assert_eq!(w.units[a].cooldown, 0.0333, "Ae = 1/30");
-    assert_eq!(w.sounds.written(), 2, "launch plus Flame");
+    assert_eq!(w.units[a].cooldown, FLAME_COOLDOWN, "Ae = 1/30");
+    assert_eq!(w.sounds.written(), 1, "Flame only: no Shot for this brush");
     assert_eq!(w.units[a].stance.attack, 1.0);
 }
 
