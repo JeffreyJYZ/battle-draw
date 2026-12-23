@@ -39,7 +39,6 @@ const fn n(
         recover_rate: recover,
         death_fear: death_fear * SCALE,
         panic_fear: panic_fear * SCALE,
-        holds_nerve: false,
     }
 }
 

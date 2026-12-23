@@ -166,18 +166,40 @@ fn a_fleeing_unit_never_splats_again() {
 }
 
 #[test]
-fn holds_nerve_blocks_the_break() {
+fn cheetah_holds_nerve_while_pouncing_and_the_giant_now_breaks() {
     let mut w = World::new(600.0, 600.0, 1);
-    let mut giant = mk_unit(0, 0, index_of("Giant"), Vec2 { x: 200.0, y: 300.0 });
+    let mut cheetah = mk_unit(0, 0, index_of("Cheetah"), Vec2 { x: 200.0, y: 300.0 });
+    cheetah.morale = 0.0;
+    cheetah.cheetah.sub_state = crate::sim::cheetah::SUB_CHARGE;
+    let mut giant = mk_unit(1, 0, index_of("Giant"), Vec2 { x: 400.0, y: 300.0 });
     giant.morale = 0.0;
-    let mut soldier = mk_unit(1, 0, index_of("Soldier"), Vec2 { x: 400.0, y: 300.0 });
-    soldier.morale = 0.0;
+    w.units.push(cheetah);
     w.units.push(giant);
-    w.units.push(soldier);
     w.tick = 1;
     w.units[0].last_think = 1;
     w.units[1].last_think = 1;
     super::pass(&mut w, DT);
-    assert_ne!(w.units[0].state, state::FLEE, "holdsNerve Giant broke");
-    assert_eq!(w.units[1].state, state::FLEE, "Soldier did not break");
+    assert_ne!(w.units[0].state, state::FLEE, "a pouncing Cheetah broke");
+    assert_eq!(
+        w.units[1].state,
+        state::FLEE,
+        "the Giant still held its nerve"
+    );
+}
+
+#[test]
+fn a_released_cheetah_breaks() {
+    let mut w = World::new(600.0, 600.0, 1);
+    let mut cheetah = mk_unit(0, 0, index_of("Cheetah"), Vec2 { x: 200.0, y: 300.0 });
+    cheetah.morale = 0.0;
+    cheetah.cheetah.sub_state = crate::sim::cheetah::SUB_NONE;
+    w.units.push(cheetah);
+    w.tick = 1;
+    w.units[0].last_think = 1;
+    super::pass(&mut w, DT);
+    assert_eq!(
+        w.units[0].state,
+        state::FLEE,
+        "a released Cheetah never broke"
+    );
 }

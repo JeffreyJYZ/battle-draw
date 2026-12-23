@@ -28,14 +28,15 @@ fn backline_units_share_the_soldier_block() {
 }
 
 #[test]
-fn the_giant_breaks_earlier_but_holds_its_nerve() {
-    let g = for_unit("Giant"); // c3:21396-21402, :23349-23352
+fn the_giant_breaks_earlier_and_declares_no_holds_nerve() {
+    let g = for_unit("Giant"); // c3:21396-21402
     assert!((g.break_at - 0.08).abs() < 1e-6);
-    assert!(g.holds_nerve);
-    assert!(!breaks(&g, 0.0), "a wind-up Giant broke early");
-    let mut released = g;
-    released.holds_nerve = false;
-    assert!(breaks(&released, 0.0), "a released Giant never broke");
+    // `holdsNerve` is the Cheetah's (:23349-23352), not the Giant's: with the
+    // static flag gone a Giant at zero morale breaks.
+    assert!(
+        breaks(&g, 0.0),
+        "the Giant still holds its nerve statically"
+    );
     assert!((g.baseline - 1.0).abs() < 1e-6);
     assert!((g.odds_weight - 0.1).abs() < 1e-6);
     assert!((g.hit_shock).abs() < 1e-6);

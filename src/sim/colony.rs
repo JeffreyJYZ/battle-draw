@@ -170,7 +170,7 @@ pub fn tick(w: &mut World, colony: &mut Colony) {
 }
 
 /// True when a unit belongs to `colony` (match by spawn slot).
-pub use super::ant::{owns, retreat_on_damage, step_carry, try_spawn};
+pub use super::ant::{owns, step_carry, try_spawn};
 
 use super::colony_consts;
 

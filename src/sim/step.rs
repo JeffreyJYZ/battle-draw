@@ -92,9 +92,18 @@ pub fn step(w: &mut World, i: usize, target: Option<usize>, goal: Option<Vec2>, 
     // Integrate the z axis every tick, land, and take the extracted fall damage
     // (`c3e6031.pretty.js:17029-17034`, `11434`). Landing also updates the stun.
     super::toss::integrate(w, i, dt);
+    // The Cheetah's carry hook runs before the stun gate and the brain
+    // (`c3e6031.pretty.js:6166-6168`): a leap that lands while stunned still
+    // resolves.
+    super::cheetah::carry(w, i);
     if w.units[i].stun > 0.0 {
         w.units[i].stun -= dt;
         w.units[i].anim.fx.goal_vel = Vec2 { x: 0.0, y: 0.0 };
+        // The Cheetah's brain stun arm (`:23200-23206`) aborts a long stun of a
+        // pounce or a bite; the body itself is held by this block.
+        if w.units[i].kind == UnitKind::Cheetah {
+            super::cheetah::stunned(w, i);
+        }
         // A stunned unit keeps its velocity but is not steered or allowed to act.
         super::step_move::integrate(w, i, dt);
         return;
@@ -197,6 +206,14 @@ pub fn step(w: &mut World, i: usize, target: Option<usize>, goal: Option<Vec2>, 
     let reacting = super::ai::tick_reaction(w, i, target, dt);
     if reacting && next != state::FLEE && w.units[i].state != state::FLEE {
         super::step_move::integrate(w, i, dt);
+        return;
+    }
+    // The Cheetah's own brain (`c3e6031.pretty.js:23193-23333`) replaces the
+    // generic state machine: it writes its own state and drives movement and
+    // contact from its pounce/bite/leap sub-state, so it is dispatched at the
+    // bundle's brain point and nothing after this line runs for it.
+    if w.units[i].kind == UnitKind::Cheetah {
+        super::cheetah::brain(w, i, target, goal, dt);
         return;
     }
     if next != cur {

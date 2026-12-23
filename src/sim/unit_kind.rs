@@ -21,6 +21,9 @@ pub enum UnitKind {
     /// Extracted `Y.e.Dragon`: its brain runs the leap and the rear kick
     /// (`c3e6031.pretty.js:1514-2069`).
     Dragon,
+    /// Extracted `Y.e.Cheetah`: its brain runs the pounce, bite hold and leap
+    /// (`c3e6031.pretty.js:23193-23333`).
+    Cheetah,
     Other,
 }
 
@@ -45,6 +48,7 @@ pub fn kind_of(name: &str) -> UnitKind {
         "Zombie" => UnitKind::Zombie,
         "Necromancer" => UnitKind::Necromancer,
         "Dragon" => UnitKind::Dragon,
+        "Cheetah" => UnitKind::Cheetah,
         _ => UnitKind::Other,
     }
 }

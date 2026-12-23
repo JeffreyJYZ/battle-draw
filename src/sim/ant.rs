@@ -139,27 +139,6 @@ pub fn out_foraging(w: &World, colony: &Colony) -> u32 {
         .count() as u32
 }
 
-/// Extracted ant `onDamaged` retreat trigger (`c3e6031.pretty.js:23353-23356`):
-/// when an ant in the mid-strike sub-state takes a blow of at least
-/// `0.3 * maxHp`, it drops to the retreat sub-state, clears its victim and goes
-/// Idle for `2.5` s (the `L` routine, `23441-23448`).
-///
-/// Returns true when the retreat was entered.
-pub fn retreat_on_damage(w: &mut World, i: usize, damage: f32) -> bool {
-    let u = &mut w.units[i];
-    if u.sub_state != state::CARRY_HOLD {
-        return false;
-    }
-    if damage < state::RETREAT_DAMAGE_FRACTION * u.max_hp {
-        return false;
-    }
-    // `L`: retreat to Home and go Idle for 2.5 s.
-    u.sub_state = state::ANT_HOME;
-    u.timer = w.time + state::RETREAT_HOLD;
-    u.state = state::IDLE;
-    true
-}
-
 /// Drive one ant's colony sub-state from its `colony_state`, the way the
 /// extracted brain's Carrying branch does (`module527.txt:263-266`): a unit in
 /// `Carrying` walks to its hill and, on arrival, returns to `Home`.

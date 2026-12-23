@@ -185,13 +185,12 @@ fn apply_cause_with(
     u.hit_at = w.time;
     super::anim::fx::hit_stamp(u, src, dmg);
     u.morale = (u.morale - hit_shock * m).max(0.0);
-    // Extracted `onDamaged` ant retreat (`c3e6031.pretty.js:23353-23356`): an ant
-    // carrying a hit past 30% of maxHp retreats. Only ants carry the hook.
-    if matches!(
-        w.units[target].kind,
-        super::world::UnitKind::Ant | super::world::UnitKind::SoldierAnt
-    ) {
-        super::colony::retreat_on_damage(w, target, base * m);
+    // Extracted `onDamaged` Cheetah hook (`c3e6031.pretty.js:23353-23356`): a
+    // Cheetah held in the bite that takes at least 30% of maxHp in one blow
+    // drops the hold. The ant's real hook is its colony alarm (`:14989-15005`),
+    // not this one; the old ant retreat here was this Cheetah arm misread.
+    if w.units[target].kind == super::world::UnitKind::Cheetah {
+        super::cheetah::on_damaged(w, target, dmg);
     }
     m
 }

@@ -21,7 +21,7 @@ use crate::types::Vec2;
 #[path = "contact_false.rs"]
 mod false_branch;
 #[path = "contact_wander.rs"]
-mod wander;
+pub(crate) mod wander;
 
 /// The `contactMemory` argument of every direct `m` call site, by production
 /// brush name. Each entry is the literal at that call, not a unit default:
