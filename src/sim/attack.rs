@@ -44,6 +44,11 @@ pub fn attack_ctx(w: &mut World, i: usize, target: Option<usize>, dt: f32, engag
         return;
     }
 
+    // An Archer's own brain launches its arrow (`archer_shot::fire`), so the
+    // shared shot must never run for it as well.
+    if name == "Archer" {
+        return;
+    }
     let Some(t) = target else { return };
     // Extracted guard: a melee/contact attack skips an airborne target
     // (`Et(units, e)`, `c3e6031:11322`, guards at `1679`, `1894`, `6217`).

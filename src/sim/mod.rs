@@ -1,6 +1,7 @@
 pub mod ai;
 pub mod anim;
 pub mod ant;
+pub mod archer;
 #[cfg(test)]
 mod at_point_tests;
 pub mod attack;

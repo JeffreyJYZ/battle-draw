@@ -128,8 +128,11 @@ fn every_ranged_brush_spawns_above_the_feet_inside_hit_reach() {
     // A flat shot's path must stay within one body radius of the feet-centred
     // hit circles it crosses, or no shot from that brush could ever land.
     // The Grenadier is out of this list on purpose: its extracted muzzle is at
-    // feet height (`:5054-5058`), covered by the test above.
-    for name in ["Soldier", "Flamethrower", "Sniper", "Archer", "Mage"] {
+    // feet height (`:5054-5058`), covered by the test above. The Archer is out
+    // too since its own brain took the launch: `:22376-22377` puts the muzzle
+    // `1.3 * radius` along the aim with no height term, pinned by
+    // `archer::shot_tests::the_launch_reproduces_the_bundle_exactly`.
+    for name in ["Soldier", "Flamethrower", "Sniper", "Mage"] {
         let (mut w, i, t) = world_with(name, Vec2 { x: 380.0, y: 300.0 });
         let feet = w.units[i].pos;
         let r = w.units[i].radius;

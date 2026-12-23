@@ -42,6 +42,16 @@ impl Battle {
             let base = super::defs::UNIT_DEFS[w.units[i].def].reaction_time;
             w.units[i].react_time = base * w.rng.range(0.4, 2.0);
         }
+        // Extracted `Archer.init` (`c3e6031.pretty.js:22305-22307`):
+        // `cooldown = 0.5 * rng.next()`. `spawnUnit` calls `init` after
+        // bravery/reactTime/speedMul per body (`:6934-6939`); this port has no
+        // speedMul and appends the draw as its own pass, so every other
+        // brush's existing draws stay byte-identical.
+        for i in 0..w.units.len() {
+            if super::defs::UNIT_DEFS[w.units[i].def].name == "Archer" {
+                w.units[i].cooldown = 0.5 * w.rng.next_f32();
+            }
+        }
         // The water and ice fields are the union of that paint: build them once
         // it has landed, before any tick reads them.
         w.rebuild_water();
