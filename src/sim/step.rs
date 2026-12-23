@@ -316,7 +316,7 @@ pub fn step(w: &mut World, i: usize, target: Option<usize>, goal: Option<Vec2>, 
             // generic dispatch would run for every mount.
             super::cavalry::engage(w, i, target);
         } else {
-            attack::attack(w, i, target);
+            attack::attack_ctx(w, i, target, dt, cur == state::ENGAGE);
         }
     } else if w.units[i].kind == UnitKind::Cavalry && w.units[i].state == state::CHARGE {
         // The bundle tramples inside the Charge, not only in Engage

@@ -8,13 +8,31 @@ use super::specials::{Special, ZOMBIE_INFECT, special_for};
 use super::specials_apply;
 use super::world::{UnitKind, World};
 
+#[path = "grenadier.rs"]
+pub mod grenadier;
+
+/// A test or standalone call: no per-tick context, so the Grenadier's aim is
+/// assigned directly instead of smoothed.
 pub fn attack(w: &mut World, i: usize, target: Option<usize>) {
-    if w.units[i].cooldown > 0.0 || w.units[i].stun > 0.0 {
+    attack_ctx(w, i, target, 0.0, false);
+}
+
+/// The brain's attack with this tick's `dt` and whether the unit was already
+/// `Engage` before the state write, which the Grenadier aim smoothing reads
+/// (`c3e6031.pretty.js:4974`, `:5016`).
+pub fn attack_ctx(w: &mut World, i: usize, target: Option<usize>, dt: f32, engaged_before: bool) {
+    if w.units[i].stun > 0.0 {
         return;
     }
     let def_idx = w.units[i].def;
     let def = &UNIT_DEFS[def_idx];
     let name = def.name.clone();
+    // The Grenadier checks its cooldown inside the launch closure, after the
+    // aim pass (`c3e6031.pretty.js:5030`), so a cooling-down Grenadier still
+    // updates its aim. Every other attack is gated here.
+    if w.units[i].cooldown > 0.0 && name != "Grenadier" {
+        return;
+    }
     let cd = def.attack_cooldown_s.unwrap_or(1.0);
     let base = def.damage_per_hit.unwrap_or(0.0);
 
@@ -41,8 +59,11 @@ pub fn attack(w: &mut World, i: usize, target: Option<usize>) {
     // Extracted `u.attack[i] = 1` at the strike (`c3e6031.pretty.js:356`, `11494`): the attack pose
     // starts when a blow actually lands and [`super::stance`] decays it over the unit's own
     // `look.attack.time`. Set here rather than in `damage::apply` because an ant's `strike` carries
-    // no HP loss and still animates.
-    w.units[i].stance.attack = 1.0;
+    // no HP loss and still animates. The Grenadier sets it only on a successful launch
+    // (`:5082`), so its own closure owns the write.
+    if name != "Grenadier" {
+        w.units[i].stance.attack = 1.0;
+    }
 
     if special_for(&name) == Special::Infect {
         // Zombie: the bundle's `c = T(t,e,16,i)` returns the shield *and* water
@@ -66,7 +87,11 @@ pub fn attack(w: &mut World, i: usize, target: Option<usize>) {
     // A brush whose JSON carries a projectile block fights at range with it:
     // the block, not a hardcoded arrow, is the weapon.
     if let Some(p) = UNIT_DEFS[def_idx].projectile.as_ref() {
-        fire(w, i, t, p, cd);
+        if name == "Grenadier" {
+            grenadier::engage(w, i, t, p, dt, engaged_before);
+        } else {
+            fire(w, i, t, p, cd);
+        }
         return;
     }
     if matches!(w.units[i].kind, UnitKind::Ant | UnitKind::SoldierAnt) {

@@ -19,13 +19,14 @@ use crate::sim::fmath::Det;
 /// which would put a plasma bolt's whole path outside every hit circle, so
 /// its forward distance is the orb's and its height is the hand's. A brush
 /// with no drawn weapon layer (the Flamethrower) keeps the extracted 1.6.
+/// A Grenadier never reaches this helper: its launch muzzle is one radius
+/// along the heading (`grenadier.rs`, `c3e6031.pretty.js:5054-5058`).
 pub(super) fn muzzle_offset(name: &str, prone: bool) -> (f32, f32) {
     match name {
         "Soldier" => (1.61, -0.80),
         "Sniper" if prone => (2.39, -0.44),
         "Sniper" => (1.89, -0.75),
         "Archer" => (1.95, -0.80),
-        "Grenadier" => (1.18, -0.81),
         "Mage" => (1.35, -0.80),
         _ => (1.6, -0.80),
     }

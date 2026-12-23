@@ -1,7 +1,6 @@
 //! Pins for the 2026-12-23 Grenadier magazine/reload data correction and the
 //! production projectile/reload path (`c3e6031.pretty.js`).
 
-use super::fire;
 use crate::sim::attack::tick_reload;
 use crate::sim::defs::{UNIT_DEFS, index_of};
 use crate::sim::spawn_unit::push_unit;
@@ -56,11 +55,10 @@ fn grenadier_empty_shot_reloads_for_four_seconds_jittered_and_refills_six() {
     let target = mk_unit(1, 1, index_of("Giant"), Vec2 { x: 280.0, y: 100.0 });
     w.units.push(shooter);
     w.units.push(target);
-    let p = block("Grenadier");
     w.units[0].ammo = 0.0;
     w.units[0].reload = 0.0;
     w.units[0].cooldown = 0.0;
-    fire(&mut w, 0, 1, p, 1.7);
+    crate::sim::attack::attack(&mut w, 0, Some(1));
     assert!(w.projectiles.is_empty(), "empty magazine fired");
     let reload = w.units[0].reload;
     assert!(
