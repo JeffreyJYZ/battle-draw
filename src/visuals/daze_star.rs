@@ -98,18 +98,19 @@ fn star_contour() -> &'static [[f32; 2]] {
     })
 }
 
-/// The three circling stars `moodMarks` draws above a dazed head (`:22213`).
-pub fn stars(shape: &mut rune::Shape, f: &Frame, m: &Motion, at: [f32; 2]) {
-    let rim = rim_points(STAR_INK, f.body_radius());
+/// The three circling stars `moodMarks` draws above a dazed head (`:22213`), scaled by `scale`
+/// in the drawn layer frame (1 for a bean or beast, [`super::SNAKE_MARK_SCALE`] for Snake).
+pub fn stars_scaled(shape: &mut rune::Shape, f: &Frame, m: &Motion, at: [f32; 2], scale: f32) {
+    let rim = rim_points(STAR_INK * scale, f.body_radius());
     for k in 0..3 {
         let a = m.time * STAR_RATE + k as f32 * STAR_SPREAD;
         let c = [
-            at[0] + a.cos() * STAR_ORBIT[0],
-            at[1] + STAR_Y + a.sin() * STAR_ORBIT[1],
+            at[0] + a.cos() * STAR_ORBIT[0] * scale,
+            at[1] + STAR_Y * scale + a.sin() * STAR_ORBIT[1] * scale,
         ];
         let pts: Vec<[f32; 2]> = star_contour()
             .iter()
-            .map(|p| f.at(c[0] + p[0], c[1] + p[1]))
+            .map(|p| f.at(c[0] + p[0] * scale, c[1] + p[1] * scale))
             .collect();
         if rim >= MIN_INK_PX {
             *shape = std::mem::take(shape).stroke_path(
@@ -121,4 +122,9 @@ pub fn stars(shape: &mut rune::Shape, f: &Frame, m: &Motion, at: [f32; 2]) {
         }
         fill(shape, pts, STAR_COLOR);
     }
+}
+
+/// The three circling stars `moodMarks` draws above a dazed head (`:22213`).
+pub fn stars(shape: &mut rune::Shape, f: &Frame, m: &Motion, at: [f32; 2]) {
+    stars_scaled(shape, f, m, at, 1.0);
 }
