@@ -65,6 +65,12 @@ impl Battle {
         for i in 0..w.units.len() {
             super::boar::init(&mut w, i);
         }
+        // Extracted `Alligator.init` (`c3e6031.pretty.js:2167-2169`), appended
+        // after every existing brush's draws so no other stream moves. One
+        // uniform angle per Alligator in spawn order.
+        for i in 0..w.units.len() {
+            super::alligator::init(&mut w, i);
+        }
         // The water and ice fields are the union of that paint: build them once
         // it has landed, before any tick reads them.
         w.rebuild_water();

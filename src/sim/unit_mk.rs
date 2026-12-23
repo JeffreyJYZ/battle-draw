@@ -97,6 +97,7 @@ pub fn mk_unit(id: u32, team: u8, def: usize, pos: Vec2) -> Unit {
         ninja: crate::sim::ninja::Ninja::default(),
         archer: crate::sim::archer::Archer::default(),
         boar: crate::sim::boar::Boar::default(),
+        alligator: crate::sim::alligator::Alligator::default(),
         skeleton: false,
         anim: crate::sim::anim::Anim::seeded(id),
         generation: 0,

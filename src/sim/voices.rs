@@ -52,32 +52,6 @@ pub fn hit(w: &mut World, target: usize, lethal: bool, fraction: f32) {
     w.sounds.emit_source(sfx, size, x, width, who);
 }
 
-/// Extracted Alligator `onDamaged` (`c3e6031.pretty.js:2170-2184`): a gator hit
-/// by an enemy while it keeps at least 20% of its health raises `Charge` at
-/// size 1, which routes to `gator-hiss`. No other brush's damage hook names a
-/// Charge, so every other victim stays silent here.
-pub fn damaged(w: &mut World, target: usize, attacker: i32, dmg: f32) {
-    if attacker < 0 {
-        return;
-    }
-    let a = attacker as usize;
-    if a >= w.units.len() || !w.units[a].alive {
-        return;
-    }
-    let u = &w.units[target];
-    if Brush::from_name(&UNIT_DEFS[u.def].name) != Brush::Alligator {
-        return;
-    }
-    if w.units[a].team == u.team {
-        return;
-    }
-    if u.hp - dmg < 0.2 * u.max_hp.max(1.0) {
-        return;
-    }
-    let (x, width, who) = (u.pos.x, w.w, who(u));
-    w.sounds.emit_source(Sfx::Charge, 1.0, x, width, who);
-}
-
 /// The held flame beds this tick: one per live Flamethrower whose attack pose is
 /// above zero, in unit order, capped at four (`c3e6031.pretty.js:8298-8373`,
 /// guard `:8317-8322`). A pure read: no rng, no unit write, so the battle digest
