@@ -96,9 +96,6 @@ pub fn goal(w: &World, i: usize) -> Option<Vec2> {
 
 /// Run the helper at a brush's no-target branch. On true it writes `Advance`
 /// (`:11877`) and applies the goal; returns whether it took the body.
-///
-/// Snake's true branch is `Advance` plus `O(t,i,dt)` (`:20895-20896`), so its
-/// goal and velocity go through the weave before the motion step.
 pub fn apply(w: &mut World, i: usize, dt: f32) -> bool {
     let Some(goal) = goal(w, i) else {
         return false;
@@ -108,11 +105,6 @@ pub fn apply(w: &mut World, i: usize, dt: f32) -> bool {
         w.units[i].state_time = 0.0;
         w.units[i].timer = state::entry_timer(state::ADVANCE, w.time);
     }
-    let goal = if UNIT_DEFS[w.units[i].def].name == "Snake" {
-        wander::snake_o(w, i, dt, goal)
-    } else {
-        goal
-    };
     motion::apply(w, i, goal, dt);
     integrate(w, i, dt);
     true

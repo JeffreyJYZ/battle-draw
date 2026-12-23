@@ -170,6 +170,11 @@ impl Battle {
                 if w.units[i].kind == super::world::UnitKind::Grenadier {
                     specials_apply::grenadier_death_drop(w, i);
                 }
+                // Snake `onDeath` (`c3e6031.pretty.js:20856-20863`): release a
+                // constricted body and record the trail in the dead FIFO.
+                if super::defs::UNIT_DEFS[w.units[i].def].name == "Snake" {
+                    super::snake::on_death(w, i);
+                }
             }
         }
     }

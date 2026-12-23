@@ -88,6 +88,16 @@ impl Battle {
         for i in 0..w.units.len() {
             super::rat::init(&mut w, i);
         }
+        // Extracted `Snake.init` (`c3e6031.pretty.js:20845-20851`) then
+        // `faceStroke` (`:20852-20855`), appended after every existing brush's
+        // draws so no other stream moves: link -1, role 0, one cooldown draw,
+        // then the 70-long wave-7 trail laid along the final heading.
+        for i in 0..w.units.len() {
+            super::snake::init(&mut w, i);
+        }
+        for i in 0..w.units.len() {
+            super::snake::face_stroke(&mut w, i);
+        }
         // The water and ice fields are the union of that paint: build them once
         // it has landed, before any tick reads them.
         w.rebuild_water();

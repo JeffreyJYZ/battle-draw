@@ -108,6 +108,10 @@ pub fn step(w: &mut World, i: usize, target: Option<usize>, goal: Option<Vec2>, 
     // The Alligator's jaw hold is the same pre-stun call (`:6166-6168`,
     // `:2186-2217`): a grabbed body is pinned and mauled before any stun arm.
     super::alligator::carry(w, i);
+    // The Snake's carry hook is the same pre-stun call (`:6166-6168`,
+    // `:20982-21036`): it tracks the trail every tick and resolves a constricted
+    // body even when a stun lands mid-swallow.
+    super::snake::carry(w, i);
     if w.units[i].stun > 0.0 {
         w.units[i].stun -= dt;
         w.units[i].anim.fx.goal_vel = Vec2 { x: 0.0, y: 0.0 };
@@ -271,6 +275,13 @@ pub fn step(w: &mut World, i: usize, target: Option<usize>, goal: Option<Vec2>, 
     // line runs for a Rat.
     if UNIT_DEFS[w.units[i].def].name == "Rat" {
         super::rat::brain(w, i, target, dt);
+        return;
+    }
+    // The Snake's own brain (`c3e6031.pretty.js:20873-21053`) replaces the
+    // generic machine: it owns its lock, bite, constrict, orbit and chase, so
+    // nothing after this line runs for a Snake.
+    if UNIT_DEFS[w.units[i].def].name == "Snake" {
+        super::snake::brain(w, i, target, dt);
         return;
     }
     if next != cur {

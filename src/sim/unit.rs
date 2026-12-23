@@ -75,10 +75,10 @@ pub struct Unit {
     /// the per-body idle-roam timer and whether it is walking its wander angle.
     pub roam_until: f32,
     pub roaming: bool,
-    /// Extracted Snake body `travelled` and `weave` (`:21038-21047`), advanced
-    /// by `O(t,i,dt)` on the targetless branch and read by the next `O` call.
-    pub snake_travelled: f32,
-    pub snake_weave: f32,
+    /// The Snake's `link`/`linkGen`/`linkAt`/`aimY`/`lastVictim`/`aimX` slice
+    /// (`c3e6031.pretty.js:20845-21053`). Its brain, carry and hooks own it;
+    /// `subState`/`timer`/`cooldown`/`hurled` stay on the shared fields.
+    pub snake: super::snake::Snake,
     pub flash: f32,
     pub hit_at: f32,
     /// The unit that dealt the last blow, `-1` for a hazard or none yet. The

@@ -30,6 +30,7 @@ pub use consts::*;
 #[path = "alligator_helpers.rs"]
 mod helpers;
 use helpers::is_gator;
+pub(crate) use helpers::untossable;
 
 #[path = "alligator_bite.rs"]
 mod bite_impl;
