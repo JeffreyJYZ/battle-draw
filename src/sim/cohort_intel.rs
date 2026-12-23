@@ -16,8 +16,15 @@ use super::defs::UNIT_DEFS;
 use super::world::World;
 use crate::types::Vec2;
 
-/// Refresh every cohort's intel once per tick, before perception reads sight.
+/// Refresh every cohort's intel on the bundle's cadence (`:5823`): only when
+/// `tick % 15 == 0` and not holding. `Battle::tick` skips a held world (`:39-48`),
+/// which matches the bundle's `t.holding` gate; a direct call here checks only
+/// the tick modulo. Off-cadence ticks leave `hasIntel` untouched, as the bundle
+/// returns before clearing it.
 pub fn pass(w: &mut World) {
+    if !w.tick.is_multiple_of(15) {
+        return;
+    }
     let n = w.cohorts.len();
     if n == 0 {
         return;

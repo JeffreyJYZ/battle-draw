@@ -177,3 +177,11 @@ impl FearField {
 #[cfg(test)]
 #[path = "fear_tests.rs"]
 mod tests;
+
+#[cfg(test)]
+#[path = "fear_order_tests.rs"]
+mod order_tests;
+
+#[cfg(test)]
+#[path = "fear_splat_tests.rs"]
+mod splat_tests;

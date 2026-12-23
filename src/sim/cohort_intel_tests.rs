@@ -5,9 +5,10 @@
 //! defs unlimited (`1/0`).
 
 use super::*;
+use crate::sim::battle::Battle;
 use crate::sim::defs::index_of;
 use crate::sim::world::{World, mk_unit};
-use crate::types::Vec2;
+use crate::types::{Drawing, Vec2};
 
 fn pair(left: &str, right: &str, gap: f32) -> World {
     let mut w = World::new(4000.0, 4000.0, 7);
@@ -91,4 +92,60 @@ fn an_unlimited_cohort_acquires_intel_at_any_distance() {
     pass(&mut w);
     assert!(w.cohorts[0].has_intel, "huntRange 1/0 is unlimited");
     assert!((w.cohorts[0].intel_x - 2100.0).abs() < 1e-6);
+}
+
+fn battle_pair(left: &str, right: &str, gap: f32) -> Battle {
+    let empty = Drawing { strokes: vec![] };
+    let mut b = Battle::new_normal(&empty, &empty, 7);
+    b.world = pair(left, right, gap);
+    b.world.units[0].stun = 100.0;
+    b.world.units[1].stun = 100.0;
+    b.started = true;
+    b
+}
+
+#[test]
+fn strategy_runs_only_on_fifteenth_ticks() {
+    let mut b = battle_pair("Soldier", "Soldier", 500.0);
+    for tick in 1..15 {
+        b.tick(1.0 / 60.0);
+        assert_eq!(b.world.tick, tick);
+        assert!(
+            !b.world.cohorts[0].has_intel,
+            "strategy ran at tick {tick}, before tick 15"
+        );
+    }
+    b.tick(1.0 / 60.0);
+    assert_eq!(b.world.tick, 15);
+    assert!(
+        b.world.cohorts[0].has_intel,
+        "strategy did not run at tick 15"
+    );
+    // Off-cadence ticks return before clearing `hasIntel` (`:5823`).
+    b.world.units[1].alive = false;
+    b.tick(1.0 / 60.0);
+    assert_eq!(b.world.tick, 16);
+    assert!(
+        b.world.cohorts[0].has_intel,
+        "an off-cadence tick cleared intel"
+    );
+    for _ in 0..14 {
+        b.tick(1.0 / 60.0);
+    }
+    assert_eq!(b.world.tick, 30);
+    assert!(!b.world.cohorts[0].has_intel, "tick 30 did not rescan");
+}
+
+#[test]
+fn holding_skips_the_strategy_pass() {
+    let mut b = battle_pair("Soldier", "Soldier", 500.0);
+    b.world.cohorts[0].has_intel = true;
+    b.world.cohorts[0].intel_since = 3.0;
+    b.started = false;
+    for _ in 0..15 {
+        b.tick(1.0 / 60.0);
+    }
+    assert_eq!(b.world.tick, 0, "a held battle advanced the tick");
+    assert!(b.world.cohorts[0].has_intel, "a held battle cleared intel");
+    assert_eq!(b.world.cohorts[0].intel_since, 3.0);
 }
