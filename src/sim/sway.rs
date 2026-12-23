@@ -66,7 +66,13 @@ pub fn step_march(u: &mut Unit, dt: f32, march_clock: Option<f32>) {
     // Start, stop and turn: the body's x velocity changed since last tick.
     u.anim.sway_v -= TURN_KICK * (u.vel.x - u.anim.last_vx);
     u.anim.last_vx = u.vel.x;
+    advance_phase(u, dt, march_clock);
+    integrate_sway(u, dt);
+}
 
+/// The walk cycle and footfall gate (`:23934-23968`), split from the spring so
+/// the `Jt` step can run between the phase advance and the sway integration.
+pub fn advance_phase(u: &mut Unit, dt: f32, march_clock: Option<f32>) {
     // The walk cycle advances with distance travelled, `phase += dist / stride * 2PI`
     // (`:23944-23948`); speed * dt is that distance for a body moving at `vel`.
     let speed = u.vel.x.det_hypot(u.vel.y);
@@ -77,9 +83,6 @@ pub fn step_march(u: &mut Unit, dt: f32, march_clock: Option<f32>) {
         Some(clock) => (clock * walk / stride * TAU) % TAU,
         None => (before + speed * dt / stride * TAU) % TAU,
     };
-
-    // The gait target, `sin(2 * stridePhase) * strideSize * 0.12`: strideSize
-    // tracks how fast the body is walking, so a still unit settles to zero.
     let amp = (speed / walk).min(1.0);
     // Extracted footfall gate (`:23962-23968`): the phase wrapped past a full
     // cycle, the gait has real amplitude, the body is fast enough, and it is not
@@ -88,8 +91,12 @@ pub fn step_march(u: &mut Unit, dt: f32, march_clock: Option<f32>) {
         && amp >= FOOTFALL_AMP
         && speed - 8.0 >= FOOTFALL_AMP * walk * 0.6
         && u.stun <= 0.0;
-    let target = (2.0 * u.anim.walk_phase).det_sin() * GAIT * amp;
+}
 
+/// The sway target `sin(2 * stridePhase) * strideSize * 0.12` (`:26193`),
+/// integrated with the extracted 90/6 spring and clamped to +-0.9.
+pub fn integrate_sway(u: &mut Unit, dt: f32) {
+    let target = (2.0 * u.anim.walk_phase).det_sin() * u.anim.stride_size * GAIT;
     integrate(&mut u.anim.sway, &mut u.anim.sway_v, target, dt);
     u.anim.sway = u.anim.sway.clamp(-LIMIT, LIMIT);
 }

@@ -50,7 +50,6 @@ pub const ARC_MAX: f32 = 1.1;
 pub const ARC_DIST: f32 = 300.0;
 /// Extracted post-throw cooldown floor (`:21461`).
 pub const THROW_COOLDOWN: f32 = 0.6;
-
 /// The throw branch of the brain (`:21637-21704`). Starts or drives a throw.
 pub fn search(w: &mut World, i: usize, target: Option<usize>, dt: f32) -> bool {
     if w.units[i].giant.next_throw == 0.0 {
@@ -179,6 +178,7 @@ fn launch(w: &mut World, i: usize, v: usize, e: usize) {
         // `vz = (0.5 * g * l^2 - z) / l`: the arc that lands `l` seconds out.
         u.vz = (0.5 * toss::GRAVITY * l * l - u.z) / l;
         u.stun = u.stun.max(l + 0.4);
+        crate::sim::anim::fx::arm_throw(u, d, l, w.time);
     }
     let next = w.time + THROW_WAIT * w.rng.range(0.8, 1.2);
     let g = &mut w.units[i].giant;

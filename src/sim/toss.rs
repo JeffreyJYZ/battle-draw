@@ -60,6 +60,7 @@ pub fn toss(w: &mut World, i: usize, dir_x: f32, dir_y: f32, toss_speed: f32, to
     w.units[i].vel.x = dir_x * toss_speed * light + 0.3 * w.units[i].vel.x;
     w.units[i].vel.y = dir_y * toss_speed * light + 0.3 * w.units[i].vel.y;
     let vz = toss_up * light;
+    super::anim::fx::arm_toss(&mut w.units[i], dir_x, vz, w.time, &mut w.rng);
     w.units[i].vz = vz;
     // Airtime from `vz` under gravity: `t = vz/g + sqrt(vz² + 2g·z)/g`, and
     // `z` is 0 at toss time, so it simplifies to `2·vz/g`.
@@ -91,6 +92,7 @@ pub fn integrate(w: &mut World, i: usize, dt: f32) -> f32 {
         let impact = (-u.vz).max(0.0);
         u.z = 0.0;
         u.vz = 0.0;
+        u.anim.fx.spin = 0.0;
         // Bundle `_t` damps horizontal speed to `bt = 0.35` at landing
         // (`c3e6031.pretty.js:11358-11359`); without it a 200 px/s toss slid
         // about 60 px during the 0.3 s stun instead of the bundle's 21 px.

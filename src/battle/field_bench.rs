@@ -93,6 +93,8 @@ fn motion(i: usize) -> SnapMotion {
         flinch_at: 0.0,
         daze: (i % 4) as f32 * 0.3,
         raise: (i % 5) as f32 * 0.2,
+        lean: ((i % 5) as f32 - 2.0) * 0.04,
+        squash_a: if i.is_multiple_of(9) { 0.2 } else { 0.0 },
     }
 }
 

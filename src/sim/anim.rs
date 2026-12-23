@@ -22,6 +22,8 @@ use super::unit_kind::UnitKind;
 use super::world::Unit;
 use std::f32::consts::TAU;
 
+#[path = "anim_fx.rs"]
+pub mod fx;
 #[path = "anim_gait.rs"]
 mod gait;
 
@@ -76,6 +78,8 @@ pub struct Anim {
     /// towards `1 - cooldown / 0.6` only while engaging with no active attack. 0 for
     /// every other brush and the moment a blow lands.
     pub windup: f32,
+    /// The remaining `Jt` draw state and its sim inputs ([`fx::Fx`]).
+    pub fx: fx::Fx,
 }
 
 impl Anim {
@@ -96,14 +100,21 @@ pub fn step(u: &mut Unit, dt: f32) {
 }
 
 /// Step one unit's animation channels by `dt`, forcing the walk phase from the
-/// bundle's marching clock when `march_clock` is `Some`
-/// (`c3e6031.pretty.js:23934-23940`).
+/// bundle's marching clock when `march_clock` is `Some` (`:23934-23940`), with
+/// the neutral view environment (no ice, no plague onset).
 pub fn step_march(u: &mut Unit, dt: f32, march_clock: Option<f32>) {
+    step_march_env(u, dt, march_clock, fx::Env::default());
+}
+
+/// Step one unit's animation channels and the `Jt` state with `env`: the
+/// bundle's order is gait, look/wt, sway phase, then the turn springs.
+pub fn step_march_env(u: &mut Unit, dt: f32, march_clock: Option<f32>, env: fx::Env) {
     gait::step(u, dt);
     mood_step(u, dt);
     windup_step(u, dt);
     u.anim.eat = (u.anim.eat - dt).max(0.0);
-    super::sway::step_march(u, dt, march_clock);
+    super::sway::advance_phase(u, dt, march_clock);
+    fx::step_unit(u, dt, env);
 }
 
 /// The Giant wind-up target, the bundle's `t` (`c3:24145-24153`): only while

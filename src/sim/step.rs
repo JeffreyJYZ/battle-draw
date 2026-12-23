@@ -64,7 +64,8 @@ pub fn step(w: &mut World, i: usize, target: Option<usize>, goal: Option<Vec2>, 
     // The render-facing channels (mood, sway, walk phase, meal) step with the
     // body, before any early return, so a stunned or airborne unit still sways.
     let march = super::roman_march::stride_clock(w, i);
-    super::anim::step_march(&mut w.units[i], dt, march);
+    let env = super::anim::fx::Env::of(w, i);
+    super::anim::step_march_env(&mut w.units[i], dt, march, env);
     // The Dragon's own machine (`c3e6031.pretty.js:1555-2069`) owns the body
     // through a leap or a rear kick: its `V` zeroes the goal, the face and the
     // stun, and sets `z` itself, so neither the toss physics nor the stun pause
@@ -77,6 +78,7 @@ pub fn step(w: &mut World, i: usize, target: Option<usize>, goal: Option<Vec2>, 
     super::toss::integrate(w, i, dt);
     if w.units[i].stun > 0.0 {
         w.units[i].stun -= dt;
+        w.units[i].anim.fx.goal_vel = Vec2 { x: 0.0, y: 0.0 };
         // A stunned unit keeps its velocity but is not steered or allowed to act.
         super::step_move::integrate(w, i, dt);
         return;
@@ -84,6 +86,7 @@ pub fn step(w: &mut World, i: usize, target: Option<usize>, goal: Option<Vec2>, 
     // An airborne body has no ground goal: it sails through the arc until it
     // lands (`11322`, the `Et` guard the brain reads).
     if w.units[i].airborne() {
+        w.units[i].anim.fx.goal_vel = Vec2 { x: 0.0, y: 0.0 };
         super::step_move::integrate(w, i, dt);
         return;
     }

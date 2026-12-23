@@ -28,6 +28,11 @@ impl Motion {
     pub fn daze_turn(&self) -> f32 {
         daze_turn(self.time, self.index, self.daze)
     }
+
+    /// The whole `Jt` rotation: the published non-daze terms plus the daze wobble.
+    pub fn unit_turn(&self) -> f32 {
+        self.lean + self.daze_turn()
+    }
 }
 
 impl Motion {
@@ -76,6 +81,8 @@ impl Motion {
                 tail: s.dragon_tail,
                 head: s.dragon_head,
             },
+            lean: s.lean,
+            squash_a: s.squash_a,
         }
     }
 }

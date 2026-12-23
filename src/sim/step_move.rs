@@ -519,6 +519,7 @@ pub(super) fn hold_position(w: &World, i: usize, p: Vec2) -> Option<Vec2> {
 const HOLD_BACK: f32 = 0.5;
 
 pub(super) fn brake(w: &mut World, i: usize, dt: f32) {
+    w.units[i].anim.fx.goal_vel = Vec2 { x: 0.0, y: 0.0 };
     let m = motion::motion_for(w.units[i].def);
     let drop = m.decel * dt;
     let speed = (w.units[i].vel.x.det_powi(2) + w.units[i].vel.y.det_powi(2)).sqrt();

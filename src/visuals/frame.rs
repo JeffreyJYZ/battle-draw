@@ -43,6 +43,9 @@ pub(crate) struct Frame {
     /// The whole unit's turn about its feet, the shader's `a_angle` (`:22207`): `Jt`, written
     /// `Y[he + 2]` (`:26249`). 0 at rest, so the identity is the untouched draw.
     turn: f32,
+    /// The hit squash `oe = clamp(squashA, -0.35, 0.35)` (`:26214-26227`): width x
+    /// `(1 - 0.6*oe)`, height x `(1 + oe)` about the feet.
+    hit: f32,
 }
 
 impl Frame {
@@ -59,6 +62,7 @@ impl Frame {
             squash: 1.0,
             duck: 0.0,
             turn: 0.0,
+            hit: 0.0,
         }
     }
 
@@ -110,6 +114,13 @@ impl Frame {
         self
     }
 
+    /// The hit squash `squashA` (`:26214-26227`): `oe` clamped to +-0.35, scaling
+    /// width by `1 - 0.6*oe` and height by `1 + oe` about the feet.
+    pub(crate) fn hit_squash(mut self, a: f32) -> Frame {
+        self.hit = a.clamp(-0.35, 0.35);
+        self
+    }
+
     pub(crate) fn body_radius(&self) -> f32 {
         self.r
     }
@@ -124,8 +135,8 @@ impl Frame {
             x + self.shear * y,
             y * self.stretch * (1.0 - 0.5 * self.duck),
         );
-        let x = x * self.squash;
-        let y = -BODY_LIFT + (y + BODY_LIFT) / self.squash;
+        let x = x * self.squash * (1.0 - 0.6 * self.hit);
+        let y = (-BODY_LIFT + (y + BODY_LIFT) / self.squash) * (1.0 + self.hit);
         let (dx, dy) = (x * self.r * self.mx, y * self.r);
         let (s, c) = self.turn.sin_cos();
         [self.feet.x + c * dx - s * dy, self.feet.y + s * dx + c * dy]
