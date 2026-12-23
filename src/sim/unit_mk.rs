@@ -78,6 +78,7 @@ pub fn mk_unit(id: u32, team: u8, def: usize, pos: Vec2) -> Unit {
         blind: false,
         react_target: None,
         target: None,
+        conceal: crate::sim::conceal_state::ConcealState::default(),
         next_think: 0,
         last_think: 0,
         stance: crate::sim::stance::Stance::default(),

@@ -1,6 +1,8 @@
 //! Targeting. Damage itself lives in `damage.rs`, projectile travel in
 //! `projectile_step.rs`.
 
+use super::defs::UNIT_DEFS;
+use super::defs_flags::sees_lurkers_for;
 use super::world::World;
 use crate::sim::fmath::Det;
 use crate::types::Vec2;
@@ -17,6 +19,33 @@ pub fn dist(a: Vec2, b: Vec2) -> f32 {
 /// no prop test (`c3e6031.pretty.js:6061`), and the hill carries its colony's
 /// faction (`:4501`, `:6920`), so the hill is a legal nearest enemy.
 pub fn nearest_enemy(w: &World, i: usize, range: f32) -> Option<usize> {
+    nearest_enemy_masked(w, i, range, None)
+}
+
+/// The perception scan's `findNearest(..., L)` (`c3e6031.pretty.js:6060-6061`):
+/// the nearest enemy within `range`, skipping a candidate that is concealed
+/// beyond its radius. A `seesLurkers` searcher reads `unseenBySeers` instead of
+/// `unseen`, so a lurker does not hide from it.
+pub fn nearest_enemy_seen(w: &World, i: usize, range: f32) -> Option<usize> {
+    let seers = sees_lurkers_for(&UNIT_DEFS[w.units[i].def].name);
+    nearest_enemy_masked(w, i, range, Some(seers))
+}
+
+/// The concealment radius of `j` as `i` reads it (`:3423`): a candidate is
+/// skipped when `unseen[j] > 0 && dist^2 > unseen[j]^2`.
+fn concealed(w: &World, i: usize, j: usize, seers: bool) -> bool {
+    let c = &w.units[j].conceal;
+    let m = if seers { c.unseen_by_seers } else { c.unseen };
+    if m <= 0.0 {
+        return false;
+    }
+    let dx = w.units[i].pos.x - w.units[j].pos.x;
+    let dy = w.units[i].pos.y - w.units[j].pos.y;
+    dx * dx + dy * dy > m * m
+}
+
+fn nearest_enemy_masked(w: &World, i: usize, range: f32, seers: Option<bool>) -> Option<usize> {
+    let skipped = |j: usize| seers.is_some_and(|s| concealed(w, i, j, s));
     if w.grid.is_empty() {
         // The bench and the unit tests drive a world without a grid.
         let mut best = None;
@@ -27,7 +56,7 @@ pub fn nearest_enemy(w: &World, i: usize, range: f32) -> Option<usize> {
             }
             let d2 =
                 (w.units[i].pos.x - v.pos.x).det_powi(2) + (w.units[i].pos.y - v.pos.y).det_powi(2);
-            if d2 < best_d2 {
+            if d2 < best_d2 && !skipped(j) {
                 best_d2 = d2;
                 best = Some(j);
             }
@@ -62,7 +91,7 @@ pub fn nearest_enemy(w: &World, i: usize, range: f32) -> Option<usize> {
                     continue;
                 }
                 let d2 = (u.pos.x - v.pos.x).det_powi(2) + (u.pos.y - v.pos.y).det_powi(2);
-                if d2 < best_d2 {
+                if d2 < best_d2 && !skipped(j) {
                     best_d2 = d2;
                     best = Some(j);
                 }

@@ -172,6 +172,10 @@ pub struct Unit {
     /// Extracted `target[i]` (`c3e6031.pretty.js:6160`): the unit's current
     /// target, held between perception scans.
     pub target: Option<usize>,
+    /// Extracted `hidden`/`unseen`/`unseenBySeers`/`targetGen` (`:13339`,
+    /// `:13481`, `:13489-13490`): the concealment slice and the target slot's
+    /// generation. [`super::conceal_state::ConcealState`] documents each field.
+    pub conceal: super::conceal_state::ConcealState,
     /// Extracted `nextThink[i]` (`c3e6031.pretty.js:6043`): the tick at which
     /// this unit re-runs its perception scan. A unit does **not** look for a
     /// target every tick; it thinks on a staggered cadence.

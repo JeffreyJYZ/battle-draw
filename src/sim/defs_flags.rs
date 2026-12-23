@@ -116,3 +116,37 @@ pub fn melee_reach_extra_for(name: &str) -> f32 {
 pub fn eye_shot_for(name: &str) -> f32 {
     if name == "Giant" { 0.015 } else { 0.0 }
 }
+
+/// Extracted `stalk` (`c3:23144`): the Cheetah's 90. A stalking body is
+/// concealed up to this radius while Alert, halved when its target faces away.
+pub fn stalk_for(name: &str) -> Option<f32> {
+    match name {
+        "Cheetah" => Some(90.0),
+        _ => None,
+    }
+}
+
+/// Extracted `lurk` (`c3:18344`): the Necromancer's 60. A lurker is concealed up
+/// to this radius from anything that does not declare `seesLurkers`.
+pub fn lurk_for(name: &str) -> Option<f32> {
+    match name {
+        "Necromancer" => Some(60.0),
+        _ => None,
+    }
+}
+
+/// Extracted `waterStealth` (`c3:2100` Alligator 70, `:5188` Piranha 60): the
+/// concealment radius a wet body takes.
+pub fn water_stealth_for(name: &str) -> Option<f32> {
+    match name {
+        "Alligator" => Some(70.0),
+        "Piranha" => Some(60.0),
+        _ => None,
+    }
+}
+
+/// Extracted `seesLurkers: !0` (`c3:19169`): the Mage reads `unseenBySeers`, so a
+/// lurking Necromancer does not hide from it.
+pub fn sees_lurkers_for(name: &str) -> bool {
+    name == "Mage"
+}

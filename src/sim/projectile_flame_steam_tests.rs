@@ -91,6 +91,7 @@ fn deep_water_cuts_life_and_steams_on_the_roll() {
     );
     assert_eq!(w.sounds.size(sound), Some(SOUND_SIZE), "steam size");
     assert_eq!(w.dust.written() - puff, 1, "steam puff missing");
+    assert_eq!(w.steam.count(), 1, "steam field puff missing");
     let request = w.dust.get(puff).expect("no puff recorded");
     assert_eq!(request.kind, DustKind::Steam, "puff is not Steam");
     assert!(
@@ -129,6 +130,7 @@ fn deep_water_still_cuts_life_when_the_roll_misses() {
     assert!((lost - DEEP_LIFE_STEP).abs() < EPS, "life lost {lost}");
     assert_eq!(w.sounds.written(), sound, "miss still sounded");
     assert_eq!(w.dust.written(), puff, "miss still puffed");
+    assert_eq!(w.steam.count(), 0, "miss still steamed");
 }
 
 #[test]
@@ -143,5 +145,6 @@ fn a_dry_flame_keeps_its_life_and_stays_silent() {
     assert!((lost - DT).abs() < EPS, "dry flame life lost {lost}");
     assert_eq!(w.sounds.written(), sound, "dry flame sounded");
     assert_eq!(w.dust.written(), puff, "dry flame puffed");
+    assert_eq!(w.steam.count(), 0, "dry flame steamed");
     assert!(w.projectiles[0].alive, "dry flame died early");
 }

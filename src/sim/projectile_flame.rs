@@ -106,6 +106,9 @@ pub(super) fn step(w: &mut World, i: usize, dt: f32) {
                 DEEP_STEAM_PUFF_SIZE,
                 DustKind::Steam,
             );
+            // `:3602`: the same puff raises a steam puff at 6 px above, radius
+            // 18 and life 1.6, drawn from no RNG.
+            w.steam.add(from.x, from.y - 6.0, 18.0, 1.6, w.time);
             w.sounds
                 .emit_at(crate::audio::Sfx::Steam, DEEP_STEAM_SOUND_SIZE, from.x, w.w);
         }

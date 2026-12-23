@@ -25,6 +25,9 @@ struct Spec {
     release: f32,
     /// Sideways offset from the trunk it climbs, px (`:17817` `30 * h`; the Sniper uses none).
     offset: f32,
+    /// The Sniper's perch publishes a shot-dependent `hidden` (`:20633-20638`):
+    /// 350 for 1.2 s after it fired, else 90. The Ape's is a flat 80 (`:17877`).
+    sniper: bool,
 }
 
 const APE: Spec = Spec {
@@ -34,6 +37,7 @@ const APE: Spec = Spec {
     climb_s: 0.9,
     release: 110.0,
     offset: 30.0,
+    sniper: false,
 };
 
 const SNIPER: Spec = Spec {
@@ -43,6 +47,7 @@ const SNIPER: Spec = Spec {
     climb_s: 1.1,
     release: 100.0,
     offset: 0.0,
+    sniper: true,
 };
 
 fn spec_for(def: usize) -> Option<&'static Spec> {
@@ -65,6 +70,9 @@ pub(super) fn tick(w: &mut World, i: usize, target: Option<usize>, dt: f32) {
         return;
     };
     if w.units[i].stance.perch == 0 {
+        // A body with no tree is not concealed: `Mt` zeroes `hidden` on exit
+        // (`:11320`) and a descending climber keeps it zero (`:17871`).
+        w.units[i].conceal.hidden = 0.0;
         // Extracted `:17870` / `:20596`: a released unit climbs back down to the ground first, and
         // only then may look for another tree.
         if w.units[i].stance.climb > 0.0 {
@@ -87,6 +95,7 @@ pub(super) fn tick(w: &mut World, i: usize, target: Option<usize>, dt: f32) {
         || w.units[i].state == crate::sim::state::FLEE
     {
         w.units[i].stance.perch = 0;
+        w.units[i].conceal.hidden = 0.0;
         return;
     }
     let (ax, ay) = anchor(w, i, ti, spec);
@@ -108,6 +117,7 @@ pub(super) fn tick(w: &mut World, i: usize, target: Option<usize>, dt: f32) {
     }
     if gap > reach + 6.0 {
         w.units[i].stance.perch = 0;
+        w.units[i].conceal.hidden = 0.0;
         return;
     }
     // Extracted `:17863-17866`: it eases onto the anchor and holds there, with no goal of its own,
@@ -120,6 +130,21 @@ pub(super) fn tick(w: &mut World, i: usize, target: Option<usize>, dt: f32) {
     w.units[i].vel.y = 0.0;
     let s = &mut w.units[i].stance;
     s.climb = (s.climb + dt / spec.climb_s).min(1.0);
+    // Extracted `:17877` / `:20633-20638`: half way up a climber is concealed,
+    // and a perched Sniper stays concealed for 1.2 s after a shot.
+    let climb = w.units[i].stance.climb;
+    w.units[i].conceal.hidden = if climb < 0.5 {
+        0.0
+    } else if spec.sniper {
+        let u = &w.units[i];
+        if u.fired_at > 0.0 && w.time - u.fired_at < 1.2 {
+            350.0
+        } else {
+            90.0
+        }
+    } else {
+        80.0
+    };
 }
 
 /// Extracted assignment (`:17409-17423`, `:20681-20695`): on a gated tick, take the nearest live

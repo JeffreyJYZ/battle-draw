@@ -61,6 +61,7 @@ fn a_burning_body_on_water_steams() {
         sounds(&b, heard_from).iter().any(|s| s == "Steam"),
         "no Steam sound"
     );
+    assert_eq!(b.world.steam.count(), 1, "no steam field puff");
 }
 
 #[test]
@@ -79,6 +80,7 @@ fn a_burning_body_on_dry_ground_keeps_burning() {
         !sounds(&b, heard_from).iter().any(|s| s == "Steam"),
         "a dry body hissed"
     );
+    assert_eq!(b.world.steam.count(), 0, "a dry body steamed");
 }
 
 #[test]

@@ -55,6 +55,9 @@ impl Battle {
         w.update_cohorts(dt);
         super::cohort_intel::pass(w);
         w.shape_cohorts(dt);
+        // Concealment (`:5957-6005`) runs after formation and before
+        // perception, so this tick's `unseen` is what acquisition reads.
+        super::conceal::pass(w, dt);
 
         // Perception (`:6008-6096`) then morale (`:6098-6146`), both whole-unit
         // passes before any brain (`:6148`).
