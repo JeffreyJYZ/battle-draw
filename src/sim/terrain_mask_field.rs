@@ -34,6 +34,9 @@ pub struct WaterField {
     wet: Vec<f32>,
     /// The shader's green channel: deep, softened twice.
     deep: Vec<f32>,
+    /// Connected wet bodies (`pond`, `:12218-12249`): each cell's pond id, -1
+    /// dry. The Piranha's frozen-prey arm compares two points' ids.
+    pond: Vec<i32>,
     /// Cells whose level counts as wet (`level >= 0.05`).
     cells: usize,
     /// Cells past the deep threshold.
@@ -74,6 +77,7 @@ impl WaterField {
             level: vec![0.0; n],
             wet: vec![0.0; n],
             deep: vec![0.0; n],
+            pond: Vec::new(),
             cells: 0,
             deep_cells: 0,
             ripple: None,
@@ -152,6 +156,7 @@ impl WaterField {
         self.level = level;
         self.wet = wet;
         self.deep = deep;
+        self.label_ponds();
     }
 }
 

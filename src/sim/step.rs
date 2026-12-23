@@ -119,6 +119,11 @@ pub fn step(w: &mut World, i: usize, target: Option<usize>, goal: Option<Vec2>, 
         if w.units[i].kind == UnitKind::Ninja {
             super::ninja::stunned(w, i);
         }
+        // The Piranha's stun arm (`:5296-5297`): a wet one keeps its heading,
+        // while a dry one still drains and flops, since that arm returns first.
+        if UNIT_DEFS[w.units[i].def].name == "Piranha" {
+            super::piranha::stunned(w, i, dt);
+        }
         // A stunned unit keeps its velocity but is not steered or allowed to act.
         super::step_move::integrate(w, i, dt);
         return;
@@ -238,6 +243,14 @@ pub fn step(w: &mut World, i: usize, target: Option<usize>, goal: Option<Vec2>, 
     // entry, its water seek and its bite, so nothing after this line runs for it.
     if UNIT_DEFS[w.units[i].def].name == "Alligator" {
         super::alligator::brain(w, i, target, dt);
+        return;
+    }
+    // The Piranha's own brain (`c3e6031.pretty.js:5255-5434`) replaces the
+    // generic machine: it clears its goal, writes its own state, searches the
+    // water for prey, bites, charges or wanders, so nothing after this line
+    // runs for it.
+    if UNIT_DEFS[w.units[i].def].name == "Piranha" {
+        super::piranha::brain(w, i, target, dt);
         return;
     }
     if next != cur {
