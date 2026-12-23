@@ -17,7 +17,7 @@ fn panicking_battle() -> (Battle, Vec2) {
     let mut u = mk_unit(i as u32, 0, index_of("Soldier"), at);
     u.morale = 0.0;
     u.bravery = 1.0;
-    u.next_think = 999;
+    u.next_think = 0;
     u.state = state::IDLE;
     b.world.units.push(u);
     b.started = true;

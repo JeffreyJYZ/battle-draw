@@ -62,6 +62,10 @@ pub struct Unit {
     /// Extracted `threat[i]` (`c3e6031:4384`): the scalar weight sum behind the
     /// threat vector, `sum(R)`.
     pub threat: f32,
+    /// Extracted `odds[i]` (`c3e6031:4385`): enemy strength over own side's
+    /// strength inside 110 px, cached by the perception think tick and read by
+    /// the morale pass (`:6109`). A quiet field is 0, so no morale penalty.
+    pub odds: f32,
     /// Extracted `wander[i]` (`c3e6031:13446`): a wandering angle, seeded from
     /// the spawn heading (`:6930`) and advanced by `9 * rng.signed() * dt` while
     /// the body burns (`:11513`), so a burning unit staggers and seeks water

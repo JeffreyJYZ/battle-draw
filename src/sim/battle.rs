@@ -56,33 +56,11 @@ impl Battle {
         super::cohort_intel::pass(w);
         w.shape_cohorts(dt);
 
-        // Perception cadence (`:6040-6043`): re-scan only on `nextThink`, then
-        // wait `4 + rng.int(5)` ticks (`:10859-10860`).
-        let tick = w.tick;
+        // Perception (`:6008-6096`) then morale (`:6098-6146`), both whole-unit
+        // passes before any brain (`:6148`).
+        let targets = step::perception::pass(w);
+        step::morale_pass::pass(w, dt);
         let n = w.units.len();
-        let mut targets: Vec<Option<usize>> = vec![None; n];
-        for (i, slot) in targets.iter_mut().enumerate() {
-            if !w.units[i].alive {
-                continue;
-            }
-            if w.units[i].next_think <= tick {
-                w.units[i].last_think = tick;
-                let wait = THINK_MIN_TICKS + w.rng.next_u64() % THINK_JITTER_TICKS;
-                w.units[i].next_think = tick + wait;
-                *slot = step::acquire(w, i);
-                w.units[i].target = *slot;
-                super::formation::formation_sync::report_target_contact(w, i, *slot);
-            } else {
-                // Keep the last sighting; do not re-chase every tick.
-                if let Some(t) = w.units[i].target {
-                    if t < n && w.units[t].alive {
-                        *slot = Some(t);
-                    } else {
-                        w.units[i].target = None;
-                    }
-                }
-            }
-        }
         // Enemy centroids, the fallback goal when nothing is in local range.
         let goal = [w.team_centroid(1), w.team_centroid(0)];
         for i in 0..n {
