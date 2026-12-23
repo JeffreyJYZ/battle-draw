@@ -29,6 +29,21 @@ fn shot(owner: i32, apex: f32, life: f32, max_life: f32) -> Projectile {
 }
 
 #[test]
+fn a_zero_penetration_default_shot_is_not_a_shuriken() {
+    // A default shot has penetration 0, the property the old heuristic read as
+    // "shuriken", and this one even has a live Ninja owner, the other wrong
+    // marker. Neither is identity: it is not tagged, so it is not drawn as one.
+    let mut w = w_with("Ninja");
+    w.projectiles.push(shot(0, 0.0, 1.0, 1.0));
+    let mut s = Snapshot::default();
+    s.rebuild(&w);
+    assert_eq!(
+        s.projectiles[0].kind, 0,
+        "a plain shot was tagged a shuriken"
+    );
+}
+
+#[test]
 fn a_grenade_publishes_its_apex_and_flight_clock() {
     let mut w = w_with("Grenadier");
     w.projectiles.push(shot(0, 24.0, 4.0, 10.0));

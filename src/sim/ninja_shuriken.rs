@@ -60,6 +60,7 @@ fn spawn(w: &mut World, i: usize, nx: f32, ny: f32, r: f32) -> bool {
         life: SHURIKEN_LIFE,
         max_life: SHURIKEN_LIFE,
         penetration: 0.0,
+        shuriken: true,
         passed: -1,
         owner: i as i32,
         ..super::super::world::Projectile::default()

@@ -69,6 +69,7 @@ fn field(water: bool, seed: u64) -> World {
         owner: -1,
         alight: false,
         apex: 0.0,
+        shuriken: false,
     });
     w
 }

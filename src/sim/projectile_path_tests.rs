@@ -34,6 +34,7 @@ fn shot(pos: Vec2, vel: Vec2, owner: i32) -> Projectile {
         owner,
         alight: false,
         apex: 0.0,
+        shuriken: false,
     }
 }
 

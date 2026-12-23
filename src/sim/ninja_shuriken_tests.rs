@@ -40,6 +40,40 @@ fn the_fan_throws_three_shuriken_with_the_exact_angles_and_rng_order() {
 }
 
 #[test]
+fn a_thrown_shuriken_is_tagged_in_the_snapshot() {
+    let (mut w, i, _) = world(at(400.0, 300.0), at(550.0, 300.0));
+    w.units[0].ninja.aim_y = 0.0;
+    ticks(&mut w, i, Some(1), 1);
+    let mut s = crate::sim::snapshot::Snapshot::default();
+    s.rebuild(&w);
+    assert_eq!(s.projectiles.len(), 3);
+    assert!(
+        s.projectiles.iter().all(|p| p.kind == 2),
+        "a shuriken was not tagged"
+    );
+}
+
+#[test]
+fn a_shuriken_keeps_its_identity_after_its_owner_dies_and_its_penetration_is_spent() {
+    let (mut w, i, _) = world(at(400.0, 300.0), at(550.0, 300.0));
+    w.units[0].ninja.aim_y = 0.0;
+    ticks(&mut w, i, Some(1), 1);
+    // A shuriken outlives its thrower, and a deflection can change penetration:
+    // neither flight state may retag it.
+    w.units[0].alive = false;
+    for p in &mut w.projectiles {
+        p.penetration = 1.0;
+    }
+    let mut s = crate::sim::snapshot::Snapshot::default();
+    s.rebuild(&w);
+    assert_eq!(s.projectiles.len(), 3);
+    assert!(
+        s.projectiles.iter().all(|p| p.kind == 2),
+        "a shuriken lost its tag once its owner died or its penetration changed"
+    );
+}
+
+#[test]
 fn a_target_beyond_190_px_throws_nothing() {
     let (mut w, i, _) = world(at(400.0, 300.0), at(620.0, 300.0));
     w.units[0].ninja.aim_y = 0.0;

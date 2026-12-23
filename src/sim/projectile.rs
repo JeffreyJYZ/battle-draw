@@ -73,6 +73,11 @@ pub struct Projectile {
     /// A plasma bolt (`plasma: true`): it ignores deep water's damping and
     /// bursts on contact instead of passing (`c3:11109`, `c3:6341`).
     pub plasma: bool,
+    /// A Ninja shuriken (`shuriken: true`): the explicit identity the bundle
+    /// carries as `P.a` (`:12581-12588`). Set only by the shuriken spawn
+    /// (`ninja_shuriken.rs`), never inferred from mutable flight state, so a
+    /// zero-penetration grenade or arrow is not mistaken for one.
+    pub shuriken: bool,
     /// Extracted tracer trail length in px (`c3:11466`), 0 when untraced.
     /// Drawing only; the sim carries it for the renderer.
     pub trail: f32,
