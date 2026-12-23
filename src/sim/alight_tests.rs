@@ -18,12 +18,15 @@ fn world_with(shooter: &str) -> (World, usize, usize) {
     (w, 0, 1)
 }
 
+/// 2026-12-23 correction: the Flamethrower closure (`c3:4844-4871`) never sets
+/// `alight`, so it keeps the spawn default 0 (`:12708`); `:1986` is the
+/// Dragon's fireball, not this shot.
 #[test]
-fn flamethrower_spawn_alight_true() {
+fn flamethrower_spawn_alight_false() {
     let (mut w, i, t) = world_with("Flamethrower");
     let p = UNIT_DEFS[w.units[i].def].projectile.clone().unwrap();
     fire(&mut w, i, t, &p, 1.0);
-    assert!(w.projectiles.last().unwrap().alight);
+    assert!(!w.projectiles.last().unwrap().alight);
 }
 
 #[test]

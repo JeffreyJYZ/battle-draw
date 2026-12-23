@@ -61,7 +61,9 @@ fn the_launch_is_the_bundle_closure_exactly() {
     assert_eq!(w.projectiles.len(), 1, "the capped lead held fire");
     let s = &w.projectiles[0];
     assert_eq!(s.damage, DAMAGE, "c3:4860");
-    assert!(s.alight);
+    // 2026-12-23: the closure never sets alight; spawn default is 0
+    // (`c3:12708`), and `:1986` is the Dragon's fireball.
+    assert!(!s.alight, "the flame closure set alight");
     assert_eq!(s.owner, i as i32);
     assert_eq!(s.team, w.units[i].team);
     assert_eq!(

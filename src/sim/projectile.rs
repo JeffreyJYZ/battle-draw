@@ -85,9 +85,11 @@ pub struct Projectile {
     /// (`c3e6031.pretty.js:11450-11460`, `owner` with `ownerGen`). A hit only
     /// credits it while the unit is alive (`isCurrent`, `:3615-3616`).
     pub owner: i32,
-    /// Extracted `p.alight` (`c3:1986`, `:22397`): a Flamethrower's flame is
-    /// always alight; an Archer's arrow copies its spawner's `kindled` flag.
-    /// Drives the arrow ignite arm (`c3:3863`).
+    /// Extracted `p.alight` (spawn default 0, `c3:12690-12724`): the Dragon's
+    /// fireball sets it (`:1986`), an Archer's arrow copies its spawner's
+    /// `kindled` flag (`:22397`), and the Flamethrower's closure never sets it
+    /// (`:4844-4871`), so a flame stays non-alight. It picks the Flame hit arms
+    /// (`c3:3644-3661`) and the arrow ignite arms (`:3863`, `:3913`).
     pub alight: bool,
 }
 

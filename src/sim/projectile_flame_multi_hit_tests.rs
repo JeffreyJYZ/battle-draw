@@ -1,10 +1,12 @@
 //! Deterministic proof of the bundle's per-tick flame loop (`c3:3618-3659`).
 //!
-//! Every flammable body inside `radius + j` takes a hit in the same tick, at
-//! the pre-halving damage, and `c3:3661` halves the flame's damage once after
-//! the loop. The old port hit only the nearest body per tick. All expected
-//! values here are local constants, not production ones, so these tests
-//! compile and go red against the old nearest-body-only loop.
+//! The fixture is a synthetic alight flame (the Dragon's fireball, `c3:1986`,
+//! or a kindled Archer's arrow, `:22397`; the Flamethrower closure never sets
+//! `alight`, `:12708`), so this file pins the alight halving. Every flammable
+//! body inside `radius + j` takes a hit in the same tick, at the pre-spend
+//! damage, and `c3:3661` halves once after the loop. The non-alight zeroing and
+//! its multi-body tick are proven in `projectile_flame_non_alight_tests.rs`.
+//! All expected values are local constants, not production ones.
 
 use super::step;
 use crate::sim::defs::index_of;
@@ -44,7 +46,7 @@ fn shot() -> Projectile {
         plasma: false,
         trail: 0.0,
         owner: -1,
-        alight: false,
+        alight: true,
         apex: 0.0,
         shuriken: false,
     }

@@ -1,8 +1,11 @@
-//! Deterministic proof of the bundle's alight damage law (`c3:1986`, `c3:3661`).
+//! Deterministic proof of the alight hit arms (`c3:3644-3655`, `c3:3661`).
 //!
-//! Every port flame comes from the Flamethrower spawn, which the bundle marks
-//! `alight = 1`; a hit therefore halves, not zeroes, the flame's damage. The
-//! first body takes full damage, later bodies take half, quarter, and so on.
+//! The fixture is a synthetic alight projectile: the bundle sets `alight` on
+//! the Dragon's fireball (`c3:1986`) and on a kindled Archer's arrow (`:22397`),
+//! while the Flamethrower closure never does (spawn default 0, `:12708`). A
+//! hit therefore halves, not zeroes, the flame's damage. The first body takes
+//! full damage, later bodies take half, quarter, and so on. The non-alight arm
+//! is proven in `projectile_flame_non_alight_tests.rs`.
 
 use super::{ALIGHT_PUSH, step};
 use crate::sim::defs::index_of;
@@ -37,7 +40,7 @@ fn shot(vel: f32) -> Projectile {
         plasma: false,
         trail: 0.0,
         owner: -1,
-        alight: false,
+        alight: true,
         apex: 0.0,
         shuriken: false,
     }

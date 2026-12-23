@@ -1,10 +1,12 @@
 //! Deterministic proof of the two remaining `c3:3644-3655` push-arm fixes.
 //!
-//! The bundle gates its push on `u.hp[n] > 0` (`c3:3647`) and pushes
+//! The fixture is a synthetic alight flame (the Dragon's fireball, `c3:1986`,
+//! or a kindled Archer's arrow, `:22397`; the Flamethrower closure never sets
+//! `alight`, `:12708`), because the push exists only on the alight arm. The
+//! bundle gates its push on `u.hp[n] > 0` (`c3:3647`) and pushes
 //! `0.35 * damage` unscaled (`c3:3653`), discarding `B.h`'s shield-scaled
-//! return at `c3:3644`. Expected values here are local constants, not
-//! production ones, so these tests compile and go red when either production
-//! behaviour is restored to its pre-fix form.
+//! return at `c3:3644`. Expected values are local constants, not production
+//! ones, so these tests go red when either behaviour regresses.
 
 use super::apply_alight_push;
 use super::step;
@@ -44,7 +46,7 @@ fn shot() -> Projectile {
         plasma: false,
         trail: 0.0,
         owner: -1,
-        alight: false,
+        alight: true,
         apex: 0.0,
         shuriken: false,
     }
